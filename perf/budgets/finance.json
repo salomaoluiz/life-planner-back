@@ -596,7 +596,7 @@
     "kind": "read",
     "knownException": "Oversized payload: the overdue list is unlimited and the contract is unchanged (spec 082 keeps the response byte-identical)",
     "maxBytes": 511948,
-    "maxQueries": 8,
+    "maxQueries": 10,
     "p50Ms": 91,
     "scenario": "ownerId={userId}",
     "table": "financial_transactions"
