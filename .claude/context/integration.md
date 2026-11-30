@@ -189,3 +189,5 @@ New contract `GET /api/v1/activity` and `GET /api/v1/activity/:id/items` (see `a
 ## Description dictionary (spec 129)
 
 - New route `GET /api/v1/finance/transactions/description-dictionary` (additive). The app stores the payload per user and revalidates with `If-None-Match`; a `version` other than `1` makes the app discard its stored copy. See `api.md`.
+
+Splits on card invoices (spec 130, additive): each invoice detail carries `purchaseCount` (a split counts once), split parts of `purchases` carry `splitId`, `splitPosition` and `descriptionInherited: true` (when the part uses the split description), and `splits` maps `splitId` to `{ description, date, total (positive cents), partCount, matchedCount, matchedTotal, stockPurchaseId? }`; `matched*` count the parts returned under the request filters. `splits` is omitted when the invoice has no part.
