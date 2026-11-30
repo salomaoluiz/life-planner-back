@@ -102,6 +102,28 @@ describe('filters (spec 045)', () => {
     expect(result[0].invoice.amount).toBe(45000);
   });
 
+  it('SHOULD count a split once: 1 matching part of 5 is 1 matched, the invoice has 2 purchases', async () => {
+    function part(id: string, categoryId: string) {
+      return { ...mocks.purchase, categoryId, id, splitId: 'split-1' };
+    }
+
+    mocks.transactionRepository.findCardPurchases.mockResolvedValue([
+      other,
+      part('s1', 'market'),
+      part('s2', 'home'),
+      part('s3', 'home'),
+    ]);
+
+    const result = await setup.execute({
+      ...base,
+      filter: { categoryIds: ['market'], from: '2026-11-01', to: '2026-11-30' },
+    });
+
+    expect(result[0].purchases.map((row) => row.id)).toEqual(['s1']);
+    expect(result[0].filtered).toMatchObject({ matchedCount: 1, purchaseCount: 2 });
+    expect(result[0].purchaseCount).toBe(2);
+  });
+
   it('SHOULD omit an invoice with no matching row', async () => {
     mocks.transactionRepository.findCardPurchases.mockResolvedValue([]);
 

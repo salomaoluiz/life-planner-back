@@ -7,6 +7,7 @@ import { GetSplitLookupsUseCase } from './index';
 // region Mocks
 
 const summary = {
+  date: '2026-11-24',
   description: 'Mercado',
   id: 'split-1',
   notes: null,

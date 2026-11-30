@@ -19,7 +19,9 @@ const PurchaseApiSchema = z.object({
   categoryIconColor: IconColorApiSchema,
   categoryId: z.uuid(),
   date: z.string(),
+  // Spec 130: the part uses the description of its split.
   description: z.string(),
+  descriptionInherited: z.literal(true).optional(),
   id: z.uuid(),
   installmentCount: z.number().int().nullable(),
   installmentNumber: z.number().int().nullable(),
@@ -31,6 +33,9 @@ const PurchaseApiSchema = z.object({
   projected: z.boolean().optional(),
   // Spec 096: the series of a recurring purchase (a projected one is moved or discarded with a scope).
   recurrenceId: z.uuid().optional(),
+  // Spec 130: set on the parts of a split.
+  splitId: z.uuid().optional(),
+  splitPosition: z.number().int().optional(),
   value: z.number().int(),
 });
 const InvoiceCreditApiSchema = z.object({
@@ -70,6 +75,17 @@ export const PayInvoiceApiSchema = z
     },
   );
 
+// Spec 130 FR 2-3: the split a purchase part belongs to; `matched*` count the parts returned for the request filters.
+export const InvoiceSplitApiSchema = z.object({
+  date: z.string(),
+  description: z.string(),
+  matchedCount: z.number().int(),
+  matchedTotal: z.number().int(),
+  partCount: z.number().int(),
+  stockPurchaseId: z.uuid().optional(),
+  total: z.number().int(),
+});
+
 export const InvoiceDetailApiSchema = z.object({
   card: InvoiceCardApiSchema,
   credits: z.array(InvoiceCreditApiSchema),
@@ -77,14 +93,18 @@ export const InvoiceDetailApiSchema = z.object({
   filteredTotal: z.number().int().optional(),
   invoice: InvoiceApiSchema,
   matchedCount: z.number().int().optional(),
-  purchaseCount: z.number().int().optional(),
+  // Spec 130 FR 4: a split counts once.
+  purchaseCount: z.number().int(),
   purchases: z.array(PurchaseApiSchema),
+  // Only when the invoice has split parts.
+  splits: z.record(z.uuid(), InvoiceSplitApiSchema).optional(),
 });
 export const InvoicePaymentOutputApiSchema = InvoicePaymentApiSchema.extend({
   creditCardId: z.uuid(),
   invoiceMonth: z.string(),
 });
 
+export type InvoiceSplitApi = z.infer<typeof InvoiceSplitApiSchema>;
 export type PayInvoiceApiInput = z.infer<typeof PayInvoiceApiSchema>;
 
 export class InvoiceDetailOutput extends createZodDto(InvoiceDetailApiSchema) {}

@@ -1,5 +1,54 @@
 import { mocks, setup } from './invoice.service.mocks';
 
+describe('split parts (spec 130)', () => {
+  it('SHOULD carry splitId, splitPosition and descriptionInherited only on split parts, plus splits and purchaseCount', async () => {
+    const part = Object.assign(
+      Object.create(Object.getPrototypeOf(mocks.purchase)),
+      mocks.purchase,
+      { descriptionInherited: true, id: 'part-1', splitId: 'split-1', splitPosition: 2 },
+    );
+    const summary = {
+      'split-1': {
+        date: '2026-11-24',
+        description: 'Market',
+        matchedCount: 1,
+        matchedTotal: 100,
+        partCount: 1,
+        total: 100,
+      },
+    };
+
+    mocks.getInvoice.execute.mockResolvedValueOnce({
+      ...(await mocks.getInvoice.execute({})),
+      purchaseCount: 2,
+      purchases: [mocks.purchase, part],
+    });
+    mocks.splitLookups.forInvoices.mockResolvedValueOnce([summary]);
+
+    const result = await setup.findOne(mocks.userId, mocks.card.id, '2026-10', '2026-11-02');
+
+    expect(result.purchaseCount).toBe(2);
+    expect(result.splits).toEqual(summary);
+    expect(result.purchases[0]).toMatchObject({
+      descriptionInherited: undefined,
+      splitId: undefined,
+      splitPosition: undefined,
+    });
+    expect(result.purchases[1]).toMatchObject({
+      descriptionInherited: true,
+      splitId: 'split-1',
+      splitPosition: 2,
+    });
+  });
+
+  it('SHOULD omit splits for an invoice without parts', async () => {
+    const result = await setup.findOne(mocks.userId, mocks.card.id, '2026-10', '2026-11-02');
+
+    expect(result.splits).toBeUndefined();
+    expect(result.purchaseCount).toBe(1);
+  });
+});
+
 describe('findForList', () => {
   beforeEach(() => jest.useFakeTimers({ now: new Date('2026-10-15T12:00:00.000Z') }));
   afterEach(() => jest.useRealTimers());
@@ -37,6 +86,7 @@ describe('findForList', () => {
       {
         ...(await mocks.getInvoicesForList.execute({}))[0],
         filtered: { filteredTotal: 41230, matchedCount: 3, purchaseCount: 14 },
+        purchaseCount: 14,
       },
     ]);
 

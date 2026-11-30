@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { InvoiceService } from '@api/finance/v1/invoice.service';
+import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetInvoiceUseCase } from '@finance/application/use-case/GetInvoiceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
@@ -44,6 +45,7 @@ const detailMock = {
   card: cardMock,
   credits: [refundMock],
   invoice: invoiceMock,
+  purchaseCount: 1,
   purchases: [purchaseMock],
 };
 const paymentMock = {
@@ -59,6 +61,7 @@ const financeAccessServiceMock = { resolve: jest.fn().mockResolvedValue(accessib
 const getInvoiceMock = { execute: jest.fn().mockResolvedValue(detailMock) };
 const getInvoicesForListMock = { execute: jest.fn().mockResolvedValue([detailMock]) };
 const payInvoiceMock = { execute: jest.fn().mockResolvedValue(paymentMock) };
+const splitLookupsMock = { forInvoices: jest.fn() };
 const undoInvoicePaymentMock = { execute: jest.fn().mockResolvedValue(undefined) };
 
 const materializeRecurrencesUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
@@ -69,6 +72,9 @@ let setup: InvoiceService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  splitLookupsMock.forInvoices.mockImplementation(async (_owners, details: unknown[]) =>
+    details.map(() => ({})),
+  );
 
   const module = await Test.createTestingModule({
     providers: [
@@ -77,6 +83,7 @@ beforeEach(async () => {
       { provide: GetInvoiceUseCase, useValue: getInvoiceMock },
       { provide: GetInvoicesForListUseCase, useValue: getInvoicesForListMock },
       { provide: PayInvoiceUseCase, useValue: payInvoiceMock },
+      { provide: SplitLookupsService, useValue: splitLookupsMock },
       { provide: UndoInvoicePaymentUseCase, useValue: undoInvoicePaymentMock },
       { provide: MaterializeRecurrencesUseCase, useValue: materializeRecurrencesUseCaseMock },
     ],
@@ -95,6 +102,7 @@ const mocks = {
   payment: paymentMock,
   purchase: purchaseMock,
   refund: refundMock,
+  splitLookups: splitLookupsMock,
   undoInvoicePayment: undoInvoicePaymentMock,
   userId,
 };

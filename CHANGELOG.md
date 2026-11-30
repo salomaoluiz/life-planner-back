@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [7.3.0] - 2026-11-30
+
+### Added
+
+- Card invoices: every purchase that is a part of a split carries `splitId`, `splitPosition` and `descriptionInherited`, and each invoice gets a `splits` summary map (description, date, total, parts, matched parts) so the app can show a split as one purchase (spec 130).
+
+### Changed
+
+- Card invoices: `purchaseCount` is always returned and, like the filtered `matchedCount`, counts a split once; credits are no longer part of those counts (spec 130).
+
 ## [7.2.0] - 2026-11-30
 
 ### Added

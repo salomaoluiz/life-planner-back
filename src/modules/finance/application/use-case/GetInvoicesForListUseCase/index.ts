@@ -14,6 +14,7 @@ import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { hasFilter, TransactionFilter } from '@finance/domain/entity/TransactionFilter';
 import { InvoiceStatus, TransactionType } from '@finance/domain/enum';
 import { IFinanceTransactionRepository } from '@finance/domain/repository';
+import { countPurchases } from '@finance/domain/service/InvoicePurchaseCount';
 import { lastDayOfMonth } from '@finance/domain/service/RecurrenceSchedule';
 import { toSearchTerms } from '@finance/domain/service/TransactionSearch';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -85,10 +86,22 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
       );
 
       if (!hasFilter(filter)) {
-        return { card, ...splitInvoiceRows(invoiceRows), invoice };
+        return {
+          card,
+          ...splitInvoiceRows(invoiceRows),
+          invoice,
+          purchaseCount: countPurchases(invoiceRows),
+        };
       }
 
       const matching = invoiceRows.filter(rowMatcher.matches);
+
+      const purchaseCount = rowMatcher.search
+        ? (counts.find(
+            (count) =>
+              count.creditCardId === card.id && count.invoiceMonth === invoice.referenceMonth,
+          )?.count ?? 0)
+        : countPurchases(invoiceRows);
 
       return {
         card,
@@ -98,20 +111,18 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
             (sum, row) => sum + (row.type === TransactionType.INCOME ? -row.value : row.value),
             0,
           ),
-          matchedCount: matching.length,
-          purchaseCount: rowMatcher.search
-            ? (counts.find(
-                (count) =>
-                  count.creditCardId === card.id && count.invoiceMonth === invoice.referenceMonth,
-              )?.count ?? 0)
-            : invoiceRows.length,
+          matchedCount: countPurchases(matching),
+          purchaseCount,
         },
         invoice,
+        purchaseCount,
       };
     });
 
     return details
-      .filter((detail) => !rowMatcher.active || (detail.filtered?.matchedCount ?? 0) > 0)
+      .filter(
+        (detail) => !rowMatcher.active || detail.purchases.length > 0 || detail.credits.length > 0,
+      )
       .sort(
         (a, b) =>
           a.invoice.listDate.localeCompare(b.invoice.listDate) ||

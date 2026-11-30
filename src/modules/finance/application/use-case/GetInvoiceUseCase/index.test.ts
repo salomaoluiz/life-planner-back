@@ -18,6 +18,24 @@ it('SHOULD return the card, the invoice and its purchases', async () => {
   ]);
 });
 
+it('SHOULD count a split once in purchaseCount (3 plain + 1 split of 5 parts = 4)', async () => {
+  function plain(id: string) {
+    return { ...mocks.purchase, id, splitId: null };
+  }
+  function part(id: string) {
+    return { ...mocks.purchase, id, splitId: 'split-1' };
+  }
+
+  mocks.transactionRepository.findCardPurchases.mockResolvedValueOnce([
+    plain('a'),
+    plain('b'),
+    plain('c'),
+    ...['1', '2', '3', '4', '5'].map(part),
+  ]);
+
+  expect((await setup.execute(mocks.input)).purchaseCount).toBe(4);
+});
+
 it('SHOULD return an empty invoice for a month without purchases', async () => {
   mocks.transactionRepository.findCardPurchases.mockResolvedValueOnce([]);
 
