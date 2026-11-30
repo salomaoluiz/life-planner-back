@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { fromCalendarDate, toCalendarDate } from '@finance/data/datasource/mapper/CalendarDate';
 import { FinanceTransactionMapper } from '@finance/data/datasource/mapper/FinanceTransactionMapper';
 import { IFinanceTransactionDatasource } from '@finance/data/repository/datasource/IFinanceTransactionDatasource';
+import { DescriptionDictionaryEntry } from '@finance/domain/entity/DescriptionDictionaryEntry';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import {
@@ -19,6 +20,7 @@ import {
   CreateTransactionRepositoryParams,
   DashboardSum,
   DashboardSumsQuery,
+  DescriptionDictionaryQuery,
   DuplicateCandidate,
   DuplicateQuery,
   ExportQuery,
@@ -95,6 +97,28 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
     );
 
     return result.map((row) => FinanceTransactionMapper.toDomain(row));
+  }
+
+  async findDescriptionDictionary(
+    query: DescriptionDictionaryQuery,
+  ): Promise<DescriptionDictionaryEntry[]> {
+    const rows = await this.transactionDatasource.findDescriptionDictionary(query);
+
+    return rows.map((row) => ({
+      accountId: row.account_id ?? undefined,
+      categoryId: row.category_id,
+      count: row.count,
+      creditCardId: row.credit_card_id ?? undefined,
+      currency: row.currency,
+      description: row.description,
+      fixedAmount: row.fixed_amount ?? undefined,
+      lastUsedAt: row.last_used_at,
+      owner: row.owner as unknown as OwnerType,
+      ownerId: row.owner_id,
+      score: row.score,
+      tagIds: row.tag_ids ?? [],
+      type: row.type as unknown as TransactionType,
+    }));
   }
 
   async findDuplicateCandidates(query: DuplicateQuery): Promise<DuplicateCandidate[]> {

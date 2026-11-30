@@ -1,3 +1,4 @@
+import { DescriptionDictionaryEntry } from '@finance/domain/entity/DescriptionDictionaryEntry';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity, {
   TransactionCategorySummary,
@@ -7,6 +8,13 @@ import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { SearchTerms } from '@finance/domain/service/TransactionSearch';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+export interface DescriptionDictionaryQuery {
+  from: string;
+  limit: number;
+  owners: OwnerAccess[];
+  to: string;
+  today: string;
+}
 export type IFinanceTransactionRepository = {
   countByAccountId(accountId: string): Promise<number>;
   countByCategoryIds(categoryIds: string[]): Promise<number>;
@@ -19,6 +27,10 @@ export type IFinanceTransactionRepository = {
   createTransaction(params: CreateTransactionRepositoryParams): Promise<TransactionEntity>;
   deleteTransaction(id: string): Promise<void>;
   existsByOwner(access: OwnerAccess): Promise<boolean>;
+  // Spec 129: one entry per owner + description in [from, to], best `score` first, at most `limit`.
+  findDescriptionDictionary(
+    params: DescriptionDictionaryQuery,
+  ): Promise<DescriptionDictionaryEntry[]>;
   findDuplicateCandidates(query: DuplicateQuery): Promise<DuplicateCandidate[]>;
   findTransactionById(id: string): Promise<TransactionEntity | undefined>;
   // Spec 085: the stored row without relations (one read), for the checks before an update or delete.

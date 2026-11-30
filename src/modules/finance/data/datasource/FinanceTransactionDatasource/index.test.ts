@@ -1499,3 +1499,47 @@ describe('Method countCardPurchases (spec 082)', () => {
     expect(spies.queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('Method findDescriptionDictionary (spec 129)', () => {
+  const params = {
+    from: '2025-12-01',
+    limit: 1000,
+    owners: [{ archived: false, owner: 'USER', ownerId: 'user-1' }],
+    to: '2026-11-30',
+    today: '2026-11-30',
+  } as unknown as Parameters<typeof setup.findDescriptionDictionary>[0];
+
+  it('SHOULD read the grouped rows in ONE query', async () => {
+    const record = { count: 3, description: 'Uber', fixed_amount: 1500, tag_ids: null };
+
+    spies.queryRaw.mockResolvedValue([record]);
+
+    expect(await setup.findDescriptionDictionary(params)).toEqual([record]);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'c."system_key" IS NULL',
+    't."projected" = false',
+    't."transfer_id" IS NULL',
+    't."split_id" IS NULL',
+    't."stock_purchase_id" IS NULL',
+    't."external_lock" IS NULL',
+    '"investment_operations"',
+    '"investment_incomes"',
+    'immutable_unaccent(trim(t."description"))',
+    'rn" <= 3',
+    'LIMIT',
+  ])('SHOULD apply the rule %s in SQL', async (fragment) => {
+    spies.queryRaw.mockResolvedValue([]);
+
+    await setup.findDescriptionDictionary(params);
+
+    expect(spies.queryRaw.mock.calls[0][0].sql).toContain(fragment);
+  });
+
+  it('SHOULD NOT query WHEN there are no owners', async () => {
+    expect(await setup.findDescriptionDictionary({ ...params, owners: [] })).toEqual([]);
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});

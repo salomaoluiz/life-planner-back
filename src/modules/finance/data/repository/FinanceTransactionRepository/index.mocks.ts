@@ -30,6 +30,23 @@ const transactionDatasourceMock = {
   findById: jest.fn().mockResolvedValue(transactionPersistenceMock),
   findByOwners: jest.fn().mockResolvedValue([transactionPersistenceMock]),
   findCardPurchases: jest.fn().mockResolvedValue([transactionPersistenceMock]),
+  findDescriptionDictionary: jest.fn().mockResolvedValue([
+    {
+      account_id: 'acc-1',
+      category_id: 'cat-1',
+      count: 3,
+      credit_card_id: null,
+      currency: 'BRL',
+      description: 'Uber',
+      fixed_amount: null,
+      last_used_at: '2026-11-20',
+      owner: 'USER',
+      owner_id: 'u1',
+      score: 1.5,
+      tag_ids: null,
+      type: 'EXPENSE',
+    },
+  ]),
   findDuplicateCandidates: jest.fn().mockResolvedValue([
     {
       account_id: 'a1',
