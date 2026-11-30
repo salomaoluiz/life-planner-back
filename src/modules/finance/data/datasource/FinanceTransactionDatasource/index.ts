@@ -30,6 +30,8 @@ import {
   CreateTransactionDatasourceParams,
   DashboardSumRow,
   DashboardSumsParams,
+  DescriptionDictionaryParams,
+  DescriptionDictionaryRecord,
   DuplicateCandidate,
   ExistsTransactionDatasourceParams,
   ExportTransactionsDatasourceParams,
@@ -434,6 +436,7 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     return rows;
   }
 
+  // Spec 129: one entry per owner + folded description over the window; the template is the most recent row.
   async findCardPurchases(
     keys: CardInvoiceKey[],
     search?: SearchTerms,
@@ -464,6 +467,55 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
       relationLoadStrategy: 'join',
       where: { AND: [byKeys, { id: { in: ids } }] },
     });
+  }
+
+  async findDescriptionDictionary(
+    params: DescriptionDictionaryParams,
+  ): Promise<DescriptionDictionaryRecord[]> {
+    if (params.owners.length === 0) {
+      return [];
+    }
+    const owners = Prisma.join(
+      params.owners.map((access) => Prisma.sql`(${access.owner}::"OwnerType", ${access.ownerId})`),
+    );
+
+    return this.db.client.$queryRaw<DescriptionDictionaryRecord[]>(
+      Prisma.sql`WITH ranked AS (
+        SELECT t."owner", t."owner_id", t."description", t."type", t."account_id", t."credit_card_id", t."category_id", t."currency", t."value", t."date", t."id",
+          lower(immutable_unaccent(trim(t."description"))) AS "key",
+          row_number() OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description"))) ORDER BY t."date" DESC, t."created_at" DESC, t."id" DESC) AS "rn",
+          count(*) OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "cnt",
+          sum(exp(-GREATEST(${params.today}::date - t."date", 0)::float8 / 60)) OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "score",
+          max(t."date") OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "last_used"
+        FROM "financial_transactions" t
+        JOIN "financial_categories" c ON c."id" = t."category_id"
+        WHERE (t."owner", t."owner_id") IN (${owners})
+          AND t."date" BETWEEN ${params.from}::date AND ${params.to}::date
+          AND c."system_key" IS NULL
+          AND t."projected" = false
+          AND t."transfer_id" IS NULL
+          AND t."split_id" IS NULL
+          AND t."stock_purchase_id" IS NULL
+          AND t."external_lock" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "investment_operations" o WHERE o."transaction_id" = t."id")
+          AND NOT EXISTS (SELECT 1 FROM "investment_incomes" i WHERE i."transaction_id" = t."id")
+      ), top3 AS (
+        SELECT r."owner", r."owner_id", r."key",
+          count(*) FILTER (WHERE r."rn" <= 3) AS "n3",
+          count(DISTINCT r."value") FILTER (WHERE r."rn" <= 3) AS "values",
+          count(DISTINCT r."currency") FILTER (WHERE r."rn" <= 3) AS "currencies"
+        FROM ranked r WHERE r."rn" <= 3 GROUP BY r."owner", r."owner_id", r."key"
+      )
+      SELECT r."owner", r."owner_id", r."description", r."type", r."account_id", r."credit_card_id", r."category_id", r."currency",
+        r."cnt"::int AS "count", r."score"::float8 AS "score", to_char(r."last_used", 'YYYY-MM-DD') AS "last_used_at",
+        CASE WHEN k."n3" = 3 AND k."values" = 1 AND k."currencies" = 1 THEN r."value" END AS "fixed_amount",
+        (SELECT array_agg(tt."tag_id" ORDER BY tt."position") FROM "financial_transaction_tags" tt WHERE tt."transaction_id" = r."id") AS "tag_ids"
+      FROM ranked r
+      JOIN top3 k ON k."owner" = r."owner" AND k."owner_id" = r."owner_id" AND k."key" = r."key"
+      WHERE r."rn" = 1
+      ORDER BY r."score" DESC, r."last_used" DESC, r."key"
+      LIMIT ${params.limit}`,
+    );
   }
 
   // Spec 084: ids of the rows of `window` matching the search (parameters only, nothing interpolated).

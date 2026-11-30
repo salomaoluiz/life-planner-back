@@ -13,6 +13,7 @@ import { TransactionSource } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { SearchTerms } from '@finance/domain/service/TransactionSearch';
 
+// Spec 129: one grouped row of the description dictionary (snake_case as read from SQL).
 export interface CardInvoiceCount extends CardInvoiceKey {
   count: number;
 }
@@ -73,6 +74,28 @@ export interface DashboardSumsParams {
   source?: TransactionSource;
   tag_ids?: string[];
   to: string;
+}
+export interface DescriptionDictionaryParams {
+  from: string;
+  limit: number;
+  owners: OwnerAccess[];
+  to: string;
+  today: string;
+}
+export interface DescriptionDictionaryRecord {
+  account_id: null | string;
+  category_id: string;
+  count: number;
+  credit_card_id: null | string;
+  currency: string;
+  description: string;
+  fixed_amount: null | number;
+  last_used_at: string;
+  owner: OwnerType;
+  owner_id: string;
+  score: number;
+  tag_ids: null | string[];
+  type: TransactionType;
 }
 // Spec 047: every row (system rows included) of the owners dated within the period; a row of a chosen account or card.
 export interface DuplicateCandidate {
@@ -144,6 +167,7 @@ export interface IFinanceTransactionDatasource {
   create(params: CreateTransactionDatasourceParams): Promise<FinancialTransactionWithRelations>;
   // Spec 047: all rows in ONE database transaction (ledger and tags included); returns how many were written.
   countCardPurchases(keys: CardInvoiceKey[]): Promise<CardInvoiceCount[]>;
+  // Spec 129: the grouped description dictionary of the owners, ONE statement.
   createMany(rows: CreateTransactionDatasourceParams[]): Promise<number>;
   delete(id: string): Promise<void>;
   exists(params: ExistsTransactionDatasourceParams): Promise<boolean>;
@@ -157,6 +181,9 @@ export interface IFinanceTransactionDatasource {
     keys: CardInvoiceKey[],
     search?: SearchTerms,
   ): Promise<FinancialTransactionWithRelations[]>;
+  findDescriptionDictionary(
+    params: DescriptionDictionaryParams,
+  ): Promise<DescriptionDictionaryRecord[]>;
   findDuplicateCandidates(params: {
     from: string;
     owner: OwnerType;

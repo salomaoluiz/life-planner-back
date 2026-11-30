@@ -398,3 +398,7 @@ Collectors (FR 30) live in `v1/collectors/` (`StockNoticeCollector` over `FindEx
 - `GET /api/v1/activity/:id/items?q=&cursor=` → `{ header, items, nextCursor }` (`header` only on the first page: count, existing, totals per currency, bookingFrom/To, sources); 404 when unknown, not a batch or not readable.
 - No write route and no ETag. Entries come from the write routes themselves (`@RecordsActivity`); see `application.md`.
 - `POST /finance/transactions/import` still answers 200 (dry run) / 201 with the same bodies, but now through `DeferredJson` so the response goes out after the transaction (write + entry) commits.
+
+## Description dictionary (spec 129)
+
+- `GET /finance/transactions/description-dictionary` → `200 { version: 1, entries, lookups: { accounts, cards, categories, tags } }` or an empty `304` (`@FinanceEtag()`, `Cache-Control: private, no-cache`, `X-Data-Version`). Entry keys: `d` description, `t` type, `o` owner id, `a` account, `c` card, `k` category, `g` tag ids, `cur` currency, `n` count, `s` score, `u` last used (`YYYY-MM-DD`), `f` fixed amount (cents). Lookups: accounts/cards `{ name, status, ownerId, currency }`, categories `{ name, icon, color, status, type, scope: ownerIds[] }`, tags `{ name }`. Controller order matters: `DescriptionDictionaryController` is listed before `TransactionController` in `FinanceAPIModule` (same reason as spec 077).

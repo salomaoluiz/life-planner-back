@@ -433,4 +433,33 @@ describe('spec 082 reads', () => {
       { credit_card_id: 'card-1', invoice_month: '2026-10' },
     ]);
   });
+
+  it('SHOULD map the description dictionary rows (spec 129)', async () => {
+    const query = {
+      from: '2025-12-01',
+      limit: 1000,
+      owners: [],
+      to: '2026-11-30',
+      today: '2026-11-30',
+    };
+
+    expect(await setup.findDescriptionDictionary(query)).toEqual([
+      {
+        accountId: 'acc-1',
+        categoryId: 'cat-1',
+        count: 3,
+        creditCardId: undefined,
+        currency: 'BRL',
+        description: 'Uber',
+        fixedAmount: undefined,
+        lastUsedAt: '2026-11-20',
+        owner: 'USER',
+        ownerId: 'u1',
+        score: 1.5,
+        tagIds: [],
+        type: 'EXPENSE',
+      },
+    ]);
+    expect(mocks.transactionDatasource.findDescriptionDictionary).toHaveBeenCalledWith(query);
+  });
 });

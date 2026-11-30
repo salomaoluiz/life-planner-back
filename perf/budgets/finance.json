@@ -565,6 +565,23 @@
     "scenario": "",
     "revalidate": true
   },
+  "GET /api/v1/finance/transactions/description-dictionary": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 180000,
+    "maxQueries": 10,
+    "p50Ms": 60,
+    "scenario": "ownerId={userId}"
+  },
+  "GET /api/v1/finance/transactions/description-dictionary #revalidate": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 3,
+    "p50Ms": null,
+    "revalidate": true,
+    "scenario": "ownerId={userId}"
+  },
   "GET /api/v1/finance/transactions/export": {
     "indexes": null,
     "kind": "read",

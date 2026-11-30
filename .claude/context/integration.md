@@ -185,3 +185,7 @@ New contract under `/api/v1/notifications` (see `api.md`). Enums UPPER_CASE, sam
 ## Activity history (spec 127)
 
 New contract `GET /api/v1/activity` and `GET /api/v1/activity/:id/items` (see `api.md`). Enums identical in the frontend: `ActivityModule`, `ActivityAction` (+ filter value `BATCH`), `ActivityEntityType`. Existing write routes keep their responses; the CSV import now sends its response after commit (same status and body).
+
+## Description dictionary (spec 129)
+
+- New route `GET /api/v1/finance/transactions/description-dictionary` (additive). The app stores the payload per user and revalidates with `If-None-Match`; a `version` other than `1` makes the app discard its stored copy. See `api.md`.

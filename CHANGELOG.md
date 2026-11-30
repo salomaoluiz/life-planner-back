@@ -3,6 +3,12 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [7.2.0] - 2026-11-30
+
+### Added
+
+- `GET /finance/transactions/description-dictionary`: a compact dictionary of the last 12 months of descriptions (up to 1,000, with the template of the most recent use and the fixed amount when the last 3 were equal), revalidated with ETag so the app can suggest descriptions offline (spec 129).
+
 ## [7.1.0] - 2026-11-27
 
 ### Added
