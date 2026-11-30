@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
+import { InvoiceSplitApi } from '@api/finance/v1/dto/invoice.dto';
 import { TransactionLookups } from '@api/finance/v1/dto/transaction.dto';
+import { InvoiceDetail } from '@finance/application/use-case/GetInvoiceUseCase';
 import { GetSplitLookupsUseCase } from '@finance/application/use-case/GetSplitLookupsUseCase';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
@@ -51,5 +53,48 @@ export class SplitLookupsService {
         }),
       ),
     };
+  }
+
+  // Spec 130 FR 2-3: the split summaries of every invoice of a response, ONE read for all of them (none when no
+  // purchase is a part). One entry per detail, in order, with only the splits that detail holds; `matched*` count the
+  // parts the detail returned (the request filters already chose which).
+  async forInvoices(
+    accessibleOwners: OwnerAccess[],
+    details: InvoiceDetail[],
+  ): Promise<Record<string, InvoiceSplitApi>[]> {
+    const splitIds = details.flatMap((detail) =>
+      detail.purchases.map((row) => row.splitId).filter((id): id is string => id !== null),
+    );
+
+    if (splitIds.length === 0) {
+      return details.map(() => ({}));
+    }
+
+    const summaries = await this.getSplitLookupsUseCase.execute({ accessibleOwners, splitIds });
+
+    return details.map((detail) =>
+      Object.fromEntries(
+        summaries.flatMap((summary) => {
+          const matched = detail.purchases.filter((row) => row.splitId === summary.id);
+
+          return matched.length === 0
+            ? []
+            : [
+                [
+                  summary.id,
+                  {
+                    date: summary.date,
+                    description: summary.description,
+                    matchedCount: matched.length,
+                    matchedTotal: Math.abs(netOf(matched)),
+                    partCount: summary.partCount,
+                    stockPurchaseId: summary.stockPurchaseId ?? undefined,
+                    total: summary.total,
+                  },
+                ],
+              ];
+        }),
+      ),
+    );
   }
 }

@@ -42,6 +42,7 @@ const materializeRecurrencesUseCaseMock = { execute: jest.fn() };
 
 const splitLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+  forInvoices: jest.fn(),
 };
 const transferLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
@@ -63,6 +64,9 @@ beforeEach(async () => {
   materializeRecurrencesUseCaseMock.execute.mockResolvedValue(undefined);
   transferLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
+  splitLookupsServiceMock.forInvoices.mockImplementation(async (_owners, details) =>
+    details.map(() => ({})),
+  );
 
   const module = await Test.createTestingModule({
     providers: [

@@ -1,5 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 
+import CreditCardEntityFixture from '@finance/domain/entity/mocks/CreditCardEntity.fixture';
+import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
+import { InvoiceStatus } from '@finance/domain/enum';
+
 import { mocks, setup, spies } from './month.service.mocks';
 
 const today = '2026-11-02';
@@ -165,4 +169,50 @@ it('SHOULD attach the transfer lookups of the month rows (spec 098)', async () =
     expect.any(Array),
     expect.any(Object),
   );
+});
+
+it('SHOULD attach the split summaries of the invoices with ONE lookup (spec 130)', async () => {
+  const card = new CreditCardEntityFixture().build();
+  const detail = {
+    card,
+    credits: [],
+    invoice: {
+      amount: 100,
+      amountDue: 100,
+      carryIn: 0,
+      closingDate: '2026-10-31',
+      dueDate: '2026-11-10',
+      earlyPaid: 0,
+      listDate: '2026-11-05',
+      net: 100,
+      payment: null,
+      paymentAfterDue: false,
+      paymentDate: '2026-11-05',
+      periodEnd: '2026-10-31',
+      periodStart: '2026-10-01',
+      referenceMonth: '2026-10',
+      status: InvoiceStatus.CLOSED,
+      total: 100,
+    },
+    purchaseCount: 1,
+    purchases: [new TransactionEntityFixture().withCard(card.id, '2026-10').build()],
+  };
+  const splits = {
+    'split-1': {
+      date: '2026-11-24',
+      description: 'Market',
+      matchedCount: 1,
+      matchedTotal: 100,
+      partCount: 1,
+      total: 100,
+    },
+  };
+
+  mocks.getInvoicesForListUseCase.execute.mockResolvedValue([detail]);
+  spies.splitLookupsService.forInvoices.mockResolvedValue([splits]);
+
+  const result = await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
+
+  expect(spies.splitLookupsService.forInvoices).toHaveBeenCalledTimes(1);
+  expect(result.invoices[0].splits).toEqual(splits);
 });

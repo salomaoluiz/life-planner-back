@@ -141,9 +141,11 @@ export class MonthService {
       projections,
     });
 
+    const invoiceSplits = await this.splitLookupsService.forInvoices(accessibleOwners, invoices);
+
     return {
       dailyBalances: toDailyBalancesOutput(dailyBalances),
-      invoices: invoices.map((detail) => toDetailOutput(detail)),
+      invoices: invoices.map((detail, index) => toDetailOutput(detail, invoiceSplits[index])),
       lookups: await this.splitLookupsService.attach(
         accessibleOwners,
         page.items,

@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 import { todayInSaoPaulo } from '@api/finance/v1/credit-card-today';
 import { toInvoiceOutput } from '@api/finance/v1/credit-card.service';
-import { PayInvoiceApiInput } from '@api/finance/v1/dto/invoice.dto';
+import { InvoiceSplitApi, PayInvoiceApiInput } from '@api/finance/v1/dto/invoice.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetInvoiceUseCase, InvoiceDetail } from '@finance/application/use-case/GetInvoiceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
@@ -22,7 +23,10 @@ function toCreditKind(systemKey: null | SystemCategoryKey) {
     ? ('EARLY_PAYMENT' as const)
     : ('PREPAYMENT_DISCOUNT' as const);
 }
-function toDetailOutput({ card, credits, filtered, invoice, purchases }: InvoiceDetail) {
+function toDetailOutput(
+  { card, credits, filtered, invoice, purchaseCount, purchases }: InvoiceDetail,
+  splits: Record<string, InvoiceSplitApi> = {},
+) {
   return {
     ...filtered,
     card: {
@@ -47,6 +51,7 @@ function toDetailOutput({ card, credits, filtered, invoice, purchases }: Invoice
       value: credit.value,
     })),
     invoice: toInvoiceOutput(invoice),
+    purchaseCount,
     purchases: purchases.map((purchase) => ({
       category: purchase.category.name,
       categoryIcon: purchase.category.icon,
@@ -54,6 +59,7 @@ function toDetailOutput({ card, credits, filtered, invoice, purchases }: Invoice
       categoryId: purchase.categoryId,
       date: purchase.date,
       description: purchase.description,
+      descriptionInherited: purchase.descriptionInherited ? (true as const) : undefined,
       id: purchase.id,
       installmentCount: purchase.installmentCount,
       installmentNumber: purchase.installmentNumber,
@@ -62,8 +68,11 @@ function toDetailOutput({ card, credits, filtered, invoice, purchases }: Invoice
       prepaid: purchase.prepaymentId !== null,
       projected: purchase.projected ? true : undefined,
       recurrenceId: purchase.recurrenceId ?? undefined,
+      splitId: purchase.splitId ?? undefined,
+      splitPosition: purchase.splitPosition ?? undefined,
       value: purchase.value,
     })),
+    splits: Object.keys(splits).length > 0 ? splits : undefined,
   };
 }
 function toPaymentOutput(payment: InvoicePaymentEntity) {
@@ -88,6 +97,7 @@ export class InvoiceService {
     private readonly getInvoicesForListUseCase: GetInvoicesForListUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
     private readonly payInvoiceUseCase: PayInvoiceUseCase,
+    private readonly splitLookupsService: SplitLookupsService,
     private readonly undoInvoicePaymentUseCase: UndoInvoicePaymentUseCase,
   ) {}
 
@@ -116,7 +126,9 @@ export class InvoiceService {
       today: resolved,
     });
 
-    return details.map((detail) => toDetailOutput(detail));
+    const splits = await this.splitLookupsService.forInvoices(accessibleOwners, details);
+
+    return details.map((detail, index) => toDetailOutput(detail, splits[index]));
   }
 
   async findOne(userId: string, creditCardId: string, invoiceMonth: string, today?: string) {
@@ -126,14 +138,15 @@ export class InvoiceService {
 
     await this.materializeRecurrencesUseCase.execute({ accessibleOwners, today: resolved });
 
-    return toDetailOutput(
-      await this.getInvoiceUseCase.execute({
-        accessibleOwners,
-        creditCardId,
-        invoiceMonth,
-        today: resolved,
-      }),
-    );
+    const detail = await this.getInvoiceUseCase.execute({
+      accessibleOwners,
+      creditCardId,
+      invoiceMonth,
+      today: resolved,
+    });
+    const [splits] = await this.splitLookupsService.forInvoices(accessibleOwners, [detail]);
+
+    return toDetailOutput(detail, splits);
   }
 
   async pay(

@@ -56,7 +56,7 @@ beforeEach(async () => {
   setup = module.get(SplitLookupsService);
 });
 
-const mocks = { accessibleOwners, lookups, rows, summary };
+const mocks = { accessibleOwners, lookups, part, rows, summary };
 const spies = { getSplitLookupsUseCase: getSplitLookupsUseCaseMock };
 
 export { mocks, setup, spies };

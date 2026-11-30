@@ -30,3 +30,40 @@ it('SHOULD add lookups.splits with the matched rows of the page (FR 27-28)', asy
     },
   });
 });
+
+describe('forInvoices (spec 130)', () => {
+  function detail(...splitIds: (null | string)[]) {
+    return {
+      purchases: splitIds.map((splitId, index) => mocks.part(`d${index}`, splitId, 100)),
+    } as never;
+  }
+
+  it('SHOULD read nothing WHEN no purchase is a part', async () => {
+    expect(await setup.forInvoices(mocks.accessibleOwners, [detail(null), detail(null)])).toEqual([
+      {},
+      {},
+    ]);
+    expect(spies.getSplitLookupsUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD make ONE read for several invoices AND report matched parts per invoice', async () => {
+    const result = await setup.forInvoices(mocks.accessibleOwners, [
+      detail('split-1', 'split-1', null),
+      detail(null),
+    ]);
+
+    expect(spies.getSplitLookupsUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(result[1]).toEqual({});
+    expect(result[0]).toEqual({
+      'split-1': {
+        date: '2026-11-24',
+        description: 'Mercado',
+        matchedCount: 2,
+        matchedTotal: 200,
+        partCount: 6,
+        stockPurchaseId: undefined,
+        total: 28000,
+      },
+    });
+  });
+});
