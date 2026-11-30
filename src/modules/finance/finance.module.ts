@@ -52,6 +52,7 @@ import { GetCreditCardsUseCase } from '@finance/application/use-case/GetCreditCa
 import { GetDailyBalancesUseCase } from '@finance/application/use-case/GetDailyBalancesUseCase';
 import { GetDashboardRowsUseCase } from '@finance/application/use-case/GetDashboardRowsUseCase';
 import { GetDashboardSummaryUseCase } from '@finance/application/use-case/GetDashboardSummaryUseCase';
+import { GetDescriptionDictionaryUseCase } from '@finance/application/use-case/GetDescriptionDictionaryUseCase';
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
 import { GetInstallmentPlanUseCase } from '@finance/application/use-case/GetInstallmentPlanUseCase';
@@ -213,6 +214,7 @@ const useCases = [
   CreateTransferUseCase,
   DeleteSplitUseCase,
   DeleteTransferUseCase,
+  GetDescriptionDictionaryUseCase,
   GetSplitLookupsUseCase,
   GetSplitUseCase,
   GetTransferLookupsUseCase,
