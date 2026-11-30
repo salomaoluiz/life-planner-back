@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { OwnerType } from '@db/client';
-import { fromCalendarDate } from '@finance/data/datasource/mapper/CalendarDate';
+import { fromCalendarDate, toCalendarDate } from '@finance/data/datasource/mapper/CalendarDate';
 import { FinanceSplitMapper } from '@finance/data/datasource/mapper/FinanceSplitMapper';
 import { FinanceTransactionMapper } from '@finance/data/datasource/mapper/FinanceTransactionMapper';
 import {
@@ -89,6 +89,7 @@ export class FinanceSplitRepository implements IFinanceSplitRepository {
     const records = await this.splitDatasource.findSummaries(ids);
 
     return records.map((record) => ({
+      date: toCalendarDate(record.date),
       description: record.description,
       id: record.id,
       notes: record.notes,

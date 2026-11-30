@@ -49,6 +49,8 @@ export interface IFinanceSplitRepository {
   updateSplit(id: string, params: WriteSplitRepositoryParams): Promise<UpdateSplitRepositoryResult>;
 }
 export interface SplitSummary {
+  // Calendar date `YYYY-MM-DD` of the split.
+  date: string;
   description: string;
   id: string;
   notes: null | string;

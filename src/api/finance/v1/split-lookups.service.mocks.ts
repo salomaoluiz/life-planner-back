@@ -20,6 +20,7 @@ function part(id: string, splitId: null | string, value: number) {
 }
 const rows = [part('p1', 'split-1', 5000), part('p2', null, 1), part('p3', 'split-1', 700)];
 const summary = {
+  date: '2026-11-24',
   description: 'Mercado',
   id: 'split-1',
   notes: 'Compra',

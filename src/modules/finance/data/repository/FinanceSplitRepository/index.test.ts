@@ -127,6 +127,20 @@ it('SHOULD summarize the headers with the net total of the amounts', async () =>
   ]);
 });
 
+it('SHOULD summarize the split date as a calendar date', async () => {
+  splitDatasource.findSummaries.mockResolvedValue([
+    {
+      ...record,
+      date: new Date('2026-11-24T00:00:00Z'),
+      transactions: [{ type: 'EXPENSE', value: 100 }],
+    },
+  ]);
+
+  expect(await setup.findSplitSummaries(['split-1'])).toEqual([
+    expect.objectContaining({ date: '2026-11-24' }),
+  ]);
+});
+
 it('SHOULD answer the dissolved transaction OR the updated split', async () => {
   splitDatasource.update.mockResolvedValueOnce({ dissolved_id: 'p1' });
 
