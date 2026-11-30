@@ -109,7 +109,7 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
       categoryId: row.category_id,
       count: row.count,
       creditCardId: row.credit_card_id ?? undefined,
-      currency: row.currency,
+      currency: row.currency as CurrencyCode,
       description: row.description,
       fixedAmount: row.fixed_amount ?? undefined,
       lastUsedAt: row.last_used_at,

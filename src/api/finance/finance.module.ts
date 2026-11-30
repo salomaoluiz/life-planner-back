@@ -12,6 +12,8 @@ import { CreditCardController } from '@api/finance/v1/credit-card.controller';
 import { CreditCardService } from '@api/finance/v1/credit-card.service';
 import { DashboardController } from '@api/finance/v1/dashboard.controller';
 import { DashboardService } from '@api/finance/v1/dashboard.service';
+import { DescriptionDictionaryController } from '@api/finance/v1/description-dictionary.controller';
+import { DescriptionDictionaryService } from '@api/finance/v1/description-dictionary.service';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
@@ -57,6 +59,8 @@ import { InvestmentModule } from '@investment/investment.module';
     RecurrenceController,
     TagController,
     TransactionCsvController,
+    // Before TransactionController: `GET transactions/description-dictionary` must not be read as `:id` (spec 129).
+    DescriptionDictionaryController,
     TransactionController,
     SplitController,
     TransferController,
@@ -82,6 +86,7 @@ import { InvestmentModule } from '@investment/investment.module';
     SplitService,
     TransferLookupsService,
     TransferService,
+    DescriptionDictionaryService,
     UpcomingService,
   ],
 })
