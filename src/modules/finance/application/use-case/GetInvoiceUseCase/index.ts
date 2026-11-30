@@ -11,6 +11,7 @@ import {
   IFinanceTransactionRepository,
 } from '@finance/domain/repository';
 import { buildInvoiceFor, Invoice } from '@finance/domain/service/InvoiceCalculator';
+import { countPurchases } from '@finance/domain/service/InvoicePurchaseCount';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -21,6 +22,8 @@ export interface InvoiceDetail {
   // Spec 045: set when the list was filtered; `purchases` and `credits` then hold only the matching rows.
   filtered?: { filteredTotal: number; matchedCount: number; purchaseCount: number };
   invoice: Invoice;
+  // Spec 130 FR 4: a split counts once. Filtered: the count of the whole invoice is in `filtered.purchaseCount`.
+  purchaseCount: number;
   purchases: TransactionEntity[];
 }
 
@@ -55,6 +58,7 @@ export class GetInvoiceUseCase implements UseCaseWithParams<GetInvoiceInput, Inv
       card,
       ...splitInvoiceRows(rows),
       invoice: buildInvoiceFor(card, input.invoiceMonth, data.totals, data.payments, input.today),
+      purchaseCount: countPurchases(rows),
     };
   }
 }
