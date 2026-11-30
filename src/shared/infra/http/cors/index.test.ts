@@ -41,7 +41,9 @@ describe('GIVEN buildCorsOptions', () => {
       'baggage',
       'Idempotency-Key',
       'X-Device-Id',
+      'If-None-Match',
     ]);
+    expect(options.exposedHeaders).toEqual(['ETag', 'X-Data-Version']);
     expect(options.credentials).toBe(false);
   });
 
