@@ -568,9 +568,9 @@
   "GET /api/v1/finance/transactions/description-dictionary": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 262144,
-    "maxQueries": 8,
-    "p50Ms": null,
+    "maxBytes": 180000,
+    "maxQueries": 10,
+    "p50Ms": 60,
     "scenario": "ownerId={userId}"
   },
   "GET /api/v1/finance/transactions/description-dictionary #revalidate": {
