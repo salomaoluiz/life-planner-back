@@ -114,3 +114,7 @@ Spec 123: `ForecastSync.recomputeForecasts(tx, itemIds, today)` reads the items,
 - `ActivityDatasource` writes entry + items (chunks of 500) through `Database.client`, so inside the ambient transaction of the request; `existing` runs one `findMany` per entity type (`ENTITY_LOOKUP` maps each type to its table).
 - `ActivitySnapshotDatasource` (`finance.ts`, `investment.ts`, `groups.ts`) is the ONE place where the activity module reads finance/investment tables, read-only, with `relationLoadStrategy: 'join'`; it returns `ActivitySnapshot` (label, amount, booking date, sources, user-editable `fields` with ids resolved to names, `refs`) and the rows of a batch group. New entity type = a reader there + a row in `ENTITY_LOOKUP`.
 - Composite ids the routes need: invoice payment `cardId:YYYY-MM`, prepayment `plan:<planId>`, valuation `assetId:YYYY-MM-DD`, fixed-income `rate:<id>` / `adjustment:<id>`, CSV import `ownerType|ownerId`.
+
+## Description dictionary query (spec 129)
+
+- `FinanceTransactionDatasource.findDescriptionDictionary({ owners, from, to, today, limit })`: one `$queryRaw` with a ranked CTE (window functions per owner + folded description) and a `top3` CTE for `fixed_amount`; exclusions are in SQL (system category, `projected`, `transfer_id`, `split_id`, `stock_purchase_id`, `external_lock`, linked investment operation/income). The repository maps the snake_case record to `DescriptionDictionaryEntry`.
