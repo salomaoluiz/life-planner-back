@@ -134,6 +134,7 @@ export const QuoteApiSchema = z.strictObject({
   changePercent: z.string().nullable(),
   dayHigh: z.string().nullable(),
   dayLow: z.string().nullable(),
+  fetchedAt: z.iso.datetime(),
   market: z.enum(QuoteMarket),
   previousClose: z.string().nullable(),
   price: z.string(),

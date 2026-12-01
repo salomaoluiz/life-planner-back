@@ -9,6 +9,9 @@ describe('validateEnvironment', () => {
       ACTIVITY_RETENTION_DAYS: 183,
       ACTIVITY_RETENTION_JOB_ENABLED: true,
       APP_ENVIRONMENT: 'development',
+      B3_EVENTS_ENABLED: true,
+      BRAPI_JOB_SHARE_PERCENT: 85,
+      BRAPI_MONTHLY_LIMIT: 1000,
       CORS_ORIGINS: '',
       DB_POOL_CONNECTION_TIMEOUT_MS: 0,
       DB_POOL_IDLE_TIMEOUT_MS: 30000,
@@ -29,6 +32,7 @@ describe('validateEnvironment', () => {
       LLM_TIMEOUT_LIGHT_MS: 6000,
       LLM_TIMEOUT_SEARCH_MS: 15000,
       LLM_USAGE_TIMEZONE: 'America/Sao_Paulo',
+      MARKET_DATA_CIRCUIT_MINUTES: 60,
       MARKET_INDEX_JOB_ENABLED: true,
       NOTIFICATION_JOB_ENABLED: true,
       NOTIFICATION_TICK_MINUTES: 15,
@@ -37,12 +41,14 @@ describe('validateEnvironment', () => {
       OPEN_FOOD_FACTS_USER_AGENT: 'LifePlanner/1.0',
       PERF_COUNT_QUERIES: false,
       PORT: 4000, // Coerced
+      PTAX_ENABLED: true,
       SENTRY_ENABLED: false,
       SENTRY_TRACES_SAMPLE_RATE: 0,
       SESSION_IDLE_TTL_SECONDS: 172800,
       STOCK_FORECAST_GATE_TTL_MS: 60000,
       SWAGGER_ENABLED: true,
       VERSION_CHECK_TTL_SECONDS: 600,
+      YAHOO_ENABLED: true,
     });
   });
 

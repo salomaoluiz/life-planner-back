@@ -21,8 +21,8 @@ describe('RefreshQuotesJob', () => {
 
     expect(scheduler.cron).toHaveBeenCalledTimes(SCHEDULES.length);
     expect(scheduler.cron).toHaveBeenCalledWith(
-      'quotes-b3-hourly',
-      '0 5 10-17 * * 1-5',
+      'quotes-b3-intraday',
+      '0 5 11,13,15 * * 1-5',
       'America/Sao_Paulo',
       expect.any(Function),
     );
@@ -38,6 +38,18 @@ describe('RefreshQuotesJob', () => {
       'America/Sao_Paulo',
       expect.any(Function),
     );
+  });
+
+  it('SHOULD run B3 and FX at 11:05, 13:05, 15:05 and 18:30 only (spec 132 FR 7)', () => {
+    function hours(target: string): string[] {
+      return SCHEDULES.filter((schedule) => schedule.target === target).map(
+        (schedule) => schedule.cron,
+      );
+    }
+
+    expect(hours('B3')).toEqual(['0 5 11,13,15 * * 1-5', '0 30 18 * * 1-5']);
+    expect(hours('FX')).toEqual(['0 5 11,13,15 * * 1-5', '0 30 18 * * 1-5']);
+    expect(hours('US')).toEqual(['0 5 10-16 * * 1-5', '0 45 16 * * 1-5']);
   });
 
   it('SHOULD run the refresh use case with the target and close flag of each schedule', async () => {
@@ -70,9 +82,9 @@ describe('RefreshQuotesJob', () => {
     it('SHOULD skip a tick of the same target WHEN it ran less than the minimum interval ago', async () => {
       job(true, 4 * 3600_000).onModuleInit();
 
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
       jest.advanceTimersByTime(3600_000);
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
       await run('quotes-b3-close');
 
       expect(refresh.execute).toHaveBeenCalledTimes(1);
@@ -82,9 +94,9 @@ describe('RefreshQuotesJob', () => {
     it('SHOULD run again WHEN the minimum interval has elapsed', async () => {
       job(true, 4 * 3600_000).onModuleInit();
 
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
       jest.advanceTimersByTime(4 * 3600_000);
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
 
       expect(refresh.execute).toHaveBeenCalledTimes(2);
     });
@@ -92,7 +104,7 @@ describe('RefreshQuotesJob', () => {
     it('SHOULD track each target on its own', async () => {
       job(true, 4 * 3600_000).onModuleInit();
 
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
       await run('quotes-us-hourly');
 
       expect(refresh.execute).toHaveBeenCalledTimes(2);
@@ -101,8 +113,8 @@ describe('RefreshQuotesJob', () => {
     it('SHOULD never skip WHEN the minimum interval is 0', async () => {
       job(true).onModuleInit();
 
-      await run('quotes-b3-hourly');
-      await run('quotes-b3-hourly');
+      await run('quotes-b3-intraday');
+      await run('quotes-b3-intraday');
 
       expect(refresh.execute).toHaveBeenCalledTimes(2);
     });

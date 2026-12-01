@@ -1,10 +1,10 @@
 import { Test } from '@nestjs/testing';
 
+import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
 import {
   corporateEventFixture,
   corporateEventRepositorySpies,
 } from '@investment/domain/entity/mocks/corporateEvent.fixture';
-import { quoteRepositorySpies } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass, InvestmentOperationType } from '@investment/domain/enum';
 import { QuoteMarket } from '@investment/domain/enum/QuoteMarket';
 import { Decimal8 } from '@shared/infra/decimal';
@@ -12,21 +12,11 @@ import { Decimal8 } from '@shared/infra/decimal';
 import { RefreshCorporateEventsUseCase } from './index';
 
 export const spies = {
-  brapi: { getCorporateEvents: jest.fn() },
   events: corporateEventRepositorySpies(),
-  finnhub: { getCorporateEvents: jest.fn() },
-  logger: { log: jest.fn() },
-  quotes: quoteRepositorySpies(),
+  fetchEvents: { execute: jest.fn() },
 };
 
 export const mocks = {
-  brapiEvent: {
-    bonusPercent: '10',
-    currency: 'BRL',
-    recordDate: '2026-11-18',
-    ticker: 'MGLU3',
-    type: 'BONUS' as const,
-  },
   buy: {
     createdAt: new Date('2026-01-01T00:00:00Z'),
     date: '2026-01-10',
@@ -43,7 +33,26 @@ export const mocks = {
     recordDate: '2026-11-18',
     type: 'BONUS' as never,
   }),
-  tracked: [{ fetchedAt: null, market: QuoteMarket.B3, ticker: 'MGLU3' }],
+  fetched: {
+    corporate: [
+      {
+        bonusPercent: '10',
+        bonusUnitCost: null,
+        currency: 'BRL',
+        eventKey: 'B3:MGLU3:BONUS:2026-11-18',
+        fetchedAt: new Date('2026-11-19T22:00:00Z'),
+        market: QuoteMarket.B3,
+        ratioFrom: null,
+        ratioTo: null,
+        recordDate: '2026-11-18',
+        source: 'b3',
+        ticker: 'MGLU3',
+        type: 'BONUS' as never,
+      },
+    ],
+    income: [],
+    keys: [{ market: QuoteMarket.B3, ticker: 'MGLU3' }],
+  },
 };
 
 export function inputsOf(operations: unknown[]) {
@@ -69,8 +78,7 @@ beforeEach(async () => {
     await fn();
     return true;
   });
-  spies.quotes.findTrackedSymbols.mockResolvedValue(mocks.tracked);
-  spies.brapi.getCorporateEvents.mockResolvedValue([mocks.brapiEvent]);
+  spies.fetchEvents.execute.mockResolvedValue(mocks.fetched);
   spies.events.upsertEvents.mockImplementation(async (rows: unknown[]) => rows.length);
   spies.events.findEvents.mockResolvedValue([mocks.event]);
   spies.events.findSuggestionInputs.mockResolvedValue(inputsOf([mocks.buy]));
@@ -79,11 +87,8 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       RefreshCorporateEventsUseCase,
-      { provide: 'IQuoteRepository', useValue: spies.quotes },
       { provide: 'ICorporateEventRepository', useValue: spies.events },
-      { provide: 'IBrapiQuotes', useValue: spies.brapi },
-      { provide: 'IFinnhubQuotes', useValue: spies.finnhub },
-      { provide: 'ILogger', useValue: spies.logger },
+      { provide: FetchMarketEventsUseCase, useValue: spies.fetchEvents },
     ],
   }).compile();
 

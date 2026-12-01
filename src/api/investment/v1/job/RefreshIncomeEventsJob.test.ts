@@ -2,6 +2,7 @@ import { INCOME_EVENTS_SCHEDULE, RefreshIncomeEventsJob } from './RefreshIncomeE
 
 const scheduler = { cron: jest.fn() };
 const logger = { log: jest.fn() };
+const fetchEvents = { execute: jest.fn() };
 const refresh = { execute: jest.fn() };
 const refreshCorporate = { execute: jest.fn() };
 
@@ -10,12 +11,16 @@ function job(enabled: boolean) {
     scheduler,
     logger,
     { investmentQuotesJobEnabled: enabled } as never,
+    fetchEvents as never,
     refresh as never,
     refreshCorporate as never,
   );
 }
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  fetchEvents.execute.mockResolvedValue({ corporate: [], income: [], keys: [] });
+});
 
 describe('RefreshIncomeEventsJob', () => {
   it('SHOULD run on weekdays at 19:00 São Paulo time (after the B3 close run)', () => {
@@ -36,6 +41,18 @@ describe('RefreshIncomeEventsJob', () => {
     await scheduler.cron.mock.calls[0][3]();
 
     expect(refresh.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD fetch ONCE AND hand the same result to both steps (spec 132 FR 5)', async () => {
+    const fetched = { corporate: [], income: [], keys: [{ market: 'B3', ticker: 'PETR4' }] };
+    fetchEvents.execute.mockResolvedValue(fetched);
+    job(true).onModuleInit();
+
+    await scheduler.cron.mock.calls[0][3]();
+
+    expect(fetchEvents.execute).toHaveBeenCalledTimes(1);
+    expect(refresh.execute).toHaveBeenCalledWith(fetched);
+    expect(refreshCorporate.execute).toHaveBeenCalledWith(fetched);
   });
 
   it('SHOULD refresh the corporate events right after the income events (spec 108 FR 22)', async () => {

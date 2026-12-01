@@ -222,3 +222,14 @@ describe('FinnhubQuotes.getCorporateEvents (spec 108)', () => {
     ).rejects.toBeInstanceOf(QuoteSourceLimitError);
   });
 });
+
+describe('FinnhubQuotes.getEvents (spec 132)', () => {
+  it('SHOULD return income AND corporate events together', async () => {
+    getSpy.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [] });
+
+    expect(await new FinnhubQuotes(envWith('your-token')).getEvents('AAPL')).toEqual({
+      corporate: [],
+      income: [],
+    });
+  });
+});

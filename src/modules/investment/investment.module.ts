@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 
+import { DataSourceAccess } from '@investment/application/service/DataSourceAccess';
 import { HistoryBackfill } from '@investment/application/service/HistoryBackfill';
 import { IncomeSeriesGate } from '@investment/application/service/IncomeSeriesGate';
 import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLoader';
+import { MarketDataGate } from '@investment/application/service/MarketDataGate';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
 import { QuoteFetcher } from '@investment/application/service/QuoteFetcher';
+import { SourceChain } from '@investment/application/service/SourceChain';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { ApproveEventSuggestionUseCase } from '@investment/application/use-case/ApproveEventSuggestionUseCase';
 import { ApproveIncomeSuggestionUseCase } from '@investment/application/use-case/ApproveIncomeSuggestionUseCase';
@@ -27,11 +30,13 @@ import { DeleteIncomeUseCase } from '@investment/application/use-case/DeleteInco
 import { DeleteInvestmentsByOwnerUseCase } from '@investment/application/use-case/DeleteInvestmentsByOwnerUseCase';
 import { DeleteOperationUseCase } from '@investment/application/use-case/DeleteOperationUseCase';
 import { DeleteValuationUseCase } from '@investment/application/use-case/DeleteValuationUseCase';
+import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
 import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseCase';
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
+import { GetDataSourcesUseCase } from '@investment/application/use-case/GetDataSourcesUseCase';
 import { GetEventSuggestionsUseCase } from '@investment/application/use-case/GetEventSuggestionsUseCase';
 import { GetIncomeByIdUseCase } from '@investment/application/use-case/GetIncomeByIdUseCase';
 import { GetIncomeDefaultsUseCase } from '@investment/application/use-case/GetIncomeDefaultsUseCase';
@@ -42,6 +47,7 @@ import { GetIncomeSuggestionsUseCase } from '@investment/application/use-case/Ge
 import { GetIncomesUseCase } from '@investment/application/use-case/GetIncomesUseCase';
 import { GetInvestmentsDashboardUseCase } from '@investment/application/use-case/GetInvestmentsDashboardUseCase';
 import { GetInvestmentsHomeSummaryUseCase } from '@investment/application/use-case/GetInvestmentsHomeSummaryUseCase';
+import { GetMarketDataNoticesUseCase } from '@investment/application/use-case/GetMarketDataNoticesUseCase';
 import { GetMarketIndexesUseCase } from '@investment/application/use-case/GetMarketIndexesUseCase';
 import { GetMarketIndexHistoryUseCase } from '@investment/application/use-case/GetMarketIndexHistoryUseCase';
 import { GetPriceHistoryUseCase } from '@investment/application/use-case/GetPriceHistoryUseCase';
@@ -61,6 +67,7 @@ import { RejectEventSuggestionUseCase } from '@investment/application/use-case/R
 import { RejectIncomeSuggestionUseCase } from '@investment/application/use-case/RejectIncomeSuggestionUseCase';
 import { SearchTickersUseCase } from '@investment/application/use-case/SearchTickersUseCase';
 import { SimulateFixedIncomeUseCase } from '@investment/application/use-case/SimulateFixedIncomeUseCase';
+import { TestDataSourceUseCase } from '@investment/application/use-case/TestDataSourceUseCase';
 import { UpdateAssetUseCase } from '@investment/application/use-case/UpdateAssetUseCase';
 import { UpdateConversionUseCase } from '@investment/application/use-case/UpdateConversionUseCase';
 import { UpdateFixedIncomeRateUseCase } from '@investment/application/use-case/UpdateFixedIncomeRateUseCase';
@@ -74,12 +81,14 @@ import { CorporateEventDatasource } from '@investment/data/datasource/CorporateE
 import { IncomeDatasource } from '@investment/data/datasource/IncomeDatasource';
 import { IncomeSeriesDatasource } from '@investment/data/datasource/IncomeSeriesDatasource';
 import { InvestmentDatasource } from '@investment/data/datasource/InvestmentDatasource';
+import { MarketDataDatasource } from '@investment/data/datasource/MarketDataDatasource';
 import { MarketIndexDatasource } from '@investment/data/datasource/MarketIndexDatasource';
 import { QuoteDatasource } from '@investment/data/datasource/QuoteDatasource';
 import { CorporateEventRepository } from '@investment/data/repository/CorporateEventRepository';
 import { IncomeRepository } from '@investment/data/repository/IncomeRepository';
 import { IncomeSeriesRepository } from '@investment/data/repository/IncomeSeriesRepository';
 import { InvestmentRepository } from '@investment/data/repository/InvestmentRepository';
+import { MarketDataRepository } from '@investment/data/repository/MarketDataRepository';
 import { MarketIndexRepository } from '@investment/data/repository/MarketIndexRepository';
 import { QuoteRepository } from '@investment/data/repository/QuoteRepository';
 
@@ -88,10 +97,16 @@ const services = [
   HistoryBackfill,
   IndexSeriesLoader,
   QuoteContextLoader,
+  DataSourceAccess,
+  MarketDataGate,
   QuoteFetcher,
+  SourceChain,
   TickerValidator,
 ];
 const useCases = [
+  GetMarketDataNoticesUseCase,
+  GetDataSourcesUseCase,
+  TestDataSourceUseCase,
   CreateIncomeSeriesUseCase,
   GetIncomeSeriesByIdUseCase,
   GetIncomeSeriesProjectionsUseCase,
@@ -121,6 +136,7 @@ const useCases = [
   GetMarketIndexesUseCase,
   GetMarketIndexHistoryUseCase,
   ReceiveIncomeUseCase,
+  FetchMarketEventsUseCase,
   RefreshCorporateEventsUseCase,
   RefreshIncomeEventsUseCase,
   RefreshMarketIndexesNowUseCase,
@@ -173,6 +189,8 @@ const useCases = [
     { provide: 'IIncomeSeriesDatasource', useClass: IncomeSeriesDatasource },
     { provide: 'IMarketIndexRepository', useClass: MarketIndexRepository },
     { provide: 'IMarketIndexDatasource', useClass: MarketIndexDatasource },
+    { provide: 'IMarketDataDatasource', useClass: MarketDataDatasource },
+    { provide: 'IMarketDataRepository', useClass: MarketDataRepository },
     { provide: 'IQuoteRepository', useClass: QuoteRepository },
     { provide: 'IQuoteDatasource', useClass: QuoteDatasource },
   ],

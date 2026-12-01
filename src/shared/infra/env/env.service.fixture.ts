@@ -20,6 +20,9 @@ class EnvServiceFixture {
       activityRetentionDays: 183,
       activityRetentionJobEnabled: true,
       appEnvironment: 'development',
+      b3EventsEnabled: true,
+      brapiJobSharePercent: 85,
+      brapiMonthlyLimit: 1000,
       brapiToken: undefined,
       corsOrigins: '',
       dbHost: faker.internet.ipv4(),
@@ -59,6 +62,7 @@ class EnvServiceFixture {
       llmTimeoutLightMs: 6000,
       llmTimeoutSearchMs: 15000,
       llmUsageTimezone: 'America/Sao_Paulo',
+      marketDataCircuitMinutes: 60,
       marketIndexJobEnabled: true,
       notificationAckSecret: 'your-ack-secret-0123456789',
       notificationJobEnabled: true,
@@ -68,6 +72,7 @@ class EnvServiceFixture {
       openFoodFactsUserAgent: 'LifePlanner/1.0',
       perfCountQueries: false,
       port: faker.internet.port(),
+      ptaxEnabled: true,
       sentryDsn: undefined,
       sentryEnabled: false,
       sentryEnvironment: undefined,
@@ -81,6 +86,7 @@ class EnvServiceFixture {
       versionCheckTtlSeconds: 600,
       versionRepoApi: undefined,
       versionRepoApp: undefined,
+      yahooEnabled: true,
     };
     return this;
   }

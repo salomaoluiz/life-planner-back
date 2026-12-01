@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
+import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { INoticeCollector } from '@api/notification/v1/collectors/types';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -54,6 +55,7 @@ export class NotificationTickService {
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     @Inject('ILogger') private readonly logger: ILogger,
+    private readonly marketDataNoticeCollector: MarketDataNoticeCollector,
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
@@ -243,7 +245,11 @@ export class NotificationTickService {
     }
 
     const request = { localDate, ownerNames, owners: [...owners.values()] };
-    const collectors: INoticeCollector[] = [this.stockNoticeCollector, this.financeNoticeCollector];
+    const collectors: INoticeCollector[] = [
+      this.stockNoticeCollector,
+      this.financeNoticeCollector,
+      this.marketDataNoticeCollector,
+    ];
 
     try {
       const lists = await Promise.all(
@@ -295,7 +301,12 @@ export class NotificationTickService {
     const items = this.itemsFor(target, collected, localDate);
 
     if (mode === 'summary') {
-      const notice = await this.createSummaryNoticeUseCase.execute({ items, now, preferences });
+      // Spec 132: a data-source warning is an urgent notice of its own, never a line of the daily summary.
+      const notice = await this.createSummaryNoticeUseCase.execute({
+        items: items.filter((item) => item.type !== 'MARKET_DATA_SOURCE'),
+        now,
+        preferences,
+      });
 
       return notice ? 1 : 0;
     }

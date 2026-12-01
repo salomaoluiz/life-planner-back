@@ -1,5 +1,7 @@
 import { ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 
+import { QuoteSourceNoDataError } from '@shared/infra/quotes/types';
+
 import { setup, spies } from './index.mocks';
 
 const found = [{ price: '10.53', ticker: 'ITSA4' }];
@@ -18,7 +20,7 @@ describe('TickerValidator.validate', () => {
     await setup.validate('BR_STOCK', 'ITSA4');
 
     expect(spies.brapi.getQuotes).toHaveBeenCalledWith(['ITSA4']);
-    expect(spies.fetcher.save).toHaveBeenCalledWith('B3', found, expect.any(Date));
+    expect(spies.fetcher.save).toHaveBeenCalledWith('B3', found, expect.any(Date), 'BRAPI');
     expect(spies.backfill.queue).toHaveBeenCalledWith('B3', 'ITSA4');
   });
 
@@ -28,6 +30,25 @@ describe('TickerValidator.validate', () => {
     await setup.validate('FOREIGN_STOCK', 'AAPL');
 
     expect(spies.finnhub.getQuotes).toHaveBeenCalledWith(['AAPL']);
+  });
+
+  it('SHOULD validate with Yahoo WHEN brapi fails (out of quota) AND save the quote as YAHOO', async () => {
+    spies.brapi.getQuotes.mockRejectedValue(new Error('429'));
+    spies.yahoo.getQuotes.mockResolvedValue(found);
+
+    await setup.validate('BR_STOCK', 'ITSA4');
+
+    expect(spies.yahoo.getQuotes).toHaveBeenCalledWith(['ITSA4'], 'B3');
+    expect(spies.fetcher.save).toHaveBeenCalledWith('B3', found, expect.any(Date), 'YAHOO');
+  });
+
+  it('SHOULD answer 422 TICKER_NOT_FOUND WHEN Yahoo has nothing for the ticker', async () => {
+    spies.brapi.getQuotes.mockRejectedValue(new Error('429'));
+    spies.yahoo.getQuotes.mockRejectedValue(new QuoteSourceNoDataError('none'));
+
+    await expect(setup.validate('BR_STOCK', 'XYZW9')).rejects.toMatchObject({
+      response: { code: 'TICKER_NOT_FOUND' },
+    });
   });
 
   it('SHOULD answer 422 TICKER_NOT_FOUND WHEN the source does not return the ticker', async () => {

@@ -5,4 +5,5 @@ export enum QuoteMarket {
 export enum QuoteSource {
   BRAPI = 'BRAPI',
   FINNHUB = 'FINNHUB',
+  YAHOO = 'YAHOO',
 }

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { SourceChain } from '@investment/application/service/SourceChain';
 import { PriceHistoryRow } from '@investment/domain/entity/QuoteEntity';
+import { MarketDataProvider } from '@investment/domain/enum/MarketData';
 import { QuoteMarket, QuoteSource } from '@investment/domain/enum/QuoteMarket';
 import { IQuoteRepository } from '@investment/domain/repository';
 import { Decimal8 } from '@shared/infra/decimal';
@@ -17,6 +19,7 @@ export class HistoryBackfill {
     @Inject('IBrapiQuotes') private readonly brapi: IBrapiQuotes,
     @Inject('IQuoteRepository') private readonly repository: IQuoteRepository,
     @Inject('ILogger') private readonly logger: ILogger,
+    private readonly chain: SourceChain,
   ) {}
 
   queue(market: QuoteMarket, ticker: string): void {
@@ -39,7 +42,15 @@ export class HistoryBackfill {
       return 0;
     }
 
-    const closes = await this.brapi.getDailyHistory(ticker, BACKFILL_RANGE);
+    // Counts in the brapi quota as a user action (spec 132 FR 10); skipped when brapi is not allowed right now.
+    const closes = await this.chain.callProvider(MarketDataProvider.BRAPI, 'USER', async () =>
+      this.brapi.getDailyHistory(ticker, BACKFILL_RANGE),
+    );
+
+    if (!closes) {
+      return 0;
+    }
+
     const rows: PriceHistoryRow[] = closes.map((close) => ({
       close: Decimal8.parse(Number(close.close).toFixed(8)),
       date: close.date,

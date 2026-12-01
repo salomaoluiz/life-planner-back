@@ -26,6 +26,7 @@ import {
   WriteIncomeParams,
 } from '@investment/domain/entity/IncomeEntity';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
+import { mayOverwrite, priorityOf } from '@investment/domain/service/EventSourcePriority';
 import { Database } from '@shared/infra/db/Database';
 
 const ROW_SELECT = { account_id: true, category_id: true, paid: true } as const;
@@ -359,29 +360,58 @@ export class IncomeDatasource implements IIncomeDatasource {
     );
   }
 
+  // Spec 132 FR 14-15: the key carries no source. A higher-priority source overwrites amount, payment date and type
+  // of an event another source already stored (same key, or the same ex-date with another type); a lower one never
+  // does. Pending suggestions point to the event row, so they follow the new values.
+  private async upsertEvent(row: IncomeEventUpsert): Promise<InvestmentIncomeEvent | null> {
+    const events = this.db.client.investmentIncomeEvent;
+    const exDate = InvestmentMapper.fromCalendarDate(row.exDate);
+    const data = {
+      amount_per_unit: row.amountPerUnit,
+      currency: row.currency,
+      ex_date: exDate,
+      fetched_at: row.fetchedAt,
+      market: row.market,
+      payment_date: row.paymentDate ? InvestmentMapper.fromCalendarDate(row.paymentDate) : null,
+      source: row.source,
+      ticker: row.ticker,
+      type: row.type,
+    };
+    const byKey = await events.findUnique({ where: { event_key: row.eventKey } });
+
+    if (byKey) {
+      return mayOverwrite(row.market, byKey.source, row.source)
+        ? events.update({ data, where: { id: byKey.id } })
+        : null;
+    }
+
+    const sameDay = await events.findMany({
+      where: { ex_date: exDate, market: row.market, ticker: row.ticker },
+    });
+    const lower = sameDay.find(
+      (event) => priorityOf(row.market, event.source) < priorityOf(row.market, row.source),
+    );
+
+    if (lower) {
+      return events.update({ data: { ...data, event_key: row.eventKey }, where: { id: lower.id } });
+    }
+
+    if (sameDay.some((event) => event.source !== row.source)) {
+      return null;
+    }
+
+    return events.create({ data: { ...data, event_key: row.eventKey } });
+  }
+
   async upsertEvents(rows: IncomeEventUpsert[]): Promise<InvestmentIncomeEvent[]> {
     const events: InvestmentIncomeEvent[] = [];
 
     for (const row of rows) {
-      const data = {
-        amount_per_unit: row.amountPerUnit,
-        currency: row.currency,
-        ex_date: InvestmentMapper.fromCalendarDate(row.exDate),
-        fetched_at: row.fetchedAt,
-        market: row.market,
-        payment_date: row.paymentDate ? InvestmentMapper.fromCalendarDate(row.paymentDate) : null,
-        source: row.source,
-        ticker: row.ticker,
-        type: row.type,
-      };
+      const saved = await this.upsertEvent(row);
 
-      events.push(
-        await this.db.client.investmentIncomeEvent.upsert({
-          create: { ...data, event_key: row.eventKey },
-          update: data,
-          where: { event_key: row.eventKey },
-        }),
-      );
+      if (saved) {
+        events.push(saved);
+      }
     }
 
     return events;

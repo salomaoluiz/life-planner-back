@@ -1,10 +1,19 @@
 import { Test } from '@nestjs/testing';
 
+import {
+  gateWith,
+  spies as marketData,
+  resetMarketData,
+} from '@investment/application/service/MarketDataGate/index.mocks';
+import { SourceChain } from '@investment/application/service/SourceChain';
+
 import { SearchTickersUseCase } from './index';
 
 export const spies = {
-  brapi: { getKinds: jest.fn(), search: jest.fn() },
+  brapi: { searchWithKinds: jest.fn() },
   finnhub: { search: jest.fn() },
+  marketData,
+  yahoo: { search: jest.fn() },
 };
 
 export const mocks = {
@@ -22,12 +31,15 @@ export let setup: SearchTickersUseCase;
 
 beforeEach(async () => {
   jest.resetAllMocks();
+  resetMarketData();
 
   const module = await Test.createTestingModule({
     providers: [
       SearchTickersUseCase,
       { provide: 'IBrapiQuotes', useValue: spies.brapi },
       { provide: 'IFinnhubQuotes', useValue: spies.finnhub },
+      { provide: 'IYahooQuotes', useValue: spies.yahoo },
+      { provide: SourceChain, useValue: new SourceChain(gateWith(), spies.marketData as never) },
     ],
   }).compile();
 

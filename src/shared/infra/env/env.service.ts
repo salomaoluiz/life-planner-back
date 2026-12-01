@@ -111,6 +111,18 @@ export class EnvService {
     return this.nestConfigService.get('ACTIVITY_RETENTION_JOB_ENABLED');
   }
 
+  get b3EventsEnabled(): Env['B3_EVENTS_ENABLED'] {
+    return this.nestConfigService.get('B3_EVENTS_ENABLED');
+  }
+
+  get brapiJobSharePercent(): Env['BRAPI_JOB_SHARE_PERCENT'] {
+    return this.nestConfigService.get('BRAPI_JOB_SHARE_PERCENT');
+  }
+
+  get brapiMonthlyLimit(): Env['BRAPI_MONTHLY_LIMIT'] {
+    return this.nestConfigService.get('BRAPI_MONTHLY_LIMIT');
+  }
+
   get brapiToken(): Env['BRAPI_TOKEN'] {
     return this.nestConfigService.get('BRAPI_TOKEN');
   }
@@ -143,6 +155,10 @@ export class EnvService {
     return this.nestConfigService.get('INVESTMENT_QUOTES_MIN_INTERVAL_MS');
   }
 
+  get marketDataCircuitMinutes(): Env['MARKET_DATA_CIRCUIT_MINUTES'] {
+    return this.nestConfigService.get('MARKET_DATA_CIRCUIT_MINUTES');
+  }
+
   get marketIndexJobEnabled(): Env['MARKET_INDEX_JOB_ENABLED'] {
     return this.nestConfigService.get('MARKET_INDEX_JOB_ENABLED');
   }
@@ -159,6 +175,10 @@ export class EnvService {
     return this.nestConfigService.get('NOTIFICATION_TICK_MINUTES');
   }
 
+  get ptaxEnabled(): Env['PTAX_ENABLED'] {
+    return this.nestConfigService.get('PTAX_ENABLED');
+  }
+
   get vapidPrivateKey(): Env['VAPID_PRIVATE_KEY'] {
     return this.nestConfigService.get('VAPID_PRIVATE_KEY');
   }
@@ -169,6 +189,10 @@ export class EnvService {
 
   get vapidSubject(): Env['VAPID_SUBJECT'] {
     return this.nestConfigService.get('VAPID_SUBJECT');
+  }
+
+  get yahooEnabled(): Env['YAHOO_ENABLED'] {
+    return this.nestConfigService.get('YAHOO_ENABLED');
   }
 
   // Database

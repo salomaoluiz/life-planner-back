@@ -1,16 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { SearchTickersInput, SearchTickersSchema } from '@investment/application/dto/Quotes';
+import { SourceChain } from '@investment/application/service/SourceChain';
 import { sourceUnavailable } from '@investment/application/service/TickerValidator';
 import { InvestmentAssetClass } from '@investment/domain/enum';
+import { MarketDataKind, MarketDataProvider } from '@investment/domain/enum/MarketData';
 import { QuoteMarket } from '@investment/domain/enum/QuoteMarket';
 import { classOfTickerKind } from '@investment/domain/service/TickerKind';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import {
-  B3TickerKind,
   IBrapiQuotes,
   IFinnhubQuotes,
-  QuoteResult,
+  IYahooQuotes,
+  TickerSearchResult,
 } from '@shared/infra/quotes/types';
 import { validate } from '@shared/infra/validation';
 
@@ -46,6 +48,8 @@ export class SearchTickersUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IBrapiQuotes') private readonly brapi: IBrapiQuotes,
     @Inject('IFinnhubQuotes') private readonly finnhub: IFinnhubQuotes,
+    @Inject('IYahooQuotes') private readonly yahoo: IYahooQuotes,
+    private readonly chain: SourceChain,
   ) {}
 
   async execute(params: SearchTickersInput): Promise<TickerSearchItem[]> {
@@ -57,27 +61,34 @@ export class SearchTickersUseCase implements UseCaseWithParams<
       return cached.items;
     }
 
-    let results: QuoteResult[];
-    let kinds: null | Record<string, B3TickerKind> = {};
+    let answer: TickerSearchResult;
 
     try {
-      if (input.market === QuoteMarket.B3) {
-        // One extra source call, and a failure of it only loses the classes (and the cache) of this answer.
-        [results, kinds] = await Promise.all([
-          this.brapi.search(input.q),
-          Promise.resolve(this.brapi.getKinds(input.q)).catch(() => null),
-        ]);
-      } else {
-        results = await this.finnhub.search(input.q);
-      }
+      // Spec 132 FR 6: brapi's ONE `/quote/list` call (or Yahoo / Finnhub when it is out of quota).
+      ({ value: answer } = await this.chain.runOne<TickerSearchResult>({
+        caller: 'USER',
+        fetch: async (provider) => {
+          if (provider === MarketDataProvider.BRAPI) {
+            return this.brapi.searchWithKinds(input.q);
+          }
+          if (provider === MarketDataProvider.YAHOO) {
+            return this.yahoo.search(input.q, input.market);
+          }
+
+          return { kinds: {}, results: await this.finnhub.search(input.q) };
+        },
+        kind: MarketDataKind.SEARCH,
+        market: input.market,
+      }));
     } catch {
       throw sourceUnavailable();
     }
 
+    const { kinds, results } = answer;
     const items = results.map((result) => ({
       assetClass:
         input.market === QuoteMarket.B3
-          ? classOfTickerKind(kinds?.[result.ticker] ?? 'UNKNOWN')
+          ? classOfTickerKind(kinds[result.ticker] ?? 'UNKNOWN')
           : InvestmentAssetClass.FOREIGN_STOCK,
       changePercent: result.changePercent,
       currency: CURRENCY[input.market],
@@ -89,9 +100,7 @@ export class SearchTickersUseCase implements UseCaseWithParams<
       ticker: result.ticker,
     }));
 
-    if (kinds) {
-      this.cache.set(key, { at: Date.now(), items });
-    }
+    this.cache.set(key, { at: Date.now(), items });
 
     return items;
   }

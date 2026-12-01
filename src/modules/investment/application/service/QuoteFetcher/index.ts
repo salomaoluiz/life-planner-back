@@ -1,8 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { FxRateEntity, QuoteUpsert, TrackedSymbol } from '@investment/domain/entity/QuoteEntity';
+import {
+  MarketDataCaller,
+  MarketDataKind,
+  MarketDataProvider,
+} from '@investment/domain/enum/MarketData';
 import { QuoteMarket, QuoteSource } from '@investment/domain/enum/QuoteMarket';
-import { IQuoteRepository } from '@investment/domain/repository';
+import { IMarketDataRepository, IQuoteRepository } from '@investment/domain/repository';
 import { marketDateOf } from '@investment/domain/service/MarketDate';
 import { Decimal8 } from '@shared/infra/decimal';
 import { EnvService } from '@shared/infra/env/env.service';
@@ -11,21 +16,26 @@ import {
   IBrapiQuotes,
   IFinnhubQuotes,
   IFxRates,
+  IPtaxRates,
+  IYahooQuotes,
   QuoteResult,
-  QuoteSourceUnavailableError,
 } from '@shared/infra/quotes/types';
 
 import { USD_BRL } from '../QuoteContext';
+import { SourceChain } from '../SourceChain';
 
 export interface MarketOutcome {
   failed: string[];
   fetched: number;
+  // Tickers no provider returned (spec 132 FR 4); on a close run they feed the push of FR 21.
+  missing: string[];
 }
 
 const CURRENCY: Record<QuoteMarket, string> = { [QuoteMarket.B3]: 'BRL', [QuoteMarket.US]: 'USD' };
-const SOURCE: Record<QuoteMarket, QuoteSource> = {
-  [QuoteMarket.B3]: QuoteSource.BRAPI,
-  [QuoteMarket.US]: QuoteSource.FINNHUB,
+const SOURCE: Record<string, QuoteSource> = {
+  [MarketDataProvider.BRAPI]: QuoteSource.BRAPI,
+  [MarketDataProvider.FINNHUB]: QuoteSource.FINNHUB,
+  [MarketDataProvider.YAHOO]: QuoteSource.YAHOO,
 };
 
 // Oldest `fetched_at` first (never fetched first, ties by ticker), so a run that stops early leaves the symbols
@@ -65,16 +75,26 @@ export class QuoteFetcher {
   constructor(
     @Inject('IBrapiQuotes') private readonly brapi: IBrapiQuotes,
     @Inject('IFinnhubQuotes') private readonly finnhub: IFinnhubQuotes,
+    @Inject('IYahooQuotes') private readonly yahoo: IYahooQuotes,
     @Inject('IFxRates') private readonly fx: IFxRates,
+    @Inject('IPtaxRates') private readonly ptax: IPtaxRates,
     @Inject('IQuoteRepository') private readonly repository: IQuoteRepository,
+    @Inject('IMarketDataRepository') private readonly marketData: IMarketDataRepository,
     @Inject('ILogger') private readonly logger: ILogger,
+    private readonly chain: SourceChain,
     private readonly env: EnvService,
   ) {}
 
-  // USD-BRL: the latest rate and today's history row. A failure keeps the previous rate and logs one warning.
-  async fetchFx(now: Date): Promise<FxRateEntity | null> {
+  // USD-BRL: AwesomeAPI, then PTAX. A failure keeps the previous rate and logs one warning.
+  async fetchFx(now: Date, caller: MarketDataCaller = 'JOB'): Promise<FxRateEntity | null> {
     try {
-      const quote = await this.fx.getUsdBrl();
+      const { value: quote } = await this.chain.runOne({
+        caller,
+        fetch: async (provider) =>
+          provider === MarketDataProvider.PTAX ? this.ptax.getUsdBrl() : this.fx.getUsdBrl(),
+        kind: MarketDataKind.FX,
+        market: 'FX',
+      });
       const rate = {
         pair: USD_BRL,
         quotedAt: quote.quotedAt,
@@ -100,55 +120,58 @@ export class QuoteFetcher {
     }
   }
 
-  // Sequential batches, oldest first. A failing batch stops this source for the run (FR 7); its symbols get
-  // `last_error_at`, the ones after it keep their old `fetched_at`.
+  // Spec 132: oldest `fetched_at` first, through the chain of the market. Tickers the first provider did not return
+  // go to the next one in the same run; the ones nobody returned keep their old data and fetch time.
   async fetchMarket(
     market: QuoteMarket,
     symbols: TrackedSymbol[],
-    options: { closeRun: boolean; now: Date },
+    options: { caller?: MarketDataCaller; closeRun: boolean; now: Date },
   ): Promise<MarketOutcome> {
     const { closeRun, now } = options;
-    const size = market === QuoteMarket.B3 ? this.env.investmentQuotesBrapiBatchSize : 1;
-    const outcome: MarketOutcome = { failed: [], fetched: 0 };
+    const tickers = sortOldestFirst(symbols).map((symbol) => symbol.ticker);
+    const result = await this.chain.run<QuoteResult>({
+      caller: options.caller ?? 'JOB',
+      fetch: async (provider, asked) => this.fetchFrom(provider, market, asked),
+      kind: closeRun ? MarketDataKind.QUOTE_CLOSE : MarketDataKind.QUOTE_INTRADAY,
+      market,
+      tickers,
+    });
+    const byProvider = new Map<MarketDataProvider, QuoteResult[]>();
 
-    for (const batch of chunk(sortOldestFirst(symbols), size)) {
-      const tickers = batch.map((symbol) => symbol.ticker);
-      let results: QuoteResult[];
-
-      try {
-        results = await this.source(market).getQuotes(tickers);
-      } catch (error) {
-        if (!(error instanceof QuoteSourceUnavailableError)) {
-          outcome.failed.push(...tickers);
-          await this.repository.markQuoteErrors(
-            tickers.map((ticker) => ({ market, ticker })),
-            now,
-          );
-        }
-
-        this.warn(market, symbols.length, error, now);
-
-        return outcome;
-      }
-
-      const returned = results.filter((result) => tickers.includes(result.ticker));
-
-      await this.save(market, returned, now);
-      outcome.fetched += returned.length;
-
-      if (closeRun) {
-        const seen = new Set(returned.map((result) => result.ticker));
-        const missing = tickers.filter((ticker) => !seen.has(ticker));
-
-        await this.repository.markMissing(missing.map((ticker) => ({ market, ticker })));
-      }
+    for (const { provider, value } of result.found.values()) {
+      byProvider.set(provider, [...(byProvider.get(provider) ?? []), value]);
+    }
+    for (const [provider, results] of byProvider) {
+      await this.save(market, results, now, SOURCE[provider]);
     }
 
-    return outcome;
+    if (result.failed.length > 0) {
+      await this.repository.markQuoteErrors(
+        result.failed.map((ticker) => ({ market, ticker })),
+        now,
+      );
+      this.warn(market, symbols.length, new Error('every provider failed'), now);
+    }
+
+    if (closeRun) {
+      await this.repository.markMissing(result.missing.map((ticker) => ({ market, ticker })));
+      await this.marketData.saveCloseOutcome({
+        date: marketDateOf(now, market),
+        market,
+        missing: result.missing.length,
+      });
+    }
+
+    return { failed: result.failed, fetched: result.found.size, missing: result.missing };
   }
 
   // The latest quote and today's history row (the close run just leaves the last one of the day).
-  async save(market: QuoteMarket, results: QuoteResult[], now: Date): Promise<void> {
+  async save(
+    market: QuoteMarket,
+    results: QuoteResult[],
+    now: Date,
+    source: QuoteSource,
+  ): Promise<void> {
     if (results.length === 0) {
       return;
     }
@@ -164,7 +187,7 @@ export class QuoteFetcher {
       previousClose: optionalPrice(result.previousClose),
       price: normalizePrice(result.price),
       quotedAt: result.quotedAt,
-      source: SOURCE[market],
+      source,
       ticker: result.ticker,
     }));
 
@@ -174,14 +197,59 @@ export class QuoteFetcher {
         close: Decimal8.parse(row.price),
         date: marketDateOf(row.quotedAt, market),
         market,
-        source: SOURCE[market],
+        source,
         ticker: row.ticker,
       })),
     );
   }
 
-  private source(market: QuoteMarket): IBrapiQuotes | IFinnhubQuotes {
-    return market === QuoteMarket.B3 ? this.brapi : this.finnhub;
+  // ONE provider, the asked tickers: brapi in chunks of the batch size (a failing chunk after some answers keeps
+  // them and leaves the rest to the next provider), Yahoo and Finnhub one symbol per call inside the wrapper.
+  private async fetchFrom(
+    provider: MarketDataProvider,
+    market: QuoteMarket,
+    asked: string[],
+  ): Promise<Map<string, QuoteResult>> {
+    const found = new Map<string, QuoteResult>();
+    function collect(results: QuoteResult[]): void {
+      for (const result of results) {
+        if (asked.includes(result.ticker)) {
+          found.set(result.ticker, result);
+        }
+      }
+    }
+
+    if (provider === MarketDataProvider.YAHOO) {
+      collect(await this.yahoo.getQuotes(asked, market));
+    } else if (provider === MarketDataProvider.FINNHUB) {
+      let lastError: unknown;
+
+      for (const ticker of asked) {
+        try {
+          collect(await this.finnhub.getQuotes([ticker]));
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      if (found.size === 0 && lastError) {
+        throw lastError;
+      }
+    } else {
+      for (const batch of chunk(asked, this.env.investmentQuotesBrapiBatchSize)) {
+        try {
+          collect(await this.brapi.getQuotes(batch));
+        } catch (error) {
+          if (found.size === 0) {
+            throw error;
+          }
+
+          break;
+        }
+      }
+    }
+
+    return found;
   }
 
   // One warning per source and run; never the token, never an owner.

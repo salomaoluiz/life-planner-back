@@ -84,6 +84,13 @@ export const envSchema = z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value !== 'false'),
+    // Free fallback for market data (spec 132)
+    B3_EVENTS_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
+    BRAPI_JOB_SHARE_PERCENT: optionalInt(1, 85),
+    BRAPI_MONTHLY_LIMIT: optionalInt(1, 1000),
     INVESTMENT_QUOTE_REFRESH_COOLDOWN_MS: optionalInt(0, 60000),
     INVESTMENT_QUOTES_BRAPI_BATCH_SIZE: optionalInt(1, 20),
     INVESTMENT_QUOTES_JOB_ENABLED: z
@@ -91,7 +98,16 @@ export const envSchema = z
       .optional()
       .transform((value) => value !== 'false'),
     INVESTMENT_QUOTES_MIN_INTERVAL_MS: optionalInt(0, 0),
+    MARKET_DATA_CIRCUIT_MINUTES: optionalInt(1, 60),
     MARKET_INDEX_JOB_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
+    PTAX_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
+    YAHOO_ENABLED: z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value !== 'false'),

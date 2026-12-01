@@ -6,8 +6,10 @@ import { CorporateEventDatasource } from './index';
 
 export const spies = {
   assetFindMany: jest.fn(),
+  eventCreate: jest.fn(),
   eventFindMany: jest.fn(),
-  eventUpsert: jest.fn(),
+  eventFindUnique: jest.fn(),
+  eventUpdate: jest.fn(),
   queryRaw: jest.fn(),
   suggestionCreateMany: jest.fn(),
   suggestionFindMany: jest.fn(),
@@ -19,7 +21,12 @@ export const spies = {
 const tx = {
   $queryRaw: spies.queryRaw,
   investmentAsset: { findMany: spies.assetFindMany },
-  investmentCorporateEvent: { findMany: spies.eventFindMany, upsert: spies.eventUpsert },
+  investmentCorporateEvent: {
+    create: spies.eventCreate,
+    findMany: spies.eventFindMany,
+    findUnique: spies.eventFindUnique,
+    update: spies.eventUpdate,
+  },
   investmentEventSuggestion: {
     createMany: spies.suggestionCreateMany,
     findMany: spies.suggestionFindMany,

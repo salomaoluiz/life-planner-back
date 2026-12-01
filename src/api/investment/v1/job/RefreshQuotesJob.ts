@@ -16,12 +16,13 @@ interface Schedule {
   timeZone: string;
 }
 
-// Spec 104 FR 6, weekdays only: hourly at :05 during trading plus a close run after the market closes.
+// Spec 104 FR 6, weekdays only. Spec 132 FR 7: B3 and FX run at 11:05, 13:05 and 15:05 plus the close run (18:30);
+// US keeps its hourly runs.
 export const SCHEDULES: Schedule[] = [
   {
     closeRun: false,
-    cron: '0 5 10-17 * * 1-5',
-    name: 'quotes-b3-hourly',
+    cron: '0 5 11,13,15 * * 1-5',
+    name: 'quotes-b3-intraday',
     target: 'B3',
     timeZone: SAO_PAULO,
   },
@@ -48,8 +49,8 @@ export const SCHEDULES: Schedule[] = [
   },
   {
     closeRun: false,
-    cron: '0 5 9-18 * * 1-5',
-    name: 'quotes-fx-hourly',
+    cron: '0 5 11,13,15 * * 1-5',
+    name: 'quotes-fx-intraday',
     target: 'FX',
     timeZone: SAO_PAULO,
   },

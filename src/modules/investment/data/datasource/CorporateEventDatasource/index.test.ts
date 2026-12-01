@@ -143,43 +143,56 @@ describe('runExclusive', () => {
   });
 });
 
-describe('upsertEvents', () => {
-  it('SHOULD upsert each event by its key, updating the same row on a later run', async () => {
-    const row = {
-      bonusPercent: null,
-      bonusUnitCost: null,
-      currency: 'BRL',
-      eventKey: 'brapi:MGLU3:REVERSE_SPLIT:2026-03-10',
-      fetchedAt: new Date('2026-11-11T22:00:00Z'),
-      market: QuoteMarket.B3,
-      ratioFrom: '10',
-      ratioTo: '1',
-      recordDate: '2026-03-10',
-      source: 'brapi',
-      ticker: 'MGLU3',
-      type: InvestmentCorporateEventType.REVERSE_SPLIT,
-    };
+describe('upsertEvents (spec 132 source priority)', () => {
+  const row = {
+    bonusPercent: null,
+    bonusUnitCost: null,
+    currency: 'BRL',
+    eventKey: 'B3:MGLU3:REVERSE_SPLIT:2026-03-10',
+    fetchedAt: new Date('2026-11-11T22:00:00Z'),
+    market: QuoteMarket.B3,
+    ratioFrom: '10',
+    ratioTo: '1',
+    recordDate: '2026-03-10',
+    source: 'b3',
+    ticker: 'MGLU3',
+    type: InvestmentCorporateEventType.REVERSE_SPLIT,
+  };
 
+  beforeEach(() => {
+    spies.eventFindUnique.mockResolvedValue(null);
+    spies.eventFindMany.mockResolvedValue([]);
+  });
+
+  it('SHOULD create an event nobody stored AND count it', async () => {
     expect(await setup.upsertEvents([row])).toBe(1);
-
-    const data = {
-      bonus_percent: null,
-      bonus_unit_cost: null,
-      currency: 'BRL',
-      fetched_at: row.fetchedAt,
-      market: 'B3',
-      ratio_from: '10',
-      ratio_to: '1',
-      record_date: new Date('2026-03-10T00:00:00.000Z'),
-      source: 'brapi',
-      ticker: 'MGLU3',
-      type: 'REVERSE_SPLIT',
-    };
-
-    expect(spies.eventUpsert).toHaveBeenCalledWith({
-      create: { ...data, event_key: row.eventKey },
-      update: data,
-      where: { event_key: row.eventKey },
+    expect(spies.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ event_key: row.eventKey, ratio_from: '10', source: 'b3' }),
     });
+  });
+
+  it('SHOULD update the same key WHEN the source ranks equal or higher, never WHEN lower', async () => {
+    spies.eventFindUnique.mockResolvedValue({ id: 'e1', source: 'yahoo' });
+    expect(await setup.upsertEvents([row])).toBe(1);
+    expect(spies.eventUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'e1' } }),
+    );
+
+    spies.eventUpdate.mockClear();
+    spies.eventFindUnique.mockResolvedValue({ id: 'e1', source: 'b3' });
+    expect(await setup.upsertEvents([{ ...row, source: 'yahoo' }])).toBe(0);
+    expect(spies.eventUpdate).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD upgrade a lower-source event of the same data-com AND skip a lower one under a higher source', async () => {
+    spies.eventFindMany.mockResolvedValue([{ id: 'y1', source: 'yahoo' }]);
+    expect(await setup.upsertEvents([row])).toBe(1);
+    expect(spies.eventUpdate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ event_key: row.eventKey }),
+      where: { id: 'y1' },
+    });
+
+    spies.eventFindMany.mockResolvedValue([{ id: 'b1', source: 'b3' }]);
+    expect(await setup.upsertEvents([{ ...row, source: 'yahoo' }])).toBe(0);
   });
 });

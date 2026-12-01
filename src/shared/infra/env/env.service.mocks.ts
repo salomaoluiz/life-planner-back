@@ -9,6 +9,9 @@ const envVarsMock = {
   ACTIVITY_RETENTION_DAYS: 183,
   ACTIVITY_RETENTION_JOB_ENABLED: true,
   APP_ENVIRONMENT: 'staging',
+  B3_EVENTS_ENABLED: true,
+  BRAPI_JOB_SHARE_PERCENT: 85,
+  BRAPI_MONTHLY_LIMIT: 1000,
   BRAPI_TOKEN: 'your-brapi-token',
   CORS_ORIGINS: 'http://localhost:8081',
   DB_HOST: 'localhost',
@@ -47,6 +50,7 @@ const envVarsMock = {
   LLM_TIMEOUT_LIGHT_MS: 6000,
   LLM_TIMEOUT_SEARCH_MS: 15000,
   LLM_USAGE_TIMEZONE: 'America/Sao_Paulo',
+  MARKET_DATA_CIRCUIT_MINUTES: 60,
   MARKET_INDEX_JOB_ENABLED: true,
   NODE_ENV: 'test',
   NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
@@ -57,6 +61,7 @@ const envVarsMock = {
   OPEN_FOOD_FACTS_USER_AGENT: 'LifePlanner/1.0',
   PERF_COUNT_QUERIES: false,
   PORT: 3000,
+  PTAX_ENABLED: true,
   SENTRY_DSN: undefined,
   SENTRY_ENABLED: false,
   SENTRY_ENVIRONMENT: undefined,
@@ -70,6 +75,7 @@ const envVarsMock = {
   VERSION_CHECK_TTL_SECONDS: 600,
   VERSION_REPO_API: 'your-org/your-api',
   VERSION_REPO_APP: 'your-org/your-app',
+  YAHOO_ENABLED: true,
 };
 
 const nestConfigServiceMock = {

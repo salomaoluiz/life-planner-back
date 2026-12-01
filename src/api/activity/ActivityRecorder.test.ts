@@ -71,6 +71,36 @@ describe('ActivityRecorderInterceptor', () => {
     expect(response.json).toHaveBeenCalledWith({ created: 2 });
   });
 
+  it('SHOULD read the item and the group BEFORE the transaction opens, and the item again inside it (perf: fewer statements under lock)', async () => {
+    const order: string[] = [];
+
+    reflector.get.mockReturnValue(
+      descriptor({ group: () => ({ id: 'g-1', kind: ActivityGroupKind.INCOME_SERIES_ROWS }) }),
+    );
+    reader.execute.mockImplementation(async () => {
+      order.push('item');
+
+      return snapshot('x');
+    });
+    group.execute.mockImplementation(async () => {
+      order.push('group');
+
+      return [];
+    });
+    database.runInTransaction.mockImplementationOnce(async (work: () => Promise<unknown>) => {
+      order.push('begin');
+
+      return work();
+    });
+
+    await run(async () => ({ id: 't-1' }));
+
+    expect(order.slice(0, 3)).toEqual(['item', 'group', 'begin']);
+    expect(order.filter((step) => step === 'item')).toHaveLength(2);
+    expect(order.filter((step) => step === 'group')).toHaveLength(2);
+    expect(record.execute).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD pass an undecorated route through untouched', async () => {
     reflector.get.mockReturnValue(undefined);
     const next: CallHandler = { handle: () => valueStream('ok') };

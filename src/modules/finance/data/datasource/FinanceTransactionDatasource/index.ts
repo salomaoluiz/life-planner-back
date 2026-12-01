@@ -480,13 +480,10 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     );
 
     return this.db.client.$queryRaw<DescriptionDictionaryRecord[]>(
-      Prisma.sql`WITH ranked AS (
-        SELECT t."owner", t."owner_id", t."description", t."type", t."account_id", t."credit_card_id", t."category_id", t."currency", t."value", t."date", t."id",
+      Prisma.sql`WITH base AS MATERIALIZED (
+        SELECT t."owner", t."owner_id", t."description", t."type", t."account_id", t."credit_card_id", t."category_id", t."currency", t."value", t."date", t."created_at", t."id",
           lower(immutable_unaccent(trim(t."description"))) AS "key",
-          row_number() OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description"))) ORDER BY t."date" DESC, t."created_at" DESC, t."id" DESC) AS "rn",
-          count(*) OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "cnt",
-          sum(exp(-GREATEST(${params.today}::date - t."date", 0)::float8 / 60)) OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "score",
-          max(t."date") OVER (PARTITION BY t."owner", t."owner_id", lower(immutable_unaccent(trim(t."description")))) AS "last_used"
+          exp(-GREATEST(${params.today}::date - t."date", 0)::float8 / 60) AS "weight"
         FROM "financial_transactions" t
         JOIN "financial_categories" c ON c."id" = t."category_id"
         WHERE (t."owner", t."owner_id") IN (${owners})
@@ -499,6 +496,14 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
           AND t."external_lock" IS NULL
           AND NOT EXISTS (SELECT 1 FROM "investment_operations" o WHERE o."transaction_id" = t."id")
           AND NOT EXISTS (SELECT 1 FROM "investment_incomes" i WHERE i."transaction_id" = t."id")
+      ), ranked AS (
+        SELECT b.*,
+          row_number() OVER (w ORDER BY b."date" DESC, b."created_at" DESC, b."id" DESC) AS "rn",
+          count(*) OVER w AS "cnt",
+          sum(b."weight") OVER w AS "score",
+          max(b."date") OVER w AS "last_used"
+        FROM base b
+        WINDOW w AS (PARTITION BY b."owner", b."owner_id", b."key")
       ), top3 AS (
         SELECT r."owner", r."owner_id", r."key",
           count(*) FILTER (WHERE r."rn" <= 3) AS "n3",

@@ -341,28 +341,84 @@ describe('suggestions and events', () => {
     });
   });
 
-  it('SHOULD upsert every event by its key', async () => {
-    spies.eventUpsert.mockResolvedValue({ id: 'ev-1' });
+  describe('upsertEvents (spec 132 source priority)', () => {
+    const base = {
+      amountPerUnit: '0.47',
+      currency: 'BRL',
+      eventKey: 'B3:PETR4:DIVIDEND:2026-11-21',
+      exDate: '2026-11-21',
+      fetchedAt: new Date('2026-11-10T22:00:00Z'),
+      market: 'B3' as never,
+      paymentDate: null,
+      source: 'b3',
+      ticker: 'PETR4',
+      type: 'DIVIDEND' as never,
+    };
 
-    const events = await setup.upsertEvents([
-      {
-        amountPerUnit: '0.47',
-        currency: 'BRL',
-        eventKey: 'brapi:PETR4:DIVIDEND:2026-11-21',
-        exDate: '2026-11-21',
-        fetchedAt: new Date('2026-11-10T22:00:00Z'),
-        market: 'B3' as never,
-        paymentDate: null,
-        source: 'brapi',
-        ticker: 'PETR4',
-        type: 'DIVIDEND' as never,
-      },
-    ]);
+    beforeEach(() => {
+      spies.eventFindUnique.mockResolvedValue(null);
+      spies.eventFindMany.mockResolvedValue([]);
+      spies.eventCreate.mockResolvedValue({ id: 'new' });
+      spies.eventUpdate.mockResolvedValue({ id: 'updated' });
+    });
 
-    expect(events).toEqual([{ id: 'ev-1' }]);
-    expect(spies.eventUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { event_key: 'brapi:PETR4:DIVIDEND:2026-11-21' } }),
-    );
+    it('SHOULD create the event WHEN nothing is stored for the key or the day', async () => {
+      expect(await setup.upsertEvents([base])).toEqual([{ id: 'new' }]);
+      expect(spies.eventCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ event_key: base.eventKey, source: 'b3' }),
+      });
+    });
+
+    it('SHOULD update the same key WHEN the source ranks equal or higher', async () => {
+      spies.eventFindUnique.mockResolvedValue({ id: 'e1', source: 'yahoo' });
+
+      expect(await setup.upsertEvents([base])).toEqual([{ id: 'updated' }]);
+      expect(spies.eventUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'e1' } }),
+      );
+    });
+
+    it('SHOULD leave the event alone WHEN a lower source asks to overwrite the same key', async () => {
+      spies.eventFindUnique.mockResolvedValue({ id: 'e1', source: 'b3' });
+
+      expect(await setup.upsertEvents([{ ...base, source: 'yahoo' }])).toEqual([]);
+      expect(spies.eventUpdate).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD turn a lower-source event of the same ex-date into the higher source one (new type and key)', async () => {
+      spies.eventFindMany.mockResolvedValue([{ id: 'y1', source: 'yahoo' }]);
+
+      await setup.upsertEvents([
+        { ...base, eventKey: 'B3:PETR4:JCP:2026-11-21', type: 'JCP' as never },
+      ]);
+
+      expect(spies.eventUpdate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ event_key: 'B3:PETR4:JCP:2026-11-21', type: 'JCP' }),
+        where: { id: 'y1' },
+      });
+      expect(spies.eventCreate).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD skip a lower-source event WHEN a higher source already has that ex-date', async () => {
+      spies.eventFindMany.mockResolvedValue([{ id: 'b1', source: 'b3' }]);
+
+      expect(
+        await setup.upsertEvents([
+          { ...base, eventKey: 'B3:PETR4:DIVIDEND:2026-11-21', source: 'yahoo' },
+        ]),
+      ).toEqual([]);
+      expect(spies.eventCreate).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD keep two events of the SAME source on one ex-date (JCP and dividend)', async () => {
+      spies.eventFindMany.mockResolvedValue([{ id: 'b1', source: 'b3' }]);
+
+      await setup.upsertEvents([
+        { ...base, eventKey: 'B3:PETR4:JCP:2026-11-21', type: 'JCP' as never },
+      ]);
+
+      expect(spies.eventCreate).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('SHOULD match assets of the tracked symbols AND read what the matcher needs', async () => {

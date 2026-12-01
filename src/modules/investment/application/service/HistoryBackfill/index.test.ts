@@ -19,6 +19,25 @@ describe('HistoryBackfill.run', () => {
     });
   });
 
+  it('SHOULD skip the backfill WHEN brapi is out of quota', async () => {
+    spies.repository.hasHistory.mockResolvedValue(false);
+    spies.marketData.findUsage.mockResolvedValue([
+      {
+        calls: 1000,
+        circuitOpenUntil: null,
+        consecutiveFailures: 0,
+        lastError: null,
+        lastErrorAt: null,
+        lastSuccessAt: null,
+        month: '2026-11',
+        provider: 'BRAPI',
+      },
+    ]);
+
+    expect(await setup.run('ITSA4')).toBe(0);
+    expect(spies.brapi.getDailyHistory).not.toHaveBeenCalled();
+  });
+
   it('SHOULD do nothing WHEN the ticker already has history', async () => {
     spies.repository.hasHistory.mockResolvedValue(true);
 

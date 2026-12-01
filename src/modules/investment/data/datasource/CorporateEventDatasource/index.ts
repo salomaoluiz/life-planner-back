@@ -11,6 +11,7 @@ import {
   ICorporateEventDatasource,
 } from '@investment/data/repository/datasource/ICorporateEventDatasource';
 import { CorporateEventUpsert } from '@investment/domain/entity/CorporateEventEntity';
+import { mayOverwrite, priorityOf } from '@investment/domain/service/EventSourcePriority';
 import { Database } from '@shared/infra/db/Database';
 
 @Injectable()
@@ -151,29 +152,66 @@ export class CorporateEventDatasource implements ICorporateEventDatasource {
     );
   }
 
-  async upsertEvents(rows: CorporateEventUpsert[]): Promise<number> {
-    for (const row of rows) {
-      const data = {
-        bonus_percent: row.bonusPercent,
-        bonus_unit_cost: row.bonusUnitCost,
-        currency: row.currency,
-        fetched_at: row.fetchedAt,
-        market: row.market,
-        ratio_from: row.ratioFrom,
-        ratio_to: row.ratioTo,
-        record_date: InvestmentMapper.fromCalendarDate(row.recordDate),
-        source: row.source,
-        ticker: row.ticker,
-        type: row.type,
-      };
+  // Spec 132 FR 14-15: same rule as the income events, by data-com.
+  private async upsertEvent(row: CorporateEventUpsert): Promise<boolean> {
+    const events = this.db.client.investmentCorporateEvent;
+    const recordDate = InvestmentMapper.fromCalendarDate(row.recordDate);
+    const data = {
+      bonus_percent: row.bonusPercent,
+      bonus_unit_cost: row.bonusUnitCost,
+      currency: row.currency,
+      fetched_at: row.fetchedAt,
+      market: row.market,
+      ratio_from: row.ratioFrom,
+      ratio_to: row.ratioTo,
+      record_date: recordDate,
+      source: row.source,
+      ticker: row.ticker,
+      type: row.type,
+    };
+    const byKey = await events.findUnique({ where: { event_key: row.eventKey } });
 
-      await this.db.client.investmentCorporateEvent.upsert({
-        create: { ...data, event_key: row.eventKey },
-        update: data,
-        where: { event_key: row.eventKey },
-      });
+    if (byKey) {
+      if (!mayOverwrite(row.market, byKey.source, row.source)) {
+        return false;
+      }
+
+      await events.update({ data, where: { id: byKey.id } });
+
+      return true;
     }
 
-    return rows.length;
+    const sameDay = await events.findMany({
+      where: { market: row.market, record_date: recordDate, ticker: row.ticker },
+    });
+    const lower = sameDay.find(
+      (event) => priorityOf(row.market, event.source) < priorityOf(row.market, row.source),
+    );
+
+    if (lower) {
+      await events.update({ data: { ...data, event_key: row.eventKey }, where: { id: lower.id } });
+
+      return true;
+    }
+
+    if (sameDay.some((event) => event.source !== row.source)) {
+      return false;
+    }
+
+    await events.create({ data: { ...data, event_key: row.eventKey } });
+
+    return true;
+  }
+
+  async upsertEvents(rows: CorporateEventUpsert[]): Promise<number> {
+    let saved = 0;
+
+    for (const row of rows) {
+      if (await this.upsertEvent(row)) {
+        saved += 1;
+      }
+    }
+
+    return saved;
   }
 }

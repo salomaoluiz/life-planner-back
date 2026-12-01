@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
+import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { NotificationTickJob } from '@api/notification/v1/job/NotificationTickJob';
 import { NotificationDeliveryController } from '@api/notification/v1/notification-delivery.controller';
@@ -12,6 +13,7 @@ import { NotificationController } from '@api/notification/v1/notification.contro
 import { NotificationService } from '@api/notification/v1/notification.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
+import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
 import { StockModule } from '@stock/stock.module';
 
@@ -23,9 +25,10 @@ import { StockModule } from '@stock/stock.module';
     NotificationDeliveryController,
     NotificationDeviceController,
   ],
-  imports: [FamilyModule, FinanceModule, NotificationModule, StockModule],
+  imports: [FamilyModule, FinanceModule, InvestmentModule, NotificationModule, StockModule],
   providers: [
     FinanceNoticeCollector,
+    MarketDataNoticeCollector,
     NotificationDeliveryService,
     NotificationDeviceService,
     NotificationService,

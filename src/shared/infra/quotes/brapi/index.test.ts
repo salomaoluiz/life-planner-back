@@ -188,26 +188,82 @@ describe('BrapiQuotes.getQuotes with an unknown ticker (404)', () => {
   });
 });
 
-describe('BrapiQuotes.search', () => {
-  it('SHOULD list the available symbols AND quote at most 10', async () => {
-    const symbols = Array.from({ length: 12 }, (_, index) => `AAA${index}`);
-    getSpy.mockResolvedValueOnce({ data: { stocks: [...symbols, 'bad symbol'] } });
+describe('BrapiQuotes.search (spec 132: one /quote/list call)', () => {
+  it('SHOULD make exactly ONE call AND map price, change, logo, name AND kinds', async () => {
+    getSpy.mockResolvedValueOnce({
+      data: {
+        stocks: [
+          {
+            change: 1.5,
+            close: 38.2,
+            logo: 'logo.svg',
+            name: 'PETROBRAS',
+            stock: 'PETR4',
+            type: 'stock',
+          },
+          { close: 0, name: 'ZERO', stock: 'ZERO3', type: 'stock' },
+          { close: 10, name: 'BAD', stock: 'bad symbol' },
+        ],
+      },
+    });
 
-    await new BrapiQuotes(envWith('your-token')).search(' aaa ');
-
-    expect(getSpy.mock.calls[0]).toEqual([
-      'https://brapi.dev/api/available',
-      { params: { search: 'aaa', token: 'your-token' }, timeout: 5000 },
-    ]);
-    expect(getSpy.mock.calls[1][0]).toBe(
-      `https://brapi.dev/api/quote/${symbols.slice(0, 10).join(',')}`,
+    const { kinds, results } = await new BrapiQuotes(envWith('your-token')).searchWithKinds(
+      ' petr ',
     );
+
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy.mock.calls[0]).toEqual([
+      'https://brapi.dev/api/quote/list',
+      { params: { limit: '10', search: 'petr', token: 'your-token' }, timeout: 5000 },
+    ]);
+    expect(results).toEqual([
+      expect.objectContaining({
+        changePercent: '1.5',
+        logoUrl: 'logo.svg',
+        name: 'PETROBRAS',
+        price: '38.2',
+        ticker: 'PETR4',
+      }),
+    ]);
+    expect(kinds).toEqual({ PETR4: 'STOCK', ZERO3: 'STOCK' });
   });
 
-  it('SHOULD return [] WHEN nothing matches', async () => {
+  it('SHOULD return the results through search AND [] WHEN nothing matches', async () => {
     getSpy.mockResolvedValueOnce({ data: {} });
 
     expect(await new BrapiQuotes(envWith('your-token')).search('zzz')).toEqual([]);
+  });
+});
+
+describe('BrapiQuotes.getEvents (spec 132: one call for both kinds)', () => {
+  it('SHOULD return income AND corporate events from a single request', async () => {
+    getSpy.mockResolvedValueOnce({
+      data: {
+        results: [
+          {
+            dividendsData: {
+              cashDividends: [
+                {
+                  label: 'DIVIDENDO',
+                  lastDatePrior: '2026-11-03',
+                  paymentDate: '2026-11-20',
+                  rate: 0.5,
+                },
+              ],
+              stockDividends: [{ factor: 2, label: 'DESDOBRAMENTO', lastDatePrior: '2026-10-01' }],
+            },
+          },
+        ],
+      },
+    });
+
+    const events = await new BrapiQuotes(envWith('your-token')).getEvents('petr4');
+
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(events.income).toHaveLength(1);
+    expect(events.corporate).toEqual([
+      expect.objectContaining({ ratioFrom: '1', ratioTo: '2', type: 'SPLIT' }),
+    ]);
   });
 });
 
