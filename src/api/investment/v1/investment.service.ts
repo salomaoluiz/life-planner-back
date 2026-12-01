@@ -203,7 +203,11 @@ export function toPosition(position: AssetView['position']): PositionOutputType 
   };
 }
 export function toQuoteOutput(quote: QuoteView): QuoteOutputType {
-  return { ...quote, quotedAt: quote.quotedAt.toISOString() };
+  return {
+    ...quote,
+    fetchedAt: quote.fetchedAt.toISOString(),
+    quotedAt: quote.quotedAt.toISOString(),
+  };
 }
 export function toValuation(valuation: ValuationEntity): ValuationOutputType {
   return {

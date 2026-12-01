@@ -4,6 +4,8 @@ import { ConversionController } from '@api/investment/v1/conversion.controller';
 import { ConversionService } from '@api/investment/v1/conversion.service';
 import { CorporateEventController } from '@api/investment/v1/corporate-event.controller';
 import { CorporateEventService } from '@api/investment/v1/corporate-event.service';
+import { DataSourceController } from '@api/investment/v1/data-source.controller';
+import { DataSourceService } from '@api/investment/v1/data-source.service';
 import { FixedIncomeController } from '@api/investment/v1/fixed-income.controller';
 import { FixedIncomeService } from '@api/investment/v1/fixed-income.service';
 import { IncomeSeriesController } from '@api/investment/v1/income-series.controller';
@@ -30,11 +32,13 @@ import { InvestmentModule } from '@investment/investment.module';
     CorporateEventController,
     ConversionController,
     MarketIndexController,
+    DataSourceController,
   ],
   imports: [FamilyModule, InvestmentModule],
   providers: [
     ConversionService,
     CorporateEventService,
+    DataSourceService,
     FixedIncomeService,
     IncomeSeriesService,
     IncomeService,

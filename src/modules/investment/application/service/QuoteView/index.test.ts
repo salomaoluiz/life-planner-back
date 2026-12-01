@@ -21,6 +21,13 @@ describe('toQuoteView', () => {
     expect(old.stale).toBe(true);
   });
 
+  it('SHOULD carry the source AND the fetch time (spec 132 FR 20)', () => {
+    const view = toQuoteView(quoteFixture(), new Date('2026-11-04T18:00:00Z'));
+
+    expect(view.fetchedAt).toEqual(quoteFixture().fetchedAt);
+    expect(view.source).toBe(quoteFixture().source);
+  });
+
   it('SHOULD be stale WHEN the caller says the refresh failed', () => {
     expect(toQuoteView(quoteFixture(), new Date('2026-11-04T18:00:00Z'), true).stale).toBe(true);
   });

@@ -8,6 +8,8 @@ export interface QuoteView {
   changePercent: null | string;
   dayHigh: null | string;
   dayLow: null | string;
+  // Spec 132 FR 20: when the stored quote was fetched; with `source` it tells where the price came from.
+  fetchedAt: Date;
   market: QuoteMarket;
   previousClose: null | string;
   price: string;
@@ -23,6 +25,7 @@ export function toQuoteView(quote: QuoteEntity, now: Date, failed = false): Quot
     changePercent: quote.changePercent,
     dayHigh: quote.dayHigh?.toString() ?? null,
     dayLow: quote.dayLow?.toString() ?? null,
+    fetchedAt: quote.fetchedAt,
     market: quote.market,
     previousClose: quote.previousClose?.toString() ?? null,
     price: quote.price.toString(),

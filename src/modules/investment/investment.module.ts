@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { DataSourceAccess } from '@investment/application/service/DataSourceAccess';
 import { HistoryBackfill } from '@investment/application/service/HistoryBackfill';
 import { IncomeSeriesGate } from '@investment/application/service/IncomeSeriesGate';
 import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLoader';
@@ -35,6 +36,7 @@ import { FindOperationByTransactionIdUseCase } from '@investment/application/use
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
 import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseCase';
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
+import { GetDataSourcesUseCase } from '@investment/application/use-case/GetDataSourcesUseCase';
 import { GetEventSuggestionsUseCase } from '@investment/application/use-case/GetEventSuggestionsUseCase';
 import { GetIncomeByIdUseCase } from '@investment/application/use-case/GetIncomeByIdUseCase';
 import { GetIncomeDefaultsUseCase } from '@investment/application/use-case/GetIncomeDefaultsUseCase';
@@ -64,6 +66,7 @@ import { RejectEventSuggestionUseCase } from '@investment/application/use-case/R
 import { RejectIncomeSuggestionUseCase } from '@investment/application/use-case/RejectIncomeSuggestionUseCase';
 import { SearchTickersUseCase } from '@investment/application/use-case/SearchTickersUseCase';
 import { SimulateFixedIncomeUseCase } from '@investment/application/use-case/SimulateFixedIncomeUseCase';
+import { TestDataSourceUseCase } from '@investment/application/use-case/TestDataSourceUseCase';
 import { UpdateAssetUseCase } from '@investment/application/use-case/UpdateAssetUseCase';
 import { UpdateConversionUseCase } from '@investment/application/use-case/UpdateConversionUseCase';
 import { UpdateFixedIncomeRateUseCase } from '@investment/application/use-case/UpdateFixedIncomeRateUseCase';
@@ -93,12 +96,15 @@ const services = [
   HistoryBackfill,
   IndexSeriesLoader,
   QuoteContextLoader,
+  DataSourceAccess,
   MarketDataGate,
   QuoteFetcher,
   SourceChain,
   TickerValidator,
 ];
 const useCases = [
+  GetDataSourcesUseCase,
+  TestDataSourceUseCase,
   CreateIncomeSeriesUseCase,
   GetIncomeSeriesByIdUseCase,
   GetIncomeSeriesProjectionsUseCase,

@@ -114,6 +114,15 @@
     "p50Ms": 30,
     "scenario": "ownerId={userId}&from=2025-01-01&to=2025-12-31"
   },
+  "GET /api/v1/investments/data-sources": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Needs the spec 132 migration (market_data_usage) on the perf database; reads three small tables (assets of the access rule, usage of the month, last answers), at most 3 queries (spec 132 NFR).",
+    "scenario": ""
+  },
   "GET /api/v1/investments/event-suggestions": {
     "indexes": null,
     "kind": "unmeasured",
@@ -326,6 +335,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/investments/data-sources/:provider/test": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Calls an external quote provider; perf tests only read (spec 093).",
     "scenario": ""
   },
   "POST /api/v1/investments/event-suggestions/:id/approve": {
