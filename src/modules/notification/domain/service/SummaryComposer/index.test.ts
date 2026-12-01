@@ -125,3 +125,47 @@ it('SHOULD give the test push title per locale', () => {
   expect(testPushTitle('pt-BR')).toBe('Notificações funcionando');
   expect(testPushTitle('en-US')).toBe('Notifications are working');
 });
+
+describe('composeUrgent for MARKET_DATA_SOURCE (spec 132 FR 21)', () => {
+  function market(snapshot: Partial<NotificationItemInput['snapshot']>): NotificationItemInput {
+    return item({
+      module: 'INVESTMENT',
+      route: '/settings/investments/data-sources',
+      snapshot: { description: 'BRAPI_RESERVED', ...snapshot },
+      sourceId: 'BRAPI_RESERVED:2026-11',
+      type: 'MARKET_DATA_SOURCE',
+    });
+  }
+
+  it('SHOULD tell the quota percent AND the renewal day in pt-BR and en-US', () => {
+    const snapshot = { percent: 85, reason: 'BRAPI_RESERVED' as const, resetsOn: '2026-12-01' };
+
+    expect(composeUrgent(market(snapshot), 'pt-BR')).toMatchObject({
+      body: 'As cotações automáticas passaram para as fontes gratuitas até 01/12.',
+      title: 'Brapi em 85% da cota',
+    });
+    expect(composeUrgent(market(snapshot), 'en-US')).toMatchObject({
+      body: 'Automatic quotes moved to free sources until 12/01.',
+      title: 'brapi at 85% of its quota',
+    });
+  });
+
+  it('SHOULD tell the exhausted quota AND the missing close quotes', () => {
+    expect(
+      composeUrgent(market({ reason: 'BRAPI_EXHAUSTED', resetsOn: '2026-12-01' }), 'pt-BR').title,
+    ).toBe('Cota da Brapi esgotada');
+    expect(composeUrgent(market({ count: 3, reason: 'CLOSE_MISSING' }), 'pt-BR')).toMatchObject({
+      body: 'Nenhuma fonte respondeu para 3 ativos. Eles vão primeiro no próximo horário.',
+      title: 'Cotações de fechamento não atualizadas',
+    });
+    expect(composeUrgent(market({ count: 3, reason: 'CLOSE_MISSING' }), 'en-US').title).toBe(
+      'Closing quotes not updated',
+    );
+  });
+
+  it('SHOULD keep the key per reason AND day so a reason pushes once a day', () => {
+    expect(composeUrgent(market({ reason: 'BRAPI_RESERVED' }), 'pt-BR').items[0].dedupeKey).toBe(
+      'MARKET_DATA_SOURCE:BRAPI_RESERVED:2026-11:2026-11-23',
+    );
+  });
+});

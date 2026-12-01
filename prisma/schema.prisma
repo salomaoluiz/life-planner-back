@@ -1652,6 +1652,7 @@ enum NotificationType {
   STOCK_OPENED_EXPIRING
   FINANCE_BILL_DUE
   FINANCE_INVOICE_DUE
+  MARKET_DATA_SOURCE
 }
 
 enum NotificationKind {
@@ -1662,6 +1663,7 @@ enum NotificationKind {
 enum NotificationModule {
   STOCK
   FINANCE
+  INVESTMENT
 }
 
 enum NotificationItemState {

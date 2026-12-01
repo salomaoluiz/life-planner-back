@@ -29,11 +29,15 @@ export const ReadAllBodySchema = z.object({ before: z.iso.datetime().optional() 
 const SnapshotApiSchema = z.object({
   accountName: z.string().optional(),
   cardName: z.string().optional(),
+  count: z.number().int().optional(),
   currency: z.string().optional(),
   description: z.string(),
   location: z.string().optional(),
   ownerName: z.string().optional(),
+  percent: z.number().int().optional(),
   quantity: z.number().optional(),
+  reason: z.enum(['BRAPI_EXHAUSTED', 'BRAPI_RESERVED', 'CLOSE_MISSING']).optional(),
+  resetsOn: z.string().optional(),
   unit: z.string().optional(),
   valueCents: z.number().int().optional(),
 });
@@ -63,6 +67,7 @@ export const SummaryPreviewApiSchema = z.object({ count: z.number().int(), hasIt
 const TypesApiSchema = z.object({
   FINANCE_BILL_DUE: z.boolean(),
   FINANCE_INVOICE_DUE: z.boolean(),
+  MARKET_DATA_SOURCE: z.boolean(),
   STOCK_EXPIRING: z.boolean(),
   STOCK_OPENED_EXPIRING: z.boolean(),
 });

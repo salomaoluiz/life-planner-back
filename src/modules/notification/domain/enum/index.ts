@@ -4,10 +4,11 @@ export const NOTIFICATION_TYPES = [
   'STOCK_OPENED_EXPIRING',
   'FINANCE_BILL_DUE',
   'FINANCE_INVOICE_DUE',
+  'MARKET_DATA_SOURCE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const NOTIFICATION_MODULES = ['STOCK', 'FINANCE'] as const;
+export const NOTIFICATION_MODULES = ['STOCK', 'FINANCE', 'INVESTMENT'] as const;
 export type NotificationModule = (typeof NOTIFICATION_MODULES)[number];
 
 export const NOTIFICATION_KINDS = ['SUMMARY', 'URGENT'] as const;

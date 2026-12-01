@@ -14,6 +14,7 @@ const mocks = {
   finance: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
   logger: { log: jest.fn() },
+  marketData: { collect: jest.fn() },
   resend: { execute: jest.fn() },
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
@@ -28,6 +29,7 @@ function setup() {
     mocks.findDue as never,
     mocks.access as never,
     mocks.logger,
+    mocks.marketData as never,
     mocks.resend as never,
     mocks.sendPending as never,
     mocks.stock as never,
@@ -67,12 +69,71 @@ beforeEach(() => {
   mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [] });
   mocks.stock.collect.mockResolvedValue([]);
   mocks.finance.collect.mockResolvedValue([]);
+  mocks.marketData.collect.mockResolvedValue([]);
   mocks.createSummary.execute.mockResolvedValue({ id: 'n-1' });
   mocks.createUrgent.execute.mockResolvedValue(1);
   mocks.sendPending.execute.mockResolvedValue({});
   mocks.resend.execute.mockResolvedValue({});
   mocks.checkReceipts.execute.mockResolvedValue({});
   mocks.cleanup.execute.mockResolvedValue({});
+});
+
+describe('market data notices (spec 132)', () => {
+  const warning = item('BRAPI_RESERVED:2026-11', {
+    module: 'INVESTMENT',
+    type: 'MARKET_DATA_SOURCE',
+  });
+
+  it('SHOULD leave a data source warning out of the daily summary', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.marketData.collect.mockResolvedValue([warning]);
+    mocks.stock.collect.mockResolvedValue([item('mine')]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ sourceId: 'mine' })] }),
+    );
+  });
+
+  it('SHOULD offer the warning as an urgent candidate', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.marketData.collect.mockResolvedValue([warning]);
+
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidates: [expect.objectContaining({ type: 'MARKET_DATA_SOURCE' })],
+      }),
+    );
+  });
+
+  it('SHOULD drop the warning of a user who turned the type off', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [
+        user('user-1', {
+          preferences: {
+            ...defaultPreferences('user-1'),
+            disabledTypes: ['MARKET_DATA_SOURCE'],
+          },
+          summaryDue: false,
+          urgentDue: true,
+        }),
+      ],
+    });
+    mocks.marketData.collect.mockResolvedValue([warning]);
+
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ candidates: [] }),
+    );
+  });
 });
 
 describe('runSummaries', () => {

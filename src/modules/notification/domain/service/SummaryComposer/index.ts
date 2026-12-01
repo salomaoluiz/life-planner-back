@@ -29,8 +29,33 @@ const COPY = {
     urgentBill: (name: string) => `Bill due today: ${name}`,
     urgentInvoice: (name: string) => `Invoice due today: ${name}`,
     urgentStock: (name: string) => `Expires today: ${name}`,
+    // Spec 132 FR 21: [title, body] per reason.
+    marketCloseMissing: (count: number) => [
+      'Closing quotes not updated',
+      `No source answered for ${count} assets. They go first in the next run.`,
+    ],
+    marketExhausted: (date: string) => [
+      'brapi quota used up',
+      `Until ${date} everything comes from the free sources.`,
+    ],
+    marketReserved: (percent: number, date: string) => [
+      `brapi at ${percent}% of its quota`,
+      `Automatic quotes moved to free sources until ${date}.`,
+    ],
   },
   'pt-BR': {
+    marketCloseMissing: (count: number) => [
+      'Cotações de fechamento não atualizadas',
+      `Nenhuma fonte respondeu para ${count} ativos. Eles vão primeiro no próximo horário.`,
+    ],
+    marketExhausted: (date: string) => [
+      'Cota da Brapi esgotada',
+      `Até ${date} tudo vem das fontes gratuitas.`,
+    ],
+    marketReserved: (percent: number, date: string) => [
+      `Brapi em ${percent}% da cota`,
+      `As cotações automáticas passaram para as fontes gratuitas até ${date}.`,
+    ],
     summary: (count: number) => `Hoje: ${count} avisos`,
     summaryUrgent: (urgent: number, upcoming: number) =>
       `Hoje: ${urgent} vencem, ${upcoming} nos próximos dias`,
@@ -86,6 +111,11 @@ export function composeUrgent(
   locale: NotificationLocale,
 ): ComposedNotice {
   const copy = COPY[locale];
+
+  if (input.type === 'MARKET_DATA_SOURCE') {
+    return composeMarketData(input, locale);
+  }
+
   const name = cut(input.snapshot.description, DESCRIPTION_LIMIT);
   const title = {
     FINANCE_BILL_DUE: copy.urgentBill,
@@ -103,6 +133,29 @@ export function composeUrgent(
     title: cut(title, TITLE_MAX),
   };
 }
+// Spec 132 FR 21: the reason of the notice comes from the snapshot; the dates read day/month in pt-BR.
 export function testPushTitle(locale: NotificationLocale): string {
   return locale === 'en-US' ? 'Notifications are working' : 'Notificações funcionando';
+}
+
+function composeMarketData(
+  input: NotificationItemInput,
+  locale: NotificationLocale,
+): ComposedNotice {
+  const copy = COPY[locale];
+  const { count = 0, percent = 0, reason, resetsOn = '' } = input.snapshot;
+  const [, month, day] = resetsOn.split('-');
+  const date = locale === 'en-US' ? `${month}/${day}` : `${day}/${month}`;
+  const texts = {
+    BRAPI_EXHAUSTED: copy.marketExhausted(date),
+    BRAPI_RESERVED: copy.marketReserved(percent, date),
+    CLOSE_MISSING: copy.marketCloseMissing(count),
+  };
+  const [title, body] = texts[reason ?? 'BRAPI_RESERVED'];
+
+  return {
+    body: cut(body, BODY_MAX),
+    items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+    title: cut(title, TITLE_MAX),
+  };
 }

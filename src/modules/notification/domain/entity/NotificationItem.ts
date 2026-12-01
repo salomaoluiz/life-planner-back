@@ -9,11 +9,16 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export interface NotificationSnapshot {
   accountName?: string;
   cardName?: string;
+  count?: number;
   currency?: string;
   description: string;
   location?: string;
   ownerName?: string;
+  // Spec 132 FR 21: `MARKET_DATA_SOURCE` notices carry the reason and its numbers instead of a name.
+  percent?: number;
   quantity?: number;
+  reason?: 'BRAPI_EXHAUSTED' | 'BRAPI_RESERVED' | 'CLOSE_MISSING';
+  resetsOn?: string;
   unit?: string;
   valueCents?: number;
 }

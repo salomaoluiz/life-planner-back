@@ -1,6 +1,8 @@
 -- Spec 132: free fallback sources for market data (usage counters, event fetch order, last answers, close outcomes).
 -- Down notes: event keys can be restored from `source` (`source || ':' || ticker || ':' || type || ':' || date`).
 ALTER TYPE "QuoteSource" ADD VALUE IF NOT EXISTS 'YAHOO';
+ALTER TYPE "NotificationType" ADD VALUE IF NOT EXISTS 'MARKET_DATA_SOURCE';
+ALTER TYPE "NotificationModule" ADD VALUE IF NOT EXISTS 'INVESTMENT';
 
 CREATE TABLE "market_data_usage" (
   "provider" VARCHAR(20) NOT NULL,

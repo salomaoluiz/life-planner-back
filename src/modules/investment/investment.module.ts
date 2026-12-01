@@ -47,6 +47,7 @@ import { GetIncomeSuggestionsUseCase } from '@investment/application/use-case/Ge
 import { GetIncomesUseCase } from '@investment/application/use-case/GetIncomesUseCase';
 import { GetInvestmentsDashboardUseCase } from '@investment/application/use-case/GetInvestmentsDashboardUseCase';
 import { GetInvestmentsHomeSummaryUseCase } from '@investment/application/use-case/GetInvestmentsHomeSummaryUseCase';
+import { GetMarketDataNoticesUseCase } from '@investment/application/use-case/GetMarketDataNoticesUseCase';
 import { GetMarketIndexesUseCase } from '@investment/application/use-case/GetMarketIndexesUseCase';
 import { GetMarketIndexHistoryUseCase } from '@investment/application/use-case/GetMarketIndexHistoryUseCase';
 import { GetPriceHistoryUseCase } from '@investment/application/use-case/GetPriceHistoryUseCase';
@@ -103,6 +104,7 @@ const services = [
   TickerValidator,
 ];
 const useCases = [
+  GetMarketDataNoticesUseCase,
   GetDataSourcesUseCase,
   TestDataSourceUseCase,
   CreateIncomeSeriesUseCase,
