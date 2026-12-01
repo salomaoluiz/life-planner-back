@@ -131,6 +131,22 @@ export class SourceChain {
     throw lastError;
   }
 
+  // A call on ONE fixed provider (history backfill, kinds, status test): honours env, circuit and quota for the
+  // caller; `undefined` when the provider is not allowed right now.
+  async callProvider<T>(
+    provider: MarketDataProvider,
+    caller: MarketDataCaller,
+    fn: () => Promise<T>,
+  ): Promise<T | undefined> {
+    const session = await this.gate.open(caller);
+
+    if (!session.isAllowed(provider)) {
+      return undefined;
+    }
+
+    return this.call(session, fn);
+  }
+
   // Runs one provider call with a reporter bound to its async context; the reports are persisted before returning.
   private async call<R>(session: MarketDataSession, fn: () => Promise<R>): Promise<R> {
     const pending: Promise<void>[] = [];

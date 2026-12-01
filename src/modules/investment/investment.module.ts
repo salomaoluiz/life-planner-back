@@ -3,8 +3,10 @@ import { Module } from '@nestjs/common';
 import { HistoryBackfill } from '@investment/application/service/HistoryBackfill';
 import { IncomeSeriesGate } from '@investment/application/service/IncomeSeriesGate';
 import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLoader';
+import { MarketDataGate } from '@investment/application/service/MarketDataGate';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
 import { QuoteFetcher } from '@investment/application/service/QuoteFetcher';
+import { SourceChain } from '@investment/application/service/SourceChain';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { ApproveEventSuggestionUseCase } from '@investment/application/use-case/ApproveEventSuggestionUseCase';
 import { ApproveIncomeSuggestionUseCase } from '@investment/application/use-case/ApproveIncomeSuggestionUseCase';
@@ -90,7 +92,9 @@ const services = [
   HistoryBackfill,
   IndexSeriesLoader,
   QuoteContextLoader,
+  MarketDataGate,
   QuoteFetcher,
+  SourceChain,
   TickerValidator,
 ];
 const useCases = [

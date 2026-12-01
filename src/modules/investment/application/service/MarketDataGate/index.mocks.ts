@@ -22,6 +22,7 @@ const spies = {
   findUsage: jest.fn(),
   recordCall: jest.fn(),
   saveAnswer: jest.fn(),
+  saveCloseOutcome: jest.fn(),
 };
 
 const env = {
@@ -42,11 +43,20 @@ function gateWith(overrides: Partial<typeof env> = {}): MarketDataGate {
   return new MarketDataGate(spies as never, envWith(overrides));
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
+// Tests that call `jest.resetAllMocks()` put the repository spies back to their defaults with this.
+function resetMarketData(): void {
+  for (const spy of Object.values(spies)) {
+    spy.mockReset();
+  }
+
   spies.findUsage.mockResolvedValue([]);
   spies.recordCall.mockResolvedValue(undefined);
   spies.saveAnswer.mockResolvedValue(undefined);
+  spies.saveCloseOutcome.mockResolvedValue(undefined);
+}
+
+beforeEach(() => {
+  resetMarketData();
 });
 
-export { envWith, gateWith, NOW, spies, usage };
+export { envWith, gateWith, NOW, resetMarketData, spies, usage };
