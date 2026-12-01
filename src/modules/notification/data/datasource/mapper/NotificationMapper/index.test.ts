@@ -51,6 +51,36 @@ it('SHOULD map a notice with its items and calendar dates', () => {
   });
 });
 
+it('SHOULD map a center page notice with only the item fields the response shows', () => {
+  const page = NotificationMapper.toNoticePageEntry(
+    noticeRow('SUMMARY', [
+      {
+        due_date: new Date('2026-11-23T00:00:00.000Z'),
+        route: '/stock/items/i',
+        snapshot: { description: 'Iogurte' },
+        state: 'DUE_TODAY',
+        type: 'STOCK_EXPIRING',
+      } as never,
+    ]),
+  );
+
+  expect(page.items).toEqual([
+    {
+      dueDate: '2026-11-23',
+      route: '/stock/items/i',
+      snapshot: { description: 'Iogurte' },
+      state: 'DUE_TODAY',
+      type: 'STOCK_EXPIRING',
+    },
+  ]);
+  expect(page).toMatchObject({
+    id: 'n-1',
+    kind: 'SUMMARY',
+    localDate: '2026-11-23',
+    userId: 'user-1',
+  });
+});
+
 it('SHOULD map the preferences, the date of the last summary AND a device', () => {
   const preferences = NotificationMapper.toPreferences({
     bill_lead_days: 3,

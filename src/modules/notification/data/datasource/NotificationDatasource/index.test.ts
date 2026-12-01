@@ -105,6 +105,21 @@ describe('findPage', () => {
     );
   });
 
+  it('SHOULD read only the item columns the response shows, in position order', async () => {
+    await setup.findPage({ limit: 21, userId: 'u' });
+
+    expect(client.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          items: {
+            orderBy: { position: 'asc' },
+            select: { due_date: true, route: true, snapshot: true, state: true, type: true },
+          },
+        },
+      }),
+    );
+  });
+
   it('SHOULD only filter by user WHEN no filter is given', async () => {
     await setup.findPage({ limit: 21, userId: 'u' });
 

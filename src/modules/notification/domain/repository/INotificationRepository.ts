@@ -2,6 +2,7 @@ import {
   DeliveryAck,
   DeliveryUpdate,
   NewNotification,
+  NoticePageEntry,
   NotificationEntity,
   PendingDelivery,
   ResendCandidate,
@@ -29,7 +30,7 @@ export type INotificationRepository = {
   // Dedupe keys of every notice the user got on the local date (FR 14).
   findKeys(userId: string, localDate: string): Promise<Set<string>>;
   // Newest first; one extra row tells whether there is a next page.
-  findPage(query: NoticePageQuery): Promise<NotificationEntity[]>;
+  findPage(query: NoticePageQuery): Promise<NoticePageEntry[]>;
   // Spec 131 FR 5: SENT Web Push deliveries with `resendCount < 3` and `next_attempt_at <= now` on enabled devices, with the
   // stop facts computed in SQL. Two queries: the candidates and the notice context of each.
   findDueResends(now: Date, limit: number): Promise<ResendCandidate[]>;

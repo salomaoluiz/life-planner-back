@@ -5,6 +5,12 @@ export interface DeliveryAck {
   deliveryId: string;
   receivedAt: Date;
 }
+// Fix 5 (perf): the center page reads only what its response shows, not the whole item row.
+export type NoticeListItem = Pick<
+  NotificationItem,
+  'dueDate' | 'route' | 'snapshot' | 'state' | 'type'
+>;
+export type NoticePageEntry = { items: NoticeListItem[] } & Omit<NotificationEntity, 'items'>;
 export interface NotificationEntity {
   body: string;
   createdAt: Date;

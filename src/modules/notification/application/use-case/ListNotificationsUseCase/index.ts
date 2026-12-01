@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 
-import { NotificationEntity } from '@notification/domain/entity/NotificationEntity';
+import { NoticePageEntry } from '@notification/domain/entity/NotificationEntity';
 import { NotificationModule } from '@notification/domain/enum';
 import { INotificationRepository } from '@notification/domain/repository';
 import {
@@ -18,7 +18,7 @@ export interface ListNotificationsInput {
   userId: string;
 }
 export interface ListNotificationsOutput {
-  items: NotificationEntity[];
+  items: NoticePageEntry[];
   nextCursor?: string;
 }
 

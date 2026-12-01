@@ -44,7 +44,7 @@ export interface INotificationDatasource {
     module?: NotificationItem['module'];
     unread?: boolean;
     userId: string;
-  }): Promise<NotificationWithItems[]>;
+  }): Promise<NoticePageRow[]>;
   findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]>;
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<NotificationDelivery[]>;
   getUnreadStats(
@@ -68,6 +68,9 @@ export interface NoticeItemWrite {
   state: NotificationItem['state'];
   type: NotificationItem['type'];
 }
+export type NoticePageRow = {
+  items: Pick<NotificationItem, 'due_date' | 'route' | 'snapshot' | 'state' | 'type'>[];
+} & Notification;
 export interface NoticeWrite {
   body: string;
   items: NoticeItemWrite[];

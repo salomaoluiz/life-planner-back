@@ -6,10 +6,12 @@ import {
 } from '@db/client';
 import {
   DeliveryWithContext,
+  NoticePageRow,
   NotificationWithItems,
 } from '@notification/data/repository/datasource/INotificationDatasource';
 import { NotificationDevice } from '@notification/domain/entity/NotificationDevice';
 import {
+  NoticePageEntry,
   NotificationEntity,
   PendingDelivery,
 } from '@notification/domain/entity/NotificationEntity';
@@ -57,6 +59,26 @@ export class NotificationMapper {
       sourceId: row.source_id,
       state: row.state,
       type: row.type,
+    };
+  }
+
+  static toNoticePageEntry(row: NoticePageRow): NoticePageEntry {
+    return {
+      body: row.body,
+      createdAt: row.created_at,
+      id: row.id,
+      items: row.items.map((item) => ({
+        dueDate: day(item.due_date),
+        route: item.route,
+        snapshot: item.snapshot as unknown as NotificationSnapshot,
+        state: item.state,
+        type: item.type,
+      })),
+      kind: row.kind,
+      localDate: day(row.local_date),
+      readAt: row.read_at,
+      title: row.title,
+      userId: row.user_id,
     };
   }
 
