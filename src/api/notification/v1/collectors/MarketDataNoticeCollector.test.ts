@@ -44,7 +44,7 @@ it('SHOULD make one DUE_TODAY item per investor owner and reason with the number
     module: 'INVESTMENT',
     owner: OwnerType.USER,
     ownerId: 'user-1',
-    route: '/settings/investments/data-sources',
+    route: '/investments/data-sources',
     snapshot: {
       count: undefined,
       description: 'BRAPI_RESERVED',

@@ -130,7 +130,7 @@ describe('composeUrgent for MARKET_DATA_SOURCE (spec 132 FR 21)', () => {
   function market(snapshot: Partial<NotificationItemInput['snapshot']>): NotificationItemInput {
     return item({
       module: 'INVESTMENT',
-      route: '/settings/investments/data-sources',
+      route: '/investments/data-sources',
       snapshot: { description: 'BRAPI_RESERVED', ...snapshot },
       sourceId: 'BRAPI_RESERVED:2026-11',
       type: 'MARKET_DATA_SOURCE',

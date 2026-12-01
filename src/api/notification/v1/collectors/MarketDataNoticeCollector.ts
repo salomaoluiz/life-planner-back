@@ -5,7 +5,7 @@ import { GetMarketDataNoticesUseCase } from '@investment/application/use-case/Ge
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-const ROUTE = '/settings/investments/data-sources';
+const ROUTE = '/investments/data-sources';
 
 // Spec 132 FR 21-22: MARKET_DATA_SOURCE items for every owner that holds an active asset with a ticker. They are
 // always DUE_TODAY (an urgent notice of the day), keyed by reason and period, so a reason pushes once per day.
