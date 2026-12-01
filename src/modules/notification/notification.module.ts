@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
+import { ConfirmDeliveriesUseCase } from '@notification/application/use-case/ConfirmDeliveriesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
 import { DeleteNotificationDeviceUseCase } from '@notification/application/use-case/DeleteNotificationDeviceUseCase';
@@ -16,6 +17,7 @@ import { MarkDeviceSeenUseCase } from '@notification/application/use-case/MarkDe
 import { MarkNotificationReadUseCase } from '@notification/application/use-case/MarkNotificationReadUseCase';
 import { RegisterNotificationDeviceUseCase } from '@notification/application/use-case/RegisterNotificationDeviceUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { ResendUnconfirmedDeliveriesUseCase } from '@notification/application/use-case/ResendUnconfirmedDeliveriesUseCase';
 import { SendPendingDeliveriesUseCase } from '@notification/application/use-case/SendPendingDeliveriesUseCase';
 import { SendTestPushUseCase } from '@notification/application/use-case/SendTestPushUseCase';
 import { UpdateNotificationDeviceUseCase } from '@notification/application/use-case/UpdateNotificationDeviceUseCase';
@@ -31,6 +33,7 @@ import { NotificationRepository } from '@notification/data/repository/Notificati
 const useCases = [
   CheckExpoReceiptsUseCase,
   CleanupNotificationsUseCase,
+  ConfirmDeliveriesUseCase,
   CreateSummaryNoticeUseCase,
   CreateUrgentNoticesUseCase,
   DeleteNotificationDeviceUseCase,
@@ -45,6 +48,7 @@ const useCases = [
   MarkNotificationReadUseCase,
   RegisterNotificationDeviceUseCase,
   RemoveFamilyNotificationsUseCase,
+  ResendUnconfirmedDeliveriesUseCase,
   SendPendingDeliveriesUseCase,
   SendTestPushUseCase,
   UpdateNotificationDeviceUseCase,

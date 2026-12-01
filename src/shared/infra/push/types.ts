@@ -3,7 +3,8 @@ export interface ExpoMessage extends PushPayload {
 }
 export interface PushPayload {
   body: string;
-  data: { notificationId: string; route: string };
+  // Web Push only (spec 131): the delivery id and its signed token let the service worker confirm the delivery.
+  data: { ackToken?: string; deliveryId?: string; notificationId: string; route: string };
   title: string;
 }
 // `error` is the provider code (`DeviceNotRegistered`, `MessageRateExceeded`, ...) or `RequestFailed` when the request

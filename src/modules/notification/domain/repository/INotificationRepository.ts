@@ -1,8 +1,11 @@
 import {
+  DeliveryAck,
   DeliveryUpdate,
   NewNotification,
   NotificationEntity,
   PendingDelivery,
+  ResendCandidate,
+  ResendUpdate,
   SentTicket,
   UnreadStats,
 } from '@notification/domain/entity/NotificationEntity';
@@ -20,10 +23,16 @@ export type INotificationRepository = {
   // One transaction: the notice, its items, one PENDING delivery per enabled device (not before `pushAt`) and, for a
   // summary, `last_summary_on` (FR 10, 27).
   create(notice: NewNotification, summaryDone: boolean): Promise<NotificationEntity>;
+  // Spec 131 FR 3: ONE statement moving the Web Push deliveries still `SENT` to `DELIVERED`; `receivedAt` is clamped
+  // between the delivery's creation and `now`. Returns how many were confirmed.
+  confirmDeliveries(acks: DeliveryAck[], now: Date): Promise<number>;
   // Dedupe keys of every notice the user got on the local date (FR 14).
   findKeys(userId: string, localDate: string): Promise<Set<string>>;
   // Newest first; one extra row tells whether there is a next page.
   findPage(query: NoticePageQuery): Promise<NotificationEntity[]>;
+  // Spec 131 FR 5: SENT Web Push deliveries with `resendCount < 3` and `next_attempt_at <= now` on enabled devices, with the
+  // stop facts computed in SQL. Two queries: the candidates and the notice context of each.
+  findDueResends(now: Date, limit: number): Promise<ResendCandidate[]>;
   findPendingDeliveries(now: Date, limit: number): Promise<PendingDelivery[]>;
   // SENT deliveries with a ticket between `newerThan` and `olderThan` (FR 27 step 4).
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<SentTicket[]>;
@@ -31,6 +40,8 @@ export type INotificationRepository = {
   markAllRead(userId: string, before: Date, now: Date): Promise<void>;
   // False when the notice is not the user's.
   markRead(userId: string, id: string, now: Date): Promise<boolean>;
+  // Spec 131 FR 6: ONE statement for the whole batch; only rows still `SENT` move.
+  applyResends(updates: ResendUpdate[], now: Date): Promise<void>;
   // Section 4: the items of one family leave the user's center (a notice left without items goes too).
   removeFamilyItems(userId: string, familyId: string): Promise<void>;
   // Section 4 / account deletion: everything of a family for every user.

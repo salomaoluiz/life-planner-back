@@ -4,13 +4,17 @@ import { Prisma } from '@db/client';
 import { NotificationMapper } from '@notification/data/datasource/mapper/NotificationMapper';
 import { INotificationDatasource } from '@notification/data/repository/datasource/INotificationDatasource';
 import {
+  DeliveryAck,
   DeliveryUpdate,
   NewNotification,
   NotificationEntity,
   PendingDelivery,
+  ResendCandidate,
+  ResendUpdate,
   SentTicket,
   UnreadStats,
 } from '@notification/domain/entity/NotificationEntity';
+import { defaultPreferences } from '@notification/domain/entity/NotificationPreferences';
 import { INotificationRepository, NoticePageQuery } from '@notification/domain/repository';
 
 @Injectable()
@@ -19,11 +23,29 @@ export class NotificationRepository implements INotificationRepository {
     @Inject('INotificationDatasource') private readonly datasource: INotificationDatasource,
   ) {}
 
+  async applyResends(updates: ResendUpdate[], now: Date): Promise<void> {
+    await this.datasource.applyResends(
+      updates.map((update) => update.id),
+      updates.map((update) => update.resendCount),
+      updates.map((update) => update.nextAttemptAt),
+      updates.map((update) => update.sent),
+      now,
+    );
+  }
+
   async cleanup(
     noticeCutoff: Date,
     deliveryCutoff: Date,
   ): Promise<{ deliveries: number; notices: number }> {
     return this.datasource.cleanup(noticeCutoff, deliveryCutoff);
+  }
+
+  async confirmDeliveries(acks: DeliveryAck[], now: Date): Promise<number> {
+    return this.datasource.confirmDeliveries(
+      acks.map((ack) => ack.deliveryId),
+      acks.map((ack) => ack.receivedAt),
+      now,
+    );
   }
 
   async create(notice: NewNotification, summaryDone: boolean): Promise<NotificationEntity> {
@@ -55,6 +77,43 @@ export class NotificationRepository implements INotificationRepository {
 
   async deleteByUser(userId: string): Promise<number> {
     return this.datasource.deleteByUser(userId);
+  }
+
+  async findDueResends(now: Date, limit: number): Promise<ResendCandidate[]> {
+    const rows = await this.datasource.findDueResends(now, limit);
+
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const contexts = new Map(
+      (await this.datasource.findDeliveriesByIds(rows.map((row) => row.id))).map((context) => [
+        context.id,
+        context,
+      ]),
+    );
+    const defaults = defaultPreferences('');
+
+    return rows.flatMap((row) => {
+      const context = contexts.get(row.id);
+
+      // The delivery or its device went away between the two reads.
+      if (!context) {
+        return [];
+      }
+
+      return [
+        {
+          delivery: NotificationMapper.toPendingDelivery(context),
+          localDate: row.local_date,
+          quietEndMinute: row.quiet_end_minute ?? defaults.quietEndMinute,
+          quietStartMinute: row.quiet_start_minute ?? defaults.quietStartMinute,
+          resendCount: row.resend_count,
+          stop: row.stop,
+          timeZone: row.time_zone ?? defaults.timeZone,
+        },
+      ];
+    });
   }
 
   async findKeys(userId: string, localDate: string): Promise<Set<string>> {
@@ -116,6 +175,7 @@ export class NotificationRepository implements INotificationRepository {
         error: update.error,
         id: update.id,
         next_attempt_at: update.nextAttemptAt,
+        resend_count: update.resendCount,
         sent_at: update.sentAt,
         status: update.status,
         ticket_id: update.ticketId,

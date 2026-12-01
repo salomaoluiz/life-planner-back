@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { NotificationMapper } from '@notification/data/datasource/mapper/NotificationMapper';
 import { INotificationDeviceDatasource } from '@notification/data/repository/datasource/INotificationDeviceDatasource';
 import {
+  DeviceDeliveryStatus,
   NotificationDevice,
   RegisterDeviceParams,
 } from '@notification/domain/entity/NotificationDevice';
@@ -37,6 +38,21 @@ export class NotificationDeviceRepository implements INotificationDeviceReposito
     const rows = await this.datasource.findByUser(userId);
 
     return rows.map((row) => NotificationMapper.toDevice(row));
+  }
+
+  async findDeliveryStatus(deviceIds: string[]): Promise<Map<string, DeviceDeliveryStatus>> {
+    const rows = await this.datasource.findDeliveryStatus(deviceIds);
+
+    return new Map(
+      rows.map((row) => [
+        row.device_id,
+        {
+          hasDeliveries: row.total > 0,
+          lastDeliveredAt: row.last_delivered_at,
+          unconfirmedSince: row.unconfirmed_since,
+        },
+      ]),
+    );
   }
 
   async markSeen(id: string, now: Date): Promise<void> {

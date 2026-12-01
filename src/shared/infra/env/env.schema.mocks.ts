@@ -11,6 +11,7 @@ const validConfigMock = {
   JWT_EXPIRES_IN: '7200', // Testing coercion
   JWT_SECRET: 'super_secret_key_minimum_10_chars',
   NODE_ENV: 'production',
+  NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
   PORT: '4000', // Testing coercion
 };
 
@@ -29,6 +30,7 @@ const partialConfigMock = {
   DB_PORT: '5432',
   DB_USER: 'user',
   JWT_SECRET: '1234567890',
+  NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
 };
 
 // endregion Mocks

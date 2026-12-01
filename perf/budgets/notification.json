@@ -20,7 +20,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 14,
-    "maxQueries": 2,
+    "maxQueries": 3,
     "p50Ms": 4,
     "scenario": ""
   },
@@ -92,6 +92,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/notifications/deliveries/ack": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Public route, one UPDATE statement per batch (spec 131).",
     "scenario": ""
   },
   "POST /api/v1/notifications/devices": {

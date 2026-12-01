@@ -1672,6 +1672,7 @@ enum NotificationItemState {
 enum DeliveryStatus {
   PENDING
   SENT
+  DELIVERED
   FAILED
   INVALID
 }
@@ -1784,12 +1785,15 @@ model NotificationDelivery {
   ticket_id       String?        @db.VarChar(64)
   error           String?        @db.VarChar(200)
   sent_at         DateTime?      @db.Timestamptz(6)
+  delivered_at    DateTime?      @db.Timestamptz(6)
+  resend_count    Int            @default(0) @db.SmallInt
   created_at      DateTime       @default(now()) @db.Timestamptz(6)
 
   notification Notification       @relation(fields: [notification_id], references: [id], onDelete: Cascade)
   device       NotificationDevice @relation(fields: [device_id], references: [id], onDelete: Cascade)
 
   @@index([device_id])
+  @@index([device_id, delivered_at])
   @@index([notification_id])
   @@map("notification_deliveries")
 }

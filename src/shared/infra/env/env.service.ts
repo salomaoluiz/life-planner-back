@@ -147,6 +147,10 @@ export class EnvService {
     return this.nestConfigService.get('MARKET_INDEX_JOB_ENABLED');
   }
 
+  get notificationAckSecret(): Env['NOTIFICATION_ACK_SECRET'] {
+    return this.nestConfigService.get('NOTIFICATION_ACK_SECRET');
+  }
+
   get notificationJobEnabled(): Env['NOTIFICATION_JOB_ENABLED'] {
     return this.nestConfigService.get('NOTIFICATION_JOB_ENABLED');
   }

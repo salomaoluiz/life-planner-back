@@ -15,17 +15,28 @@ export interface DeliveryWrite {
   error?: null | string;
   id: string;
   next_attempt_at?: Date;
+  resend_count?: number;
   sent_at?: Date;
   status: NotificationDelivery['status'];
   ticket_id?: null | string;
 }
 export interface INotificationDatasource {
+  applyResends(
+    ids: string[],
+    resendCounts: number[],
+    nextAttemptAts: Date[],
+    sents: boolean[],
+    now: Date,
+  ): Promise<void>;
   cleanup(
     noticeCutoff: Date,
     deliveryCutoff: Date,
   ): Promise<{ deliveries: number; notices: number }>;
+  confirmDeliveries(ids: string[], receivedAt: Date[], now: Date): Promise<number>;
   create(write: NoticeWrite): Promise<NotificationWithItems>;
   deleteByUser(userId: string): Promise<number>;
+  findDeliveriesByIds(ids: string[]): Promise<DeliveryWithContext[]>;
+  findDueResends(now: Date, limit: number): Promise<ResendRow[]>;
   findKeys(userId: string, localDate: string): Promise<string[]>;
   findPage(query: {
     cursor?: { createdAt: Date; id: string };
@@ -68,3 +79,12 @@ export interface NoticeWrite {
   user_id: string;
 }
 export type NotificationWithItems = { items: NotificationItem[] } & Notification;
+export interface ResendRow {
+  id: string;
+  local_date: string;
+  quiet_end_minute: null | number;
+  quiet_start_minute: null | number;
+  resend_count: number;
+  stop: boolean;
+  time_zone: null | string;
+}

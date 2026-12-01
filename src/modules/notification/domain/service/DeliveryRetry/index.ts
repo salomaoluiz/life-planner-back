@@ -33,3 +33,15 @@ export function afterFailure(attempts: number, now: Date): RetryOutcome {
     status: 'PENDING',
   };
 }
+
+// Spec 131 FR 4: an unconfirmed Web Push is sent again 30 min after the first send, 2 h after the 1st resend and 4 h after
+// the 2nd; after the 3rd resend nothing is scheduled.
+const RESEND_GAPS_MINUTES = [30, 120, 240];
+export const MAX_RESENDS = RESEND_GAPS_MINUTES.length;
+
+// `resendCount` is the number of resends already done (0 right after the first send).
+export function nextResendAt(resendCount: number, now: Date): Date | undefined {
+  const gap = RESEND_GAPS_MINUTES[resendCount];
+
+  return gap === undefined ? undefined : new Date(now.getTime() + gap * 60_000);
+}

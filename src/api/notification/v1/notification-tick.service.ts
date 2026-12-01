@@ -12,6 +12,7 @@ import {
   DueNotificationUser,
   FindDueNotificationUsersUseCase,
 } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
+import { ResendUnconfirmedDeliveriesUseCase } from '@notification/application/use-case/ResendUnconfirmedDeliveriesUseCase';
 import { SendPendingDeliveriesUseCase } from '@notification/application/use-case/SendPendingDeliveriesUseCase';
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
@@ -37,7 +38,7 @@ interface Target {
   user: DueNotificationUser;
 }
 
-// Spec 124 FR 26, 29: the five steps of one tick. It lives in `src/api` because it combines modules (family access, stock
+// Spec 124 FR 26, 29: the six steps of one tick (spec 131 adds `resends` between `deliveries` and `receipts`). It lives in `src/api` because it combines modules (family access, stock
 // and finance collectors, the notification use cases). Every step is isolated: one failure never stops the others, and the
 // first error is rethrown at the end so the scheduler reports it (job tag `notification-tick`). Logs carry counts only.
 @Injectable()
@@ -53,6 +54,7 @@ export class NotificationTickService {
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     @Inject('ILogger') private readonly logger: ILogger,
+    private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
   ) {}
@@ -62,6 +64,7 @@ export class NotificationTickService {
       ['summaries', async () => this.runSummaries(now)],
       ['urgent', async () => this.runUrgent(now)],
       ['deliveries', async () => this.sendPendingDeliveriesUseCase.execute({ now })],
+      ['resends', async () => this.resendUnconfirmedDeliveriesUseCase.execute({ now })],
       ['receipts', async () => this.checkExpoReceiptsUseCase.execute({ now })],
       ['cleanup', async () => this.cleanup(now)],
     ];

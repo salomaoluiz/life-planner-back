@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [7.4.0] - 2026-11-30
+
+### Added
+
+- Push delivery confirmation: every Web Push carries a signed token the web app posts back to the new public `POST /notifications/deliveries/ack`; confirmed deliveries become `DELIVERED` (spec 131).
+- Unconfirmed Web Push notices are sent again up to 3 times the same day (30 min, 2 h, 4 h after the previous attempt), stopping when any device confirms, the notice is read or the app is opened; never during quiet hours (spec 131).
+- `GET /notifications/devices` returns `hasDeliveries`, `lastDeliveredAt` and `unconfirmedSince` for Web Push devices (spec 131).
+- New required setting `NOTIFICATION_ACK_SECRET` while the notification job is enabled (spec 131).
+
 ## [7.3.0] - 2026-11-30
 
 ### Added

@@ -4,7 +4,10 @@ import { ListNotificationDevicesUseCase } from './index';
 
 // region Mocks
 
-const notificationDeviceRepositoryMock = { findByUser: jest.fn() };
+const notificationDeviceRepositoryMock = {
+  findByUser: jest.fn(),
+  findDeliveryStatus: jest.fn(),
+};
 
 // endregion Mocks
 

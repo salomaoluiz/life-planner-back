@@ -60,6 +60,7 @@ class EnvServiceFixture {
       llmTimeoutSearchMs: 15000,
       llmUsageTimezone: 'America/Sao_Paulo',
       marketIndexJobEnabled: true,
+      notificationAckSecret: 'your-ack-secret-0123456789',
       notificationJobEnabled: true,
       notificationTickMinutes: 15,
       openFoodFactsTimeoutMs: 2000,

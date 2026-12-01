@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { NotificationTickJob } from '@api/notification/v1/job/NotificationTickJob';
+import { NotificationDeliveryController } from '@api/notification/v1/notification-delivery.controller';
+import { NotificationDeliveryService } from '@api/notification/v1/notification-delivery.service';
 import { NotificationDeviceController } from '@api/notification/v1/notification-device.controller';
 import { NotificationDeviceService } from '@api/notification/v1/notification-device.service';
 import { NotificationTickService } from '@api/notification/v1/notification-tick.service';
@@ -16,10 +18,15 @@ import { StockModule } from '@stock/stock.module';
 // Spec 124: the single entrance of the notification module. It aggregates family, stock and finance (the collectors and
 // the tick), the modules themselves never depend on each other.
 @Module({
-  controllers: [NotificationController, NotificationDeviceController],
+  controllers: [
+    NotificationController,
+    NotificationDeliveryController,
+    NotificationDeviceController,
+  ],
   imports: [FamilyModule, FinanceModule, NotificationModule, StockModule],
   providers: [
     FinanceNoticeCollector,
+    NotificationDeliveryService,
     NotificationDeviceService,
     NotificationService,
     NotificationTickJob,

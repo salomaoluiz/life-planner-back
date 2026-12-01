@@ -12,12 +12,20 @@ import { MarkDeviceSeenUseCase } from '@notification/application/use-case/MarkDe
 import { RegisterNotificationDeviceUseCase } from '@notification/application/use-case/RegisterNotificationDeviceUseCase';
 import { SendTestPushUseCase } from '@notification/application/use-case/SendTestPushUseCase';
 import { UpdateNotificationDeviceUseCase } from '@notification/application/use-case/UpdateNotificationDeviceUseCase';
-import { NotificationDevice } from '@notification/domain/entity/NotificationDevice';
+import { NotificationDeviceListItem } from '@notification/domain/entity/NotificationDevice';
 import { EnvService } from '@shared/infra/env/env.service';
 
 // Section 7: no endpoint exposes the token or the keys of a device.
-function toDeviceOutput(device: NotificationDevice, currentDeviceId?: string) {
+function toDeviceOutput(device: NotificationDeviceListItem, currentDeviceId?: string) {
   return {
+    // Spec 131 FR 8: lean shape, the status fields exist for Web Push devices only.
+    ...(device.delivery
+      ? {
+          hasDeliveries: device.delivery.hasDeliveries,
+          lastDeliveredAt: device.delivery.lastDeliveredAt?.toISOString() ?? null,
+          unconfirmedSince: device.delivery.unconfirmedSince?.toISOString() ?? null,
+        }
+      : {}),
     current: device.id === currentDeviceId,
     enabled: device.enabled,
     id: device.id,

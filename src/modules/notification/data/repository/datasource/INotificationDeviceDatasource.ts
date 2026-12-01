@@ -1,5 +1,11 @@
 import { DevicePlatform, NotificationDevice, PushProvider } from '@db/client';
 
+export interface DeviceStatusRow {
+  device_id: string;
+  last_delivered_at: Date | null;
+  total: number;
+  unconfirmed_since: Date | null;
+}
 export interface DeviceUpsert {
   name: string;
   platform: DevicePlatform;
@@ -16,6 +22,7 @@ export interface INotificationDeviceDatasource {
   findById(id: string): Promise<NotificationDevice | null>;
   findByToken(token: string): Promise<NotificationDevice | null>;
   findByUser(userId: string): Promise<NotificationDevice[]>;
+  findDeliveryStatus(deviceIds: string[]): Promise<DeviceStatusRow[]>;
   touch(id: string, now: Date): Promise<void>;
   update(id: string, data: { enabled?: boolean; name?: string }): Promise<NotificationDevice>;
   // Upsert by token: an existing row moves to `user_id` and is refreshed.

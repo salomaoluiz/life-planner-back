@@ -9,6 +9,7 @@ const notificationRepositoryMock = {
   updateDeliveries: jest.fn(),
 };
 const notificationDeviceRepositoryMock = { deleteMany: jest.fn() };
+const ackSignerMock = { sign: jest.fn((id: string) => `token-${id}`), verify: jest.fn() };
 const pushSenderMock = { sendExpo: jest.fn(), sendWeb: jest.fn() };
 
 // endregion Mocks
@@ -28,6 +29,7 @@ beforeEach(async () => {
       { provide: 'INotificationRepository', useValue: notificationRepositoryMock },
       { provide: 'INotificationDeviceRepository', useValue: notificationDeviceRepositoryMock },
       { provide: 'IPushSender', useValue: pushSenderMock },
+      { provide: 'IAckSigner', useValue: ackSignerMock },
     ],
   }).compile();
 

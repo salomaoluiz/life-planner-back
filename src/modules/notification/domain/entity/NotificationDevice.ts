@@ -22,3 +22,12 @@ export interface RegisterDeviceParams {
   webAuth?: string;
   webP256dh?: string;
 }
+// Spec 131 FR 8: what the confirmations say about a Web Push device.
+export interface DeviceDeliveryStatus {
+  // Any delivery in the retention window.
+  hasDeliveries: boolean;
+  lastDeliveredAt: Date | null;
+  // Creation of the oldest notice sent here, never confirmed, newer than `lastDeliveredAt`, with its resends over.
+  unconfirmedSince: Date | null;
+}
+export type NotificationDeviceListItem = { delivery?: DeviceDeliveryStatus } & NotificationDevice;
