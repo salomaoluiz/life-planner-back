@@ -60,7 +60,8 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
   const { item } = view;
 
   return {
-    brands: item.brands.map(toBrandRefOutput),
+    // Spec 133 NFR: an item with only its default brand sends no brand rows and no next lot in the list (payload size).
+    brands: hasBrandParts(item.brands) ? item.brands.map(toBrandRefOutput) : [],
     category: view.category ?? null,
     categoryId: item.categoryId ?? null,
     createdAt: item.createdAt.toISOString(),
@@ -89,14 +90,11 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
     minQuantity: item.minQuantity ?? null,
     nearestExpiration: dayOrNull(view.nearestExpiration),
     needsRestock: view.needsRestock,
-    nextLot: view.nextLot
-      ? {
-          brandId: view.nextLot.brandId,
-          expirationDate: dayOrNull(view.nextLot.expirationDate),
-          lotId: view.nextLot.lotId,
-          openedAt: dayOrNull(view.nextLot.openedAt),
-        }
-      : null,
+    // The "use first" line only matters when there is a choice between brands.
+    nextLot:
+      item.brands.filter((brand) => !brand.archivedAt).length > 1
+        ? toNextLotOutput(view.nextLot)
+        : null,
     notes: item.notes ?? null,
     openedShelfLifeDays: item.openedShelfLifeDays ?? null,
     owner: item.owner,
@@ -113,29 +111,48 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
   };
 }
 
+// Absent (not false/null) when default, to keep the 1000-item list lean.
+function hasBrandParts(brands: BrandEntity[]) {
+  return !(brands.length === 1 && brands[0].isDefault && brands[0].barcodes.length === 0);
+}
 function toBrandOutput(brand: BrandEntity) {
   return {
-    ...toBrandRefOutput(brand),
+    archived: brand.archivedAt !== undefined,
     barcodes: brand.barcodes,
+    description: brand.description ?? null,
     estimatedUnitPriceCents: brand.estimatedUnitPriceCents ?? null,
+    id: brand.id,
+    isDefault: brand.isDefault,
+    name: brand.name,
     notes: brand.notes ?? null,
     quantity: brand.quantity ?? 0,
   };
 }
 function toBrandRefOutput(brand: BrandEntity) {
   return {
-    archived: brand.archivedAt !== undefined,
-    description: brand.description ?? null,
+    ...(brand.archivedAt === undefined ? {} : { archived: true }),
+    ...(brand.description === undefined ? {} : { description: brand.description }),
     id: brand.id,
-    isDefault: brand.isDefault,
+    ...(brand.isDefault ? { isDefault: true } : {}),
     name: brand.name,
   };
+}
+function toNextLotOutput(next: StockItemView['nextLot']) {
+  return next
+    ? {
+        brandId: next.brandId,
+        expirationDate: dayOrNull(next.expirationDate),
+        lotId: next.lotId,
+        openedAt: dayOrNull(next.openedAt),
+      }
+    : null;
 }
 // The list carries the forecast of an item only when it has a forecast row; the detail always (`toItemOutput`).
 export function toItemOutput(view: StockItemView): StockItemApiOutput {
   return {
     ...toListItemOutput(view),
     brands: view.item.brands.map(toBrandOutput),
+    nextLot: toNextLotOutput(view.nextLot),
     ...forecastOutput(view),
     ...(view.hasForecastRow ? {} : { hasForecastRow: false }),
     forecastRow: view.forecastRow

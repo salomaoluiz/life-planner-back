@@ -25,7 +25,7 @@ describe('items', () => {
     });
     expect(row).not.toHaveProperty('lots');
     expect(row).toMatchObject({
-      brands: [expect.objectContaining({ isDefault: true, name: 'Sem marca' })],
+      brands: [],
       category: {
         archived: false,
         name: 'Category cheese',

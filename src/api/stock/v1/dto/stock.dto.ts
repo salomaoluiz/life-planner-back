@@ -205,16 +205,19 @@ const LeftoverApiSchema = z.object({
 });
 
 const BrandRefApiSchema = z.object({
-  archived: z.boolean(),
-  description: z.string().nullable(),
+  archived: z.boolean().optional(),
+  description: z.string().nullish(),
   id: z.uuid(),
-  isDefault: z.boolean(),
+  isDefault: z.boolean().optional(),
   name: z.string(),
 });
 // The detail adds what the "Marcas" section needs (spec 133 FR 26).
 export const BrandApiSchema = BrandRefApiSchema.extend({
+  archived: z.boolean(),
   barcodes: z.array(z.string()),
+  description: z.string().nullable(),
   estimatedUnitPriceCents: z.number().int().nullable(),
+  isDefault: z.boolean(),
   notes: z.string().nullable(),
   quantity: z.number(),
 });
