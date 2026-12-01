@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 
 import { Database } from '@shared/infra/db/Database';
 
+import { AckSigner } from './infra/ack-token';
 import { BuildInfoReader } from './infra/build-info';
 import { Embeddings } from './infra/embeddings';
 import { EnvModule } from './infra/env/env.module';
@@ -43,6 +44,7 @@ import { Scheduler } from './infra/scheduler';
     'IScheduler',
     'INotifier',
     'IPushSender',
+    'IAckSigner',
     Database,
     EnvModule,
   ],
@@ -56,6 +58,7 @@ import { Scheduler } from './infra/scheduler';
     { provide: 'IBuildInfo', useClass: BuildInfoReader },
     { provide: 'INotifier', useClass: PgNotifier },
     { provide: 'IPushSender', useClass: PushSender },
+    { provide: 'IAckSigner', useClass: AckSigner },
     { provide: 'IBrapiQuotes', useClass: BrapiQuotes },
     { provide: 'IFinnhubQuotes', useClass: FinnhubQuotes },
     { provide: 'IFxRates', useClass: FxRates },

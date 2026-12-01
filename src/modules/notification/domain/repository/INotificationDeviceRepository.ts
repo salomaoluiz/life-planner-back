@@ -1,4 +1,5 @@
 import {
+  DeviceDeliveryStatus,
   NotificationDevice,
   RegisterDeviceParams,
 } from '@notification/domain/entity/NotificationDevice';
@@ -8,8 +9,10 @@ export type INotificationDeviceRepository = {
   delete(id: string): Promise<void>;
   deleteMany(ids: string[]): Promise<void>;
   deleteStale(cutoff: Date): Promise<number>;
+  // Spec 131 FR 8: ONE grouped query; a device with no delivery has no entry.
   findById(id: string): Promise<NotificationDevice | undefined>;
   findByUser(userId: string): Promise<NotificationDevice[]>;
+  findDeliveryStatus(deviceIds: string[]): Promise<Map<string, DeviceDeliveryStatus>>;
   // Sets `lastSeenAt` to `now`.
   markSeen(id: string, now: Date): Promise<void>;
   // Upsert by token: the row moves to the caller when it belonged to someone else (FR 22).

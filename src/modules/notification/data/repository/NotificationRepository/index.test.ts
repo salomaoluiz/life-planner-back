@@ -1,9 +1,13 @@
 import { NotificationRepository } from './index';
 
 const datasource = {
+  applyResends: jest.fn(),
   cleanup: jest.fn(),
+  confirmDeliveries: jest.fn(),
   create: jest.fn(),
   deleteByUser: jest.fn(),
+  findDeliveriesByIds: jest.fn(),
+  findDueResends: jest.fn(),
   findKeys: jest.fn(),
   findPage: jest.fn(),
   findPendingDeliveries: jest.fn(),
@@ -122,4 +126,108 @@ it('SHOULD forward the account purge', async () => {
   datasource.deleteByUser.mockResolvedValue(3);
 
   expect(await setup.deleteByUser('user-1')).toBe(3);
+});
+
+it('SHOULD split the acks into parallel id and time lists for the datasource (spec 131)', async () => {
+  datasource.confirmDeliveries.mockResolvedValue(2);
+
+  expect(
+    await setup.confirmDeliveries(
+      [
+        { deliveryId: 'a', receivedAt: now },
+        { deliveryId: 'b', receivedAt: now },
+      ],
+      now,
+    ),
+  ).toBe(2);
+  expect(datasource.confirmDeliveries).toHaveBeenCalledWith(['a', 'b'], [now, now], now);
+});
+
+describe('resends (spec 131)', () => {
+  const resendRow = {
+    id: 'del-1',
+    local_date: '2026-11-23',
+    quiet_end_minute: 360,
+    quiet_start_minute: 1380,
+    resend_count: 1,
+    stop: false,
+    time_zone: 'Europe/Lisbon',
+  };
+  const context = {
+    attempts: 0,
+    device: {
+      id: 'dev-1',
+      provider: 'WEB_PUSH',
+      token: 'https://push.example.com/x',
+      web_auth: 'a',
+      web_p256dh: 'p',
+    },
+    device_id: 'dev-1',
+    id: 'del-1',
+    notification: { ...row, items: [] },
+  };
+
+  it('SHOULD join each due resend with the notice context AND the preferences', async () => {
+    datasource.findDueResends.mockResolvedValue([resendRow]);
+    datasource.findDeliveriesByIds.mockResolvedValue([context]);
+
+    const [candidate] = await setup.findDueResends(now, 1000);
+
+    expect(datasource.findDeliveriesByIds).toHaveBeenCalledWith(['del-1']);
+    expect(candidate).toMatchObject({
+      localDate: '2026-11-23',
+      quietEndMinute: 360,
+      quietStartMinute: 1380,
+      resendCount: 1,
+      stop: false,
+      timeZone: 'Europe/Lisbon',
+    });
+    expect(candidate.delivery).toMatchObject({
+      id: 'del-1',
+      notificationId: 'n-1',
+      provider: 'WEB_PUSH',
+    });
+  });
+
+  it('SHOULD use the default preferences WHEN the user has no row AND skip a delivery that vanished', async () => {
+    datasource.findDueResends.mockResolvedValue([
+      { ...resendRow, quiet_end_minute: null, quiet_start_minute: null, time_zone: null },
+      { ...resendRow, id: 'gone' },
+    ]);
+    datasource.findDeliveriesByIds.mockResolvedValue([context]);
+
+    const candidates = await setup.findDueResends(now, 1000);
+
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      quietEndMinute: 420,
+      quietStartMinute: 1320,
+      timeZone: 'America/Sao_Paulo',
+    });
+  });
+
+  it('SHOULD not read contexts WHEN nothing is due', async () => {
+    datasource.findDueResends.mockResolvedValue([]);
+
+    expect(await setup.findDueResends(now, 1000)).toEqual([]);
+    expect(datasource.findDeliveriesByIds).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD forward the batch as parallel lists', async () => {
+    await setup.applyResends(
+      [
+        { id: 'a', nextAttemptAt: now, resendCount: 1, sent: true },
+        { id: 'b', nextAttemptAt: now, resendCount: 3, sent: false },
+      ],
+      now,
+    );
+
+    expect(datasource.applyResends).toHaveBeenCalledWith(
+      ['a', 'b'],
+      [1, 3],
+      [now, now],
+      [true, false],
+      now,
+    );
+  });
 });

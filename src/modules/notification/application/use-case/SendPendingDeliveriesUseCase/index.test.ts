@@ -109,11 +109,32 @@ it('SHOULD send Web Push with the stored keys AND mark SENT', async () => {
     { auth: 'a', endpoint: 'https://push.example.com/w', p256dh: 'p' },
     {
       body: 'Iogurte natural',
-      data: { notificationId: 'n-1', route: '/notifications' },
+      data: {
+        ackToken: 'token-w',
+        deliveryId: 'w',
+        notificationId: 'n-1',
+        route: '/notifications',
+      },
       title: 'Hoje: 1 avisos',
     },
   );
   expect(mocks.notificationDeviceRepository.deleteMany).not.toHaveBeenCalled();
+});
+
+it('SHOULD schedule the first resend 30 minutes after a Web Push is SENT AND never for Expo (spec 131)', async () => {
+  mocks.notificationRepository.findPendingDeliveries.mockResolvedValue([web('w'), delivery('e')]);
+
+  await setup.execute({ now });
+
+  const updates = mocks.notificationRepository.updateDeliveries.mock.calls[0][0];
+
+  expect(updates).toContainEqual({
+    id: 'w',
+    nextAttemptAt: new Date('2026-11-23T11:30:00Z'),
+    sentAt: now,
+    status: 'SENT',
+  });
+  expect(updates.find((update: { id: string }) => update.id === 'e').nextAttemptAt).toBeUndefined();
 });
 
 it('SHOULD send Web Push with at most 20 requests in flight', async () => {

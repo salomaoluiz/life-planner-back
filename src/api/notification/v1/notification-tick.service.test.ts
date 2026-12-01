@@ -14,6 +14,7 @@ const mocks = {
   finance: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
   logger: { log: jest.fn() },
+  resend: { execute: jest.fn() },
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
 };
@@ -27,6 +28,7 @@ function setup() {
     mocks.findDue as never,
     mocks.access as never,
     mocks.logger,
+    mocks.resend as never,
     mocks.sendPending as never,
     mocks.stock as never,
   );
@@ -68,6 +70,7 @@ beforeEach(() => {
   mocks.createSummary.execute.mockResolvedValue({ id: 'n-1' });
   mocks.createUrgent.execute.mockResolvedValue(1);
   mocks.sendPending.execute.mockResolvedValue({});
+  mocks.resend.execute.mockResolvedValue({});
   mocks.checkReceipts.execute.mockResolvedValue({});
   mocks.cleanup.execute.mockResolvedValue({});
 });
@@ -291,8 +294,16 @@ describe('preview', () => {
 });
 
 describe('run', () => {
-  it('SHOULD run the five steps in order', async () => {
+  it('SHOULD run the six steps, the resends between deliveries and receipts (spec 131)', async () => {
+    const order: string[] = [];
+    mocks.sendPending.execute.mockImplementation(async () => order.push('deliveries'));
+    mocks.resend.execute.mockImplementation(async () => order.push('resends'));
+    mocks.checkReceipts.execute.mockImplementation(async () => order.push('receipts'));
+
     await setup().run(new Date('2026-11-23T04:00:00Z'));
+
+    expect(order).toEqual(['deliveries', 'resends', 'receipts']);
+    expect(mocks.resend.execute).toHaveBeenCalledWith({ now: new Date('2026-11-23T04:00:00Z') });
 
     expect(mocks.sendPending.execute).toHaveBeenCalledWith({
       now: new Date('2026-11-23T04:00:00Z'),
@@ -303,11 +314,17 @@ describe('run', () => {
 
   it('SHOULD isolate the steps: a failure never stops the others AND the first error is rethrown', async () => {
     mocks.findDue.execute.mockRejectedValue(new Error('first'));
+    mocks.resend.execute.mockRejectedValue(new Error('resend'));
     mocks.checkReceipts.execute.mockRejectedValue(new Error('second'));
 
     await expect(setup().run(now)).rejects.toThrow('first');
 
     expect(mocks.sendPending.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.logger.log).toHaveBeenCalledWith(
+      LogLevel.ERROR,
+      'Notification tick step failed',
+      expect.objectContaining({ step: 'resends' }),
+    );
     expect(mocks.logger.log).toHaveBeenCalledWith(
       LogLevel.ERROR,
       'Notification tick step failed',

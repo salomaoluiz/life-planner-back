@@ -7,6 +7,7 @@ import {
   INotificationDatasource,
   NoticeWrite,
   NotificationWithItems,
+  ResendRow,
 } from '@notification/data/repository/datasource/INotificationDatasource';
 import { Database } from '@shared/infra/db/Database';
 
@@ -14,11 +15,32 @@ function DAY(localDate: string) {
   return new Date(`${localDate}T00:00:00.000Z`);
 }
 const WITH_ITEMS = { items: { orderBy: { position: 'asc' } } } satisfies Prisma.NotificationInclude;
-const FINAL_STATES = ['SENT', 'FAILED', 'INVALID'] as const;
+const FINAL_STATES = ['DELIVERED', 'SENT', 'FAILED', 'INVALID'] as const;
 
 @Injectable()
 export class NotificationDatasource implements INotificationDatasource {
   constructor(private readonly db: Database) {}
+
+  async applyResends(
+    ids: string[],
+    resendCounts: number[],
+    nextAttemptAts: Date[],
+    sents: boolean[],
+    now: Date,
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+
+    await this.db.client.$executeRaw(Prisma.sql`
+      UPDATE "notification_deliveries" d
+      SET "resend_count" = v."resend_count", "next_attempt_at" = v."next_attempt_at",
+        "sent_at" = CASE WHEN v."sent" THEN ${now}::timestamptz ELSE d."sent_at" END
+      FROM unnest(${ids}::text[], ${resendCounts}::int[], ${nextAttemptAts}::timestamptz[], ${sents}::boolean[])
+        AS v("id", "resend_count", "next_attempt_at", "sent")
+      WHERE d."id" = v."id" AND d."status" = 'SENT'
+    `);
+  }
 
   async cleanup(
     noticeCutoff: Date,
@@ -32,6 +54,21 @@ export class NotificationDatasource implements INotificationDatasource {
     });
 
     return { deliveries: deliveries.count, notices: notices.count };
+  }
+
+  // Spec 131 FR 3: one UPDATE for the batch; only a `SENT` Web Push delivery moves, so an unknown id, a delivery already
+  // confirmed and an Expo row are ignored.
+  async confirmDeliveries(ids: string[], receivedAt: Date[], now: Date): Promise<number> {
+    return this.db.client.$executeRaw(Prisma.sql`
+      UPDATE "notification_deliveries" d
+      SET "status" = 'DELIVERED',
+        "delivered_at" = LEAST(GREATEST(v."received_at", d."created_at"), ${now}::timestamptz)
+      FROM unnest(${ids}::text[], ${receivedAt}::timestamptz[]) AS v("id", "received_at")
+      WHERE d."id" = v."id" AND d."status" = 'SENT'
+        AND EXISTS (
+          SELECT 1 FROM "notification_devices" dv WHERE dv."id" = d."device_id" AND dv."provider" = 'WEB_PUSH'
+        )
+    `);
   }
 
   // FR 10, 27: the notice, its items, one PENDING delivery per enabled device and `last_summary_on`, atomically.
@@ -93,6 +130,16 @@ export class NotificationDatasource implements INotificationDatasource {
     return notices.count;
   }
 
+  async findDeliveriesByIds(ids: string[]): Promise<DeliveryWithContext[]> {
+    return this.db.client.notificationDelivery.findMany({
+      include: {
+        device: true,
+        notification: { include: { items: { orderBy: { position: 'asc' }, take: 1 } } },
+      },
+      where: { id: { in: ids } },
+    });
+  }
+
   async findKeys(userId: string, localDate: string): Promise<string[]> {
     const rows = await this.db.client.notificationItem.findMany({
       select: { dedupe_key: true },
@@ -127,6 +174,34 @@ export class NotificationDatasource implements INotificationDatasource {
           : {}),
       },
     });
+  }
+
+  // Spec 131 FR 5: the stop conditions that the database answers (a sibling delivery of the notice is DELIVERED, the notice
+  // is read, any device of the user was seen after the notice) come back as one flag; the preferences are LEFT JOINed
+  // because a user without a row uses the defaults. Expo rows never match (`provider`).
+  async findDueResends(now: Date, limit: number): Promise<ResendRow[]> {
+    return this.db.client.$queryRaw<ResendRow[]>(Prisma.sql`
+      SELECT d."id", d."resend_count"::int AS "resend_count", n."local_date"::text AS "local_date",
+        p."time_zone", p."quiet_start_minute"::int AS "quiet_start_minute", p."quiet_end_minute"::int AS "quiet_end_minute",
+        (
+          n."read_at" IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM "notification_deliveries" s
+            WHERE s."notification_id" = d."notification_id" AND s."status" = 'DELIVERED'
+          )
+          OR EXISTS (
+            SELECT 1 FROM "notification_devices" seen
+            WHERE seen."user_id" = n."user_id" AND seen."last_seen_at" > n."created_at"
+          )
+        ) AS "stop"
+      FROM "notification_deliveries" d
+      JOIN "notification_devices" dev ON dev."id" = d."device_id" AND dev."enabled" AND dev."provider" = 'WEB_PUSH'
+      JOIN "notifications" n ON n."id" = d."notification_id"
+      LEFT JOIN "notification_preferences" p ON p."user_id" = n."user_id"
+      WHERE d."status" = 'SENT' AND d."resend_count" < 3 AND d."next_attempt_at" <= ${now}
+      ORDER BY d."next_attempt_at" ASC, d."id" ASC
+      LIMIT ${limit}
+    `);
   }
 
   async findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]> {

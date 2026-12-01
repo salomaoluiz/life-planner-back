@@ -36,6 +36,7 @@ const testCases: { key: EnvVarKey; method: EnvServiceKey }[] = [
   { key: 'EXPO_ACCESS_TOKEN', method: 'expoAccessToken' },
   { key: 'ACTIVITY_RETENTION_DAYS', method: 'activityRetentionDays' },
   { key: 'ACTIVITY_RETENTION_JOB_ENABLED', method: 'activityRetentionJobEnabled' },
+  { key: 'NOTIFICATION_ACK_SECRET', method: 'notificationAckSecret' },
   { key: 'NOTIFICATION_JOB_ENABLED', method: 'notificationJobEnabled' },
   { key: 'NOTIFICATION_TICK_MINUTES', method: 'notificationTickMinutes' },
   { key: 'VAPID_PRIVATE_KEY', method: 'vapidPrivateKey' },

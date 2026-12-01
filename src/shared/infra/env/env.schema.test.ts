@@ -46,6 +46,22 @@ describe('validateEnvironment', () => {
     });
   });
 
+  it('SHOULD require NOTIFICATION_ACK_SECRET only while the notification job is enabled (spec 131)', () => {
+    const withoutSecret = { ...mocks.validConfig, NOTIFICATION_ACK_SECRET: undefined };
+
+    expect(throwableSetup(withoutSecret)).toBeInstanceOf(Error);
+    expect(throwableSetup({ ...withoutSecret, NOTIFICATION_ACK_SECRET: 'short' })).toBeInstanceOf(
+      Error,
+    );
+    expect(
+      setup({ ...withoutSecret, NOTIFICATION_JOB_ENABLED: 'false' }).NOTIFICATION_ACK_SECRET,
+    ).toBeUndefined();
+    expect(
+      setup({ ...withoutSecret, NOTIFICATION_ACK_SECRET: '', NOTIFICATION_JOB_ENABLED: 'false' })
+        .NOTIFICATION_ACK_SECRET,
+    ).toBeUndefined();
+  });
+
   it('SHOULD validate the investment quote variables (spec 104)', () => {
     const result = setup({
       ...mocks.validConfig,

@@ -19,6 +19,7 @@ const datasource = {
   findById: jest.fn(),
   findByToken: jest.fn(),
   findByUser: jest.fn(),
+  findDeliveryStatus: jest.fn(),
   touch: jest.fn(),
   update: jest.fn(),
   upsert: jest.fn(),
@@ -71,4 +72,16 @@ it('SHOULD forward updates, seen marks and deletes', async () => {
   expect(datasource.touch).toHaveBeenCalledWith('d-1', now);
   expect(datasource.delete).toHaveBeenCalledWith('d-1');
   expect(datasource.deleteMany).toHaveBeenCalledWith(['a']);
+});
+
+it('SHOULD map the status rows by device id (spec 131)', async () => {
+  const lastDeliveredAt = new Date('2026-11-30T11:02:00Z');
+  datasource.findDeliveryStatus.mockResolvedValue([
+    { device_id: 'd-1', last_delivered_at: lastDeliveredAt, total: 3, unconfirmed_since: null },
+  ]);
+
+  expect(await setup.findDeliveryStatus(['d-1', 'd-2'])).toEqual(
+    new Map([['d-1', { hasDeliveries: true, lastDeliveredAt, unconfirmedSince: null }]]),
+  );
+  expect(datasource.findDeliveryStatus).toHaveBeenCalledWith(['d-1', 'd-2']);
 });

@@ -2,6 +2,7 @@ import { Database } from '@shared/infra/db/Database';
 
 import { NotificationDeviceDatasource } from './index';
 
+const $queryRaw = jest.fn();
 const model = {
   deleteMany: jest.fn(),
   findMany: jest.fn(),
@@ -11,7 +12,7 @@ const model = {
   upsert: jest.fn(),
 };
 const setup = new NotificationDeviceDatasource({
-  client: { notificationDevice: model },
+  client: { $queryRaw, notificationDevice: model },
 } as unknown as Database);
 const now = new Date('2026-11-23T11:00:00Z');
 
@@ -65,4 +66,24 @@ it('SHOULD read, touch and update a device', async () => {
     where: { id: 'd' },
   });
   expect(model.update).toHaveBeenCalledWith({ data: { enabled: false }, where: { id: 'd' } });
+});
+
+describe('findDeliveryStatus (spec 131)', () => {
+  it('SHOULD read the status of the devices with ONE grouped query', async () => {
+    $queryRaw.mockResolvedValue([{ device_id: 'd' }]);
+
+    expect(await setup.findDeliveryStatus(['d'])).toEqual([{ device_id: 'd' }]);
+    expect($queryRaw).toHaveBeenCalledTimes(1);
+
+    const sql = $queryRaw.mock.calls[0][0].sql as string;
+
+    expect(sql).toContain(`d."resend_count" >= 3`);
+    expect(sql).toContain(`d."next_attempt_at" >= d."sent_at"`);
+    expect(sql).toContain('GROUP BY d."device_id"');
+  });
+
+  it('SHOULD not query WHEN there are no devices', async () => {
+    expect(await setup.findDeliveryStatus([])).toEqual([]);
+    expect($queryRaw).not.toHaveBeenCalled();
+  });
 });

@@ -48,6 +48,31 @@ it('SHOULD list devices marking the calling one AND never return the token or th
   expect(JSON.stringify(result)).not.toMatch(/secret|ExponentPushToken/);
 });
 
+it('SHOULD add hasDeliveries, lastDeliveredAt and unconfirmedSince to Web Push devices only (spec 131)', async () => {
+  mocks.list.execute.mockResolvedValue([
+    device,
+    {
+      ...device,
+      delivery: {
+        hasDeliveries: true,
+        lastDeliveredAt: new Date('2026-11-30T11:02:00Z'),
+        unconfirmedSince: null,
+      },
+      id: 'd-2',
+      provider: 'WEB_PUSH',
+    },
+  ]);
+
+  const { items } = await build().list('user-1');
+
+  expect(items[0]).not.toHaveProperty('hasDeliveries');
+  expect(items[1]).toMatchObject({
+    hasDeliveries: true,
+    lastDeliveredAt: '2026-11-30T11:02:00.000Z',
+    unconfirmedSince: null,
+  });
+});
+
 it('SHOULD register with the web keys flattened AND report whether it was created', async () => {
   mocks.register.execute.mockResolvedValue({ created: false, id: 'd-1' });
 

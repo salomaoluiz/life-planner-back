@@ -135,6 +135,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <staging-jwt>
 
 - Generate the Web Push (VAPID) key pair once with `npx web-push generate-vapid-keys` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` contact) in the stack environment; the public key is served to the web app by `GET /api/v1/notifications/web-push-key`. `EXPO_ACCESS_TOKEN` is optional (Expo enhanced push security). The native push credentials (APNs key, FCM v1) live in EAS, never in the repo.
 - `NOTIFICATION_JOB_ENABLED` (default `true` here, `false` in staging) runs the tick every `NOTIFICATION_TICK_MINUTES` (1, 5, 10, 15, 20, 30 or 60) under a Postgres advisory lock, so a second API instance never runs it too. Rollback: set it to `false`; the tables and endpoints can stay.
+- Set `NOTIFICATION_ACK_SECRET` (16+ random characters, e.g. `openssl rand -base64 32`) before enabling the tick job (spec 131): it signs the token each Web Push carries so the app can confirm the delivery; the API refuses to start without it while `NOTIFICATION_JOB_ENABLED` is true. Changing it makes confirmations of notices already sent fail (they are simply resent).
 - Without the VAPID keys Web Push deliveries are retried and end as `FAILED`; Expo push works without extra variables. Logs never carry tokens, endpoints, keys or notice text.
 
 ## 7. Release and rollback

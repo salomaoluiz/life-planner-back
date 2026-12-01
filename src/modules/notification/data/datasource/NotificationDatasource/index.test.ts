@@ -195,7 +195,57 @@ it('SHOULD delete final deliveries and old notices', async () => {
 
   expect(await setup.cleanup(now, now)).toEqual({ deliveries: 4, notices: 5 });
   expect(client.notificationDelivery.deleteMany).toHaveBeenCalledWith({
-    where: { created_at: { lt: now }, status: { in: ['SENT', 'FAILED', 'INVALID'] } },
+    where: { created_at: { lt: now }, status: { in: ['DELIVERED', 'SENT', 'FAILED', 'INVALID'] } },
+  });
+});
+
+it('SHOULD confirm the deliveries with ONE statement AND return the rows moved (spec 131)', async () => {
+  client.$executeRaw.mockResolvedValue(2);
+
+  expect(await setup.confirmDeliveries(['a', 'b'], [now, now], now)).toBe(2);
+  expect(client.$executeRaw).toHaveBeenCalledTimes(1);
+
+  const sql = client.$executeRaw.mock.calls[0][0].sql as string;
+
+  expect(sql).toContain(`'DELIVERED'`);
+  expect(sql).toContain(`d."status" = 'SENT'`);
+  expect(sql).toContain(`'WEB_PUSH'`);
+});
+
+describe('resends (spec 131)', () => {
+  it('SHOULD read the due resends with ONE query limited to SENT Web Push rows with resends left', async () => {
+    client.$queryRaw.mockResolvedValue([{ id: 'd' }]);
+
+    expect(await setup.findDueResends(now, 1000)).toEqual([{ id: 'd' }]);
+
+    const sql = client.$queryRaw.mock.calls[0][0].sql as string;
+
+    expect(sql).toContain(`d."status" = 'SENT' AND d."resend_count" < 3`);
+    expect(sql).toContain(`dev."provider" = 'WEB_PUSH'`);
+    expect(sql).toContain(`s."status" = 'DELIVERED'`);
+    expect(sql).toContain('LEFT JOIN "notification_preferences"');
+  });
+
+  it('SHOULD read the context of the deliveries by id', async () => {
+    client.notificationDelivery.findMany.mockResolvedValue([]);
+
+    await setup.findDeliveriesByIds(['a']);
+
+    expect(client.notificationDelivery.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['a'] } } }),
+    );
+  });
+
+  it('SHOULD apply a batch with ONE statement that only moves rows still SENT AND skip an empty batch', async () => {
+    await setup.applyResends([], [], [], [], now);
+    await setup.applyResends(['a'], [1], [now], [true], now);
+
+    expect(client.$executeRaw).toHaveBeenCalledTimes(1);
+
+    const sql = client.$executeRaw.mock.calls[0][0].sql as string;
+
+    expect(sql).toContain(`d."status" = 'SENT'`);
+    expect(sql).toContain('CASE WHEN v."sent"');
   });
 });
 

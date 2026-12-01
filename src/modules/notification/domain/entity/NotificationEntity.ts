@@ -1,6 +1,10 @@
 import { NotificationItem } from '@notification/domain/entity/NotificationItem';
 import { NotificationKind } from '@notification/domain/enum';
 
+export interface DeliveryAck {
+  deliveryId: string;
+  receivedAt: Date;
+}
 export interface NotificationEntity {
   body: string;
   createdAt: Date;
@@ -12,15 +16,15 @@ export interface NotificationEntity {
   title: string;
   userId: string;
 }
-
 // A notice about to be written (FR 10, 14): the repository adds one PENDING delivery per enabled device.
 export interface DeliveryUpdate {
   attempts?: number;
   error?: null | string;
   id: string;
   nextAttemptAt?: Date;
+  resendCount?: number;
   sentAt?: Date;
-  status: 'FAILED' | 'INVALID' | 'PENDING' | 'SENT';
+  status: 'DELIVERED' | 'FAILED' | 'INVALID' | 'PENDING' | 'SENT';
   ticketId?: null | string;
 }
 export interface NewNotification {
@@ -55,4 +59,22 @@ export interface UnreadStats {
   count: number;
   lastCreatedAt: Date | null;
   lastReadAt: Date | null;
+}
+// Spec 131 FR 5: a Web Push delivery whose resend is due, with the facts that decide whether it is still sent.
+export interface ResendCandidate {
+  delivery: PendingDelivery;
+  localDate: string;
+  quietEndMinute: number;
+  quietStartMinute: number;
+  resendCount: number;
+  stop: boolean;
+  timeZone: string;
+}
+// Spec 131 FR 6: the new state of a delivery after its resend was decided or tried.
+export interface ResendUpdate {
+  id: string;
+  nextAttemptAt: Date;
+  resendCount: number;
+  // True when the resend was accepted by the push service (`sent_at` moves to `now`).
+  sent: boolean;
 }
