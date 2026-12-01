@@ -14,6 +14,18 @@ beforeEach(() => {
 });
 
 describe('B3Events.getEvents', () => {
+  it('SHOULD call B3 ONCE per issuer AND keep the rows of the ticker share class (and the ones with no class)', async () => {
+    getSpy.mockResolvedValue({ data: mocks.supplement });
+    const events = new B3Events(envWith());
+
+    const preferred = await events.getEvents('PETR4');
+    const common = await events.getEvents('PETR3');
+
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(preferred.income.map((row) => row.amountPerUnit)).toEqual(['0.5123', '1234.5']);
+    expect(common.income.map((row) => row.amountPerUnit)).toEqual(['9', '1234.5']);
+  });
+
   it('SHOULD ask by issuer code AND map cash and stock provisions', async () => {
     getSpy.mockResolvedValueOnce({ data: mocks.supplement });
 

@@ -20,6 +20,17 @@ import {
 const B3_API =
   'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany';
 const TIMEOUT_MS = 5000;
+const CACHE_TTL_MS = 10 * 60 * 1000;
+// The share class of a ticker by its number suffix; `UNT` are units. Other suffixes keep every row.
+const SHARE_CLASS: Record<string, string> = {
+  '11': 'UNT',
+  '3': 'ON',
+  '4': 'PN',
+  '5': 'PNA',
+  '6': 'PNB',
+  '7': 'PNC',
+  '8': 'PND',
+};
 
 interface RawCash {
   label?: string;
@@ -111,6 +122,7 @@ function toType(label: string | undefined): IncomeEventType {
 // issuer the endpoint does not know (funds, for instance) answers "no data" and the chain moves to the next source.
 @Injectable()
 export class B3Events implements IB3Events {
+  private readonly cache = new Map<string, { at: number; supplement: RawSupplement }>();
   private readonly throttle = new Throttle(1000);
 
   constructor(private readonly env: EnvService) {}
@@ -125,6 +137,44 @@ export class B3Events implements IB3Events {
 
     if (!issuer) {
       throw new QuoteSourceNoDataError('B3 issuer code not found');
+    }
+
+    const supplement = await this.supplementOf(issuer);
+
+    // Only the rows of the asked ticker's class: the cash rows carry the share type (`ON`, `PN`, `UNT`).
+    const shareClass = SHARE_CLASS[/\d+$/.exec(ticker)?.[0] ?? ''];
+    const income: IncomeEventResult[] = (supplement.cashDividends ?? []).flatMap((row) => {
+      if (shareClass && row.typeStock && plain(row.typeStock) !== shareClass) {
+        return [];
+      }
+
+      const exDate = asDay(row.lastDatePrior);
+      const amount = asNumber(row.rate);
+
+      return exDate && amount > 0
+        ? [
+            {
+              amountPerUnit: String(amount),
+              currency: 'BRL',
+              exDate,
+              paymentDate: asDay(row.paymentDate),
+              ticker,
+              type: toType(row.label),
+            },
+          ]
+        : [];
+    });
+    const corporate = (supplement.stockDividends ?? []).flatMap((row) => toCorporate(row, ticker));
+
+    return { corporate, income };
+  }
+
+  // One call per issuer (spec 132 FR 1): every ticker of the same issuer reuses the answer for a few minutes.
+  private async supplementOf(issuer: string): Promise<RawSupplement> {
+    const cached = this.cache.get(issuer);
+
+    if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+      return cached.supplement;
     }
 
     const payload = Buffer.from(
@@ -149,26 +199,8 @@ export class B3Events implements IB3Events {
       throw new QuoteSourceNoDataError('B3 answered without provisions');
     }
 
-    // Only the rows of the asked ticker's class: the cash rows carry the share type (`ON`, `PN`, `UNT`).
-    const income: IncomeEventResult[] = (supplement.cashDividends ?? []).flatMap((row) => {
-      const exDate = asDay(row.lastDatePrior);
-      const amount = asNumber(row.rate);
+    this.cache.set(issuer, { at: Date.now(), supplement });
 
-      return exDate && amount > 0
-        ? [
-            {
-              amountPerUnit: String(amount),
-              currency: 'BRL',
-              exDate,
-              paymentDate: asDay(row.paymentDate),
-              ticker,
-              type: toType(row.label),
-            },
-          ]
-        : [];
-    });
-    const corporate = (supplement.stockDividends ?? []).flatMap((row) => toCorporate(row, ticker));
-
-    return { corporate, income };
+    return supplement;
   }
 }
