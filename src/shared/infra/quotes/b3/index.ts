@@ -21,27 +21,30 @@ const B3_API =
   'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany';
 const TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
-// The share class of a ticker by its number suffix; `UNT` are units. Other suffixes keep every row.
-const SHARE_CLASS: Record<string, string> = {
-  '11': 'UNT',
-  '3': 'ON',
-  '4': 'PN',
-  '5': 'PNA',
-  '6': 'PNB',
-  '7': 'PNC',
-  '8': 'PND',
+// The class code of an ISIN (`BR` + issuer + `ACN` + CLASS + check digit) by the ticker number: `OR` common, `PR`
+// preferred, `PA`/`PB`/`PC`/`PD` preferred A-D. Units and funds (11) and other suffixes keep every row.
+const ISIN_CLASS: Record<string, string> = {
+  '3': 'OR',
+  '4': 'PR',
+  '5': 'PA',
+  '6': 'PB',
+  '7': 'PC',
+  '8': 'PD',
 };
 
 interface RawCash {
+  assetIssued?: string;
+  isinCode?: string;
   label?: string;
   lastDatePrior?: string;
   paymentDate?: string;
   rate?: string;
   relatedTo?: string;
-  typeStock?: string;
 }
 interface RawStock {
+  assetIssued?: string;
   factor?: string;
+  isinCode?: string;
   label?: string;
   lastDatePrior?: string;
 }
@@ -50,6 +53,15 @@ interface RawSupplement {
   stockDividends?: RawStock[];
 }
 
+// A row of another share class of the same issuer is not this ticker's.
+function matchesClass(
+  row: { assetIssued?: string; isinCode?: string },
+  shareClass?: string,
+): boolean {
+  const isin = row.assetIssued ?? row.isinCode ?? '';
+
+  return !shareClass || isin.length < 11 || isin.slice(9, 11) === shareClass;
+}
 function plain(value: string | undefined): string {
   return (value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 }
@@ -133,7 +145,7 @@ export class B3Events implements IB3Events {
     }
 
     const ticker = normalizeTicker(symbol);
-    const issuer = /^[A-Z]{4}/.exec(ticker)?.[0];
+    const issuer = /^[A-Z0-9]{4}/.exec(ticker)?.[0];
 
     if (!issuer) {
       throw new QuoteSourceNoDataError('B3 issuer code not found');
@@ -142,9 +154,9 @@ export class B3Events implements IB3Events {
     const supplement = await this.supplementOf(issuer);
 
     // Only the rows of the asked ticker's class: the cash rows carry the share type (`ON`, `PN`, `UNT`).
-    const shareClass = SHARE_CLASS[/\d+$/.exec(ticker)?.[0] ?? ''];
+    const shareClass = ISIN_CLASS[/\d+$/.exec(ticker)?.[0] ?? ''];
     const income: IncomeEventResult[] = (supplement.cashDividends ?? []).flatMap((row) => {
-      if (shareClass && row.typeStock && plain(row.typeStock) !== shareClass) {
+      if (!matchesClass(row, shareClass)) {
         return [];
       }
 
@@ -164,7 +176,9 @@ export class B3Events implements IB3Events {
           ]
         : [];
     });
-    const corporate = (supplement.stockDividends ?? []).flatMap((row) => toCorporate(row, ticker));
+    const corporate = (supplement.stockDividends ?? [])
+      .filter((row) => matchesClass(row, shareClass))
+      .flatMap((row) => toCorporate(row, ticker));
 
     return { corporate, income };
   }
@@ -184,13 +198,22 @@ export class B3Events implements IB3Events {
     await this.throttle.wait();
 
     let data: unknown;
+    let status = 200;
 
     try {
-      ({ data } = await trackedCall('B3', async () =>
-        axios.get<unknown>(`${B3_API}/${payload}`, { timeout: TIMEOUT_MS }),
+      ({ data, status } = await trackedCall('B3', async () =>
+        axios.get<unknown>(`${B3_API}/${payload}`, {
+          timeout: TIMEOUT_MS,
+          // An unknown issuer is "no data", not a provider failure (it must not open the circuit).
+          validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+        }),
       ));
     } catch (error) {
       throw toSourceError(error);
+    }
+
+    if (status === 404) {
+      throw new QuoteSourceNoDataError('B3 does not know this issuer');
     }
 
     const supplement = (Array.isArray(data) ? data[0] : data) as RawSupplement | undefined;

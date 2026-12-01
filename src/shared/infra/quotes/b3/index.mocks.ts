@@ -9,13 +9,13 @@ const mocks = {
     {
       cashDividends: [
         {
+          isinCode: 'BRPETRACNPR6',
           label: 'JRS CAP PROPRIO',
           lastDatePrior: '03/11/2026',
           paymentDate: '20/11/2026',
           rate: '0,5123',
-          typeStock: 'PN',
         },
-        { label: 'DIVIDENDO', lastDatePrior: '03/11/2026', rate: '9', typeStock: 'ON' },
+        { isinCode: 'BRPETRACNOR9', label: 'DIVIDENDO', lastDatePrior: '03/11/2026', rate: '9' },
         { label: 'DIVIDENDO', lastDatePrior: '04/11/2026', paymentDate: '', rate: '1.234,5' },
         { label: 'DIVIDENDO', lastDatePrior: 'bad', rate: '1' },
         { label: 'DIVIDENDO', lastDatePrior: '05/11/2026', rate: '0' },

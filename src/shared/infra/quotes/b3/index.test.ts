@@ -62,13 +62,29 @@ describe('B3Events.getEvents', () => {
     expect(events.corporate[2]).toMatchObject({ bonusPercent: '10' });
   });
 
+  it('SHOULD treat a 404 as no data AND ask for issuers with a digit (B3SA)', async () => {
+    getSpy.mockResolvedValueOnce({ data: '', status: 404 });
+
+    await expect(new B3Events(envWith()).getEvents('B3SA3')).rejects.toBeInstanceOf(
+      QuoteSourceNoDataError,
+    );
+
+    const url = getSpy.mock.calls[0][0] as string;
+    const payload = JSON.parse(Buffer.from(url.split('/').pop() as string, 'base64').toString());
+
+    expect(payload.issuingCompany).toBe('B3SA');
+    expect(
+      (getSpy.mock.calls[0][1] as { validateStatus: (s: number) => boolean }).validateStatus(404),
+    ).toBe(true);
+  });
+
   it('SHOULD throw no-data WHEN the issuer is unknown AND unavailable WHEN turned off', async () => {
     getSpy.mockResolvedValueOnce({ data: [] });
     await expect(new B3Events(envWith()).getEvents('HGLG11')).rejects.toBeInstanceOf(
       QuoteSourceNoDataError,
     );
 
-    await expect(new B3Events(envWith()).getEvents('1234')).rejects.toBeInstanceOf(
+    await expect(new B3Events(envWith()).getEvents('AB')).rejects.toBeInstanceOf(
       QuoteSourceNoDataError,
     );
     await expect(new B3Events(envWith(false)).getEvents('PETR4')).rejects.toBeInstanceOf(
