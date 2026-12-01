@@ -74,12 +74,14 @@ import { CorporateEventDatasource } from '@investment/data/datasource/CorporateE
 import { IncomeDatasource } from '@investment/data/datasource/IncomeDatasource';
 import { IncomeSeriesDatasource } from '@investment/data/datasource/IncomeSeriesDatasource';
 import { InvestmentDatasource } from '@investment/data/datasource/InvestmentDatasource';
+import { MarketDataDatasource } from '@investment/data/datasource/MarketDataDatasource';
 import { MarketIndexDatasource } from '@investment/data/datasource/MarketIndexDatasource';
 import { QuoteDatasource } from '@investment/data/datasource/QuoteDatasource';
 import { CorporateEventRepository } from '@investment/data/repository/CorporateEventRepository';
 import { IncomeRepository } from '@investment/data/repository/IncomeRepository';
 import { IncomeSeriesRepository } from '@investment/data/repository/IncomeSeriesRepository';
 import { InvestmentRepository } from '@investment/data/repository/InvestmentRepository';
+import { MarketDataRepository } from '@investment/data/repository/MarketDataRepository';
 import { MarketIndexRepository } from '@investment/data/repository/MarketIndexRepository';
 import { QuoteRepository } from '@investment/data/repository/QuoteRepository';
 
@@ -173,6 +175,8 @@ const useCases = [
     { provide: 'IIncomeSeriesDatasource', useClass: IncomeSeriesDatasource },
     { provide: 'IMarketIndexRepository', useClass: MarketIndexRepository },
     { provide: 'IMarketIndexDatasource', useClass: MarketIndexDatasource },
+    { provide: 'IMarketDataDatasource', useClass: MarketDataDatasource },
+    { provide: 'IMarketDataRepository', useClass: MarketDataRepository },
     { provide: 'IQuoteRepository', useClass: QuoteRepository },
     { provide: 'IQuoteDatasource', useClass: QuoteDatasource },
   ],
