@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 
+import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
 import { RefreshCorporateEventsUseCase } from '@investment/application/use-case/RefreshCorporateEventsUseCase';
 import { RefreshIncomeEventsUseCase } from '@investment/application/use-case/RefreshIncomeEventsUseCase';
 import { EnvService } from '@shared/infra/env/env.service';
@@ -21,6 +22,7 @@ export class RefreshIncomeEventsJob implements OnModuleInit {
     @Inject('IScheduler') private readonly scheduler: IScheduler,
     @Inject('ILogger') private readonly logger: ILogger,
     private readonly env: EnvService,
+    private readonly fetchEvents: FetchMarketEventsUseCase,
     private readonly refresh: RefreshIncomeEventsUseCase,
     private readonly refreshCorporate: RefreshCorporateEventsUseCase,
   ) {}
@@ -46,15 +48,17 @@ export class RefreshIncomeEventsJob implements OnModuleInit {
 
   private async refreshBoth(): Promise<void> {
     let failure: unknown;
+    // Spec 132 FR 5: ONE fetch feeds both steps.
+    const fetched = await this.fetchEvents.execute();
 
     try {
-      await this.refresh.execute();
+      await this.refresh.execute(fetched);
     } catch (error) {
       failure = error;
     }
 
     try {
-      await this.refreshCorporate.execute();
+      await this.refreshCorporate.execute(fetched);
     } catch (error) {
       failure ??= error;
     }

@@ -29,6 +29,7 @@ import { DeleteIncomeUseCase } from '@investment/application/use-case/DeleteInco
 import { DeleteInvestmentsByOwnerUseCase } from '@investment/application/use-case/DeleteInvestmentsByOwnerUseCase';
 import { DeleteOperationUseCase } from '@investment/application/use-case/DeleteOperationUseCase';
 import { DeleteValuationUseCase } from '@investment/application/use-case/DeleteValuationUseCase';
+import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
@@ -127,6 +128,7 @@ const useCases = [
   GetMarketIndexesUseCase,
   GetMarketIndexHistoryUseCase,
   ReceiveIncomeUseCase,
+  FetchMarketEventsUseCase,
   RefreshCorporateEventsUseCase,
   RefreshIncomeEventsUseCase,
   RefreshMarketIndexesNowUseCase,
