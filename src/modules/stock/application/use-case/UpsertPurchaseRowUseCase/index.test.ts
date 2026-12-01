@@ -1,6 +1,6 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
-import { purchase } from '@stock/application/mocks/stock.mocks';
+import { brand, purchase } from '@stock/application/mocks/stock.mocks';
 import { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
 
 import {
@@ -117,4 +117,31 @@ it('SHOULD refuse (409) writes on an ended purchase AND while another member clo
     purchase('purchase-id', { closingAt: new Date(), closingBy: 'other' }),
   );
   await expect(setup.execute({ ...base, ...text })).rejects.toThrow(ConflictException);
+});
+
+describe('brand (spec 133 FR 18)', () => {
+  it('SHOULD store the chosen brand of the item', async () => {
+    mocks.stock.findById.mockResolvedValue(
+      item([], (f) => f.withBrands([brand('b1'), brand('b2')])),
+    );
+
+    await setup.execute({ ...base, brandId: 'b2', itemId: 'item', quantity: 1 });
+
+    expect(mocks.purchases.upsertRow).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: 'b2', itemId: 'item' }),
+    );
+  });
+
+  it('SHOULD answer 422 BRAND_NOT_FOUND for a brand of another item or an archived one', async () => {
+    mocks.stock.findById.mockResolvedValue(
+      item([], (f) => f.withBrands([brand('b1'), brand('old', { archivedAt: new Date() })])),
+    );
+
+    await expect(
+      setup.execute({ ...base, brandId: 'other', itemId: 'item', quantity: 1 }),
+    ).rejects.toMatchObject({ response: { code: 'BRAND_NOT_FOUND' } });
+    await expect(
+      setup.execute({ ...base, brandId: 'old', itemId: 'item', quantity: 1 }),
+    ).rejects.toMatchObject({ response: { code: 'BRAND_NOT_FOUND' } });
+  });
 });

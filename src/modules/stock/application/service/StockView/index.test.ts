@@ -205,4 +205,30 @@ describe('forecast (spec 123)', () => {
     expect(view.leftover).toBeUndefined();
     expect(view.lots[0].leftoverQuantity).toBeUndefined();
   });
+
+  it('SHOULD name the lot to consume first, whatever its brand (spec 133 FR 10)', () => {
+    const view = toStockItemView(
+      new StockEntityFixture()
+        .withLots([
+          lot('closed', 2, { brandId: 'b1', expirationDate: day('2026-12-20') }),
+          lot('open', 1, { brandId: 'b2', openedAt: day('2026-11-05') }),
+        ])
+        .build(),
+      today,
+      catalog,
+    );
+
+    expect(view.nextLot).toEqual({
+      brandId: 'b2',
+      expirationDate: undefined,
+      lotId: 'open',
+      openedAt: day('2026-11-05'),
+    });
+  });
+
+  it('SHOULD have no next lot WHEN nothing is in stock', () => {
+    const view = toStockItemView(new StockEntityFixture().build(), today, catalog);
+
+    expect(view.nextLot).toBeNull();
+  });
 });

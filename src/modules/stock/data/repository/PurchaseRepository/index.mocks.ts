@@ -19,7 +19,9 @@ function model(): Record<string, Fn> {
 const models = {
   financialSplit: model(),
   financialTransaction: model(),
+  stockBrandBarcode: model(),
   stockItem: model(),
+  stockItemBrand: model(),
   stockLot: model(),
   stockMovement: model(),
   stockPriceHistory: model(),

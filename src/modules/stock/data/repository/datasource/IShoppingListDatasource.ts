@@ -3,7 +3,9 @@ import {
   OwnerType,
   ShoppingListRowOrigin,
   StockItem,
+  StockItemBrand,
   StockLot,
+  StockPriceHistory,
   StockShoppingList,
   StockShoppingListRow,
   StockUnit,
@@ -51,7 +53,14 @@ export interface IShoppingListDatasource {
   updateRow(params: UpdateShoppingListRowDatasourceParams): Promise<ShoppingRowWithItem>;
 }
 export type ShoppingRowWithItem = {
-  item: ({ lots: StockLot[] } & StockItem) | null;
+  item:
+    | ({
+        brands: StockItemBrand[];
+        lots: StockLot[];
+        movements: { brand_id: null | string }[];
+        price_history: ({ market: { name: string } } & StockPriceHistory)[];
+      } & StockItem)
+    | null;
   list: StockShoppingList;
 } & StockShoppingListRow;
 // `undefined` = unchanged (Prisma no-op), `null` = set NULL.

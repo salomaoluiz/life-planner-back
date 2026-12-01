@@ -17,7 +17,8 @@ import { normalizeBarcode } from '@stock/domain/service/Barcode';
 
 export interface BarcodeLookup {
   code: string;
-  views: StockItemView[];
+  // Spec 133 FR 21: the item with the brand that owns the code.
+  matches: { brandId: string; view: StockItemView }[];
 }
 
 // Spec 121 FR 8-9: the items holding the code in every owner the caller can read. Archived families are
@@ -42,15 +43,21 @@ export class FindItemsByBarcodeUseCase implements UseCaseWithParams<
     }
 
     const owners = input.accessibleOwners.map(({ owner, ownerId }) => ({ owner, ownerId }));
-    const items = await this.stockRepository.findByOwners(owners, { barcode: code });
+    const found = await this.stockRepository.findByBarcode(owners, code);
 
-    if (items.length === 0) {
-      return { code, views: [] };
+    if (found.length === 0) {
+      return { code, matches: [] };
     }
 
     const catalog = await loadCatalogLookup(this.catalogRepository, owners);
     const today = input.today ?? todayUtc();
 
-    return { code, views: items.map((item) => toStockItemView(item, today, catalog)) };
+    return {
+      code,
+      matches: found.map(({ brandId, item }) => ({
+        brandId,
+        view: toStockItemView(item, today, catalog),
+      })),
+    };
   }
 }

@@ -103,3 +103,9 @@ Splits (spec 119): `SplitEntity` (header + `parts: TransactionEntity[]`, derived
 Spec 123 services (`domain/service`): `ConsumptionForecast` (`computeForecast`, `buildWindowDays`, `forecastQuantity`, `projectedOnTrip`, `leftoverFor`, `pickLeftover`, `wasteRatio`, `weeklyConsumption`), `NextTrip` (`nextTripDate`, `suggestedInterval`), `LotPrice` (`averageLotPrice`, `discardValue`), `WasteSummary` (`summarizeWaste`), `WasteReport` (`buildWasteReport`), `Today` (`todayUtc`).
 
 **Market data (spec 132):** pure `SourceChains` (`chainFor`, `allChains`, `kindsServedBy`), `QuotaRule` (`isQuotaOpen`, `quotaState`: jobs stop at limit x share / 100, users at the limit) and `EventSourcePriority` (`priorityOf`, `mayOverwrite`, `eventKey` = `{market}:{ticker}:{type}:{date}`; B3 market `b3 > brapi > yahoo`, US `finnhub > yahoo`); enums `MarketDataProvider`/`MarketDataKind`; `QuoteSource.YAHOO`.
+
+## Stock brands (spec 133)
+
+- `BrandEntity` (`name`, `description`, `isDefault`, `barcodes`, `estimatedUnitPriceCents`, `archivedAt`, `quantity` from the loaded lots); `StockEntity.brands` replaces `brand`/`barcode`/`estimatedUnitPriceCents`; `StockLotEntity.brandId` is required, `StockMovementEntity.brandId` optional.
+- Pure services: `BrandRules` (`brandLabel`, `shouldHideBrands`, `canRemoveBrand`, `hasDuplicateBrand`, `preselectBrand`), `BrandPrices` (`pickBrandPrices` with the 90-day cheapest flag, `estimateUnitPrice` FR 17), `NextLot`, `GroupSuggestion` (`groupSimilar`, `suggestName`), `LotAllocation.findEntryLot(lots, expiration, brandId)`.
+- Repositories: `IStockBrandRepository` (new), `IStockRepository.findByBarcode`, `MovementPlanner(item, createdBrandId)`, `NewBrandParams`, `StockFilter.q`.

@@ -68,12 +68,17 @@ function sameDay(a: Date | undefined, b: Date | undefined): boolean {
   return a?.getTime() === b?.getTime();
 }
 
-// FR 12: the closed lot with the same expiration (both null counts as the same); never an open lot.
-export function findEntryLot<T extends AllocationLot>(
+// FR 12 + spec 133 FR 8: the closed lot of the same brand with the same expiration (both null counts as the same);
+// never an open lot.
+export function findEntryLot<T extends { brandId: string } & AllocationLot>(
   lots: T[],
   expirationDate: Date | undefined,
+  brandId: string,
 ): T | undefined {
-  return lots.find((lot) => !lot.openedAt && sameDay(lot.expirationDate, expirationDate));
+  return lots.find(
+    (lot) =>
+      !lot.openedAt && lot.brandId === brandId && sameDay(lot.expirationDate, expirationDate),
+  );
 }
 
 // FR 15: the closed lot with the earliest expiration.

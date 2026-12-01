@@ -420,6 +420,8 @@ describe('close', () => {
         rawRow({ id: where.id, ...(data as object), item_id: 'i1' }),
     );
     models.stockItem.create.mockResolvedValue({ id: 'new-item' });
+    models.stockItemBrand.create.mockResolvedValue({ id: 'brand-new' });
+    models.stockItemBrand.findMany.mockResolvedValue([{ id: 'brand-1' }]);
     models.stockLot.findFirst
       .mockResolvedValueOnce({ id: 'lot1', quantity: 1 })
       .mockResolvedValueOnce(null);
@@ -452,8 +454,13 @@ describe('close', () => {
     );
     expect(result.lots).toBe(1);
     expect(models.stockPriceHistory.createMany.mock.calls[0][0].data).toEqual([
-      expect.objectContaining({ item_id: 'i1', unit_price_cents: 300 }),
+      expect.objectContaining({ brand_id: 'brand-1', item_id: 'i1', unit_price_cents: 300 }),
     ]);
+    // Spec 133 FR 8/19: the lot, the ENTRY and the price history carry the brand of the row.
+    expect(models.stockLot.findFirst.mock.calls[0][0].where).toMatchObject({ brand_id: 'brand-1' });
+    expect(models.stockMovement.create.mock.calls[0][0].data).toMatchObject({
+      brand_id: 'brand-1',
+    });
     expect(models.financialSplit.update).toHaveBeenCalledWith({
       data: { stock_purchase_id: 'p1' },
       where: { id: 's1' },
@@ -629,6 +636,8 @@ describe('close with a barcode (spec 121 FR 26)', () => {
         rawRow({ id: where.id, ...(data as object) }),
     );
     models.stockItem.create.mockResolvedValue({ id: 'new-item' });
+    models.stockItemBrand.create.mockResolvedValue({ id: 'brand-new' });
+    models.stockItemBrand.findMany.mockResolvedValue([{ id: 'brand-existing' }]);
     models.stockLot.findFirst.mockResolvedValue(null);
     models.stockLot.create.mockResolvedValue({ id: 'lot' });
     models.stockMovement.create.mockResolvedValue({ id: 'mv' });
@@ -636,26 +645,60 @@ describe('close with a barcode (spec 121 FR 26)', () => {
     return setup.close(params, jest.fn().mockResolvedValue({}));
   }
 
-  it('SHOULD create the item WITH the code WHEN the owner has no item with it', async () => {
-    models.stockItem.findFirst.mockResolvedValue(null);
+  it('SHOULD create the item WITH its first brand and the code WHEN no brand of the owner has it', async () => {
+    models.stockBrandBarcode.findFirst.mockResolvedValue(null);
 
     const result = await close();
 
     expect(result.newItemIds).toEqual(['new-item']);
-    expect(models.stockItem.create.mock.calls[0][0].data).toMatchObject({
-      barcode: '7891000100103',
+    expect(models.stockItemBrand.create.mock.calls[0][0].data).toMatchObject({
+      barcodes: { create: { code: '7891000100103' } },
+      is_default: true,
+      item_id: 'new-item',
+    });
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data).toMatchObject({
+      brand_id: 'brand-new',
     });
   });
 
-  it('SHOULD link the row to the existing item instead of a duplicate WHEN the code is taken', async () => {
-    models.stockItem.findFirst.mockResolvedValue({ id: 'existing' });
+  it('SHOULD link the row to the brand and item that own the code instead of a duplicate', async () => {
+    models.stockBrandBarcode.findFirst.mockResolvedValue({
+      brand: { id: 'brand-existing', item_id: 'existing' },
+    });
 
     const result = await close();
 
     expect(result.newItemIds).toEqual([]);
     expect(models.stockItem.create).not.toHaveBeenCalled();
     expect(models.stockPurchaseRow.update.mock.calls[0][0].data).toMatchObject({
+      brand_id: 'brand-existing',
       item_id: 'existing',
     });
+  });
+});
+
+describe('close brand rule (spec 133 FR 18)', () => {
+  it('SHOULD answer 422 ROW_BRAND_REQUIRED with the row ids WHEN an item row has several brands and none chosen', async () => {
+    models.stockPurchaseRow.findMany.mockResolvedValueOnce([
+      rawRow({ id: 'r1', item_id: 'i1', quantity: 2 }),
+    ]);
+    models.stockPurchaseRow.update.mockImplementation(
+      async ({ data, where }: { data: object; where: { id: string } }) =>
+        rawRow({ id: where.id, ...(data as object), item_id: 'i1' }),
+    );
+    models.stockItemBrand.findMany.mockResolvedValue([{ id: 'b1' }, { id: 'b2' }]);
+
+    await expect(
+      setup.close(
+        {
+          date: day('2026-11-18'),
+          purchaseId: 'p1',
+          receiptTotalCents: 600,
+          rows: [{ quantity: 2, rowId: 'r1' }],
+          userId: user,
+        },
+        jest.fn(),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'ROW_BRAND_REQUIRED', rowIds: ['r1'] } });
   });
 });

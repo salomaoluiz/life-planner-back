@@ -8,6 +8,7 @@ import { ChangePurchaseStatusUseCase } from '@stock/application/use-case/ChangeP
 import { ClosePurchaseUseCase } from '@stock/application/use-case/ClosePurchaseUseCase';
 import { ClosingLockUseCase } from '@stock/application/use-case/ClosingLockUseCase';
 import { ConsumeAiUsageUseCase } from '@stock/application/use-case/ConsumeAiUsageUseCase';
+import { CreateBrandUseCase } from '@stock/application/use-case/CreateBrandUseCase';
 import { CreateMarketUseCase } from '@stock/application/use-case/CreateMarketUseCase';
 import { CreateShoppingListUseCase } from '@stock/application/use-case/CreateShoppingListUseCase';
 import { CreateStockCategorySuggestionsUseCase } from '@stock/application/use-case/CreateStockCategorySuggestionsUseCase';
@@ -16,6 +17,7 @@ import { CreateStockItemUseCase } from '@stock/application/use-case/CreateStockI
 import { CreateStockLocationSuggestionsUseCase } from '@stock/application/use-case/CreateStockLocationSuggestionsUseCase';
 import { CreateStockLocationUseCase } from '@stock/application/use-case/CreateStockLocationUseCase';
 import { CreateStockMovementUseCase } from '@stock/application/use-case/CreateStockMovementUseCase';
+import { DeleteBrandUseCase } from '@stock/application/use-case/DeleteBrandUseCase';
 import { DeleteClosedPurchaseUseCase } from '@stock/application/use-case/DeleteClosedPurchaseUseCase';
 import { DeletePurchaseRowUseCase } from '@stock/application/use-case/DeletePurchaseRowUseCase';
 import { DeleteShoppingListRowUseCase } from '@stock/application/use-case/DeleteShoppingListRowUseCase';
@@ -23,14 +25,17 @@ import { DeleteStockCategoryUseCase } from '@stock/application/use-case/DeleteSt
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { DeleteStockItemUseCase } from '@stock/application/use-case/DeleteStockItemUseCase';
 import { DeleteStockLocationUseCase } from '@stock/application/use-case/DeleteStockLocationUseCase';
+import { DismissGroupSuggestionUseCase } from '@stock/application/use-case/DismissGroupSuggestionUseCase';
 import { DismissLeftoverUseCase } from '@stock/application/use-case/DismissLeftoverUseCase';
 import { EnsureDefaultShoppingListUseCase } from '@stock/application/use-case/EnsureDefaultShoppingListUseCase';
 import { FindExpiringLotsForOwnersUseCase } from '@stock/application/use-case/FindExpiringLotsForOwnersUseCase';
 import { FindItemsByBarcodeUseCase } from '@stock/application/use-case/FindItemsByBarcodeUseCase';
 import { GetAiUsageUseCase } from '@stock/application/use-case/GetAiUsageUseCase';
+import { GetBrandPricesUseCase } from '@stock/application/use-case/GetBrandPricesUseCase';
 import { GetClosePreviewUseCase } from '@stock/application/use-case/GetClosePreviewUseCase';
 import { GetConsumptionWeeksUseCase } from '@stock/application/use-case/GetConsumptionWeeksUseCase';
 import { GetFrequentStockItemsUseCase } from '@stock/application/use-case/GetFrequentStockItemsUseCase';
+import { GetGroupSuggestionsUseCase } from '@stock/application/use-case/GetGroupSuggestionsUseCase';
 import { GetItemPricesUseCase } from '@stock/application/use-case/GetItemPricesUseCase';
 import { GetListPurchasesUseCase } from '@stock/application/use-case/GetListPurchasesUseCase';
 import { GetMarketsUseCase } from '@stock/application/use-case/GetMarketsUseCase';
@@ -50,13 +55,16 @@ import { GetStockMovementsUseCase } from '@stock/application/use-case/GetStockMo
 import { GetWasteUseCase } from '@stock/application/use-case/GetWasteUseCase';
 import { HasStockItemsByOwnerUseCase } from '@stock/application/use-case/HasStockItemsByOwnerUseCase';
 import { MergePurchaseUseCase } from '@stock/application/use-case/MergePurchaseUseCase';
+import { MergeStockItemsUseCase } from '@stock/application/use-case/MergeStockItemsUseCase';
 import { RefreshStaleForecastsUseCase } from '@stock/application/use-case/RefreshStaleForecastsUseCase';
 import { RefreshStockEmbeddingUseCase } from '@stock/application/use-case/RefreshStockEmbeddingUseCase';
 import { SetGestureExpirationUseCase } from '@stock/application/use-case/SetGestureExpirationUseCase';
+import { SplitStockBrandUseCase } from '@stock/application/use-case/SplitStockBrandUseCase';
 import { StartPurchaseUseCase } from '@stock/application/use-case/StartPurchaseUseCase';
 import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
 import { SuggestStockItemUseCase } from '@stock/application/use-case/SuggestStockItemUseCase';
 import { UndoStockGestureUseCase } from '@stock/application/use-case/UndoStockGestureUseCase';
+import { UpdateBrandUseCase } from '@stock/application/use-case/UpdateBrandUseCase';
 import { UpdateClosedPurchaseUseCase } from '@stock/application/use-case/UpdateClosedPurchaseUseCase';
 import { UpdateMarketUseCase } from '@stock/application/use-case/UpdateMarketUseCase';
 import { UpdateShoppingListRowUseCase } from '@stock/application/use-case/UpdateShoppingListRowUseCase';
@@ -74,6 +82,7 @@ import { AiUsageRepository } from '@stock/data/repository/AiUsageRepository';
 import { MarketRepository } from '@stock/data/repository/MarketRepository';
 import { PurchaseRepository } from '@stock/data/repository/PurchaseRepository';
 import { ShoppingListRepository } from '@stock/data/repository/ShoppingListRepository';
+import { StockBrandRepository } from '@stock/data/repository/StockBrandRepository';
 import { StockCatalogRepository } from '@stock/data/repository/StockCatalogRepository';
 import { StockRepository } from '@stock/data/repository/StockRepository';
 import { StockSuggestionRepository } from '@stock/data/repository/StockSuggestionRepository';
@@ -98,6 +107,14 @@ const useCases = [
   UpdateMarketUseCase,
   UpsertPurchaseRowUseCase,
   AddPurchaseRowByCodeUseCase,
+  CreateBrandUseCase,
+  DeleteBrandUseCase,
+  DismissGroupSuggestionUseCase,
+  GetBrandPricesUseCase,
+  GetGroupSuggestionsUseCase,
+  MergeStockItemsUseCase,
+  SplitStockBrandUseCase,
+  UpdateBrandUseCase,
   AddShoppingListRowUseCase,
   CreateShoppingListUseCase,
   DeleteShoppingListRowUseCase,
@@ -156,6 +173,7 @@ const useCases = [
     { provide: 'IPurchaseRepository', useClass: PurchaseRepository },
     { provide: 'IShoppingListDatasource', useClass: ShoppingListDatasource },
     { provide: 'IShoppingListRepository', useClass: ShoppingListRepository },
+    { provide: 'IStockBrandRepository', useClass: StockBrandRepository },
     { provide: 'IStockCatalogDatasource', useClass: StockCatalogDatasource },
     { provide: 'IStockCatalogRepository', useClass: StockCatalogRepository },
     { provide: 'IStockDatasource', useClass: StockDatasource },

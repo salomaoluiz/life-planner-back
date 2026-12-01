@@ -7,6 +7,7 @@ const owner = { owner: OwnerType.USER, ownerId: 'user' };
 
 it('SHOULD translate create params to columns (first lot included) AND map the result', async () => {
   const result = await setup.create({
+    brand: { barcode: '7891000100103', estimatedUnitPriceCents: 429, name: 'Italac' },
     description: 'Rice',
     firstLot: { expirationDate: new Date('2026-12-01'), quantity: 2 },
     minQuantity: 1,
@@ -21,6 +22,11 @@ it('SHOULD translate create params to columns (first lot included) AND map the r
 
   expect(mocks.datasource.create).toHaveBeenCalledWith(
     expect.objectContaining({
+      brand: expect.objectContaining({
+        barcode: '7891000100103',
+        estimated_unit_price_cents: 429,
+        name: 'Italac',
+      }),
       description: 'Rice',
       first_lot: expect.objectContaining({ expiration_date: new Date('2026-12-01'), quantity: 2 }),
       min_quantity: 1,
@@ -33,6 +39,7 @@ it('SHOULD translate create params to columns (first lot included) AND map the r
 
 it('SHOULD create without a first lot', async () => {
   await setup.create({
+    brand: { isDefault: true, name: 'Sem marca' },
     description: 'Rice',
     owner: OwnerType.USER,
     ownerId: 'user',

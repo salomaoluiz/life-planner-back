@@ -2,8 +2,28 @@ import { key, setup, spies } from './index.mocks';
 
 jest.mock('@stock/data/datasource/ForecastSync', () => ({ recomputeForecasts: jest.fn() }));
 
+describe('manual price (spec 133 FR 17)', () => {
+  it('SHOULD land on the oldest active brand WHEN the item was never bought', async () => {
+    spies.movementFindFirst.mockResolvedValue(null);
+    spies.brandFindFirst.mockResolvedValue({ id: 'brand-first' });
+    spies.rowFindUniqueOrThrow.mockResolvedValueOnce({
+      id: 'r',
+      item_id: 'i',
+      origin: 'MANUAL',
+      quantity: 1,
+    });
+
+    await setup.updateRow({ estimated_unit_price_cents: 100, id: 'r' });
+
+    expect(spies.brandUpdate).toHaveBeenCalledWith({
+      data: { estimated_unit_price_cents: 100 },
+      where: { id: 'brand-first' },
+    });
+  });
+});
+
 describe('addRow', () => {
-  it('SHOULD create an item row as MANUAL and store the typed price on the item', async () => {
+  it('SHOULD create an item row as MANUAL and store the typed price on the brand bought last', async () => {
     spies.itemFindUniqueOrThrow.mockResolvedValue({ id: 'i' });
     spies.rowFindFirst.mockResolvedValue(null);
 
@@ -15,9 +35,9 @@ describe('addRow', () => {
       user_id: 'u',
     });
 
-    expect(spies.itemUpdate).toHaveBeenCalledWith({
+    expect(spies.brandUpdate).toHaveBeenCalledWith({
       data: { estimated_unit_price_cents: 489 },
-      where: { id: 'i' },
+      where: { id: 'brand-last' },
     });
     expect(spies.rowCreate).toHaveBeenCalledWith({
       data: { created_by: 'u', item_id: 'i', list_id: 'l', origin: 'MANUAL', quantity: 2 },
@@ -322,7 +342,7 @@ describe('update interval (spec 123 FR 12)', () => {
 });
 
 describe('updateRow', () => {
-  it('SHOULD freeze an AUTO row as AUTO_EDITED WHEN the quantity changes and store the price on the item', async () => {
+  it('SHOULD freeze an AUTO row as AUTO_EDITED WHEN the quantity changes and store the price on the brand bought last', async () => {
     spies.rowFindUniqueOrThrow.mockResolvedValueOnce({
       id: 'r',
       item_id: 'i',
@@ -332,9 +352,9 @@ describe('updateRow', () => {
 
     await setup.updateRow({ estimated_unit_price_cents: 489, id: 'r', quantity: 8 });
 
-    expect(spies.itemUpdate).toHaveBeenCalledWith({
+    expect(spies.brandUpdate).toHaveBeenCalledWith({
       data: { estimated_unit_price_cents: 489 },
-      where: { id: 'i' },
+      where: { id: 'brand-last' },
     });
     expect(spies.rowUpdate).toHaveBeenCalledWith({
       data: { origin: 'AUTO_EDITED', quantity: 8 },

@@ -18,7 +18,16 @@ import { StockMovementReasons, StockMovementTypes } from '@stock/domain/entity/S
 // Plain strings (no transforms) so Swagger can describe them; the use cases convert to Date.
 const DayApiSchema = z.iso.date();
 const BarcodeApiSchema = z.string().trim().max(64);
-const BrandApiSchema = z.string().trim().max(100);
+const BrandNameApiSchema = z.string().trim().min(1).max(60);
+const BrandDescriptionApiSchema = z.string().trim().max(60);
+const NewBrandApiSchema = z
+  .object({
+    barcode: BarcodeApiSchema.nullish(),
+    description: BrandDescriptionApiSchema.nullish(),
+    estimatedUnitPriceCents: z.number().int().min(0).max(99_999_999).nullish(),
+    name: BrandNameApiSchema,
+  })
+  .strict();
 const PriceApiSchema = z.number().int().min(1).max(99_999_999);
 const NotesApiSchema = z.string().max(1000);
 const OwnerTypeApiSchema = z.enum(OwnerType);
@@ -27,11 +36,10 @@ const LotStatusSchema = z.enum(['EXPIRED', 'EXPIRING', 'NONE', 'OK']);
 
 export const CreateStockItemApiSchema = z
   .object({
-    barcode: BarcodeApiSchema.nullish(),
-    brand: BrandApiSchema.nullish(),
+    // Spec 133 FR 3: the first brand; without one the item gets the default "Sem marca" brand.
+    brand: NewBrandApiSchema.nullish(),
     categoryId: z.uuid().nullish(),
     description: DescriptionSchema,
-    estimatedUnitPriceCents: PriceApiSchema.nullish(),
     expirationDate: DayApiSchema.nullish(),
     idealQuantity: QuantitySchema.nullish(),
     locationId: z.uuid().nullish(),
@@ -55,11 +63,8 @@ export const CreateStockItemApiSchema = z
 // optionals only.
 export const UpdateStockItemApiSchema = z
   .object({
-    barcode: BarcodeApiSchema.nullable(),
-    brand: BrandApiSchema.nullable(),
     categoryId: z.uuid().nullable(),
     description: DescriptionSchema,
-    estimatedUnitPriceCents: PriceApiSchema.nullable(),
     idealQuantity: QuantitySchema.nullable(),
     locationId: z.uuid().nullable(),
     minQuantity: QuantitySchema.nullable(),
@@ -100,8 +105,11 @@ export const CreateStockMovementApiSchema = z.discriminatedUnion('type', [
   z
     .object({
       ...QuickFields,
+      // Spec 133 FR 13: an existing brand, or a new one created in the same request.
+      brandId: z.uuid().optional(),
       currency: z.enum(['BRL', 'EUR', 'USD']).optional(),
       expirationDate: DayApiSchema.nullish(),
+      newBrand: NewBrandApiSchema.optional(),
       note: MovementBase.note,
       purchaseDate: DayApiSchema.nullish(),
       quantity: PositiveQuantitySchema,
@@ -168,6 +176,7 @@ const LocationRefSchema = z.object({
 });
 
 export const StockLotApiSchema = z.object({
+  brandId: z.uuid(),
   currency: z.string().nullable(),
   effectiveExpiration: DayApiSchema.nullable(),
   expirationDate: DayApiSchema.nullable(),
@@ -195,16 +204,36 @@ const LeftoverApiSchema = z.object({
   quantity: z.number(),
 });
 
+const BrandRefApiSchema = z.object({
+  archived: z.boolean(),
+  description: z.string().nullable(),
+  id: z.uuid(),
+  isDefault: z.boolean(),
+  name: z.string(),
+});
+// The detail adds what the "Marcas" section needs (spec 133 FR 26).
+export const BrandApiSchema = BrandRefApiSchema.extend({
+  barcodes: z.array(z.string()),
+  estimatedUnitPriceCents: z.number().int().nullable(),
+  notes: z.string().nullable(),
+  quantity: z.number(),
+});
+const NextLotApiSchema = z.object({
+  brandId: z.uuid(),
+  expirationDate: DayApiSchema.nullable(),
+  lotId: z.uuid(),
+  openedAt: DayApiSchema.nullable(),
+});
+
 const ItemFields = {
-  barcode: z.string().nullable(),
-  brand: z.string().nullable(),
+  // Spec 133: the list carries only id/name/description/isDefault/archived; the detail overrides it with `BrandApiSchema`.
+  brands: z.array(BrandRefApiSchema),
   category: CategoryRefSchema.nullable(),
   categoryId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   description: z.string(),
   // Spec 118: absent (not null) without a list or a typed price, which keeps the 1000-item list lean.
   effectiveShoppingListId: z.uuid().optional(),
-  estimatedUnitPriceCents: z.number().int().optional(),
   expirationStatus: LotStatusSchema,
   // Spec 123: absent (not null) to keep the 1000-item list lean; the list carries `forecast` only for an item with a
   // forecast row, the detail always.
@@ -220,6 +249,7 @@ const ItemFields = {
   minQuantity: z.number().nullable(),
   nearestExpiration: DayApiSchema.nullable(),
   needsRestock: z.boolean(),
+  nextLot: NextLotApiSchema.nullable(),
   notes: z.string().nullable(),
   openedShelfLifeDays: z.number().int().nullable(),
   owner: OwnerTypeApiSchema,
@@ -252,6 +282,7 @@ const Waste90dApiSchema = z.object({
 });
 export const StockItemApiSchema = z.object({
   ...ItemFields,
+  brands: z.array(BrandApiSchema),
   forecastRow: ForecastRowApiSchema.nullable(),
   lots: z.array(StockLotApiSchema),
   waste90d: Waste90dApiSchema.nullable(),
@@ -261,6 +292,7 @@ export const ConsumptionWeeksApiSchema = z.object({
 });
 
 export const StockMovementApiSchema = z.object({
+  brandId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   // Spec 123: the ENTRY price and the DISCARD value (recorded when it happened); absent when not set.
   currency: z.string().nullable(),
@@ -321,6 +353,7 @@ export const ListStockItemsQuerySchema = z.object({
   locationId: ListQueryIds,
   owner: OwnerTypeApiSchema.optional(),
   ownerId: z.uuid().optional(),
+  q: z.string().trim().min(1).max(100).optional(),
   today: DayApiSchema.optional(),
 });
 // Spec 123 FR 30: `month` is YYYY-MM; `topLimit=all` lists every item of the month.

@@ -441,8 +441,6 @@ model StockItem {
   owner_id                   String
   description                String
   unit                       StockUnit
-  brand                      String?
-  barcode                    String?
   notes                      String?
   category_id                String?
   location_id                String?
@@ -454,7 +452,6 @@ model StockItem {
   stock_only                 Boolean                      @default(false)
   quick_step                 Decimal?                     @db.Decimal(14, 3)
   shopping_list_id           String?
-  estimated_unit_price_cents Int?
   name_embedding             Unsupported("vector(1024)")?
   // Spec 123: the forecast is stored here and written only by the forecast sync (movement transactions and the lazy refresh).
   forecast_status            StockForecastStatus?
@@ -479,6 +476,7 @@ model StockItem {
   restock_dismissal  StockRestockDismissal?
   purchase_rows      StockPurchaseRow[]
   price_history      StockPriceHistory[]
+  brands             StockItemBrand[]
 
   @@index([owner, owner_id])
   @@index([owner, owner_id, category_id])
@@ -555,6 +553,7 @@ model StockRestockDismissal {
 model StockLot {
   id                          String    @id @default(uuid())
   item_id                     String
+  brand_id                    String
   quantity                    Decimal   @db.Decimal(14, 3)
   expiration_date             DateTime? @db.Date
   purchase_date               DateTime? @db.Date
@@ -568,10 +567,12 @@ model StockLot {
   updated_at                  DateTime  @updatedAt @db.Timestamptz(6)
 
   item           StockItem       @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  brand          StockItemBrand  @relation(fields: [brand_id], references: [id], onDelete: Restrict)
   movements      StockMovement[]
   leftover_items StockItem[]     @relation("ItemLeftoverLot")
 
   @@index([item_id])
+  @@index([item_id, brand_id])
   @@map("stock_lots")
 }
 
@@ -580,6 +581,8 @@ model StockMovement {
   id               String                   @id @default(uuid())
   item_id          String
   lot_id           String
+  // Spec 133: snapshot of the lot's brand for the history rows.
+  brand_id         String?
   type             StockMovementType
   reason           StockMovementReason?
   quantity         Decimal                  @db.Decimal(14, 3)
@@ -596,6 +599,7 @@ model StockMovement {
 
   item          StockItem          @relation(fields: [item_id], references: [id], onDelete: Cascade)
   lot           StockLot           @relation(fields: [lot_id], references: [id], onDelete: Cascade)
+  brand         StockItemBrand?    @relation(fields: [brand_id], references: [id], onDelete: SetNull)
   user          User?              @relation(fields: [user_id], references: [id], onDelete: SetNull)
   purchase_rows StockPurchaseRow[]
 
@@ -1557,6 +1561,7 @@ model StockPurchaseRow {
   purchase_id       String              @db.Uuid
   list_row_id       String?
   item_id           String?
+  brand_id          String?
   description       String?             @db.VarChar(100)
   barcode           String?             @db.VarChar(64)
   unit              StockUnit?
@@ -1575,6 +1580,7 @@ model StockPurchaseRow {
 
   purchase       StockPurchase  @relation(fields: [purchase_id], references: [id], onDelete: Cascade)
   item           StockItem?     @relation(fields: [item_id], references: [id], onDelete: SetNull)
+  brand          StockItemBrand? @relation(fields: [brand_id], references: [id], onDelete: SetNull)
   entry_movement StockMovement? @relation(fields: [entry_movement_id], references: [id], onDelete: SetNull)
   checker        User?          @relation("PurchaseRowChecker", fields: [checked_by], references: [id], onDelete: SetNull)
 
@@ -1600,6 +1606,7 @@ model StockPurchaseEvent {
 model StockPriceHistory {
   id               String   @id @default(uuid())
   item_id          String
+  brand_id         String
   market_id        String
   purchase_id      String   @db.Uuid
   date             DateTime @db.Date
@@ -1607,13 +1614,67 @@ model StockPriceHistory {
   currency         String   @default("BRL") @db.VarChar(3)
   created_at       DateTime @default(now()) @db.Timestamptz(6)
 
-  item     StockItem     @relation(fields: [item_id], references: [id], onDelete: Cascade)
-  market   StockMarket   @relation(fields: [market_id], references: [id], onDelete: Restrict)
-  purchase StockPurchase @relation(fields: [purchase_id], references: [id], onDelete: Cascade)
+  item     StockItem      @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  brand    StockItemBrand @relation(fields: [brand_id], references: [id], onDelete: Cascade)
+  market   StockMarket    @relation(fields: [market_id], references: [id], onDelete: Restrict)
+  purchase StockPurchase  @relation(fields: [purchase_id], references: [id], onDelete: Cascade)
 
-  @@index([item_id, market_id, date(sort: Desc)])
+  @@index([brand_id, market_id, date(sort: Desc)])
+  @@index([brand_id, date(sort: Desc)])
   @@index([item_id, date(sort: Desc)])
   @@map("stock_price_history")
+}
+
+// Spec 133: the item keeps the stock rules; each brand keeps barcodes, price and price history. The partial unique
+// indexes (one default brand per item, one active name+description per item) live in the migration.
+model StockItemBrand {
+  id                         String    @id @default(uuid())
+  item_id                    String
+  name                       String    @db.VarChar(60)
+  description                String?   @db.VarChar(60)
+  is_default                 Boolean   @default(false)
+  estimated_unit_price_cents Int?
+  notes                      String?
+  archived_at                DateTime? @db.Timestamptz(6)
+  created_at                 DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime  @updatedAt @db.Timestamptz(6)
+
+  item          StockItem           @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  barcodes      StockBrandBarcode[]
+  lots          StockLot[]
+  movements     StockMovement[]
+  purchase_rows StockPurchaseRow[]
+  price_history StockPriceHistory[]
+
+  @@index([item_id])
+  @@map("stock_item_brands")
+}
+
+// `owner`/`owner_id` are denormalized from the item (kept by the write use cases and the owner change).
+model StockBrandBarcode {
+  id       String    @id @default(uuid())
+  brand_id String
+  owner    OwnerType
+  owner_id String
+  code     String    @db.VarChar(64)
+
+  brand StockItemBrand @relation(fields: [brand_id], references: [id], onDelete: Cascade)
+
+  @@unique([owner, owner_id, code], map: "stock_brand_barcodes_owner_code_key")
+  @@index([brand_id])
+  @@map("stock_brand_barcodes")
+}
+
+// Groups the owner dismissed in the "Agrupar itens" assistant, by hash of the sorted item ids.
+model StockGroupDismissal {
+  id            String    @id @default(uuid())
+  owner         OwnerType
+  owner_id      String
+  item_ids_hash String    @db.VarChar(64)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([owner, owner_id, item_ids_hash])
+  @@map("stock_group_dismissals")
 }
 
 enum AiUsageKind {

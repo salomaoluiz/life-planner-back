@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import MarketEntity from '@stock/domain/entity/MarketEntity';
 import StockEntityFixture from '@stock/domain/entity/mocks/StockEntity.fixture';
 import PurchaseEntity, { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
@@ -32,6 +33,34 @@ const date = day('2026-01-01');
 
 type Provider = { provide: (new (...args: never[]) => unknown) | string; useValue: unknown };
 
+export function brand(id: string, extra: Partial<BrandEntity> = {}) {
+  return new BrandEntity({
+    barcodes: [],
+    createdAt: date,
+    id,
+    isDefault: false,
+    itemId: 'item',
+    name: `Brand ${id}`,
+    updatedAt: date,
+    ...extra,
+  });
+}
+export function brandRepositoryMock() {
+  return {
+    countLots: jest.fn().mockResolvedValue(0),
+    create: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(undefined),
+    dismissGroup: jest.fn().mockResolvedValue(undefined),
+    findDismissedKeys: jest.fn().mockResolvedValue([]),
+    findGroupCandidates: jest.fn().mockResolvedValue({ items: [], pairs: [] }),
+    findLastPurchaseDates: jest.fn().mockResolvedValue(new Map()),
+    findPricePoints: jest.fn().mockResolvedValue([]),
+    groupKey: jest.fn().mockResolvedValue('a'.repeat(32)),
+    merge: jest.fn().mockResolvedValue(undefined),
+    split: jest.fn().mockResolvedValue('new-item'),
+    update: jest.fn().mockResolvedValue(undefined),
+  };
+}
 export async function build<T>(
   useCase: new (...args: never[]) => T,
   providers: Provider[],
@@ -87,7 +116,12 @@ export function item(
   lots: StockLotEntity[] = [],
   build_?: (f: StockEntityFixture) => StockEntityFixture,
 ) {
-  const fixture = new StockEntityFixture().withId('item').withOwnerId(userId).withLots(lots);
+  // Every item has at least one brand (spec 133 FR 3): the default one, which the lots reference.
+  const fixture = new StockEntityFixture()
+    .withId('item')
+    .withOwnerId(userId)
+    .withLots(lots)
+    .withBrands([brand('brand', { isDefault: true, name: 'Sem marca' })]);
 
   return (build_ ? build_(fixture) : fixture).build();
 }
@@ -106,7 +140,14 @@ export function location(id: string, extra: Partial<StockLocationEntity> = {}) {
   });
 }
 export function lot(id: string, quantity: number, extra: Partial<StockLotEntity> = {}) {
-  return new StockLotEntity({ createdAt: date, id, itemId: 'item', quantity, ...extra });
+  return new StockLotEntity({
+    brandId: 'brand',
+    createdAt: date,
+    id,
+    itemId: 'item',
+    quantity,
+    ...extra,
+  });
 }
 export function shoppingList(id: string, extra: Partial<ShoppingListEntity> = {}) {
   return new ShoppingListEntity({
@@ -148,6 +189,7 @@ export function stockRepositoryMock() {
     delete: jest.fn().mockResolvedValue(undefined),
     deleteByOwner: jest.fn().mockResolvedValue(0),
     existsByOwner: jest.fn().mockResolvedValue(false),
+    findByBarcode: jest.fn().mockResolvedValue([]),
     findById: jest.fn(),
     findByIds: jest.fn().mockResolvedValue([]),
     findByLotId: jest.fn(),

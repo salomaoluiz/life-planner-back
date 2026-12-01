@@ -3,6 +3,19 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.0.0] - 2026-12-01
+
+### Changed
+
+- Breaking: a stock item aggregates brands. `brand`, `barcode` and `estimatedUnitPriceCents` leave the item; item views carry `brands` and `nextLot`, lots, movements and purchase rows carry `brandId`, barcodes are unique per owner across brands (spec 133).
+- ENTRY movements name the brand (`brandId` or `newBrand`; `422 BRAND_REQUIRED` with several brands) and never join a lot of another brand (spec 133).
+- Shopping lists show a price hint per brand with the cheapest flagged, estimates follow the brand bought last, closing writes lots and price history per brand and refuses item rows without a brand (`422 ROW_BRAND_REQUIRED`) (spec 133).
+
+### Added
+
+- Brand routes (`/stock/items/:id/brands`), prices per brand, the "Agrupar itens" suggestions, merge and split of items and brands (spec 133).
+- Unknown barcodes answer `similarItems` so a client can offer "new brand of an existing item" (spec 133).
+
 ## [7.5.1] - 2026-12-01
 
 ### Fixed

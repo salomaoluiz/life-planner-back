@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 
 import {
   OwnerType,
@@ -11,6 +11,7 @@ import {
 } from '@db/client';
 import { OwnerType as DomainOwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
+import { insertBrand } from '@stock/data/datasource/BrandSync';
 import { toOwnerWhere } from '@stock/data/datasource/mapper/OwnerWhere';
 import { syncRestockRows } from '@stock/data/datasource/RestockSync';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
@@ -31,6 +32,7 @@ import {
   UpsertPurchaseRowParams,
   UpsertPurchaseRowResult,
 } from '@stock/domain/repository';
+import { DEFAULT_BRAND_NAME } from '@stock/domain/service/BrandRules';
 import { averageLotPrice } from '@stock/domain/service/LotPrice';
 import { unitFromLine } from '@stock/domain/service/PurchaseMath';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
@@ -80,6 +82,7 @@ export function toRow(raw: RowWithRelations | StockPurchaseRow): PurchaseRowReco
 
   return {
     barcode: raw.barcode ?? undefined,
+    brandId: raw.brand_id ?? undefined,
     checkedAt: raw.checked_at,
     checkedBy: full.checker ? { id: full.checker.id, name: full.checker.name } : undefined,
     description: raw.description ?? undefined,
@@ -218,34 +221,37 @@ export class PurchaseRepository implements IPurchaseRepository {
       });
       const inputs = new Map(params.rows.map((row) => [row.rowId, row]));
       const newItemIds: string[] = [];
-      const entries: { itemId: string; quantity: number; row: StockPurchaseRow }[] = [];
+      const missingBrandRows: string[] = [];
+      const entries: {
+        brandId: string;
+        itemId: string;
+        quantity: number;
+        row: StockPurchaseRow;
+      }[] = [];
 
       for (const raw of stored) {
         const input = inputs.get(raw.id);
         const quantity = input?.quantity ?? toNumber(raw.quantity) ?? 0;
         let itemId = input?.itemId ?? raw.item_id;
 
-        // Spec 121 FR 26: a code the owner already has links the row to that item instead of a duplicate.
+        // Spec 121 FR 26 + spec 133 FR 20: a code the owner already has links the row to that brand (and its item).
         const holder =
           !itemId && raw.barcode
-            ? await tx.stockItem.findFirst({
-                select: { id: true },
-                where: {
-                  barcode: raw.barcode,
-                  owner: purchase.owner,
-                  owner_id: purchase.owner_id,
-                },
+            ? await tx.stockBrandBarcode.findFirst({
+                select: { brand: { select: { id: true, item_id: true } } },
+                where: { code: raw.barcode, owner: purchase.owner, owner_id: purchase.owner_id },
               })
             : null;
+        let brandId = input?.brandId ?? raw.brand_id ?? undefined;
 
         if (holder) {
-          itemId = holder.id;
+          itemId = holder.brand.item_id;
+          brandId = brandId ?? holder.brand.id;
         }
 
         if (!itemId) {
           const created = await tx.stockItem.create({
             data: {
-              barcode: raw.barcode,
               category_id: input?.newItem?.categoryId,
               description: input?.newItem?.description ?? raw.description ?? '',
               location_id: input?.newItem?.locationId,
@@ -255,8 +261,30 @@ export class PurchaseRepository implements IPurchaseRepository {
             },
           });
 
+          // Spec 133 FR 19: the first brand of a new item comes from the row (name, description, code).
+          const brand = await insertBrand(tx, created, {
+            barcode: raw.barcode ?? undefined,
+            description: input?.newItem?.brandDescription,
+            is_default: !input?.newItem?.brandName,
+            name: input?.newItem?.brandName ?? DEFAULT_BRAND_NAME,
+          });
+
           itemId = created.id;
+          brandId = brand.id;
           newItemIds.push(created.id);
+        }
+
+        if (!brandId) {
+          const active = await tx.stockItemBrand.findMany({
+            select: { id: true },
+            where: { archived_at: null, item_id: itemId },
+          });
+
+          brandId = active.length === 1 ? active[0].id : undefined;
+        }
+
+        if (!brandId) {
+          missingBrandRows.push(raw.id);
         }
 
         const line = input?.lineTotalCents ?? raw.line_total_cents ?? undefined;
@@ -266,6 +294,7 @@ export class PurchaseRepository implements IPurchaseRepository {
           (line !== undefined && quantity > 0 ? unitFromLine(line, quantity) : undefined);
         const updated = await tx.stockPurchaseRow.update({
           data: {
+            brand_id: brandId ?? null,
             expiration_date: input?.expirationDate ?? raw.expiration_date,
             item_id: itemId,
             line_total_cents: line ?? null,
@@ -275,7 +304,16 @@ export class PurchaseRepository implements IPurchaseRepository {
           where: { id: raw.id },
         });
 
-        entries.push({ itemId, quantity, row: updated });
+        entries.push({ brandId: brandId as string, itemId, quantity, row: updated });
+      }
+
+      // Spec 133 FR 18: an item row without a brand cannot close; the transaction rolls back.
+      if (missingBrandRows.length > 0) {
+        throw new UnprocessableEntityException({
+          code: 'ROW_BRAND_REQUIRED',
+          message: 'Choose the brand of every item row',
+          rowIds: missingBrandRows,
+        });
       }
 
       // Item locks are taken in id order (spec 120 §11) before any finance lock.
@@ -289,6 +327,7 @@ export class PurchaseRepository implements IPurchaseRepository {
         const expiration = entry.row.expiration_date;
         const lot = await tx.stockLot.findFirst({
           where: {
+            brand_id: entry.brandId,
             expiration_date: expiration,
             item_id: entry.itemId,
             opened_at: null,
@@ -324,6 +363,7 @@ export class PurchaseRepository implements IPurchaseRepository {
           lotId = (
             await tx.stockLot.create({
               data: {
+                brand_id: entry.brandId,
                 currency: paid === undefined ? undefined : purchase.currency,
                 expiration_date: expiration,
                 item_id: entry.itemId,
@@ -338,6 +378,7 @@ export class PurchaseRepository implements IPurchaseRepository {
 
         const movement = await tx.stockMovement.create({
           data: {
+            brand_id: entry.brandId,
             currency: paid === undefined ? undefined : purchase.currency,
             item_id: entry.itemId,
             lot_id: lotId,
@@ -368,6 +409,7 @@ export class PurchaseRepository implements IPurchaseRepository {
         data: rows
           .filter((row) => row.itemId && row.unitPriceCents && !row.unknownPrice)
           .map((row) => ({
+            brand_id: entries.find((entry) => entry.row.id === row.id)?.brandId as string,
             currency: purchase.currency,
             date: params.date,
             item_id: row.itemId as string,
@@ -939,8 +981,9 @@ export class PurchaseRepository implements IPurchaseRepository {
       await tx.stockPriceHistory.deleteMany({ where: { purchase_id: purchase.id } });
       await tx.stockPriceHistory.createMany({
         data: rows
-          .filter((row) => row.itemId && row.unitPriceCents && !row.unknownPrice)
+          .filter((row) => row.itemId && row.brandId && row.unitPriceCents && !row.unknownPrice)
           .map((row) => ({
+            brand_id: row.brandId as string,
             currency: updated.currency,
             date: updated.purchase_date,
             item_id: row.itemId as string,
@@ -1041,6 +1084,7 @@ export class PurchaseRepository implements IPurchaseRepository {
       }
 
       const fields = {
+        brand_id: params.brandId,
         expiration_date: params.expirationDate,
         line_total_cents: params.lineTotalCents,
         price_input: params.priceInput,

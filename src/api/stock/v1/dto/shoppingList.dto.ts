@@ -107,7 +107,18 @@ const CardSchema = ListSchema.extend({
   pricedCount: z.number().int(),
   rowCount: z.number().int(),
 }).extend(ScheduleSchema.shape);
+// Spec 133 FR 16: the latest price of each brand of an item row, with the cheapest flagged.
+const BrandPriceSchema = z.object({
+  brandId: z.uuid(),
+  cheapest: z.boolean(),
+  date: z.string(),
+  label: z.string(),
+  marketId: z.uuid(),
+  marketName: z.string(),
+  unitPriceCents: z.number().int(),
+});
 const RowSchema = z.object({
+  brandPrices: z.array(BrandPriceSchema).optional(),
   description: z.string(),
   estimateCents: z.number().int().nullable(),
   forecast: z

@@ -11,6 +11,7 @@ export const BarcodeLookupApiSchema = z.object({
   code: z.string(),
   matches: z.array(
     z.object({
+      brandId: z.uuid(),
       item: StockListItemApiSchema,
       owner: z.enum(OwnerType),
       ownerId: z.string(),
@@ -46,9 +47,17 @@ const SuggestionFieldsSchema = z.object({
   unit: z.enum(['kilogram', 'liter', 'unit']).optional(),
 });
 
+// Spec 133 FR 21: existing items of the owner (same unit) that could be the generic item of the code.
+const SimilarItemApiSchema = z.object({
+  description: z.string(),
+  id: z.uuid(),
+  unit: z.enum(['kilogram', 'liter', 'unit']),
+});
+
 export const SuggestionApiSchema = z.object({
   fields: SuggestionFieldsSchema,
   notice: z.enum(['AI_NOT_SURE', 'AI_UNAVAILABLE', 'LIMIT_REACHED', 'NOT_FOUND']).nullable(),
+  similarItems: z.array(SimilarItemApiSchema).optional(),
   sources: z.partialRecord(
     z.enum(Object.keys(SuggestionFieldsSchema.shape) as [string, ...string[]]),
     SourceSchema,

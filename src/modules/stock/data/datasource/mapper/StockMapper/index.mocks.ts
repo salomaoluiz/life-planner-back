@@ -8,8 +8,6 @@ function decimal(value: number) {
 const date = new Date('2026-11-10T00:00:00.000Z');
 
 const rawFull = {
-  barcode: '7890000000001',
-  brand: 'Test Brand',
   category_id: 'cat',
   created_at: faker.date.past(),
   description: 'Whole milk',
@@ -35,8 +33,6 @@ const rawFull = {
 } as unknown as StockItem;
 const rawMinimal = {
   ...rawFull,
-  barcode: null,
-  brand: null,
   category_id: null,
   ideal_quantity: null,
   location_id: null,
@@ -46,6 +42,7 @@ const rawMinimal = {
   quick_step: null,
 } as unknown as StockItem;
 const rawLot = {
+  brand_id: 'brand',
   created_at: date,
   currency: null,
   expiration_date: date,

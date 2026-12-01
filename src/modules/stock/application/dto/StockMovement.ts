@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import {
   AccessibleOwnersSchema,
+  OptionalBarcodeSchema,
+  OptionalBrandDescriptionSchema,
   OptionalDaySchema,
   OptionalTodaySchema,
   PositiveQuantitySchema,
@@ -23,6 +25,20 @@ const LotIdSchema = z
   .nullish()
   .transform((value) => value ?? undefined);
 
+// Spec 133 FR 13: the brand of an ENTRY is an existing one or a new one created in the same request.
+const NewBrandSchema = z.object({
+  barcode: OptionalBarcodeSchema,
+  description: OptionalBrandDescriptionSchema,
+  estimatedUnitPriceCents: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_UNIT_PRICE_CENTS)
+    .nullish()
+    .transform((value) => value ?? undefined),
+  name: z.string().trim().min(1).max(60),
+});
+
 const ExpiredLotsSchema = z.enum(['DISCARD_THEN_VALID', 'EXPIRED_FIRST', 'VALID_ONLY']).optional();
 const base = {
   accessibleOwners: AccessibleOwnersSchema,
@@ -39,6 +55,8 @@ const base = {
 export const CreateStockMovementSchema = z.discriminatedUnion('type', [
   z.object({
     ...base,
+    brandId: z.string().min(1).optional(),
+    newBrand: NewBrandSchema.optional(),
     // Spec 123 FR 26: the price paid per unit of an ENTRY (the currency defaults to the owner's default list, else BRL).
     currency: z.enum(['BRL', 'EUR', 'USD']).optional(),
     expirationDate: OptionalDaySchema,

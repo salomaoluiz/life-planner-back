@@ -1,5 +1,6 @@
 import { ShoppingListRowOrigin, StockShoppingList, StockShoppingListRow } from '@db/client';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { StockMapper } from '@stock/data/datasource/mapper/StockMapper';
 import { ShoppingRowWithItem } from '@stock/data/repository/datasource/IShoppingListDatasource';
 import ShoppingListEntity from '@stock/domain/entity/ShoppingListEntity';
 import ShoppingListRowEntity, {
@@ -35,9 +36,9 @@ export class ShoppingListMapper {
     return {
       item: item
         ? {
+            brands: item.brands.map((brand) => StockMapper.toBrand(brand)),
             categoryId: item.category_id ?? undefined,
             description: item.description,
-            estimatedUnitPriceCents: item.estimated_unit_price_cents ?? undefined,
             forecast: {
               dailyRate:
                 item.forecast_status === 'OK' && item.forecast_daily_rate !== null
@@ -51,9 +52,17 @@ export class ShoppingListMapper {
             },
             id: item.id,
             idealQuantity: item.ideal_quantity === null ? undefined : toNumber(item.ideal_quantity),
+            lastEntryBrandId: item.movements[0]?.brand_id ?? undefined,
             minQuantity: item.min_quantity === null ? undefined : toNumber(item.min_quantity),
             owner: OwnerType[item.owner],
             ownerId: item.owner_id,
+            pricePoints: item.price_history.map((point) => ({
+              brandId: point.brand_id,
+              date: point.date,
+              marketId: point.market_id,
+              marketName: point.market.name,
+              unitPriceCents: point.unit_price_cents,
+            })),
             quantity: fromMilli(
               item.lots.reduce((sum, lot) => sum + toMilli(toNumber(lot.quantity)), 0),
             ),

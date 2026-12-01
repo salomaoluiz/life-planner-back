@@ -5,18 +5,20 @@ import { StockUnits } from '@stock/domain/entity/StockEntity';
 
 import { base, mocks, rowId, setup } from './index.mocks';
 
-it('SHOULD add the owner’s item WITHOUT asking Open Food Facts', async () => {
-  mocks.stock.findByOwners.mockResolvedValue([item([], (f) => f.withId('item-1'))]);
+it('SHOULD add the owner’s item WITH the brand that owns the code, WITHOUT asking Open Food Facts', async () => {
+  mocks.stock.findByBarcode.mockResolvedValue([
+    { brandId: 'brand-1', item: item([], (f) => f.withId('item-1')) },
+  ]);
 
   const result = await setup.execute(base);
 
   expect(result.source).toBe('ITEM');
-  expect(mocks.stock.findByOwners).toHaveBeenCalledWith(
+  expect(mocks.stock.findByBarcode).toHaveBeenCalledWith(
     [expect.objectContaining({ ownerId: 'user-id' })],
-    { barcode: '7891000100103' },
+    '7891000100103',
   );
   expect(mocks.purchases.upsertRow).toHaveBeenCalledWith(
-    expect.objectContaining({ itemId: 'item-1', quantity: 1, rowId }),
+    expect.objectContaining({ brandId: 'brand-1', itemId: 'item-1', quantity: 1, rowId }),
   );
   expect(mocks.off.getProduct).not.toHaveBeenCalled();
 });
@@ -35,6 +37,22 @@ it('SHOULD create a named outside-the-list row from Open Food Facts WITH the cod
       unit: StockUnits.KILOGRAM,
     }),
   );
+});
+
+it('SHOULD list up to 3 similar items of the same unit for an unknown code (spec 133 FR 22)', async () => {
+  mocks.off.getProduct.mockResolvedValue({
+    brands: 'Elegê',
+    name: 'Leite UHT 1 L',
+    quantity: '1 L',
+  });
+  mocks.similar.execute.mockResolvedValue([
+    { description: 'Leite', id: 'i1', unit: StockUnits.LITER },
+    { description: 'Leite de coco', id: 'i2', unit: StockUnits.UNIT },
+  ]);
+
+  const result = await setup.execute(base);
+
+  expect(result.similarItems).toEqual([{ description: 'Leite', id: 'i1', unit: StockUnits.LITER }]);
 });
 
 it('SHOULD create a placeholder row WHEN nobody knows the code', async () => {

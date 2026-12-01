@@ -89,6 +89,7 @@ export function toPurchaseHeader(purchase: PurchaseEntity) {
 }
 export function toPurchaseRowOutput(row: PurchaseRowView) {
   return {
+    brandId: nullable(row.brandId),
     checkedAt: row.checkedAt.toISOString(),
     checkedBy: nullable(row.checkedBy),
     description: row.description,
@@ -478,7 +479,11 @@ export class PurchaseService {
       userId,
     });
 
-    return { row: toPurchaseRowOutput(result.row), source: result.source };
+    return {
+      row: toPurchaseRowOutput(result.row),
+      ...(result.similarItems ? { similarItems: result.similarItems } : {}),
+      source: result.source,
+    };
   }
 
   async upsertRow(

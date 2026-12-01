@@ -26,6 +26,12 @@ const ownersMock = [
 ];
 
 const spies = {
+  barcodeFindFirst: jest.fn(),
+  barcodeFindMany: jest.fn(),
+  barcodeUpdateMany: jest.fn(),
+  brandCreate: jest.fn(),
+  brandFindMany: jest.fn(),
+  brandUpdate: jest.fn(),
   executeRaw: jest.fn(),
   lotCreate: jest.fn(),
   lotDeleteMany: jest.fn(),
@@ -37,7 +43,7 @@ const spies = {
   movementDeleteMany: jest.fn(),
   movementFindFirst: jest.fn(),
   movementFindMany: jest.fn(),
-  priceFindFirst: jest.fn(),
+  priceFindMany: jest.fn(),
   queryRaw: jest.fn(),
   recompute: jest.mocked(recomputeForecasts),
   rowFindMany: jest.fn(),
@@ -55,6 +61,11 @@ const client = {
   $executeRaw: spies.executeRaw,
   $queryRaw: spies.queryRaw,
   $transaction: jest.fn(),
+  stockBrandBarcode: {
+    findFirst: spies.barcodeFindFirst,
+    findMany: spies.barcodeFindMany,
+    updateMany: spies.barcodeUpdateMany,
+  },
   stockItem: {
     create: spies.stockCreate,
     deleteMany: spies.stockDeleteMany,
@@ -63,6 +74,11 @@ const client = {
     findUnique: spies.stockFindUnique,
     findUniqueOrThrow: spies.stockFindUniqueOrThrow,
     update: spies.stockUpdate,
+  },
+  stockItemBrand: {
+    create: spies.brandCreate,
+    findMany: spies.brandFindMany,
+    update: spies.brandUpdate,
   },
   stockLot: {
     create: spies.lotCreate,
@@ -78,7 +94,7 @@ const client = {
     findFirst: spies.movementFindFirst,
     findMany: spies.movementFindMany,
   },
-  stockPriceHistory: { findFirst: spies.priceFindFirst },
+  stockPriceHistory: { findMany: spies.priceFindMany },
   stockShoppingListRow: { findMany: spies.rowFindMany },
 };
 // A transaction runs the callback against the same client.
@@ -92,7 +108,12 @@ let setup: StockDatasource;
 beforeEach(async () => {
   jest.clearAllMocks();
   spies.rowFindMany.mockResolvedValue([]);
-  spies.priceFindFirst.mockResolvedValue(null);
+  spies.priceFindMany.mockResolvedValue([]);
+  spies.brandFindMany.mockResolvedValue([]);
+  spies.brandCreate.mockResolvedValue({ id: 'brand-new' });
+  spies.barcodeFindFirst.mockResolvedValue(null);
+  spies.barcodeFindMany.mockResolvedValue([]);
+  spies.lotFindUnique.mockResolvedValue({ brand_id: 'brand' });
   client.$transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
     callback(client),
   );

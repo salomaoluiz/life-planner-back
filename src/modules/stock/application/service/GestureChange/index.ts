@@ -31,6 +31,7 @@ export function reverseGesture(
 
   const foreign = new Set(context.foreignLotIds);
   const lots: GestureLot[] = context.item.lots.map((lot) => ({
+    brandId: lot.brandId,
     createdByGesture: !foreign.has(lot.id),
     expirationDate: lot.expirationDate,
     id: lot.id,

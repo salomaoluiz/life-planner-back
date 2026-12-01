@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma, StockShoppingList } from '@db/client';
 import { Database } from '@shared/infra/db/Database';
+import { setItemEstimate } from '@stock/data/datasource/BrandSync';
 import {
   dismissIfNeeded,
   syncOwnerRows,
@@ -21,7 +22,24 @@ type OwnerKey = { owner: StockShoppingList['owner']; owner_id: string };
 type Tx = Prisma.TransactionClient;
 
 const WITH_ITEM = {
-  item: { include: { lots: { orderBy: { id: 'asc' as const }, where: { quantity: { gt: 0 } } } } },
+  item: {
+    include: {
+      brands: { where: { archived_at: null } },
+      lots: { orderBy: { id: 'asc' as const }, where: { quantity: { gt: 0 } } },
+      // Spec 133 FR 16/17: the latest prices per brand and the brand bought last, in the same read.
+      movements: {
+        orderBy: [{ created_at: 'desc' as const }, { id: 'desc' as const }],
+        select: { brand_id: true },
+        take: 1,
+        where: { type: 'ENTRY' as const },
+      },
+      price_history: {
+        include: { market: { select: { name: true } } },
+        orderBy: { date: 'desc' as const },
+        take: 40,
+      },
+    },
+  },
   list: true,
 };
 
@@ -77,10 +95,7 @@ export class ShoppingListDatasource implements IShoppingListDatasource {
         }
 
         if (params.estimated_unit_price_cents !== undefined) {
-          await tx.stockItem.update({
-            data: { estimated_unit_price_cents: params.estimated_unit_price_cents },
-            where: { id: item.id },
-          });
+          await setItemEstimate(tx, item.id, params.estimated_unit_price_cents);
         }
 
         if (existing && params.restore) {
@@ -333,10 +348,7 @@ export class ShoppingListDatasource implements IShoppingListDatasource {
 
       if (current.item_id) {
         if (price !== undefined) {
-          await tx.stockItem.update({
-            data: { estimated_unit_price_cents: price },
-            where: { id: current.item_id },
-          });
+          await setItemEstimate(tx, current.item_id, price);
         }
 
         await tx.stockShoppingListRow.update({

@@ -22,10 +22,18 @@ export interface ClosePurchaseParams {
   userId: string;
 }
 export interface ClosingRowInput {
+  // Spec 133 FR 18/19: the brand of the lot; implied when the item has one active brand.
+  brandId?: string;
   expirationDate?: Date;
   itemId?: string;
   lineTotalCents?: number;
-  newItem?: { categoryId?: string; description: string; locationId?: string };
+  newItem?: {
+    brandDescription?: string;
+    brandName?: string;
+    categoryId?: string;
+    description: string;
+    locationId?: string;
+  };
   quantity?: number;
   rowId: string;
   unitPriceCents?: number;
@@ -149,6 +157,7 @@ export type PurchasePriceInputs = 'LINE' | 'UNIT';
 export interface PurchaseRowRecord {
   // Spec 121 FR 25: the normalized code of an outside-the-list row, kept for the closing.
   barcode?: string;
+  brandId?: string;
   checkedAt: Date;
   checkedBy?: { id: string; name: string };
   description?: string;
@@ -180,6 +189,7 @@ export interface PurchaseWithRows {
 }
 export interface UpsertPurchaseRowParams {
   barcode?: string;
+  brandId?: null | string;
   clientId?: string;
   description?: string;
   expirationDate?: Date | null;

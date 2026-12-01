@@ -47,9 +47,11 @@ describe('toPurchaseView', () => {
         shoppingRow('l2', list, {
           item: {
             ...(item().id && { id: 'i2' }),
+            brands: [],
             description: 'Milk',
             owner: 'USER' as never,
             ownerId: 'user-id',
+            pricePoints: [],
             quantity: 0,
             unit: 'unit' as never,
           } as never,

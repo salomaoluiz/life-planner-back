@@ -15,6 +15,7 @@ import {
 } from '@stock/application/service/StockView';
 import { StockMovementReasons, StockMovementTypes } from '@stock/domain/entity/StockMovementEntity';
 import { IStockCatalogRepository, IStockRepository } from '@stock/domain/repository';
+import { preselectBrand } from '@stock/domain/service/BrandRules';
 import { findEntryLot } from '@stock/domain/service/LotAllocation';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
 
@@ -55,7 +56,12 @@ export class SetGestureExpirationUseCase implements UseCaseWithParams<
             quantity:
               undo.lotUpdates.find((update) => update.id === lot.id)?.quantity ?? lot.quantity,
           }));
-        const target = findEntryLot(after, input.expirationDate);
+        // The entry keeps its brand (spec 133 FR 12): the gesture's movements carry it.
+        const brandId =
+          context.movements[0]?.brandId ??
+          preselectBrand(context.item.brands)?.id ??
+          (context.item.lots[0]?.brandId as string);
+        const target = findEntryLot(after, input.expirationDate, brandId);
         const entry = {
           quantity,
           reason: StockMovementReasons.MANUAL,
@@ -72,7 +78,12 @@ export class SetGestureExpirationUseCase implements UseCaseWithParams<
                 }
               : {
                   lot: {
-                    create: { expirationDate: input.expirationDate, purchaseDate: today, quantity },
+                    create: {
+                      brandId,
+                      expirationDate: input.expirationDate,
+                      purchaseDate: today,
+                      quantity,
+                    },
                   },
                   movement: entry,
                 },

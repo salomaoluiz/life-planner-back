@@ -10,7 +10,16 @@ import { DayMovements } from '@stock/domain/service/ConsumptionForecast';
 import { WasteGroupRow, WasteItemRow } from '@stock/domain/service/WasteReport';
 import { WasteRow } from '@stock/domain/service/WasteSummary';
 
+export interface NewBrandParams {
+  barcode?: string;
+  description?: string;
+  estimatedUnitPriceCents?: number;
+  // The "Sem marca" brand of an item created without one.
+  isDefault?: boolean;
+  name: string;
+}
 export interface NewLotParams {
+  brandId: string;
   currency?: string;
   expirationDate?: Date;
   openedAt?: Date;
@@ -62,6 +71,11 @@ export type IStockRepository = {
   existsByOwner(access: OwnerAccess): Promise<boolean>;
   // `withForecastRow` adds the FORECAST row of the item (one more statement; only the detail needs it).
   findById(id: string, withForecastRow?: boolean): Promise<StockEntity | undefined>;
+  // Spec 133 FR 20/21: the items (with their brands) that hold the code in any of the owners, with the brand that owns it.
+  findByBarcode(
+    owners: OwnerAccess[],
+    code: string,
+  ): Promise<{ brandId: string; item: StockEntity }[]>;
   // The item (open lots only) that owns the lot.
   findByLotId(lotId: string): Promise<StockEntity | undefined>;
   // The items (open lots only) in the order of `ids`; unknown ids are skipped.
@@ -117,21 +131,22 @@ export type GesturePlanner = (context: GestureContext) => GesturePlan;
 export interface MovementOptions {
   clientId?: string;
   gestureId?: string;
+  newBrand?: NewBrandParams;
 }
-export type MovementPlanner = (item: StockEntity) => MovementOperation[];
+// `createdBrandId`: the brand created from `MovementOptions.newBrand` inside the same transaction.
+export type MovementPlanner = (item: StockEntity, createdBrandId?: string) => MovementOperation[];
 export interface StockFilter {
-  barcode?: string;
   categoryIds?: string[];
   locationIds?: string[];
+  // Spec 133 FR 29: matches the item description, brand name/description and barcodes.
+  q?: string;
 }
 
 interface CreateStockRepositoryParams {
-  barcode?: string;
-  brand?: string;
+  brand: NewBrandParams;
   categoryId?: string;
   description: string;
-  estimatedUnitPriceCents?: number;
-  firstLot?: NewLotParams;
+  firstLot?: Omit<NewLotParams, 'brandId'>;
   idealQuantity?: number;
   locationId?: string;
   minQuantity?: number;
@@ -149,11 +164,8 @@ interface CreateStockRepositoryParams {
 }
 // `undefined` = unchanged, `null` = clear the column.
 interface UpdateStockRepositoryParams {
-  barcode?: null | string;
-  brand?: null | string;
   categoryId?: null | string;
   description?: string;
-  estimatedUnitPriceCents?: null | number;
   id: string;
   idealQuantity?: null | number;
   locationId?: null | string;

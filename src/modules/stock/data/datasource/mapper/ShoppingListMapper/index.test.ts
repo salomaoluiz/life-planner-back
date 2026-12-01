@@ -66,9 +66,19 @@ it('SHOULD map a text row and a record with the item quantity summed from its lo
   const record = ShoppingListMapper.toRecord({
     ...row,
     item: {
+      brands: [
+        {
+          created_at: date,
+          estimated_unit_price_cents: 489,
+          id: 'b1',
+          is_default: false,
+          item_id: 'i',
+          name: 'Italac',
+          updated_at: date,
+        },
+      ],
       category_id: 'c',
       description: 'Milk',
-      estimated_unit_price_cents: 489,
       forecast_daily_rate: null,
       forecast_min_date: null,
       forecast_status: null,
@@ -77,8 +87,18 @@ it('SHOULD map a text row and a record with the item quantity summed from its lo
       ideal_quantity: new Prisma.Decimal(8),
       lots: [{ quantity: new Prisma.Decimal('0.1') }, { quantity: new Prisma.Decimal('0.2') }],
       min_quantity: null,
+      movements: [{ brand_id: 'b1' }],
       owner: 'USER',
       owner_id: 'u',
+      price_history: [
+        {
+          brand_id: 'b1',
+          date,
+          market: { name: 'Mercado A' },
+          market_id: 'm1',
+          unit_price_cents: 429,
+        },
+      ],
       unit: 'unit',
     },
     list,
@@ -87,11 +107,15 @@ it('SHOULD map a text row and a record with the item quantity summed from its lo
   expect(record.item).toMatchObject({
     categoryId: 'c',
     description: 'Milk',
-    estimatedUnitPriceCents: 489,
     idealQuantity: 8,
+    lastEntryBrandId: 'b1',
     minQuantity: undefined,
     quantity: 0.3,
   });
+  expect(record.item?.brands).toMatchObject([{ estimatedUnitPriceCents: 489, id: 'b1' }]);
+  expect(record.item?.pricePoints).toEqual([
+    { brandId: 'b1', date, marketId: 'm1', marketName: 'Mercado A', unitPriceCents: 429 },
+  ]);
   expect(record.list.id).toBe('l');
   expect(
     ShoppingListMapper.toRecord({ ...row, item: null, list } as unknown as ShoppingRowWithItem)

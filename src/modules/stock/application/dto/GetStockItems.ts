@@ -7,6 +7,8 @@ export const GetStockItemsSchema = z.object({
   categoryIds: z.array(z.string().min(1)).optional(),
   locationIds: z.array(z.string().min(1)).optional(),
   ownerId: z.string().min(1).optional(),
+  // Spec 133 FR 29: matches the item name, brand name/description and barcodes.
+  q: z.string().trim().min(1).max(100).optional(),
   today: OptionalTodaySchema,
 });
 

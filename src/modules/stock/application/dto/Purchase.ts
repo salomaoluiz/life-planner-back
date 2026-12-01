@@ -67,6 +67,7 @@ export const UpsertPurchaseRowSchema = z
   .object({
     ...OptionalUserSchema,
     barcode: z.string().trim().min(1).max(80).optional(),
+    brandId: IdSchema.nullable().optional(),
     clientId: UuidSchema.optional(),
     description: DescriptionSchema.optional(),
     expirationDate: DaySchema.nullable().optional(),
@@ -122,11 +123,14 @@ export const GetClosePreviewSchema = z.object({
   receiptTotalCents: PriceSchema.optional(),
 });
 const CloseRowSchema = z.object({
+  brandId: IdSchema.optional(),
   expirationDate: DaySchema.optional(),
   itemId: IdSchema.optional(),
   lineTotalCents: PriceSchema.optional(),
   newItem: z
     .object({
+      brandDescription: z.string().trim().max(60).optional(),
+      brandName: z.string().trim().min(1).max(60).optional(),
       categoryId: IdSchema.optional(),
       description: DescriptionSchema,
       locationId: IdSchema.optional(),

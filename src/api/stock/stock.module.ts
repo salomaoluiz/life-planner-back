@@ -28,6 +28,8 @@ import {
   StockItemSuggestionController,
 } from '@api/stock/v1/stockBarcode.controller';
 import { StockBarcodeService } from '@api/stock/v1/stockBarcode.service';
+import { StockBrandController, StockGroupController } from '@api/stock/v1/stockBrand.controller';
+import { StockBrandService } from '@api/stock/v1/stockBrand.service';
 import {
   StockCategoryController,
   StockLocationController,
@@ -49,7 +51,9 @@ import { UserModule } from '@user/user.module';
     StockBarcodeController,
     StockItemSuggestionController,
     StockFrequentController,
+    StockGroupController,
     StockController,
+    StockBrandController,
     StockGestureController,
     StockLotController,
     StockWasteController,
@@ -60,6 +64,12 @@ import { UserModule } from '@user/user.module';
     PurchaseController,
   ],
   imports: [FamilyModule, FinanceModule, StockModule, UserModule],
-  providers: [PurchaseService, ShoppingListService, StockBarcodeService, StockService],
+  providers: [
+    PurchaseService,
+    ShoppingListService,
+    StockBarcodeService,
+    StockBrandService,
+    StockService,
+  ],
 })
 export class StockAPIModule {}

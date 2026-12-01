@@ -103,7 +103,6 @@ const view = toStockItemView(
         .withCategoryId('cheese')
         .withLocationId('fridge')
         .withMinQuantity(1, 4)
-        .withBrand('Brand')
         .withOpenedShelfLifeDays(5),
   ),
   day('2026-11-10'),

@@ -53,9 +53,10 @@ describe('planConsume', () => {
 });
 
 describe('findEntryLot', () => {
-  const closed = { expirationDate: day('2026-11-20'), id: 'closed', quantity: 1 };
-  const noDate = { id: 'none', quantity: 1 };
+  const closed = { brandId: 'a', expirationDate: day('2026-11-20'), id: 'closed', quantity: 1 };
+  const noDate = { brandId: 'a', id: 'none', quantity: 1 };
   const open = {
+    brandId: 'a',
     expirationDate: day('2026-11-20'),
     id: 'open',
     openedAt: day('2026-11-01'),
@@ -63,10 +64,14 @@ describe('findEntryLot', () => {
   };
 
   it('SHOULD match the closed lot with the same date, both null included, never an open lot', () => {
-    expect(findEntryLot([open, closed], day('2026-11-20'))?.id).toBe('closed');
-    expect(findEntryLot([closed, noDate], undefined)?.id).toBe('none');
-    expect(findEntryLot([open], day('2026-11-20'))).toBeUndefined();
-    expect(findEntryLot([closed], day('2026-11-21'))).toBeUndefined();
+    expect(findEntryLot([open, closed], day('2026-11-20'), 'a')?.id).toBe('closed');
+    expect(findEntryLot([closed, noDate], undefined, 'a')?.id).toBe('none');
+    expect(findEntryLot([open], day('2026-11-20'), 'a')).toBeUndefined();
+    expect(findEntryLot([closed], day('2026-11-21'), 'a')).toBeUndefined();
+  });
+
+  it('SHOULD NOT join a lot of another brand with the same expiration', () => {
+    expect(findEntryLot([closed], day('2026-11-20'), 'b')).toBeUndefined();
   });
 });
 

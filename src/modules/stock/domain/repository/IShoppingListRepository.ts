@@ -1,3 +1,4 @@
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import ShoppingListEntity from '@stock/domain/entity/ShoppingListEntity';
 import ShoppingListRowEntity, {
@@ -5,6 +6,7 @@ import ShoppingListRowEntity, {
 } from '@stock/domain/entity/ShoppingListRowEntity';
 import { StockCatalogStatus } from '@stock/domain/entity/StockCategoryEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
+import { PricePoint } from '@stock/domain/service/BrandPrices';
 
 export interface AddShoppingListRowParams {
   description?: string;
@@ -50,15 +52,18 @@ export type IShoppingListRepository = {
 // A row with what the views need from its item.
 export interface ShoppingRowItem {
   categoryId?: string;
+  // Spec 133: active brands, the latest price points and the brand bought last (the estimate follows FR 17).
+  brands: BrandEntity[];
   description: string;
-  estimatedUnitPriceCents?: number;
   // Spec 123: the stored forecast of the item (only when it is OK or has a waste ratio).
   forecast?: { dailyRate?: number; minDate?: Date; wasteRatio90d?: number };
   id: string;
   idealQuantity?: number;
+  lastEntryBrandId?: string;
   minQuantity?: number;
   owner: OwnerAccess['owner'];
   ownerId: string;
+  pricePoints: PricePoint[];
   quantity: number;
   unit: StockUnits;
 }
