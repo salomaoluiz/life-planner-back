@@ -47,8 +47,10 @@ interface RawChartResult {
 interface RawSearch {
   quotes?: {
     exchange?: string;
+    industry?: string;
     longname?: string;
     quoteType?: string;
+    sector?: string;
     shortname?: string;
     symbol?: string;
   }[];
@@ -67,6 +69,14 @@ function dayBefore(value: string): string {
   return date.toISOString().slice(0, 10);
 }
 // B3 symbols carry the `.SA` suffix at Yahoo; the rest of the system never sees it.
+interface SearchItem {
+  industry?: string;
+  longname?: string;
+  quoteType?: string;
+  sector?: string;
+  shortname?: string;
+}
+
 export function toYahooSymbol(ticker: string, market: YahooMarket): string {
   return market === 'B3' ? `${ticker}.SA` : ticker;
 }
@@ -74,8 +84,30 @@ export function toYahooSymbol(ticker: string, market: YahooMarket): string {
 function fromYahooSymbol(symbol: string, market: YahooMarket): string {
   return market === 'B3' ? symbol.replace(/\.SA$/i, '').toUpperCase() : symbol.toUpperCase();
 }
-function kindOf(quoteType: string | undefined): B3TickerKind {
-  return quoteType === 'ETF' ? 'ETF' : 'UNKNOWN';
+function plain(value: string | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+}
+
+// Spec 132: Yahoo has no instrument kind for B3, so it is read from what the search answer says: a REIT industry or
+// "FII" / "Fundo de Investimento Imobiliario" in the name is a FII, an index fund or ETF name an ETF, and a listed
+// company with a sector a stock. Anything else stays UNKNOWN (no class is forced, like brapi without a sub-type).
+function kindOf(item: SearchItem): B3TickerKind {
+  const name = plain(`${item.longname ?? ''} ${item.shortname ?? ''}`);
+
+  if (/FI-?AGRO/.test(name)) {
+    return 'FIAGRO';
+  }
+  if (item.industry?.startsWith('REIT') || /\bFII\b|IMOBILIARIO/.test(name)) {
+    return 'REIT';
+  }
+  if (item.quoteType === 'ETF' || /\b(ETF|INDICE|ISHARES)\b/.test(name)) {
+    return 'ETF';
+  }
+
+  return item.sector ? 'STOCK' : 'UNKNOWN';
 }
 
 // Spec 132: unofficial Yahoo Finance JSON endpoints. Any parsing problem is a provider failure (the chain falls to
@@ -261,7 +293,7 @@ export class YahooQuotes implements IYahooQuotes {
 
         if (quote[0]) {
           results.push({ ...quote[0], name: item.longname ?? item.shortname ?? quote[0].name });
-          kinds[ticker] = kindOf(item.quoteType);
+          kinds[ticker] = kindOf(item);
         }
       } catch {
         // a match without a price is left out

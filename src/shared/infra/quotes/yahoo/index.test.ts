@@ -127,6 +127,46 @@ describe('YahooQuotes.search', () => {
     expect(kinds).toEqual({ PETR4: 'UNKNOWN' });
   });
 
+  it('SHOULD tell FII, ETF, stock AND unknown from the search answer (spec 132, class follows the ticker)', async () => {
+    getSpy.mockResolvedValueOnce({
+      data: {
+        quotes: [
+          {
+            industry: 'REIT—Diversified',
+            longname: 'Btg Pactual Real Estate Hedge Fund Fii',
+            quoteType: 'EQUITY',
+            sector: 'Real Estate',
+            symbol: 'BTHF11.SA',
+          },
+          {
+            longname: 'ISHARES IBOVESPA CLASSE DE ÍNDICE',
+            quoteType: 'EQUITY',
+            symbol: 'BOVA11.SA',
+          },
+          {
+            longname: 'Itaúsa S.A.',
+            quoteType: 'EQUITY',
+            sector: 'Industrials',
+            symbol: 'ITSA4.SA',
+          },
+          { quoteType: 'EQUITY', shortname: 'FIAGRO ABC', symbol: 'ABCD11.SA' },
+          { quoteType: 'EQUITY', symbol: 'ZZZZ3.SA' },
+        ],
+      },
+    });
+    getSpy.mockResolvedValue({ data: mocks.chart() });
+
+    const { kinds } = await new YahooQuotes().search('x', 'B3');
+
+    expect(kinds).toEqual({
+      ABCD11: 'FIAGRO',
+      BOVA11: 'ETF',
+      BTHF11: 'REIT',
+      ITSA4: 'STOCK',
+      ZZZZ3: 'UNKNOWN',
+    });
+  });
+
   it('SHOULD map a failing search call to a source error', async () => {
     getSpy.mockRejectedValueOnce({ response: { status: 429 } });
 
