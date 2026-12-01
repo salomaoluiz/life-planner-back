@@ -72,6 +72,12 @@ export function RecordsActivity(descriptor: ActivityDescriptor) {
 
 // A route whose status depends on the body writes it itself (`@Res()`); it returns this instead, so the response goes
 // out only after the transaction (write + history entry) has committed.
+interface ActivityBefore {
+  items: Awaited<ReturnType<ReadActivityGroupUseCase['execute']>>;
+  snapshot: ActivitySnapshot | null;
+  startedAt: Date;
+}
+
 export class DeferredJson {
   constructor(
     readonly status: number,
@@ -91,6 +97,16 @@ export class ActivityRecorderInterceptor implements NestInterceptor {
     private readonly reflector: Reflector,
     private readonly moduleRef: ModuleRef,
   ) {}
+
+  private baseOf(request: HttpRequest & JwtPayload, startedAt: Date) {
+    return {
+      body: request.body as unknown,
+      params: request.params as Record<string, string>,
+      query: request.query as Record<string, unknown>,
+      startedAt,
+      userId: request.user.id,
+    };
+  }
 
   private get<T>(token: Type<T>): T {
     return this.moduleRef.get(token, { strict: false });
@@ -113,8 +129,11 @@ export class ActivityRecorderInterceptor implements NestInterceptor {
     return fromPromise(async () => {
       // The actor's name is read before the transaction opens: it is not part of what the request writes.
       const user = await this.get(FindUserByIdUseCase).execute({ id: request.user.id });
+      // The "before" reads take no lock and need no atomicity with the write: they run before the transaction opens, so
+      // the locks the write takes are held for fewer statements (specs 085/086 keep their transaction budgets).
+      const before = await this.readBefore(descriptor, request);
       const result = await this.get(Database).runInTransaction(async () =>
-        this.record(descriptor, request, next, { id: user.id, name: user.name }),
+        this.record(descriptor, request, next, { id: user.id, name: user.name }, before),
       );
 
       if (result instanceof DeferredJson) {
@@ -161,26 +180,37 @@ export class ActivityRecorderInterceptor implements NestInterceptor {
       : this.get(ReadActivityGroupUseCase).execute({ id: group.id, kind: group.kind });
   }
 
+  // The item and the rows of the group as they are before the request writes.
+  private async readBefore(
+    descriptor: ActivityDescriptor,
+    request: HttpRequest & JwtPayload,
+  ): Promise<ActivityBefore> {
+    const startedAt = new Date();
+    const beforeContext = { ...this.baseOf(request, startedAt), response: undefined };
+    const idFrom = descriptor.idFrom ?? defaultId;
+    const snapshot =
+      descriptor.action === ActivityAction.CREATE
+        ? null
+        : await this.read(descriptor.entityType, idFrom(beforeContext, null));
+
+    return {
+      items: await this.readGroup(descriptor, beforeContext, snapshot),
+      snapshot,
+      startedAt,
+    };
+  }
+
   private async record(
     descriptor: ActivityDescriptor,
     request: HttpRequest & JwtPayload,
     next: CallHandler,
     actor: { id: string; name: string },
+    read: ActivityBefore,
   ): Promise<unknown> {
-    const base = {
-      body: request.body as unknown,
-      params: request.params as Record<string, string>,
-      query: request.query as Record<string, unknown>,
-      startedAt: new Date(),
-      userId: request.user.id,
-    };
+    const base = this.baseOf(request, read.startedAt);
     const idFrom = descriptor.idFrom ?? defaultId;
-    const beforeContext = { ...base, response: undefined };
-    const before =
-      descriptor.action === ActivityAction.CREATE
-        ? null
-        : await this.read(descriptor.entityType, idFrom(beforeContext, null));
-    const beforeItems = await this.readGroup(descriptor, beforeContext, before);
+    const before = read.snapshot;
+    const beforeItems = read.items;
     const response = await lastValueFrom(next.handle());
     const after = { ...base, response };
 

@@ -34,8 +34,20 @@ let categoryId: string;
 const today = new Date().toISOString().slice(0, 10);
 
 // The relation read of the response is a join (spec 071); under lock only scalars are selected (spec 085 FR 1).
-const joinReads = (statements: string[]): number =>
-  statements.filter((sql) => /LATERAL/i.test(sql)).length;
+// Spec 127 runs the whole request inside one transaction: its pre-check read (before the write) and the snapshot reads
+// (after the last data write, before its entry insert) are joins by design and hold no lock of their own. The rule is
+// about the window where the write holds its locks: from the first lock or data write to the last data write.
+const isLockOrWrite = (sql: string): boolean =>
+  (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql) && !/activity_/i.test(sql)) ||
+  /FOR UPDATE|MATERIALIZED/i.test(sql);
+const joinReads = (statements: string[]): number => {
+  const first = statements.findIndex(isLockOrWrite);
+  const last = statements.map(isLockOrWrite).lastIndexOf(true);
+
+  return first < 0
+    ? 0
+    : statements.slice(first, last + 1).filter((sql) => /LATERAL/i.test(sql)).length;
+};
 const lockStatements = (statements: string[]): number =>
   statements.filter((sql) => /FOR UPDATE/i.test(sql)).length;
 
