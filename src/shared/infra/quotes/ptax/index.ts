@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 
+import { trackedCall } from '../call-reporter';
 import { FxQuote, IPtaxRates, QuoteSourceNoDataError, toSourceError } from '../types';
 
 const PTAX_API =
@@ -31,15 +32,17 @@ export class PtaxRates implements IPtaxRates {
       let data: RawPtax;
 
       try {
-        ({ data } = await axios.get<RawPtax>(PTAX_API, {
-          params: {
-            '@dataCotacao': mmddyyyy(date),
-            $format: 'json',
-            $orderby: 'dataHoraCotacao desc',
-            $top: 1,
-          },
-          timeout: TIMEOUT_MS,
-        }));
+        ({ data } = await trackedCall('PTAX', async () =>
+          axios.get<RawPtax>(PTAX_API, {
+            params: {
+              '@dataCotacao': mmddyyyy(date),
+              $format: 'json',
+              $orderby: 'dataHoraCotacao desc',
+              $top: 1,
+            },
+            timeout: TIMEOUT_MS,
+          }),
+        ));
       } catch (error) {
         throw toSourceError(error);
       }

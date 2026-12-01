@@ -3,6 +3,7 @@ import axios from 'axios';
 
 import { EnvService } from '@shared/infra/env/env.service';
 
+import { trackedCall } from '../call-reporter';
 import {
   CorporateEventResult,
   IFinnhubQuotes,
@@ -191,10 +192,12 @@ export class FinnhubQuotes implements IFinnhubQuotes {
       throw new QuoteSourceUnavailableError('finnhub');
     }
     try {
-      const response = await axios.get<T>(`${FINNHUB_API}${path}`, {
-        params: { ...params, token },
-        timeout: TIMEOUT_MS,
-      });
+      const response = await trackedCall('FINNHUB', async () =>
+        axios.get<T>(`${FINNHUB_API}${path}`, {
+          params: { ...params, token },
+          timeout: TIMEOUT_MS,
+        }),
+      );
       return response.data;
     } catch (error) {
       throw toSourceError(error);

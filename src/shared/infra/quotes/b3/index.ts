@@ -3,6 +3,7 @@ import axios from 'axios';
 
 import { EnvService } from '@shared/infra/env/env.service';
 
+import { trackedCall } from '../call-reporter';
 import { Throttle } from '../throttle';
 import {
   CorporateEventResult,
@@ -135,7 +136,9 @@ export class B3Events implements IB3Events {
     let data: unknown;
 
     try {
-      ({ data } = await axios.get<unknown>(`${B3_API}/${payload}`, { timeout: TIMEOUT_MS }));
+      ({ data } = await trackedCall('B3', async () =>
+        axios.get<unknown>(`${B3_API}/${payload}`, { timeout: TIMEOUT_MS }),
+      ));
     } catch (error) {
       throw toSourceError(error);
     }

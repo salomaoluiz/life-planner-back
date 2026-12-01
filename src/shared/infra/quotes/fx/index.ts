@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 
+import { trackedCall } from '../call-reporter';
 import { FxQuote, IFxRates, toSourceError } from '../types';
 
 const AWESOME_API = 'https://economia.awesomeapi.com.br/json/last/USD-BRL';
@@ -27,7 +28,9 @@ function parseRate(value: string | undefined): null | string {
 export class FxRates implements IFxRates {
   private async fromAwesomeApi(): Promise<FxQuote> {
     try {
-      const { data } = await axios.get<AwesomeResponse>(AWESOME_API, { timeout: TIMEOUT_MS });
+      const { data } = await trackedCall('AWESOMEAPI', async () =>
+        axios.get<AwesomeResponse>(AWESOME_API, { timeout: TIMEOUT_MS }),
+      );
       const rate = parseRate(data.USDBRL?.bid);
       if (!rate) {
         throw new Error('AwesomeAPI answered without a USD-BRL rate');

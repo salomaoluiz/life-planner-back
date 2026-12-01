@@ -3,6 +3,7 @@ import axios from 'axios';
 
 import { EnvService } from '@shared/infra/env/env.service';
 
+import { trackedCall } from '../call-reporter';
 import {
   B3TickerKind,
   CorporateEventResult,
@@ -330,10 +331,12 @@ export class BrapiQuotes implements IBrapiQuotes {
       throw new QuoteSourceUnavailableError('brapi');
     }
     try {
-      const response = await axios.get<T>(`${BRAPI_API}${path}`, {
-        params: { ...params, token },
-        timeout: TIMEOUT_MS,
-      });
+      const response = await trackedCall('BRAPI', async () =>
+        axios.get<T>(`${BRAPI_API}${path}`, {
+          params: { ...params, token },
+          timeout: TIMEOUT_MS,
+        }),
+      );
       return response.data;
     } catch (error) {
       throw toSourceError(error);

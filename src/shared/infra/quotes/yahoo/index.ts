@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 
+import { trackedCall } from '../call-reporter';
 import { Throttle } from '../throttle';
 import {
   B3TickerKind,
@@ -87,9 +88,12 @@ export class YahooQuotes implements IYahooQuotes {
     await this.throttle.wait();
 
     try {
-      const { data } = await axios.get<RawChart>(
-        `${YAHOO_API}/v8/finance/chart/${encodeURIComponent(symbol)}`,
-        { headers: { 'User-Agent': USER_AGENT }, params, timeout: TIMEOUT_MS },
+      const { data } = await trackedCall('YAHOO', async () =>
+        axios.get<RawChart>(`${YAHOO_API}/v8/finance/chart/${encodeURIComponent(symbol)}`, {
+          headers: { 'User-Agent': USER_AGENT },
+          params,
+          timeout: TIMEOUT_MS,
+        }),
       );
       const result = data?.chart?.result?.[0];
 
@@ -227,11 +231,13 @@ export class YahooQuotes implements IYahooQuotes {
     let rawSearch: RawSearch;
 
     try {
-      const { data } = await axios.get<RawSearch>(`${YAHOO_API}/v1/finance/search`, {
-        headers: { 'User-Agent': USER_AGENT },
-        params: { newsCount: 0, q: query.trim().slice(0, 20), quotesCount: 20 },
-        timeout: TIMEOUT_MS,
-      });
+      const { data } = await trackedCall('YAHOO', async () =>
+        axios.get<RawSearch>(`${YAHOO_API}/v1/finance/search`, {
+          headers: { 'User-Agent': USER_AGENT },
+          params: { newsCount: 0, q: query.trim().slice(0, 20), quotesCount: 20 },
+          timeout: TIMEOUT_MS,
+        }),
+      );
 
       rawSearch = data;
     } catch (error) {
