@@ -20,6 +20,11 @@ export async function withCallReporter<T>(
   return storage.run(reporter, fn);
 }
 
+// Reports a call made outside `trackedCall` (tests and wrappers that count by hand).
+export function reportCall(report: CallReport): void {
+  storage.getStore()?.(report);
+}
+
 // Runs one HTTP call and reports it; the original error is rethrown untouched.
 export async function trackedCall<T>(provider: string, call: () => Promise<T>): Promise<T> {
   try {
