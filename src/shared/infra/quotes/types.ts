@@ -9,7 +9,7 @@ export interface DailyClose {
 export interface FxQuote {
   quotedAt: Date;
   rate: string;
-  source: 'AWESOMEAPI' | 'BRAPI';
+  source: 'AWESOMEAPI' | 'BRAPI' | 'PTAX';
 }
 // Spec 108: an announced split, reverse split or bonus; ratios and percent are decimal strings, `recordDate` is
 // the data-com (`YYYY-MM-DD`).
@@ -25,7 +25,31 @@ export interface CorporateEventResult {
 }
 export type IncomeEventType = 'DIVIDEND' | 'INTEREST' | 'JCP' | 'OTHER' | 'YIELD';
 // Spec 107: an announced income; `amountPerUnit` is gross, a decimal string; dates are `YYYY-MM-DD`.
+// Spec 132: income and corporate events of one ticker out of ONE provider call.
+export interface MarketEvents {
+  corporate: CorporateEventResult[];
+  income: IncomeEventResult[];
+}
+// Spec 132: ticker search with the instrument kind of each match, from one call.
+export interface IYahooQuotes {
+  getEvents(symbol: string, market: YahooMarket): Promise<MarketEvents>;
+  getQuotes(symbols: string[], market: YahooMarket): Promise<QuoteResult[]>;
+  search(query: string, market: YahooMarket): Promise<TickerSearchResult>;
+}
+export interface TickerSearchResult {
+  kinds: Record<string, B3TickerKind>;
+  results: QuoteResult[];
+}
+export type YahooMarket = 'B3' | 'US';
+// B3 public provisions (cash and stock dividends); one call covers every ticker of an issuer.
+export interface IB3Events {
+  getEvents(symbol: string): Promise<MarketEvents>;
+}
 export interface IBrapiQuotes {
+  // Income and corporate events from the same `/quote/X?dividends=true` response (one call).
+  getEvents(symbol: string): Promise<MarketEvents>;
+  // One `/quote/list?search=` call: quotes and kinds of every match.
+  searchWithKinds(query: string): Promise<TickerSearchResult>;
   // Announced splits, reverse splits and bonus shares of one B3 symbol (spec 108).
   getCorporateEvents(symbol: string): Promise<CorporateEventResult[]>;
   // Daily closes of one B3 symbol; `range` is a brapi range such as `3mo`.
@@ -38,6 +62,7 @@ export interface IBrapiQuotes {
   search(query: string): Promise<QuoteResult[]>;
 }
 export interface IFinnhubQuotes {
+  getEvents(symbol: string): Promise<MarketEvents>;
   // Announced splits of one US symbol; `[]` when the plan has no splits endpoint (spec 108).
   getCorporateEvents(symbol: string): Promise<CorporateEventResult[]>;
   // Announced dividends of one US symbol; `[]` when the plan has no dividends endpoint (spec 107).
@@ -56,6 +81,9 @@ export interface IncomeEventResult {
   ticker: string;
   type: IncomeEventType;
 }
+export interface IPtaxRates {
+  getUsdBrl(): Promise<FxQuote>;
+}
 export interface QuoteResult {
   changePercent: null | string;
   dayHigh: null | string;
@@ -68,8 +96,26 @@ export interface QuoteResult {
   ticker: string;
 }
 
+// Short code of a provider failure (`market_data_usage.last_error`, no URL, no token).
+export function errorCodeOf(error: unknown): string {
+  if (error instanceof QuoteSourceNoDataError) {
+    return 'NO_DATA';
+  }
+  if (error instanceof QuoteSourceLimitError) {
+    if (/timed out/.test(error.message)) {
+      return 'TIMEOUT';
+    }
+
+    return /answered 5\d\d/.test(error.message) ? 'HTTP_5XX' : 'LIMIT';
+  }
+
+  return 'ERROR';
+}
+
 // A source that answers 429, a quota error, 5xx or times out: the job stops calling it for the run.
 export class QuoteSourceLimitError extends Error {}
+// A source answered, but with nothing usable (empty, unknown issuer, price rejected by the sanity rule).
+export class QuoteSourceNoDataError extends Error {}
 // A source without its token: its market behaves as "no quote".
 export class QuoteSourceUnavailableError extends Error {
   constructor(source: string) {

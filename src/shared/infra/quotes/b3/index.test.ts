@@ -1,0 +1,72 @@
+import axios from 'axios';
+
+import { QuoteSourceNoDataError, QuoteSourceUnavailableError } from '../types';
+import { B3Events } from './index';
+import { envWith, mocks } from './index.mocks';
+
+jest.mock('axios');
+jest.mock('../throttle');
+
+const getSpy = jest.mocked(axios.get);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('B3Events.getEvents', () => {
+  it('SHOULD ask by issuer code AND map cash and stock provisions', async () => {
+    getSpy.mockResolvedValueOnce({ data: mocks.supplement });
+
+    const events = await new B3Events(envWith()).getEvents('petr4');
+
+    const url = getSpy.mock.calls[0][0] as string;
+    const payload = JSON.parse(Buffer.from(url.split('/').pop() as string, 'base64').toString());
+
+    expect(payload).toEqual({ issuingCompany: 'PETR', language: 'pt-br' });
+    expect(events.income).toEqual([
+      {
+        amountPerUnit: '0.5123',
+        currency: 'BRL',
+        exDate: '2026-11-03',
+        paymentDate: '2026-11-20',
+        ticker: 'PETR4',
+        type: 'JCP',
+      },
+      {
+        amountPerUnit: '1234.5',
+        currency: 'BRL',
+        exDate: '2026-11-04',
+        paymentDate: null,
+        ticker: 'PETR4',
+        type: 'DIVIDEND',
+      },
+    ]);
+    expect(events.corporate.map((event) => event.type)).toEqual([
+      'SPLIT',
+      'REVERSE_SPLIT',
+      'BONUS',
+    ]);
+    expect(events.corporate[1]).toMatchObject({ ratioFrom: '10', ratioTo: '1' });
+    expect(events.corporate[2]).toMatchObject({ bonusPercent: '10' });
+  });
+
+  it('SHOULD throw no-data WHEN the issuer is unknown AND unavailable WHEN turned off', async () => {
+    getSpy.mockResolvedValueOnce({ data: [] });
+    await expect(new B3Events(envWith()).getEvents('HGLG11')).rejects.toBeInstanceOf(
+      QuoteSourceNoDataError,
+    );
+
+    await expect(new B3Events(envWith()).getEvents('1234')).rejects.toBeInstanceOf(
+      QuoteSourceNoDataError,
+    );
+    await expect(new B3Events(envWith(false)).getEvents('PETR4')).rejects.toBeInstanceOf(
+      QuoteSourceUnavailableError,
+    );
+  });
+
+  it('SHOULD map a failing call to a source error', async () => {
+    getSpy.mockRejectedValueOnce({ response: { status: 503 } });
+
+    await expect(new B3Events(envWith()).getEvents('PETR4')).rejects.toThrow('503');
+  });
+});

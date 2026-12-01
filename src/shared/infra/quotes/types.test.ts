@@ -1,6 +1,8 @@
 import {
+  errorCodeOf,
   normalizeTicker,
   QuoteSourceLimitError,
+  QuoteSourceNoDataError,
   QuoteSourceUnavailableError,
   toSourceError,
 } from './types';
@@ -35,5 +37,15 @@ describe('toSourceError', () => {
 
   it('SHOULD name the source WHEN it is not configured', () => {
     expect(new QuoteSourceUnavailableError('brapi').message).toContain('brapi');
+  });
+});
+
+describe('errorCodeOf', () => {
+  it('SHOULD map errors to short codes', () => {
+    expect(errorCodeOf(new QuoteSourceNoDataError('x'))).toBe('NO_DATA');
+    expect(errorCodeOf(new QuoteSourceLimitError('Quote source timed out'))).toBe('TIMEOUT');
+    expect(errorCodeOf(new QuoteSourceLimitError('Quote source answered 503'))).toBe('HTTP_5XX');
+    expect(errorCodeOf(new QuoteSourceLimitError('Quote source answered 429'))).toBe('LIMIT');
+    expect(errorCodeOf(new Error('boom'))).toBe('ERROR');
   });
 });

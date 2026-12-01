@@ -10,9 +10,11 @@ import {
   IBrapiQuotes,
   IncomeEventResult,
   IncomeEventType,
+  MarketEvents,
   normalizeTicker,
   QuoteResult,
   QuoteSourceUnavailableError,
+  TickerSearchResult,
   toSourceError,
 } from '../types';
 
@@ -31,6 +33,9 @@ interface RawHistory {
   date?: number;
 }
 interface RawKind {
+  change?: null | number;
+  close?: null | number;
+  logo?: null | string;
   name?: null | string;
   stock?: string;
   subType?: null | string;
@@ -198,31 +203,22 @@ export class BrapiQuotes implements IBrapiQuotes {
       }));
   }
 
-  // Spec 108: `stockDividends` of the same quote response (DESDOBRAMENTO, GRUPAMENTO, BONIFICACAO). Unknown labels,
-  // a factor that points the wrong way and rows without a data-com are ignored.
-  async getCorporateEvents(symbol: string): Promise<CorporateEventResult[]> {
+  // Spec 132 FR 5: ONE `/quote/X?dividends=true` response feeds income and corporate events.
+  async getEvents(symbol: string): Promise<MarketEvents> {
     const ticker = normalizeTicker(symbol);
     const data = await this.request<{
-      results?: { dividendsData?: { stockDividends?: RawStockDividend[] } }[];
+      results?: {
+        dividendsData?: { cashDividends?: RawCashDividend[]; stockDividends?: RawStockDividend[] };
+      }[];
     }>(`/quote/${ticker}`, { dividends: 'true' });
-    const rows = data.results?.[0]?.dividendsData?.stockDividends ?? [];
-
-    return rows.flatMap((row) => {
+    const dividends = data.results?.[0]?.dividendsData;
+    const corporate = (dividends?.stockDividends ?? []).flatMap((row) => {
       const recordDate = asDay(row.lastDatePrior);
       const event = recordDate ? toCorporateEvent(row) : null;
 
       return recordDate && event ? [{ ...event, currency: 'BRL', recordDate, ticker }] : [];
     });
-  }
-
-  async getIncomeEvents(symbol: string): Promise<IncomeEventResult[]> {
-    const ticker = normalizeTicker(symbol);
-    const data = await this.request<{
-      results?: { dividendsData?: { cashDividends?: RawCashDividend[] } }[];
-    }>(`/quote/${ticker}`, { dividends: 'true' });
-    const rows = data.results?.[0]?.dividendsData?.cashDividends ?? [];
-
-    return rows.flatMap((row) => {
+    const income = (dividends?.cashDividends ?? []).flatMap((row) => {
       const exDate = asDay(row.lastDatePrior);
 
       if (!exDate || typeof row.rate !== 'number' || !(row.rate > 0)) {
@@ -240,6 +236,17 @@ export class BrapiQuotes implements IBrapiQuotes {
         },
       ];
     });
+
+    return { corporate, income };
+  }
+
+  // Spec 108: announced splits, reverse splits and bonus shares.
+  async getCorporateEvents(symbol: string): Promise<CorporateEventResult[]> {
+    return (await this.getEvents(symbol)).corporate;
+  }
+
+  async getIncomeEvents(symbol: string): Promise<IncomeEventResult[]> {
+    return (await this.getEvents(symbol)).income;
   }
 
   // Spec 111: one `/quote/list` call gives symbol, name and kind of every match.
@@ -333,13 +340,41 @@ export class BrapiQuotes implements IBrapiQuotes {
     }
   }
 
+  // Spec 132 FR 6: ONE `/quote/list?search=` call carries symbol, name, price, change, logo and kind.
   async search(query: string): Promise<QuoteResult[]> {
-    const data = await this.request<{ stocks?: string[] }>('/available', {
+    return (await this.searchWithKinds(query)).results;
+  }
+
+  async searchWithKinds(query: string): Promise<TickerSearchResult> {
+    const data = await this.request<{ stocks?: RawKind[] }>('/quote/list', {
+      limit: String(MAX_SEARCH_RESULTS),
       search: query.trim().slice(0, 20),
     });
-    const symbols = (data.stocks ?? [])
-      .filter((symbol) => /^[A-Z0-9.-]{1,12}$/.test(symbol))
-      .slice(0, MAX_SEARCH_RESULTS);
-    return this.getQuotes(symbols);
+    const kinds: Record<string, B3TickerKind> = {};
+    const results: QuoteResult[] = [];
+
+    for (const raw of data.stocks ?? []) {
+      if (!raw.stock || !/^[A-Z0-9.-]{1,12}$/.test(raw.stock)) {
+        continue;
+      }
+
+      kinds[raw.stock] = toTickerKind(raw);
+
+      if (typeof raw.close === 'number' && raw.close > 0 && results.length < MAX_SEARCH_RESULTS) {
+        results.push({
+          changePercent: asText(raw.change),
+          dayHigh: null,
+          dayLow: null,
+          logoUrl: raw.logo ?? null,
+          name: raw.name ?? null,
+          previousClose: null,
+          price: String(raw.close),
+          quotedAt: new Date(),
+          ticker: raw.stock,
+        });
+      }
+    }
+
+    return { kinds, results };
   }
 }

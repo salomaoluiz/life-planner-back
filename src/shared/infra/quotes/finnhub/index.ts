@@ -7,6 +7,7 @@ import {
   CorporateEventResult,
   IFinnhubQuotes,
   IncomeEventResult,
+  MarketEvents,
   normalizeTicker,
   QuoteResult,
   QuoteSourceUnavailableError,
@@ -111,6 +112,14 @@ export class FinnhubQuotes implements IFinnhubQuotes {
   }
 
   // The dividends endpoint may be premium: a 403 answer means "no events" (manual incomes only, spec 107 FR 24a).
+  // Spec 132: both endpoints are premium on the free plan and answer `[]`; kept as one call site for the chain.
+  async getEvents(symbol: string): Promise<MarketEvents> {
+    const income = await this.getIncomeEvents(symbol);
+    const corporate = await this.getCorporateEvents(symbol);
+
+    return { corporate, income };
+  }
+
   async getIncomeEvents(symbol: string): Promise<IncomeEventResult[]> {
     const ticker = normalizeTicker(symbol);
     const from = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

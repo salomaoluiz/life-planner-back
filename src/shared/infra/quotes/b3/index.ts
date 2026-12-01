@@ -1,0 +1,171 @@
+import { Injectable } from '@nestjs/common';
+import axios from 'axios';
+
+import { EnvService } from '@shared/infra/env/env.service';
+
+import { Throttle } from '../throttle';
+import {
+  CorporateEventResult,
+  IB3Events,
+  IncomeEventResult,
+  IncomeEventType,
+  MarketEvents,
+  normalizeTicker,
+  QuoteSourceNoDataError,
+  QuoteSourceUnavailableError,
+  toSourceError,
+} from '../types';
+
+const B3_API =
+  'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany';
+const TIMEOUT_MS = 5000;
+
+interface RawCash {
+  label?: string;
+  lastDatePrior?: string;
+  paymentDate?: string;
+  rate?: string;
+  relatedTo?: string;
+  typeStock?: string;
+}
+interface RawStock {
+  factor?: string;
+  label?: string;
+  lastDatePrior?: string;
+}
+interface RawSupplement {
+  cashDividends?: RawCash[];
+  stockDividends?: RawStock[];
+}
+
+function plain(value: string | undefined): string {
+  return (value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+}
+// `dd/MM/yyyy` to `YYYY-MM-DD`.
+function asDay(value: string | undefined): null | string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((value ?? '').trim());
+
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+}
+// B3 writes decimals with a comma and thousands with a dot (`1.234,5678`).
+function asNumber(value: string | undefined): number {
+  return Number((value ?? '').replace(/\./g, '').replace(',', '.'));
+}
+function toCorporate(row: RawStock, ticker: string): CorporateEventResult[] {
+  const recordDate = asDay(row.lastDatePrior);
+  const factor = asNumber(row.factor);
+  const label = plain(row.label);
+
+  if (!recordDate || !(factor > 0)) {
+    return [];
+  }
+  if (label.includes('DESDOBRAMENTO')) {
+    return factor > 1
+      ? [
+          {
+            currency: 'BRL',
+            ratioFrom: '1',
+            ratioTo: String(factor),
+            recordDate,
+            ticker,
+            type: 'SPLIT',
+          },
+        ]
+      : [];
+  }
+  if (label.includes('GRUPAMENTO')) {
+    return factor < 1
+      ? [
+          {
+            currency: 'BRL',
+            ratioFrom: String(Number((1 / factor).toFixed(8))),
+            ratioTo: '1',
+            recordDate,
+            ticker,
+            type: 'REVERSE_SPLIT',
+          },
+        ]
+      : [];
+  }
+  if (label.includes('BONIFICACAO') && factor <= 1000) {
+    return [{ bonusPercent: String(factor), currency: 'BRL', recordDate, ticker, type: 'BONUS' }];
+  }
+
+  return [];
+}
+function toType(label: string | undefined): IncomeEventType {
+  const text = plain(label);
+
+  if (text.includes('JUROS SOBRE CAPITAL') || text.startsWith('JRS')) {
+    return 'JCP';
+  }
+  if (text.includes('RENDIMENTO')) {
+    return 'YIELD';
+  }
+
+  return text.includes('DIVIDENDO') ? 'DIVIDEND' : 'OTHER';
+}
+
+// Spec 132: B3's public listed-companies provisions. The issuer code is the first four letters of the ticker; an
+// issuer the endpoint does not know (funds, for instance) answers "no data" and the chain moves to the next source.
+@Injectable()
+export class B3Events implements IB3Events {
+  private readonly throttle = new Throttle(1000);
+
+  constructor(private readonly env: EnvService) {}
+
+  async getEvents(symbol: string): Promise<MarketEvents> {
+    if (!this.env.b3EventsEnabled) {
+      throw new QuoteSourceUnavailableError('b3');
+    }
+
+    const ticker = normalizeTicker(symbol);
+    const issuer = /^[A-Z]{4}/.exec(ticker)?.[0];
+
+    if (!issuer) {
+      throw new QuoteSourceNoDataError('B3 issuer code not found');
+    }
+
+    const payload = Buffer.from(
+      JSON.stringify({ issuingCompany: issuer, language: 'pt-br' }),
+    ).toString('base64');
+
+    await this.throttle.wait();
+
+    let data: unknown;
+
+    try {
+      ({ data } = await axios.get<unknown>(`${B3_API}/${payload}`, { timeout: TIMEOUT_MS }));
+    } catch (error) {
+      throw toSourceError(error);
+    }
+
+    const supplement = (Array.isArray(data) ? data[0] : data) as RawSupplement | undefined;
+
+    if (!supplement || (!supplement.cashDividends && !supplement.stockDividends)) {
+      throw new QuoteSourceNoDataError('B3 answered without provisions');
+    }
+
+    // Only the rows of the asked ticker's class: the cash rows carry the share type (`ON`, `PN`, `UNT`).
+    const income: IncomeEventResult[] = (supplement.cashDividends ?? []).flatMap((row) => {
+      const exDate = asDay(row.lastDatePrior);
+      const amount = asNumber(row.rate);
+
+      return exDate && amount > 0
+        ? [
+            {
+              amountPerUnit: String(amount),
+              currency: 'BRL',
+              exDate,
+              paymentDate: asDay(row.paymentDate),
+              ticker,
+              type: toType(row.label),
+            },
+          ]
+        : [];
+    });
+    const corporate = (supplement.stockDividends ?? []).flatMap((row) => toCorporate(row, ticker));
+
+    return { corporate, income };
+  }
+}

@@ -21,9 +21,12 @@ import { PgNotifier } from './infra/notifier';
 import { OpenFoodFacts } from './infra/open-food-facts';
 import { BcryptHasher } from './infra/password-hasher/bcrypt/BcryptHasher';
 import { PushSender } from './infra/push';
+import { B3Events } from './infra/quotes/b3';
 import { BrapiQuotes } from './infra/quotes/brapi';
 import { FinnhubQuotes } from './infra/quotes/finnhub';
 import { FxRates } from './infra/quotes/fx';
+import { PtaxRates } from './infra/quotes/ptax';
+import { YahooQuotes } from './infra/quotes/yahoo';
 import { Scheduler } from './infra/scheduler';
 
 @Global()
@@ -37,6 +40,9 @@ import { Scheduler } from './infra/scheduler';
     'IBrapiQuotes',
     'IFinnhubQuotes',
     'IFxRates',
+    'IB3Events',
+    'IPtaxRates',
+    'IYahooQuotes',
     'IBcbIndexes',
     'IEmbeddings',
     'ILlm',
@@ -62,6 +68,9 @@ import { Scheduler } from './infra/scheduler';
     { provide: 'IBrapiQuotes', useClass: BrapiQuotes },
     { provide: 'IFinnhubQuotes', useClass: FinnhubQuotes },
     { provide: 'IFxRates', useClass: FxRates },
+    { provide: 'IB3Events', useClass: B3Events },
+    { provide: 'IPtaxRates', useClass: PtaxRates },
+    { provide: 'IYahooQuotes', useClass: YahooQuotes },
     { provide: 'IBcbIndexes', useClass: BcbIndexes },
     { provide: 'IEmbeddings', useClass: Embeddings },
     { provide: 'ILlm', useClass: Llm },
