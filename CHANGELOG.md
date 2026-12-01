@@ -3,6 +3,12 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [7.5.1] - 2026-12-01
+
+### Fixed
+
+- Paying a recurring transaction or a stock purchase posting accepts the stored owner and the payment date, so older app builds stop failing with a 422 (fix-5).
+
 ## [7.5.0] - 2026-12-01
 
 ### Added

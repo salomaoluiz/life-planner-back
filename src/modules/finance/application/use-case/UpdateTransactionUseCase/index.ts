@@ -63,13 +63,16 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
   ) {}
 
   async execute(params: UpdateTransactionInput): Promise<TransactionWithLimit> {
-    const input = validate(UpdateTransactionSchema, params);
+    const parsed = validate(UpdateTransactionSchema, params);
 
-    const transaction = await this.transactionRepository.findTransactionScalarsById(input.id);
+    const transaction = await this.transactionRepository.findTransactionScalarsById(parsed.id);
 
-    if (!transaction || !hasOwnerAccess(input.accessibleOwners, transaction)) {
+    if (!transaction || !hasOwnerAccess(parsed.accessibleOwners, transaction)) {
       throw new NotFoundException();
     }
+
+    // Fix 5: an owner equal to the stored one is not a change (the app sends it when paying).
+    const input = withoutSameOwner(parsed, transaction);
 
     ensureOwnerWritable(input.accessibleOwners, transaction);
 
@@ -81,11 +84,14 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
       });
     }
 
-    // Spec 120 FR 40: the posting of a stock purchase changes only through the purchase (`paid` stays allowed).
+    // Spec 120 FR 40: the posting of a stock purchase changes only through the purchase (`paid` stays allowed,
+    // with the payment `date`, which paying moves to the payment day anyway: 033 FR 6).
     if (
       transaction.stockPurchaseId !== null &&
       !input.fromStockPurchase &&
-      Object.keys(input).some((key) => !['accessibleOwners', 'id', 'paid', 'today'].includes(key))
+      Object.keys(input).some(
+        (key) => !['accessibleOwners', 'date', 'id', 'paid', 'today'].includes(key),
+      )
     ) {
       throw new UnprocessableEntityException(TRANSACTION_FROM_STOCK_PURCHASE);
     }
@@ -348,6 +354,19 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
       transaction: updated,
     };
   }
+}
+
+// Fix 5: `owner`/`ownerId` equal to the stored ones are dropped, so only a real owner change is checked.
+function withoutSameOwner(
+  input: ParsedUpdateInput,
+  transaction: TransactionScalars,
+): ParsedUpdateInput {
+  const { owner, ownerId, ...rest } = input;
+  const sameOwner =
+    (owner === undefined || owner === transaction.owner) &&
+    (ownerId === undefined || ownerId === transaction.ownerId);
+
+  return sameOwner ? rest : input;
 }
 
 // Spec 096 FR 6: only `stored + 1`, only this occurrence (the 095 date check still runs below).

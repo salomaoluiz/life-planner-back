@@ -772,6 +772,30 @@ describe('recurring occurrences (spec 034)', () => {
     );
   });
 
+  it('SHOULD let a payment through WHEN it repeats the stored owner (fix 5)', async () => {
+    await runRecurring({
+      date: '2026-10-10',
+      owner: mocks.recurring.owner,
+      ownerId: mocks.recurring.ownerId,
+      paid: true,
+    });
+
+    expect(mocks.transactionRepository.updateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: '2026-10-10',
+        owner: undefined,
+        ownerId: undefined,
+        paid: true,
+      }),
+    );
+  });
+
+  it('SHOULD answer 422 WHEN a payment names a different owner (fix 5)', async () => {
+    await expect(runRecurring({ ownerId: 'someone-else', paid: true })).rejects.toThrow(
+      'Owner cannot change on a recurring transaction',
+    );
+  });
+
   it('SHOULD answer 422 "Choose the edit scope" WHEN another field comes without scope', async () => {
     await expect(runRecurring({ value: 5 })).rejects.toThrow('Choose the edit scope');
     await expect(runRecurring({ date: '2026-10-20' })).rejects.toThrow('Choose the edit scope');
@@ -893,5 +917,35 @@ describe('stock purchase posting (spec 120 FR 40)', () => {
       new UnprocessableEntityException('TRANSACTION_FROM_STOCK_PURCHASE'),
     );
     expect(mocks.transactionRepository.updateTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD let paid through with the payment date and the stored owner (fix 5)', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValue({
+      ...mocks.transaction,
+      paid: false,
+      stockPurchaseId: 'purchase-1',
+    });
+
+    await run({
+      date: '2026-10-10',
+      owner: mocks.transaction.owner,
+      ownerId: mocks.transaction.ownerId,
+      paid: true,
+    });
+
+    expect(mocks.transactionRepository.updateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-10-10', paid: true }),
+    );
+  });
+
+  it('SHOULD keep refusing a value change together with paid (fix 5)', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValue({
+      ...mocks.transaction,
+      stockPurchaseId: 'purchase-1',
+    });
+
+    await expect(run({ paid: true, value: 1 })).rejects.toThrow(
+      new UnprocessableEntityException('TRANSACTION_FROM_STOCK_PURCHASE'),
+    );
   });
 });
