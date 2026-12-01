@@ -118,3 +118,5 @@ Spec 123: `ForecastSync.recomputeForecasts(tx, itemIds, today)` reads the items,
 ## Description dictionary query (spec 129)
 
 - `FinanceTransactionDatasource.findDescriptionDictionary({ owners, from, to, today, limit })`: one `$queryRaw` with a ranked CTE (window functions per owner + folded description) and a `top3` CTE for `fixed_amount`; exclusions are in SQL (system category, `projected`, `transfer_id`, `split_id`, `stock_purchase_id`, `external_lock`, linked investment operation/income). The repository maps the snake_case record to `DescriptionDictionaryEntry`.
+
+**Event upsert with source priority (spec 132):** `IncomeDatasource.upsertEvents` / `CorporateEventDatasource.upsertEvents` look the key up first; a lower-priority source never overwrites, a higher one overwrites the row (and turns a lower-source event of the same ex-date/data-com with another type into its own, new key); two events of the SAME source on one day stay separate. `MarketDataDatasource.recordCall` is one `INSERT ... ON CONFLICT DO UPDATE`.

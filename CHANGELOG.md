@@ -3,6 +3,19 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [7.5.0] - 2026-12-01
+
+### Added
+
+- Free fallback for market data: quotes, income, corporate events, ticker search and USD-BRL go through ordered chains (Yahoo, B3 provisions, PTAX) with a monthly quota counter for brapi and a circuit breaker, oldest-fetched tickers first (spec 132).
+- `GET /investments/data-sources` and `POST /investments/data-sources/{provider}/test`; asset quotes carry `fetchedAt` (spec 132).
+- Push type `MARKET_DATA_SOURCE` when brapi reaches 85% or 100% of its quota or a close run leaves assets without a quote (spec 132).
+
+### Changed
+
+- B3 and USD-BRL quotes refresh at 11:05, 13:05, 15:05 and 18:30; one events fetch feeds income and corporate steps and event keys no longer carry the source (spec 132).
+- New settings `BRAPI_MONTHLY_LIMIT`, `BRAPI_JOB_SHARE_PERCENT`, `MARKET_DATA_CIRCUIT_MINUTES`, `YAHOO_ENABLED`, `B3_EVENTS_ENABLED`, `PTAX_ENABLED`.
+
 ## [7.4.0] - 2026-11-30
 
 ### Added

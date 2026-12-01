@@ -101,3 +101,5 @@ Pure services in `investment/domain/service`: `IncomeSeriesSchedule` (occurrence
 Splits (spec 119): `SplitEntity` (header + `parts: TransactionEntity[]`, derived `total`/`type`), pure `SplitRules` (`assertParts` 2-50 parts, `assertTotal`, `netOf`), `SPLIT_ADJUSTMENT` seeded id `...0b`; only that part may be negative.
 
 Spec 123 services (`domain/service`): `ConsumptionForecast` (`computeForecast`, `buildWindowDays`, `forecastQuantity`, `projectedOnTrip`, `leftoverFor`, `pickLeftover`, `wasteRatio`, `weeklyConsumption`), `NextTrip` (`nextTripDate`, `suggestedInterval`), `LotPrice` (`averageLotPrice`, `discardValue`), `WasteSummary` (`summarizeWaste`), `WasteReport` (`buildWasteReport`), `Today` (`todayUtc`).
+
+**Market data (spec 132):** pure `SourceChains` (`chainFor`, `allChains`, `kindsServedBy`), `QuotaRule` (`isQuotaOpen`, `quotaState`: jobs stop at limit x share / 100, users at the limit) and `EventSourcePriority` (`priorityOf`, `mayOverwrite`, `eventKey` = `{market}:{ticker}:{type}:{date}`; B3 market `b3 > brapi > yahoo`, US `finnhub > yahoo`); enums `MarketDataProvider`/`MarketDataKind`; `QuoteSource.YAHOO`.
