@@ -5,6 +5,7 @@ import {
   DeliveryWithContext,
   DeliveryWrite,
   INotificationDatasource,
+  NoticePageRow,
   NoticeWrite,
   NotificationWithItems,
   ResendRow,
@@ -14,7 +15,13 @@ import { Database } from '@shared/infra/db/Database';
 function DAY(localDate: string) {
   return new Date(`${localDate}T00:00:00.000Z`);
 }
-const WITH_ITEMS = { items: { orderBy: { position: 'asc' } } } satisfies Prisma.NotificationInclude;
+// The center page reads only the columns its response shows (the full item row doubled the read time).
+const PAGE_ITEMS = {
+  items: {
+    orderBy: { position: 'asc' },
+    select: { due_date: true, route: true, snapshot: true, state: true, type: true },
+  },
+} satisfies Prisma.NotificationInclude;
 const FINAL_STATES = ['DELIVERED', 'SENT', 'FAILED', 'INVALID'] as const;
 
 @Injectable()
@@ -155,9 +162,9 @@ export class NotificationDatasource implements INotificationDatasource {
     module?: 'FINANCE' | 'STOCK';
     unread?: boolean;
     userId: string;
-  }): Promise<NotificationWithItems[]> {
+  }): Promise<NoticePageRow[]> {
     return this.db.client.notification.findMany({
-      include: WITH_ITEMS,
+      include: PAGE_ITEMS,
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: query.limit,
       where: {

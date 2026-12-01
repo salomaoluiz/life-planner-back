@@ -7,6 +7,7 @@ import {
   DeliveryAck,
   DeliveryUpdate,
   NewNotification,
+  NoticePageEntry,
   NotificationEntity,
   PendingDelivery,
   ResendCandidate,
@@ -120,10 +121,10 @@ export class NotificationRepository implements INotificationRepository {
     return new Set(await this.datasource.findKeys(userId, localDate));
   }
 
-  async findPage(query: NoticePageQuery): Promise<NotificationEntity[]> {
+  async findPage(query: NoticePageQuery): Promise<NoticePageEntry[]> {
     const rows = await this.datasource.findPage(query);
 
-    return rows.map((row) => NotificationMapper.toNotification(row));
+    return rows.map((row) => NotificationMapper.toNoticePageEntry(row));
   }
 
   async findPendingDeliveries(now: Date, limit: number): Promise<PendingDelivery[]> {

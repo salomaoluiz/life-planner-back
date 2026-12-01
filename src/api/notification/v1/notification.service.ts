@@ -10,7 +10,7 @@ import { ListNotificationsUseCase } from '@notification/application/use-case/Lis
 import { MarkAllNotificationsReadUseCase } from '@notification/application/use-case/MarkAllNotificationsReadUseCase';
 import { MarkNotificationReadUseCase } from '@notification/application/use-case/MarkNotificationReadUseCase';
 import { UpdateNotificationPreferencesUseCase } from '@notification/application/use-case/UpdateNotificationPreferencesUseCase';
-import { NotificationEntity, UnreadStats } from '@notification/domain/entity/NotificationEntity';
+import { NoticePageEntry, UnreadStats } from '@notification/domain/entity/NotificationEntity';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
 import {
   NOTIFICATION_TYPES,
@@ -22,7 +22,7 @@ import { EnvService } from '@shared/infra/env/env.service';
 
 type UpdatePreferencesBody = z.output<typeof UpdatePreferencesBodySchema>;
 
-function toNoticeOutput(notice: NotificationEntity) {
+function toNoticeOutput(notice: NoticePageEntry) {
   return {
     createdAt: notice.createdAt.toISOString(),
     id: notice.id,
