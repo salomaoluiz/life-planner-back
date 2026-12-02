@@ -165,19 +165,29 @@ export class StockBrandRepository implements IStockBrandRepository {
       return [];
     }
 
-    const rows = await this.db.client.stockPriceHistory.findMany({
-      include: { market: { select: { name: true } } },
-      orderBy: [{ date: 'asc' }, { id: 'asc' }],
-      where: { date: { gte: since }, item_id: { in: itemIds } },
-    });
+    const [rows, items] = await Promise.all([
+      this.db.client.stockPriceHistory.findMany({
+        include: { market: { select: { name: true } } },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+        where: { date: { gte: since }, item_id: { in: itemIds } },
+      }),
+      this.db.client.stockItem.findMany({
+        select: { id: true, unit: true },
+        where: { id: { in: itemIds } },
+      }),
+    ]);
+    // Spec 137 FR 15: a price per unit is never compared with a price per kg.
+    const units = new Map(items.map((item) => [item.id, item.unit]));
 
-    return rows.map((row) => ({
-      brandId: row.brand_id,
-      date: row.date,
-      marketId: row.market_id,
-      marketName: row.market.name,
-      unitPriceCents: row.unit_price_cents,
-    }));
+    return rows
+      .filter((row) => units.get(row.item_id) === row.unit)
+      .map((row) => ({
+        brandId: row.brand_id,
+        date: row.date,
+        marketId: row.market_id,
+        marketName: row.market.name,
+        unitPriceCents: row.unit_price_cents,
+      }));
   }
 
   async groupKey(itemIds: string[]): Promise<string> {

@@ -21,6 +21,8 @@ export interface PurchaseRowView {
   expirationDate?: Date;
   id: string;
   itemId?: string;
+  // Spec 137: the item unit and whether the item still has stock (the unit can't change then).
+  itemUnit?: PurchaseRowRecord['unit'];
   lastPrice?: LastPrice;
   lineTotalCents?: number;
   listRowId?: string;
@@ -30,6 +32,7 @@ export interface PurchaseRowView {
   quantity?: number;
   state: PurchaseRowRecord['state'];
   unit?: PurchaseRowRecord['unit'];
+  unitLocked: boolean;
   unitPriceCents?: number;
   unknownPrice: boolean;
 }
@@ -57,6 +60,7 @@ export function toPurchaseRowView(
     expirationDate: row.expirationDate,
     id: row.id,
     itemId: row.itemId,
+    itemUnit: row.item?.unit,
     lastPrice,
     lineTotalCents: row.lineTotalCents,
     listRowId: row.listRowId,
@@ -66,6 +70,7 @@ export function toPurchaseRowView(
     quantity: row.quantity,
     state: row.state,
     unit: row.unit ?? row.item?.unit,
+    unitLocked: (row.item?.stock ?? 0) > 0,
     unitPriceCents: row.unitPriceCents,
     unknownPrice: row.unknownPrice,
   };

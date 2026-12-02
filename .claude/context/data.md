@@ -130,3 +130,5 @@ Spec 123: `ForecastSync.recomputeForecasts(tx, itemIds, today)` reads the items,
 - Shopping rows load `brands`, the latest 40 price points and the brand of the last ENTRY with the item (`WITH_ITEM`).
 
 Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked_at DESC, id DESC`; `checked_at` means "last time the row entered the cart": `upsertRow` sets it to `now()` on create and when an existing row goes from `NOT_FOUND` to `IN_CART`, never on edits of a row already in the cart (idempotent replays return before the update).
+
+- Spec 137: `PurchaseRepository.findRows`/`upsertRow` attach `item.stock` (ONE grouped lot sum, `withItemStock`); `close` runs `applyRowUnits` first (items locked in id order, re-checked empty, unit + limits updated, else `409 UNIT_CONFLICT`), and price history rows carry `unit`.

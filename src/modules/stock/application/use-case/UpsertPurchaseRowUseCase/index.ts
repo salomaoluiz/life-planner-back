@@ -93,29 +93,39 @@ export class UpsertPurchaseRowUseCase implements UseCaseWithParams<
     const existing = (await this.purchaseRepository.findRows([purchase.id])).find(
       (row) => row.id === input.rowId,
     );
-    let unit: StockUnits | undefined = input.unit ?? existing?.item?.unit ?? existing?.unit;
+    let rowItem: Awaited<ReturnType<IStockRepository['findById']>>;
 
     if (input.itemId) {
-      const item = await this.stockRepository.findById(input.itemId);
+      rowItem = await this.stockRepository.findById(input.itemId);
 
-      if (!item || !hasOwnerAccess(input.accessibleOwners, item)) {
+      if (!rowItem || !hasOwnerAccess(input.accessibleOwners, rowItem)) {
         throw new NotFoundException();
       }
 
-      if (item.owner !== purchase.owner || item.ownerId !== purchase.ownerId) {
+      if (rowItem.owner !== purchase.owner || rowItem.ownerId !== purchase.ownerId) {
         throw new UnprocessableEntityException('The item belongs to another owner');
       }
+    }
 
-      unit = item.unit;
+    let listRecord: Awaited<ReturnType<IShoppingListRepository['findRowById']>>;
+
+    if (input.listRowId) {
+      listRecord = await this.listRepository.findRowById(input.listRowId);
+
+      if (!listRecord || listRecord.list.id !== purchase.listId) {
+        throw new NotFoundException();
+      }
     }
 
     // Spec 133 FR 18: the brand must be an active brand of the row's item.
-    const rowItemId = input.itemId ?? existing?.itemId;
+    const rowItemId = input.itemId ?? existing?.itemId ?? listRecord?.item?.id;
+
+    if (rowItemId && !rowItem) {
+      rowItem = await this.stockRepository.findById(rowItemId);
+    }
 
     if (input.brandId && rowItemId) {
-      const item = await this.stockRepository.findById(rowItemId);
-
-      if (!item?.brands.some((brand) => brand.id === input.brandId && !brand.archivedAt)) {
+      if (!rowItem?.brands.some((brand) => brand.id === input.brandId && !brand.archivedAt)) {
         throw new UnprocessableEntityException({
           code: 'BRAND_NOT_FOUND',
           message: 'The brand does not belong to the item or is archived',
@@ -123,15 +133,21 @@ export class UpsertPurchaseRowUseCase implements UseCaseWithParams<
       }
     }
 
-    if (input.listRowId) {
-      const record = await this.listRepository.findRowById(input.listRowId);
-
-      if (!record || record.list.id !== purchase.listId) {
-        throw new NotFoundException();
-      }
-
-      unit = record.item?.unit ?? record.row.unit;
+    // Spec 137 FR 8: an item row may take another unit only while the item is empty.
+    if (
+      rowItem &&
+      input.unit &&
+      input.unit !== rowItem.unit &&
+      rowItem.lots.some((lot) => lot.quantity > 0)
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'UNIT_LOCKED',
+        message: 'Change the unit only when the item is empty',
+      });
     }
+
+    const unit: StockUnits | undefined =
+      input.unit ?? existing?.unit ?? rowItem?.unit ?? listRecord?.row.unit;
 
     const prices = pricesOf(input, existing);
     const error = unit && prices.quantity ? quantityError(unit, prices.quantity) : undefined;

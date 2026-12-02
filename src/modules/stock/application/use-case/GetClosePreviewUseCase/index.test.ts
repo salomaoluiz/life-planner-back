@@ -76,3 +76,31 @@ it('SHOULD ask for the default finance category WHEN the list has none and a row
 
   expect((await setup.execute(base)).needsDefaultFinanceCategory).toBe(true);
 });
+
+it('SHOULD list the rows in another unit WHEN the item is no longer empty (spec 137 FR 10)', async () => {
+  mocks.purchases.findRows.mockResolvedValue([
+    purchaseRow('a', {
+      item: { description: 'Cheese', id: 'i', stock: 2, unit: 'unit' as never },
+      itemId: 'i',
+      unit: 'kilogram' as never,
+    }),
+    purchaseRow('b', {
+      item: { description: 'Milk', id: 'i2', stock: 0, unit: 'unit' as never },
+      itemId: 'i2',
+      unit: 'liter' as never,
+    }),
+  ]);
+
+  const preview = await setup.execute(base);
+
+  expect(preview.unitConflicts).toEqual([
+    {
+      description: 'Cheese',
+      itemId: 'i',
+      itemQuantity: 2,
+      itemUnit: 'unit',
+      rowId: 'a',
+      rowUnit: 'kilogram',
+    },
+  ]);
+});

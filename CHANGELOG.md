@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.3.0] - 2026-12-02
+
+### Added
+
+- Shopping mode: a cart row can be marked in unit, kg or liter; an item with stock keeps its unit (spec 137).
+- Closing a purchase changes the unit of an empty item to the one chosen, and lists a conflict when stock entered meanwhile (spec 137).
+- Price history keeps the unit it was paid in, so last prices and the price chart never mix price per unit with price per kg (spec 137).
+
 ## [8.2.0] - 2026-12-02
 
 ### Added

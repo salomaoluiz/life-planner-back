@@ -109,9 +109,7 @@ describe('reads', () => {
     models.stockPurchaseEvent.findMany.mockResolvedValue([
       { id: 7n, payload: { a: 1 }, purchase_id: 'p1', type: 'row.upserted' },
     ]);
-    models.stockPriceHistory.findMany.mockResolvedValue([
-      { date: at, item_id: 'i1', unit_price_cents: 100 },
-    ]);
+    raws.$queryRaw.mockResolvedValue([{ date: at, item_id: 'i1', unit_price_cents: 100 }]);
 
     expect(await setup.findRows([])).toEqual([]);
     expect(await setup.findRows(['p1'])).toHaveLength(1);
@@ -192,6 +190,7 @@ describe('reads', () => {
     const where = models.stockPriceHistory.findMany.mock.calls[0][0].where;
 
     expect(where.market_id).toBe('m');
+    expect(where.unit).toBe('unit');
     expect(where.OR).toHaveLength(2);
   });
 
@@ -800,5 +799,81 @@ describe('close brand rule (spec 133 FR 18)', () => {
         jest.fn(),
       ),
     ).rejects.toMatchObject({ response: { code: 'ROW_BRAND_REQUIRED', rowIds: ['r1'] } });
+  });
+});
+
+describe('unit of the rows (spec 137)', () => {
+  const params = {
+    date: day('2026-11-18'),
+    purchaseId: 'p1',
+    receiptTotalCents: 1000,
+    rows: [{ quantity: 1, rowId: 'r1' }],
+    userId: user,
+  };
+  const itemRow = rawRow({
+    id: 'r1',
+    item: { description: 'Queijo', id: 'i1', unit: 'unit' },
+    item_id: 'i1',
+    quantity: 1,
+    unit: 'kilogram',
+  });
+
+  it('SHOULD attach the stock of the item to the rows it reads', async () => {
+    models.stockPurchaseRow.findMany.mockResolvedValue([itemRow]);
+    models.stockLot.groupBy.mockResolvedValue([{ _sum: { quantity: '2.5' }, item_id: 'i1' }]);
+
+    const [row] = await setup.findRows(['p1']);
+
+    expect(row.item?.stock).toBe(2.5);
+  });
+
+  it('SHOULD persist the unit WHEN the row is updated', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(rawRow());
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ unit: 'kilogram' }));
+
+    await setup.upsertRow({
+      purchaseId: 'p1',
+      rowId: 'r1',
+      unit: 'kilogram' as never,
+      userId: user,
+    });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data.unit).toBe('kilogram');
+  });
+
+  it('SHOULD change the unit of an empty item BEFORE the entries AND round the limits for unit', async () => {
+    models.stockPurchaseRow.findMany.mockResolvedValue([
+      { ...itemRow, item: { id: 'i1', unit: 'kilogram' }, unit: 'unit' },
+    ]);
+    raws.$queryRaw
+      .mockResolvedValueOnce([{ id: 'p1' }])
+      .mockResolvedValueOnce([{ ideal_quantity: '2.5', min_quantity: '0.5', quick_step: '0.25' }])
+      .mockResolvedValue([{ id: 'i1' }]);
+    models.stockItemBrand.findMany.mockResolvedValue([{ id: 'b1' }]);
+    models.stockPurchaseRow.update.mockResolvedValue(itemRow);
+    models.stockLot.findFirst.mockResolvedValue(null);
+    models.stockLot.create.mockResolvedValue({ id: 'lot' });
+    models.stockMovement.create.mockResolvedValue({ id: 'mv' });
+
+    await setup.close(params, jest.fn().mockResolvedValue({}));
+
+    expect(models.stockItem.update).toHaveBeenCalledWith({
+      data: { ideal_quantity: 3, min_quantity: 1, quick_step: 1, unit: 'unit' },
+      where: { id: 'i1' },
+    });
+  });
+
+  it('SHOULD answer 409 UNIT_CONFLICT AND write nothing WHEN the item got stock', async () => {
+    models.stockPurchaseRow.findMany.mockResolvedValue([itemRow]);
+    models.stockLot.aggregate.mockResolvedValue({ _sum: { quantity: '2' } });
+    raws.$queryRaw
+      .mockResolvedValueOnce([{ id: 'p1' }])
+      .mockResolvedValue([{ ideal_quantity: null, min_quantity: null, quick_step: null }]);
+
+    await expect(setup.close(params, jest.fn())).rejects.toMatchObject({
+      response: { code: 'UNIT_CONFLICT', rows: ['r1'] },
+    });
+    expect(models.stockItem.update).not.toHaveBeenCalled();
+    expect(models.stockLot.create).not.toHaveBeenCalled();
   });
 });

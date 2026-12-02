@@ -6,6 +6,7 @@ import { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
 import {
   base,
   item,
+  lot,
   mocks,
   purchaseRow,
   rowId,
@@ -143,5 +144,42 @@ describe('brand (spec 133 FR 18)', () => {
     await expect(
       setup.execute({ ...base, brandId: 'old', itemId: 'item', quantity: 1 }),
     ).rejects.toMatchObject({ response: { code: 'BRAND_NOT_FOUND' } });
+  });
+});
+
+describe('unit of an item row (spec 137 FR 8)', () => {
+  it('SHOULD refuse another unit WHEN the item has stock (422 UNIT_LOCKED)', async () => {
+    mocks.stock.findById.mockResolvedValue(item([lot('l1', 3)]));
+
+    await expect(
+      setup.execute({ ...base, itemId: 'item', unit: 'kilogram' as never }),
+    ).rejects.toMatchObject({ response: { code: 'UNIT_LOCKED' } });
+    expect(mocks.purchases.upsertRow).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD accept another unit WHEN the item is empty AND validate the quantity with it', async () => {
+    mocks.stock.findById.mockResolvedValue(item());
+
+    await setup.execute({ ...base, itemId: 'item', quantity: 1.25, unit: 'kilogram' as never });
+
+    expect(mocks.purchases.upsertRow).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 1.25, unit: 'kilogram' }),
+    );
+  });
+
+  it('SHOULD refuse a decimal quantity WHEN the chosen unit is unit', async () => {
+    mocks.stock.findById.mockResolvedValue(item());
+
+    await expect(
+      setup.execute({ ...base, itemId: 'item', quantity: 1.5, unit: 'unit' as never }),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+
+  it('SHOULD accept the item unit even WHEN the item has stock', async () => {
+    mocks.stock.findById.mockResolvedValue(item([lot('l1', 3)]));
+
+    await setup.execute({ ...base, itemId: 'item', quantity: 2, unit: 'unit' as never });
+
+    expect(mocks.purchases.upsertRow).toHaveBeenCalledTimes(1);
   });
 });
