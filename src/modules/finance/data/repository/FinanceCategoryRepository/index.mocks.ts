@@ -22,6 +22,7 @@ const categoryDatasourceMock = {
   detachFamilyScope: jest.fn().mockResolvedValue(2),
   exists: jest.fn().mockResolvedValue(true),
   findById: jest.fn().mockResolvedValue(categoryPersistenceMock),
+  findByIds: jest.fn().mockResolvedValue([categoryPersistenceMock]),
   findByOwners: jest.fn().mockResolvedValue([categoryPersistenceMock]),
   removeScope: jest.fn().mockResolvedValue(undefined),
   update: jest.fn().mockResolvedValue(categoryPersistenceMock),

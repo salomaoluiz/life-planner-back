@@ -138,6 +138,14 @@ export class FinanceTagDatasource implements IFinanceTagDatasource {
     return this.db.client.financialTag.findUnique({ include: WITH_SCOPES, where: { id } });
   }
 
+  // Spec 129 follow-up: the tags a response refers to, one query, no usage counts.
+  async findByIds(ids: string[]): Promise<FinancialTagWithScopes[]> {
+    return this.db.client.financialTag.findMany({
+      include: WITH_SCOPES,
+      where: { id: { in: ids } },
+    });
+  }
+
   async findByOwners(params: FindTagsByOwnersDatasourceParams): Promise<FinancialTagWithScopes[]> {
     const ownerWhere = toOwnerWhere(params.owners);
 

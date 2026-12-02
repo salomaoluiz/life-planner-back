@@ -14,6 +14,8 @@ export type IFinanceCategoryRepository = {
   detachFamilyScope(params: { creatorId: string; familyId: string }): Promise<number>;
   existsByOwner(access: OwnerAccess): Promise<boolean>;
   findCategories(params: FindCategoriesRepositoryParams): Promise<CategoryEntity[]>;
+  // One query by id (no owner scan); empty ids read nothing.
+  findCategoriesByIds(ids: string[]): Promise<CategoryEntity[]>;
   findCategoryById(id: string): Promise<CategoryEntity | undefined>;
   removeScope(owner: OwnerAccess): Promise<void>;
   // Updates the category AND the depth of its subtree in ONE database transaction.

@@ -17,6 +17,8 @@ export type IFinanceTagRepository = {
   findTagById(id: string): Promise<TagEntity | undefined>;
   // `usageCount` counts the transactions and recurrences of `owners` only.
   findTags(params: FindTagsRepositoryParams): Promise<TagEntity[]>;
+  // One query by id, WITHOUT the usage counts (`usageCount` stays 0); empty ids read nothing.
+  findTagsByIds(ids: string[]): Promise<TagEntity[]>;
   removeScope(owner: OwnerAccess): Promise<void>;
   updateTag(params: UpdateTagRepositoryParams): Promise<TagEntity>;
 };

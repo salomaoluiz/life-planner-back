@@ -36,6 +36,7 @@ export interface IFinanceCategoryDatasource {
   detachFamilyScope(params: { creator_id: string; family_id: string }): Promise<number>;
   exists(params: ExistsCategoryDatasourceParams): Promise<boolean>;
   findById(id: string): Promise<FinancialCategoryWithScopes | null>;
+  findByIds(ids: string[]): Promise<FinancialCategoryWithScopes[]>;
   findByOwners(
     params: FindCategoriesByOwnersDatasourceParams,
   ): Promise<FinancialCategoryWithScopes[]>;

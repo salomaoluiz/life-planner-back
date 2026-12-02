@@ -87,6 +87,16 @@ export class FinanceTagRepository implements IFinanceTagRepository {
     return result.map((row) => FinanceTagMapper.toDomain(row, usage.get(row.id) ?? 0));
   }
 
+  async findTagsByIds(ids: string[]): Promise<TagEntity[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const result = await this.tagDatasource.findByIds(ids);
+
+    return result.map((row) => FinanceTagMapper.toDomain(row));
+  }
+
   async removeScope(owner: OwnerAccess): Promise<void> {
     await this.tagDatasource.removeScope(toScopeRow(owner));
   }

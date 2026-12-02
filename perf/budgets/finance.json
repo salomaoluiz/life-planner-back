@@ -569,7 +569,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 180000,
-    "maxQueries": 10,
+    "maxQueries": 8,
     "p50Ms": 60,
     "scenario": "ownerId={userId}"
   },

@@ -23,6 +23,7 @@ const tagDatasourceMock = {
   detachFamilyScope: jest.fn().mockResolvedValue(2),
   exists: jest.fn().mockResolvedValue(true),
   findById: jest.fn().mockResolvedValue(tagPersistenceMock),
+  findByIds: jest.fn().mockResolvedValue([tagPersistenceMock]),
   findByOwners: jest.fn().mockResolvedValue([tagPersistenceMock]),
   findConflicts: jest.fn().mockResolvedValue([tagPersistenceMock]),
   removeScope: jest.fn().mockResolvedValue(undefined),

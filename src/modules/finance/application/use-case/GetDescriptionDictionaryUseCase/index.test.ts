@@ -30,9 +30,9 @@ const account = new AccountEntityFixture().withId('acc-1').build();
 // endregion Mocks
 
 const accountRepositoryMock = { findAccountsByIds: jest.fn() };
-const categoryRepositoryMock = { findCategories: jest.fn() };
+const categoryRepositoryMock = { findCategoriesByIds: jest.fn() };
 const creditCardRepositoryMock = { findCreditCardsByIds: jest.fn() };
-const tagRepositoryMock = { findTags: jest.fn() };
+const tagRepositoryMock = { findTagsByIds: jest.fn() };
 const transactionRepositoryMock = { findDescriptionDictionary: jest.fn() };
 
 let setup: GetDescriptionDictionaryUseCase;
@@ -42,8 +42,8 @@ beforeEach(async () => {
   transactionRepositoryMock.findDescriptionDictionary.mockResolvedValue([entry]);
   accountRepositoryMock.findAccountsByIds.mockResolvedValue([account]);
   creditCardRepositoryMock.findCreditCardsByIds.mockResolvedValue([]);
-  categoryRepositoryMock.findCategories.mockResolvedValue([{ id: 'cat-1' }, { id: 'cat-unused' }]);
-  tagRepositoryMock.findTags.mockResolvedValue([{ id: 'tag-1' }, { id: 'tag-unused' }]);
+  categoryRepositoryMock.findCategoriesByIds.mockResolvedValue([{ id: 'cat-1' }]);
+  tagRepositoryMock.findTagsByIds.mockResolvedValue([{ id: 'tag-1' }]);
 
   const module = await Test.createTestingModule({
     providers: [
@@ -91,15 +91,26 @@ describe('Method execute', () => {
     expect(creditCardRepositoryMock.findCreditCardsByIds).toHaveBeenCalledWith([]);
   });
 
-  it('SHOULD NOT read the tags WHEN no entry has one', async () => {
+  it('SHOULD read each referenced category and tag once, by id, WITHOUT scanning the owners', async () => {
+    transactionRepositoryMock.findDescriptionDictionary.mockResolvedValue([
+      entry,
+      { ...entry, description: 'Taxi', tagIds: ['tag-1', 'tag-2'] },
+    ]);
+
+    await setup.execute({ accessibleOwners: owners, today: '2026-11-30' });
+
+    expect(categoryRepositoryMock.findCategoriesByIds).toHaveBeenCalledWith(['cat-1']);
+    expect(tagRepositoryMock.findTagsByIds).toHaveBeenCalledWith(['tag-1', 'tag-2']);
+  });
+
+  it('SHOULD ask for no tags WHEN no entry has one', async () => {
     transactionRepositoryMock.findDescriptionDictionary.mockResolvedValue([
       { ...entry, tagIds: [] },
     ]);
 
-    const result = await setup.execute({ accessibleOwners: owners, today: '2026-11-30' });
+    await setup.execute({ accessibleOwners: owners, today: '2026-11-30' });
 
-    expect(result.tags).toEqual([]);
-    expect(tagRepositoryMock.findTags).not.toHaveBeenCalled();
+    expect(tagRepositoryMock.findTagsByIds).toHaveBeenCalledWith([]);
   });
 
   it('SHOULD NOT read any lookup WHEN there are no entries', async () => {
@@ -109,6 +120,6 @@ describe('Method execute', () => {
 
     expect(result).toEqual({ accounts: [], cards: [], categories: [], entries: [], tags: [] });
     expect(accountRepositoryMock.findAccountsByIds).not.toHaveBeenCalled();
-    expect(categoryRepositoryMock.findCategories).not.toHaveBeenCalled();
+    expect(categoryRepositoryMock.findCategoriesByIds).not.toHaveBeenCalled();
   });
 });

@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- `GET /finance/transactions/description-dictionary` reads only the categories and tags its entries reference, by id and without usage counts (8 statements instead of 10, about 30 ms faster against a remote database); same response.
 - The home summary materializes the income series of the month before counting, so recurring occurrences exist even when no other investments read ran (spec 134).
 
 ## [8.0.0] - 2026-12-01

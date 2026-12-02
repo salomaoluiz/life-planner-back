@@ -72,22 +72,17 @@ export class GetDescriptionDictionaryUseCase implements UseCaseWithParams<
 
     const accountIds = unique(entries.map((entry) => entry.accountId));
     const cardIds = unique(entries.map((entry) => entry.creditCardId));
-    const categoryIds = new Set(entries.map((entry) => entry.categoryId));
-    const tagIds = new Set(entries.flatMap((entry) => entry.tagIds));
+    const categoryIds = unique(entries.map((entry) => entry.categoryId));
+    const tagIds = unique(entries.flatMap((entry) => entry.tagIds));
+    // Only the referenced rows, each in ONE read with no owner scan and no usage counts, all in parallel.
     const [accounts, cards, categories, tags] = await Promise.all([
       this.accountRepository.findAccountsByIds(accountIds),
       this.creditCardRepository.findCreditCardsByIds(cardIds),
-      this.categoryRepository.findCategories({ owners }),
-      tagIds.size > 0 ? this.tagRepository.findTags({ owners }) : Promise.resolve([]),
+      this.categoryRepository.findCategoriesByIds(categoryIds),
+      this.tagRepository.findTagsByIds(tagIds),
     ]);
 
-    return {
-      accounts,
-      cards,
-      categories: categories.filter((category) => categoryIds.has(category.id)),
-      entries,
-      tags: tags.filter((tag) => tagIds.has(tag.id)),
-    };
+    return { accounts, cards, categories, entries, tags };
   }
 }
 
