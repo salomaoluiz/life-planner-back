@@ -120,12 +120,15 @@ export const GetIncomeSuggestionsSchema = z.object({
 export type GetIncomeSuggestionsInput = z.input<typeof GetIncomeSuggestionsSchema>;
 
 // Approving with an empty body takes the suggestion as it is; any field overrides it (the edit path).
-export const ApproveSuggestionSchema = z.object({
-  ...z.object(fields).partial().shape,
-  accessibleOwners: AccessibleOwnersSchema,
-  id: IdSchema,
-  userId: IdSchema,
-});
+export const ApproveSuggestionSchema = z
+  .object({
+    ...z.object(fields).partial().shape,
+    accessibleOwners: AccessibleOwnersSchema,
+    id: IdSchema,
+    userId: IdSchema,
+    withFinance: z.boolean().default(true),
+  })
+  .refine(financeIssue, { message: FINANCE_ISSUE_MESSAGE });
 export type ApproveSuggestionInput = z.input<typeof ApproveSuggestionSchema>;
 
 export const DecideSuggestionSchema = z.object({

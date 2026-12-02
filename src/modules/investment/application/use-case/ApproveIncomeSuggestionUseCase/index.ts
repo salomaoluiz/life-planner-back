@@ -65,23 +65,24 @@ export class ApproveIncomeSuggestionUseCase implements UseCaseWithParams<
         ? suggestNet(quantity, amountPerUnit, withholdingBps(type, asset.assetClass))
         : 0);
     const paymentDate = input.paymentDate ?? event.paymentDate;
-    const accountId = input.accountId ?? defaults.accountId;
-    const categoryId = input.categoryId ?? defaults.categoryId;
+    const { withFinance } = input;
+    const accountId = withFinance ? (input.accountId ?? defaults.accountId) : undefined;
+    const categoryId = withFinance ? (input.categoryId ?? defaults.categoryId) : undefined;
     const missing = [
       ...(paymentDate ? [] : ['paymentDate']),
-      ...(accountId ? [] : ['accountId']),
-      ...(categoryId ? [] : ['categoryId']),
+      ...(!withFinance || accountId ? [] : ['accountId']),
+      ...(!withFinance || categoryId ? [] : ['categoryId']),
       ...(netAmount > 0 ? [] : ['netAmount']),
     ];
 
-    if (!paymentDate || !accountId || !categoryId || missing.length > 0) {
+    if (!paymentDate || missing.length > 0) {
       throw incompleteError(missing);
     }
 
     return persistIncome(this.incomes, this.investment, input.accessibleOwners, asset, {
-      accountId,
+      accountId: accountId ?? null,
       amountPerUnit,
-      categoryId,
+      categoryId: categoryId ?? null,
       createdBy: input.userId,
       exDate: exDate ?? null,
       netAmount,
@@ -91,7 +92,7 @@ export class ApproveIncomeSuggestionUseCase implements UseCaseWithParams<
       status: input.status ?? 'PLANNED',
       suggestionId: suggestion.id,
       type,
-      withFinance: true,
+      withFinance,
     });
   }
 }

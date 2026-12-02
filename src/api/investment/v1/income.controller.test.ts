@@ -104,3 +104,22 @@ it('SHOULD list, approve (with or without edits) AND reject suggestions', async 
   });
   expect(mocks.service.rejectSuggestion).toHaveBeenCalledWith(userId, id);
 });
+
+it('SHOULD accept the body the approve modal builds (with withFinance) AND refuse withFinance false with an account', async () => {
+  const modalBody = {
+    accountId: '3f2c4a1e-8b6d-4c1a-9e57-1a2b3c4d5e6f',
+    categoryId: '4a3d5b2f-9c7e-4d2b-8f68-2b3c4d5e6f70',
+    netAmount: 14000,
+    paymentDate: '2026-12-20',
+    status: 'PLANNED',
+    type: 'DIVIDEND',
+    withFinance: true,
+  };
+
+  await setup.approveSuggestion(mocks.request, id, modalBody as never);
+
+  expect(mocks.service.approveSuggestion).toHaveBeenLastCalledWith(userId, id, modalBody);
+  await expect(
+    setup.approveSuggestion(mocks.request, id, { ...modalBody, withFinance: false } as never),
+  ).rejects.toThrow();
+});

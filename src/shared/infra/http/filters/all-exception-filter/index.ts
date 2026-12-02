@@ -64,6 +64,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const responseBody = {
       // A 409 may carry what blocks the action (counts, lists): the client needs them to explain it.
       ...this.getConflictDetails(exception, httpStatus),
+      // Fix-6: which fields were refused (path, Zod code and message only, never the received value).
+      ...(exception instanceof ValidationError && { details: exception.details }),
       message,
       path: redactSensitivePath(httpAdapter.getRequestUrl(ctx.getRequest())),
       statusCode: httpStatus,

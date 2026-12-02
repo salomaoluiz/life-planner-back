@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.1.1] - 2026-12-02
+
+### Fixed
+
+- Approving an income suggestion with edits no longer answers `400 Validation Failed`: the approve body accepts `withFinance` like create (fix-6).
+- A `400` from a refused request now carries `details` (`field`, `code`, `message`) so the client can say which field was refused (fix-6).
+
 ## [8.1.0] - 2026-12-02
 
 ### Added
