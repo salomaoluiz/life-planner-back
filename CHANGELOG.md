@@ -3,6 +3,17 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.1.0] - 2026-12-02
+
+### Added
+
+- `GET /investments/summary` income gains `plannedCents`, `plannedCount` and `overdueCount`: the month's planned income and the planned incomes already past their payment date (spec 134).
+- `GET /investments/incomes` answers `lookups.assets` (id, ticker, name, class of the assets in the page) (spec 134).
+
+### Fixed
+
+- The home summary materializes the income series of the month before counting, so recurring occurrences exist even when no other investments read ran (spec 134).
+
 ## [8.0.0] - 2026-12-01
 
 ### Changed
