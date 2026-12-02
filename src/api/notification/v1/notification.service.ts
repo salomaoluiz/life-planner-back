@@ -26,6 +26,7 @@ function toNoticeOutput(notice: NoticePageEntry) {
   return {
     createdAt: notice.createdAt.toISOString(),
     id: notice.id,
+    itemCount: notice.itemCount,
     items: notice.items.map((item) => ({
       dueDate: item.dueDate,
       route: item.route,

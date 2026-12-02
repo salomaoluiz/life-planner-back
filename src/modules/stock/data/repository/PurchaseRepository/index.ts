@@ -787,7 +787,7 @@ export class PurchaseRepository implements IPurchaseRepository {
 
     const raw = await this.db.client.stockPurchaseRow.findMany({
       include: ROW_INCLUDE,
-      orderBy: [{ checked_at: 'asc' }, { id: 'asc' }],
+      orderBy: [{ checked_at: 'desc' }, { id: 'desc' }],
       where: { purchase_id: { in: purchaseIds } },
     });
 
@@ -1094,7 +1094,15 @@ export class PurchaseRepository implements IPurchaseRepository {
       };
       const saved = existing
         ? await tx.stockPurchaseRow.update({
-            data: { ...fields, unknown_price: false },
+            data: {
+              ...fields,
+              // Spec 135 FR 2: a row that enters the cart again (NOT_FOUND -> IN_CART) goes to the top.
+              ...(existing.state !== PurchaseRowState.IN_CART &&
+              params.state === PurchaseRowState.IN_CART
+                ? { checked_at: new Date() }
+                : {}),
+              unknown_price: false,
+            },
             include: ROW_INCLUDE,
             where: { id: params.rowId },
           })

@@ -67,6 +67,7 @@ export class NotificationMapper {
       body: row.body,
       createdAt: row.created_at,
       id: row.id,
+      itemCount: row._count.items,
       items: row.items.map((item) => ({
         dueDate: day(item.due_date),
         route: item.route,

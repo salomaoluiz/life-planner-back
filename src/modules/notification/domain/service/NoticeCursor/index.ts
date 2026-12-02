@@ -4,6 +4,8 @@ export interface NoticeCursor {
 }
 
 export const NOTICE_PAGE_SIZE = 20;
+// Spec 135 follow-up (perf): the center page carries at most this many item rows per notice, plus the real count.
+export const NOTICE_ITEMS_LIMIT = 50;
 
 // Spec 124 FR 18: opaque position in the (created_at DESC, id DESC) order, base64 of `created_at|id`.
 export function encodeNoticeCursor(row: NoticeCursor): string {

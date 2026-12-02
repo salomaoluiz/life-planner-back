@@ -51,6 +51,7 @@ const NoticeItemApiSchema = z.object({
 const NoticeApiSchema = z.object({
   createdAt: z.string(),
   id: z.string(),
+  itemCount: z.number().int(),
   items: z.array(NoticeItemApiSchema),
   kind: z.enum(NOTIFICATION_KINDS),
   localDate: z.string(),

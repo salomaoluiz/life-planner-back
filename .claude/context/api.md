@@ -423,3 +423,5 @@ Splits on card invoices (spec 130, additive): each invoice detail carries `purch
 - `GET /stock/barcodes/:code` matches carry `brandId`; `POST /stock/item-suggestions` with a barcode adds `similarItems` (≤ 3, same unit); `POST /stock/purchases/:id/rows/by-code` adds `similarItems` for an unknown code.
 - Purchases: rows carry `brandId` (upsert body too, `422 BRAND_NOT_FOUND`), the close body takes `brandId` per row and `newItem.brandName|brandDescription`, `422 ROW_BRAND_REQUIRED { rowIds }`; shopping list item rows carry `brandPrices[]`.
 - `GET /stock/items?q=` matches the description, brand name/description and barcodes.
+
+Notice center (`GET /notifications`): each notice has `itemCount` (all its items) and `items` (the first 50 by position, `NOTICE_ITEMS_LIMIT`); pages stay keyset of 20 notices.

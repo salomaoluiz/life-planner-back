@@ -17,8 +17,9 @@ const itemRow = {
   type: 'STOCK_EXPIRING',
   user_id: 'user-1',
 } as never;
-function noticeRow(kind: 'SUMMARY' | 'URGENT', items = [itemRow]) {
+function noticeRow(kind: 'SUMMARY' | 'URGENT', items = [itemRow], total = items.length) {
   return {
+    _count: { items: total },
     body: 'b',
     created_at: now,
     id: 'n-1',
@@ -53,15 +54,19 @@ it('SHOULD map a notice with its items and calendar dates', () => {
 
 it('SHOULD map a center page notice with only the item fields the response shows', () => {
   const page = NotificationMapper.toNoticePageEntry(
-    noticeRow('SUMMARY', [
-      {
-        due_date: new Date('2026-11-23T00:00:00.000Z'),
-        route: '/stock/items/i',
-        snapshot: { description: 'Iogurte' },
-        state: 'DUE_TODAY',
-        type: 'STOCK_EXPIRING',
-      } as never,
-    ]),
+    noticeRow(
+      'SUMMARY',
+      [
+        {
+          due_date: new Date('2026-11-23T00:00:00.000Z'),
+          route: '/stock/items/i',
+          snapshot: { description: 'Iogurte' },
+          state: 'DUE_TODAY',
+          type: 'STOCK_EXPIRING',
+        } as never,
+      ],
+      698,
+    ),
   );
 
   expect(page.items).toEqual([
@@ -73,6 +78,7 @@ it('SHOULD map a center page notice with only the item fields the response shows
       type: 'STOCK_EXPIRING',
     },
   ]);
+  expect(page.itemCount).toBe(698);
   expect(page).toMatchObject({
     id: 'n-1',
     kind: 'SUMMARY',

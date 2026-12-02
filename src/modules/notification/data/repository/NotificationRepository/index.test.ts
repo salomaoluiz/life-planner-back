@@ -20,6 +20,7 @@ const datasource = {
 };
 const setup = new NotificationRepository(datasource as never);
 const row = {
+  _count: { items: 0 },
   body: 'b',
   created_at: new Date('2026-11-23T11:00:00Z'),
   id: 'n-1',

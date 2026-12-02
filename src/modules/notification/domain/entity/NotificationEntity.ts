@@ -10,7 +10,10 @@ export type NoticeListItem = Pick<
   NotificationItem,
   'dueDate' | 'route' | 'snapshot' | 'state' | 'type'
 >;
-export type NoticePageEntry = { items: NoticeListItem[] } & Omit<NotificationEntity, 'items'>;
+export type NoticePageEntry = { itemCount: number; items: NoticeListItem[] } & Omit<
+  NotificationEntity,
+  'items'
+>;
 export interface NotificationEntity {
   body: string;
   createdAt: Date;
