@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.0.0] - 2026-12-02
+
+### Changed
+
+- **Breaking:** a purchase's `closing.by` is now `{ id, name }` with an `expiresAt`, and the lock lasts 3 minutes (spec 138).
+
+### Added
+
+- A purchase closing can be resumed on any device: the wizard saves a draft, another member can take the closing over, and an abandoned closing no longer blocks the purchase (spec 138).
+
 ## [8.3.0] - 2026-12-02
 
 ### Added

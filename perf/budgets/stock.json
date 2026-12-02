@@ -44,6 +44,15 @@
     "scenario": "",
     "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
+  "DELETE /api/v1/stock/purchases/:id/closing/draft": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
   "DELETE /api/v1/stock/purchases/:id/rows/:rowId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -405,6 +414,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
   "POST /api/v1/stock/purchases/:id/closing": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "PUT /api/v1/stock/purchases/:id/closing/draft": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

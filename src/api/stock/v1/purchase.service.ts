@@ -15,10 +15,13 @@ import { DeleteSplitUseCase } from '@finance/application/use-case/DeleteSplitUse
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { SaveClosingDraftInput } from '@stock/application/dto/Purchase';
+import { closingExpiresAt, isClosingLocked } from '@stock/application/service/PurchaseAccess';
 import { ClosingFinancePosting } from '@stock/application/service/PurchaseClosing';
 import { PurchaseRowView, PurchaseView } from '@stock/application/service/PurchaseView';
 import { AddPurchaseRowByCodeUseCase } from '@stock/application/use-case/AddPurchaseRowByCodeUseCase';
 import { ChangePurchaseStatusUseCase } from '@stock/application/use-case/ChangePurchaseStatusUseCase';
+import { ClearClosingDraftUseCase } from '@stock/application/use-case/ClearClosingDraftUseCase';
 import { ClosePurchaseUseCase } from '@stock/application/use-case/ClosePurchaseUseCase';
 import { ClosingLockUseCase } from '@stock/application/use-case/ClosingLockUseCase';
 import { CreateMarketUseCase } from '@stock/application/use-case/CreateMarketUseCase';
@@ -32,6 +35,7 @@ import { GetPendingPurchasesUseCase } from '@stock/application/use-case/GetPendi
 import { GetPurchaseEventsUseCase } from '@stock/application/use-case/GetPurchaseEventsUseCase';
 import { GetPurchaseUseCase } from '@stock/application/use-case/GetPurchaseUseCase';
 import { MergePurchaseUseCase } from '@stock/application/use-case/MergePurchaseUseCase';
+import { SaveClosingDraftUseCase } from '@stock/application/use-case/SaveClosingDraftUseCase';
 import { StartPurchaseUseCase } from '@stock/application/use-case/StartPurchaseUseCase';
 import { UpdateClosedPurchaseUseCase } from '@stock/application/use-case/UpdateClosedPurchaseUseCase';
 import { UpdateMarketUseCase } from '@stock/application/use-case/UpdateMarketUseCase';
@@ -40,6 +44,7 @@ import MarketEntity from '@stock/domain/entity/MarketEntity';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import PurchaseEntity from '@stock/domain/entity/PurchaseEntity';
 import { FinanceReference } from '@stock/domain/repository';
+import { draftStepPosition } from '@stock/domain/service/ClosingDraft';
 
 export function decodeCursor(value?: string): Record<string, string> | undefined {
   if (!value) {
@@ -65,12 +70,27 @@ export function toMarketOutput(market: MarketEntity) {
     status: market.status,
   };
 }
-export function toPurchaseHeader(purchase: PurchaseEntity) {
+// Spec 138 FR 4: `closing` only while the lock is valid (an expired lock is no lock) and the saved draft summary.
+export function toPurchaseHeader(purchase: PurchaseEntity, now: Date = new Date()) {
+  const expiresAt = closingExpiresAt(purchase);
+
   return {
     accountId: nullable(purchase.accountId),
     closing:
-      purchase.closingBy && purchase.closingAt
-        ? { at: purchase.closingAt.toISOString(), by: purchase.closingBy }
+      isClosingLocked(purchase, now) && purchase.closingBy && purchase.closingAt && expiresAt
+        ? {
+            at: purchase.closingAt.toISOString(),
+            by: { id: purchase.closingBy, name: purchase.closingByName ?? '' },
+            expiresAt: expiresAt.toISOString(),
+          }
+        : null,
+    closingDraft:
+      purchase.closingDraft && purchase.closingDraftUpdatedAt
+        ? {
+            step: purchase.closingDraft.step,
+            ...draftStepPosition(purchase.closingDraft.step),
+            updatedAt: purchase.closingDraftUpdatedAt.toISOString(),
+          }
         : null,
     creditCardId: nullable(purchase.creditCardId),
     currency: purchase.currency,
@@ -123,6 +143,11 @@ export function toPurchaseViewOutput(view: PurchaseView) {
   };
 }
 
+function closingOf(purchase: PurchaseEntity) {
+  const { closing, closingDraft } = toPurchaseHeader(purchase);
+
+  return { closing, closingDraft };
+}
 function day(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
@@ -135,6 +160,7 @@ export class PurchaseService {
   constructor(
     private readonly addPurchaseRowByCodeUseCase: AddPurchaseRowByCodeUseCase,
     private readonly changePurchaseStatusUseCase: ChangePurchaseStatusUseCase,
+    private readonly clearClosingDraftUseCase: ClearClosingDraftUseCase,
     private readonly closePurchaseUseCase: ClosePurchaseUseCase,
     private readonly closingLockUseCase: ClosingLockUseCase,
     private readonly createMarketUseCase: CreateMarketUseCase,
@@ -153,6 +179,7 @@ export class PurchaseService {
     private readonly getPurchaseUseCase: GetPurchaseUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly mergePurchaseUseCase: MergePurchaseUseCase,
+    private readonly saveClosingDraftUseCase: SaveClosingDraftUseCase,
     private readonly startPurchaseUseCase: StartPurchaseUseCase,
     private readonly updateClosedPurchaseUseCase: UpdateClosedPurchaseUseCase,
     private readonly updateMarketUseCase: UpdateMarketUseCase,
@@ -174,6 +201,14 @@ export class PurchaseService {
         userId,
       }),
     );
+  }
+
+  async clearClosingDraft(userId: string, id: string): Promise<void> {
+    await this.clearClosingDraftUseCase.execute({
+      accessibleOwners: await this.owners(userId),
+      id,
+      userId,
+    });
   }
 
   async close(
@@ -213,6 +248,10 @@ export class PurchaseService {
     });
 
     return {
+      draft: preview.draft,
+      draftChanges: preview.draftChanges,
+      draftUpdatedAt: preview.draftUpdatedAt ? preview.draftUpdatedAt.toISOString() : null,
+      draftUpdatedBy: preview.draftUpdatedBy,
       expirations: preview.expirations.map((item) => ({
         rowId: item.rowId,
         suggestedDate: day(item.suggestedDate),
@@ -238,17 +277,25 @@ export class PurchaseService {
     };
   }
 
-  async closingLock(userId: string, id: string, release: boolean) {
+  async closingLock(
+    userId: string,
+    id: string,
+    release: boolean,
+    options: { deviceId?: string; takeOver?: boolean } = {},
+  ) {
     const lock = await this.closingLockUseCase.execute({
       accessibleOwners: await this.owners(userId),
+      deviceId: options.deviceId,
       id,
       release,
+      takeOver: options.takeOver,
       userId,
     });
 
     return {
       closingAt: lock.closingAt ? lock.closingAt.toISOString() : null,
       closingBy: nullable(lock.closingBy),
+      expiresAt: lock.expiresAt ? lock.expiresAt.toISOString() : null,
     };
   }
 
@@ -410,6 +457,7 @@ export class PurchaseService {
       items: items.map((item) => ({
         cartTotalCents: item.cartTotalCents,
         checkedCount: item.checkedCount,
+        ...closingOf(item.closing),
         id: item.id,
         lastActivityAt: item.lastActivityAt.toISOString(),
         listId: item.listId,
@@ -422,6 +470,17 @@ export class PurchaseService {
 
   async removeRow(userId: string, purchaseId: string, rowId: string, clientId?: string) {
     return this.deleteRow(userId, purchaseId, rowId, clientId);
+  }
+
+  async saveClosingDraft(userId: string, id: string, draft: SaveClosingDraftInput['draft']) {
+    const saved = await this.saveClosingDraftUseCase.execute({
+      accessibleOwners: await this.owners(userId),
+      draft,
+      id,
+      userId,
+    });
+
+    return { updatedAt: saved.updatedAt.toISOString() };
   }
 
   async start(userId: string, input: StartPurchaseApiInput) {

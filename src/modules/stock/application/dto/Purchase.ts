@@ -113,9 +113,34 @@ export const MergePurchaseSchema = z.object({
 });
 export const ClosingLockSchema = z.object({
   ...OptionalUserSchema,
+  deviceId: UuidSchema.optional(),
   id: IdSchema,
   now: z.date().optional(),
   release: z.boolean().default(false),
+  takeOver: z.boolean().default(false),
+});
+// Spec 138 FR 10: version 1, every field optional but `version` and `step`; the size cap is checked on the JSON.
+export const CLOSING_DRAFT_MAX_BYTES = 64 * 1024;
+export const ClosingDraftSchema = z
+  .object({
+    rows: z
+      .record(z.string().min(1).max(64), z.record(z.string(), z.unknown()))
+      .refine((rows) => Object.keys(rows).length <= 200, 'At most 200 rows')
+      .optional(),
+    step: z.enum(['PRICES', 'NEW_ITEMS', 'EXPIRATIONS', 'PAYMENT']),
+    version: z.literal(1),
+  })
+  .loose();
+export const SaveClosingDraftSchema = z.object({
+  ...OptionalUserSchema,
+  draft: ClosingDraftSchema,
+  id: IdSchema,
+  now: z.date().optional(),
+});
+export const ClearClosingDraftSchema = z.object({
+  ...OptionalUserSchema,
+  id: IdSchema,
+  now: z.date().optional(),
 });
 export const GetClosePreviewSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
@@ -205,6 +230,7 @@ export const GetPurchaseEventsSchema = z.object({
 });
 
 export type ChangePurchaseStatusInput = z.input<typeof ChangePurchaseStatusSchema>;
+export type ClearClosingDraftInput = z.input<typeof ClearClosingDraftSchema>;
 export type ClosePurchaseInput = z.input<typeof ClosePurchaseSchema>;
 export type ClosingLockInput = z.input<typeof ClosingLockSchema>;
 export type CreateMarketInput = z.input<typeof CreateMarketSchema>;
@@ -218,6 +244,7 @@ export type GetPendingPurchasesInput = z.input<typeof GetPendingPurchasesSchema>
 export type GetPurchaseEventsInput = z.input<typeof GetPurchaseEventsSchema>;
 export type GetPurchaseInput = z.input<typeof GetPurchaseSchema>;
 export type MergePurchaseInput = z.input<typeof MergePurchaseSchema>;
+export type SaveClosingDraftInput = z.input<typeof SaveClosingDraftSchema>;
 export type StartPurchaseInput = z.input<typeof StartPurchaseSchema>;
 export type UpdateClosedPurchaseInput = z.input<typeof UpdateClosedPurchaseSchema>;
 export type UpdateMarketInput = z.input<typeof UpdateMarketSchema>;

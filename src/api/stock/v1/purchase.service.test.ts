@@ -28,13 +28,36 @@ describe('cursor codec / mappers', () => {
 
   it('SHOULD map the market, the header AND the view without undefined fields', () => {
     expect(toMarketOutput(market('m1'))).toMatchObject({ id: 'm1', neighborhood: null });
-    expect(
-      toPurchaseHeader(purchase('p1', { closingAt: day, closingBy: 'u', purchaseDate: day })),
-    ).toMatchObject({
-      closing: { at: day.toISOString(), by: 'u' },
+    const locked = purchase('p1', {
+      closingAt: day,
+      closingBy: 'u',
+      closingByName: 'Ana',
+      closingDraft: { step: 'EXPIRATIONS', version: 1 },
+      closingDraftUpdatedAt: day,
+      purchaseDate: day,
+    });
+
+    expect(toPurchaseHeader(locked, new Date(day.getTime() + 60_000))).toMatchObject({
+      closing: {
+        at: day.toISOString(),
+        by: { id: 'u', name: 'Ana' },
+        expiresAt: new Date(day.getTime() + 180_000).toISOString(),
+      },
+      closingDraft: {
+        step: 'EXPIRATIONS',
+        stepCount: 4,
+        stepIndex: 3,
+        updatedAt: day.toISOString(),
+      },
       purchaseDate: '2026-11-18',
       splitId: null,
     });
+    // An expired lock is no lock, but the draft stays (spec 138 FR 4).
+    expect(toPurchaseHeader(locked, new Date(day.getTime() + 4 * 60_000))).toMatchObject({
+      closing: null,
+      closingDraft: { step: 'EXPIRATIONS' },
+    });
+    expect(toPurchaseHeader(purchase('p2'))).toMatchObject({ closing: null, closingDraft: null });
     expect(toPurchaseViewOutput(view as never).rows[0]).toMatchObject({
       expirationDate: null,
       lastPrice: null,
@@ -67,7 +90,11 @@ describe('simple pass-throughs', () => {
     useCases.getPurchase.execute.mockResolvedValue(view);
     useCases.changeStatus.execute.mockResolvedValue(purchase('p1'));
     useCases.merge.execute.mockResolvedValue(purchase('p1'));
-    useCases.closingLock.execute.mockResolvedValue({ closingAt: day, closingBy: userId });
+    useCases.closingLock.execute.mockResolvedValue({
+      closingAt: day,
+      closingBy: { id: userId, name: 'Ana' },
+      expiresAt: new Date(day.getTime() + 180_000),
+    });
 
     expect(
       (
@@ -85,15 +112,34 @@ describe('simple pass-throughs', () => {
       expect.objectContaining({ action: 'END', clientId: 'key' }),
     );
     expect((await setup.merge(userId, 'p1', 'p2')).id).toBe('p1');
-    expect(await setup.closingLock(userId, 'p1', false)).toEqual({
+    expect(
+      await setup.closingLock(userId, 'p1', false, { deviceId: 'device', takeOver: true }),
+    ).toEqual({
       closingAt: day.toISOString(),
-      closingBy: userId,
+      closingBy: { id: userId, name: 'Ana' },
+      expiresAt: new Date(day.getTime() + 180_000).toISOString(),
     });
+    expect(useCases.closingLock.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceId: 'device', takeOver: true }),
+    );
     useCases.closingLock.execute.mockResolvedValue({});
     expect(await setup.closingLock(userId, 'p1', true)).toEqual({
       closingAt: null,
       closingBy: null,
+      expiresAt: null,
     });
+  });
+
+  it('SHOULD save AND clear the closing draft (spec 138)', async () => {
+    useCases.saveDraft.execute.mockResolvedValue({ updatedAt: day });
+
+    expect(await setup.saveClosingDraft(userId, 'p1', { step: 'PRICES', version: 1 })).toEqual({
+      updatedAt: day.toISOString(),
+    });
+    await setup.clearClosingDraft(userId, 'p1');
+    expect(useCases.clearDraft.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p1', userId }),
+    );
   });
 
   it('SHOULD create AND update a market, upsert AND remove a row, read events, pending AND prices', async () => {
@@ -109,6 +155,7 @@ describe('simple pass-throughs', () => {
       {
         cartTotalCents: 1,
         checkedCount: 1,
+        closing: purchase('p'),
         id: 'p',
         lastActivityAt: day,
         listId: 'l',
@@ -155,6 +202,10 @@ describe('simple pass-throughs', () => {
 
   it('SHOULD answer the close preview with nullable fields', async () => {
     useCases.closePreview.execute.mockResolvedValue({
+      draft: null,
+      draftChanges: { added: 0, removed: 0 },
+      draftUpdatedAt: null,
+      draftUpdatedBy: null,
       expirations: [{ rowId: 'r', suggestedDate: day }],
       financeError: undefined,
       financeParts: [{ categoryId: undefined, kind: 'ADJUSTMENT', valueCents: -100 }],
@@ -168,6 +219,7 @@ describe('simple pass-throughs', () => {
 
     expect(result.financeParts?.[0].categoryId).toBeNull();
     expect(result.expirations[0].suggestedDate).toBe('2026-11-18');
+    expect(result).toMatchObject({ draft: null, draftUpdatedAt: null });
   });
 });
 

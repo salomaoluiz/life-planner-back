@@ -67,12 +67,34 @@ describe('purchases', () => {
 
     await purchases.findById(request, id);
     await purchases.merge(request, id, rowId);
-    await purchases.closing(request, id);
+    await purchases.closing(
+      request,
+      id,
+      { takeOver: true },
+      '0b6a1e7c-3f4d-4b2a-8c9d-1e2f3a4b5c6d',
+    );
+    await purchases.closing(request, id, undefined, 'not-a-uuid');
     await purchases.closingRelease(request, id);
     expect(service.findPurchase).toHaveBeenCalledWith(userId, id);
     expect(service.merge).toHaveBeenCalledWith(userId, id, rowId);
-    expect(service.closingLock).toHaveBeenNthCalledWith(1, userId, id, false);
-    expect(service.closingLock).toHaveBeenNthCalledWith(2, userId, id, true);
+    expect(service.closingLock).toHaveBeenNthCalledWith(1, userId, id, false, {
+      deviceId: '0b6a1e7c-3f4d-4b2a-8c9d-1e2f3a4b5c6d',
+      takeOver: true,
+    });
+    expect(service.closingLock).toHaveBeenNthCalledWith(2, userId, id, false, {
+      deviceId: undefined,
+      takeOver: undefined,
+    });
+    expect(service.closingLock).toHaveBeenNthCalledWith(3, userId, id, true);
+  });
+
+  it('SHOULD save AND clear the closing draft (spec 138)', async () => {
+    const draft = { step: 'PRICES' as const, version: 1 as const };
+
+    await controllers.purchases.saveDraft(request, id, draft);
+    await controllers.purchases.clearDraft(request, id);
+    expect(service.saveClosingDraft).toHaveBeenCalledWith(userId, id, draft);
+    expect(service.clearClosingDraft).toHaveBeenCalledWith(userId, id);
   });
 
   it('SHOULD add a row by code with the key (spec 121)', async () => {

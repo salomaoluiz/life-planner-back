@@ -143,7 +143,7 @@ Spec 119 migrations `20261119120000_split_system_key` and `20261119120100_split_
 
 ## Spec 120 tables
 
-`stock_markets`, `stock_purchases`, `stock_purchase_rows`, `stock_purchase_events` (bigserial id, unique `client_id`), `stock_price_history`; nullable `stock_purchase_id` (uuid FK, SET NULL) on `financial_splits` (unique) and `financial_transactions`; `default_market_id`/`default_finance_category_id` on `stock_shopping_lists`. Migration `20261123120000_stock_shopping_mode_and_closing`. Stock tables carry no owner-version trigger (no stock ETag yet).
+`stock_markets`, `stock_purchases`, `stock_purchase_rows`, `stock_purchase_events` (bigserial id, unique `client_id`), `stock_price_history`; nullable `stock_purchase_id` (uuid FK, SET NULL) on `financial_splits` (unique) and `financial_transactions`; `default_market_id`/`default_finance_category_id` on `stock_shopping_lists`. Migration `20261123120000_stock_shopping_mode_and_closing`. Stock tables carry no owner-version trigger (no stock ETag yet). Spec 138 (migration `20261203120000_stock_purchase_closing_draft`): `closing_device_id`, `closing_draft` jsonb, `closing_draft_updated_at/by` on `stock_purchases` plus FKs (SET NULL) on `closing_by` and `closing_draft_updated_by` (orphan closers cleared first).
 
 ## Stock barcodes and AI usage (spec 121)
 
