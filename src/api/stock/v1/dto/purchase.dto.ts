@@ -299,6 +299,8 @@ export const AddRowByCodeApiSchema = z.object({ code: z.string().trim().min(1).m
 export class AddRowByCodeBody extends createZodDto(AddRowByCodeApiSchema) {}
 export class PurchaseRowByCodeOutput extends createZodDto(
   z.object({
+    // Spec 136: the code was already in the cart and its row took +1.
+    rescanned: z.boolean(),
     row: PurchaseRowSchema,
     similarItems: z
       .array(

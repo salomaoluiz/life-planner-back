@@ -1016,7 +1016,7 @@ export class PurchaseRepository implements IPurchaseRepository {
             where: { id: params.rowId },
           });
 
-          return { convertedToOutside: false, row: toRow(stored) };
+          return { convertedToOutside: false, merged: false, row: toRow(stored) };
         }
       }
 
@@ -1059,10 +1059,19 @@ export class PurchaseRepository implements IPurchaseRepository {
         unit = unit ?? (source?.unit as StockUnits | undefined);
       }
 
-      // One purchase row per item: another row with the same item takes the quantity.
-      if (itemId && !existing) {
+      // One purchase row per item (or per code, for rows without an item, spec 136 FR 12): the twin takes the quantity.
+      // A twin in NOT_FOUND is never merged (FR 13).
+      if ((itemId || params.barcode) && !existing) {
         const twin = await tx.stockPurchaseRow.findFirst({
-          where: { id: { not: params.rowId }, item_id: itemId, purchase_id: purchase.id },
+          where: itemId
+            ? { id: { not: params.rowId }, item_id: itemId, purchase_id: purchase.id }
+            : {
+                barcode: params.barcode,
+                id: { not: params.rowId },
+                item_id: null,
+                purchase_id: purchase.id,
+                state: PurchaseRowState.IN_CART,
+              },
         });
 
         if (twin) {
@@ -1079,7 +1088,12 @@ export class PurchaseRepository implements IPurchaseRepository {
           await touch(tx, purchase.id);
           await emit(tx, purchase, 'row.upserted', toRow(merged), params.userId, params.clientId);
 
-          return { conflict, convertedToOutside: conflict !== undefined, row: toRow(merged) };
+          return {
+            conflict,
+            convertedToOutside: conflict !== undefined,
+            merged: true,
+            row: toRow(merged),
+          };
         }
       }
 
@@ -1096,6 +1110,10 @@ export class PurchaseRepository implements IPurchaseRepository {
         ? await tx.stockPurchaseRow.update({
             data: {
               ...fields,
+              // Spec 136 FR 10: a row without item and list row can be renamed.
+              ...(existing.item_id === null && existing.list_row_id === null && params.description
+                ? { description: params.description }
+                : {}),
               // Spec 135 FR 2: a row that enters the cart again (NOT_FOUND -> IN_CART) goes to the top.
               ...(existing.state !== PurchaseRowState.IN_CART &&
               params.state === PurchaseRowState.IN_CART
@@ -1124,7 +1142,12 @@ export class PurchaseRepository implements IPurchaseRepository {
       await touch(tx, purchase.id);
       await emit(tx, purchase, 'row.upserted', toRow(saved), params.userId, params.clientId);
 
-      return { conflict, convertedToOutside: conflict !== undefined, row: toRow(saved) };
+      return {
+        conflict,
+        convertedToOutside: conflict !== undefined,
+        merged: false,
+        row: toRow(saved),
+      };
     });
   }
 

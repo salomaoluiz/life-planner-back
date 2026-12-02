@@ -383,6 +383,84 @@ describe('upsertRow', () => {
 
     await expect(setup.upsertRow(base)).rejects.toThrow(ConflictException);
   });
+
+  it('SHOULD mark merged WHEN the row went into an item twin AND not WHEN created', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(null);
+    models.stockPurchaseRow.findFirst.mockResolvedValue({ id: 'twin', quantity: 2 });
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ id: 'twin', quantity: 3 }));
+
+    expect((await setup.upsertRow({ ...base, itemId: 'i1', quantity: 1 })).merged).toBe(true);
+
+    models.stockPurchaseRow.create.mockResolvedValue(rawRow());
+    models.stockPurchaseRow.findFirst.mockResolvedValue(null);
+
+    expect((await setup.upsertRow({ ...base, description: 'Candle', quantity: 1 })).merged).toBe(
+      false,
+    );
+  });
+
+  it('SHOULD sum into a barcode twin without item (spec 136 FR 12)', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(null);
+    models.stockPurchaseRow.findFirst.mockResolvedValue({ id: 'twin', quantity: 1 });
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ id: 'twin', quantity: 2 }));
+
+    const result = await setup.upsertRow({ ...base, barcode: '7891000100103', quantity: 1 });
+
+    expect(models.stockPurchaseRow.findFirst.mock.calls[0][0].where).toMatchObject({
+      barcode: '7891000100103',
+      item_id: null,
+      purchase_id: 'p1',
+      state: 'IN_CART',
+    });
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data.quantity).toBe(2);
+    expect(models.stockPurchaseRow.create).not.toHaveBeenCalled();
+    expect(result.merged).toBe(true);
+  });
+
+  it('SHOULD keep an empty quantity empty on a barcode twin', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(null);
+    models.stockPurchaseRow.findFirst.mockResolvedValue({ id: 'twin', quantity: null });
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ id: 'twin', quantity: null }));
+
+    await setup.upsertRow({ ...base, barcode: '7891000100103' });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data.quantity).toBeUndefined();
+  });
+
+  it('SHOULD create a new row WHEN there is no barcode twin', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(null);
+    models.stockPurchaseRow.findFirst.mockResolvedValue(null);
+    models.stockPurchaseRow.create.mockResolvedValue(rawRow());
+
+    const result = await setup.upsertRow({
+      ...base,
+      barcode: '7891000100103',
+      description: 'Produto 7891000100103',
+    });
+
+    expect(models.stockPurchaseRow.create).toHaveBeenCalled();
+    expect(result.merged).toBe(false);
+  });
+
+  it('SHOULD rename a row without item and list row (spec 136 FR 10)', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(
+      rawRow({ item_id: null, list_row_id: null }),
+    );
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ description: 'Biscoito' }));
+
+    await setup.upsertRow({ ...base, description: 'Biscoito' });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data.description).toBe('Biscoito');
+  });
+
+  it('SHOULD keep the description WHEN the row has an item', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(rawRow({ item_id: 'i1' }));
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ item_id: 'i1' }));
+
+    await setup.upsertRow({ ...base, description: 'Biscoito' });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data).not.toHaveProperty('description');
+  });
 });
 
 describe('mergeInto', () => {

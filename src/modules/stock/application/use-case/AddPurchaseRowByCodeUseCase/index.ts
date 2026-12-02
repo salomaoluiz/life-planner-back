@@ -20,6 +20,8 @@ import { normalizeBarcode } from '@stock/domain/service/Barcode';
 import { mapOpenFoodFacts } from '@stock/domain/service/OpenFoodFactsMapping';
 
 export interface AddPurchaseRowByCodeOutput {
+  // Spec 136: the code was already in the cart and its row took +1.
+  rescanned: boolean;
   row: PurchaseRowView;
   // Spec 133 FR 22: for an unknown code, up to 3 items of the owner that could be its generic item.
   similarItems?: { description: string; id: string; unit: StockUnits }[];
@@ -72,20 +74,39 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
     };
 
     if (holder) {
-      const { row } = await this.purchaseRepository.upsertRow({
+      const { merged, row } = await this.purchaseRepository.upsertRow({
         ...common,
         brandId: holder.brandId,
         itemId: holder.item.id,
         quantity: holder.item.unit === StockUnits.UNIT ? 1 : undefined,
       });
 
-      return { row: toPurchaseRowView(row, new Map()), source: 'ITEM' };
+      return { rescanned: merged, row: toPurchaseRowView(row, new Map()), source: 'ITEM' };
+    }
+
+    // Spec 136 FR 12: a row without item that already holds the code takes the +1 and Open Food Facts is not asked again.
+    const twin = (await this.purchaseRepository.findRows([purchase.id])).find(
+      (row) => row.barcode === code && !row.itemId && row.state === 'IN_CART',
+    );
+
+    if (twin) {
+      const { merged, row } = await this.purchaseRepository.upsertRow({
+        ...common,
+        barcode: code,
+        quantity: twin.unit === undefined || twin.unit === StockUnits.UNIT ? 1 : undefined,
+      });
+
+      return {
+        rescanned: merged,
+        row: toPurchaseRowView(row, new Map()),
+        source: twin.description === `Produto ${code}` ? 'NONE' : 'OPEN_FOOD_FACTS',
+      };
     }
 
     const product = await this.openFoodFacts.getProduct(code);
     const fields = product ? mapOpenFoodFacts(product) : {};
     const unit = fields.unit ?? StockUnits.UNIT;
-    const { row } = await this.purchaseRepository.upsertRow({
+    const { merged, row } = await this.purchaseRepository.upsertRow({
       ...common,
       barcode: code,
       description: fields.description ?? `Produto ${code}`,
@@ -103,6 +124,7 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
       : [];
 
     return {
+      rescanned: merged,
       row: toPurchaseRowView(row, new Map()),
       similarItems: similar
         .filter((item) => item.unit === unit)

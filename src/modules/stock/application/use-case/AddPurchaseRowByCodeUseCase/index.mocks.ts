@@ -26,6 +26,7 @@ beforeEach(async () => {
   mocks.purchases.findById.mockResolvedValue(purchase('purchase-id'));
   mocks.purchases.upsertRow.mockImplementation(async (params) => ({
     convertedToOutside: false,
+    merged: false,
     row: purchaseRow(params.rowId, { description: params.description, quantity: params.quantity }),
   }));
   mocks.stock.findByBarcode.mockResolvedValue([]);
