@@ -258,6 +258,13 @@ export class InvestmentDatasource implements IInvestmentDatasource {
     });
   }
 
+  async findAssetsByIds(ids: string[]) {
+    return this.db.client.investmentAsset.findMany({
+      select: { asset_class: true, id: true, name: true, ticker: true },
+      where: { id: { in: ids } },
+    });
+  }
+
   async findConversionById(id: string): Promise<ConversionRow | null> {
     return this.db.client.investmentConversion.findUnique({
       include: CONVERSION_INCLUDE,

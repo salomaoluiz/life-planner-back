@@ -56,6 +56,11 @@ describe('reads', () => {
     });
     expect(await setup.existsByOwner('USER', 'u')).toBe(true);
     expect(await setup.findAssetById('a')).toBeNull();
+    await setup.findAssetsByIds(['a']);
+    expect(spies.assetFindMany).toHaveBeenCalledWith({
+      select: { asset_class: true, id: true, name: true, ticker: true },
+      where: { id: { in: ['a'] } },
+    });
     await setup.findAssetByTicker('USER', 'u', 'ITSA4');
     await setup.findLatestValuations(['a']);
     expect(spies.valuationFindMany).toHaveBeenCalledWith(

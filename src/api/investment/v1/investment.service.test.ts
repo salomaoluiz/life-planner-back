@@ -451,7 +451,15 @@ describe('getSummary (spec 109)', () => {
       currency: 'BRL',
       currentValueCents: 18432055,
       hasPositions: true,
-      income: { count: 6, month: '2026-11', pendingSuggestions: 2, totalCents: 128430 },
+      income: {
+        count: 6,
+        month: '2026-11',
+        overdueCount: 1,
+        pendingSuggestions: 2,
+        plannedCents: 98400,
+        plannedCount: 7,
+        totalCents: 128430,
+      },
       investedCents: 16290000,
       nextMaturity: {
         assetId: 'asset-1',
@@ -484,12 +492,58 @@ describe('getSummary (spec 109)', () => {
     });
   });
 
+  it('SHOULD materialize the income series BEFORE reading the summary (spec 134)', async () => {
+    const order: string[] = [];
+
+    mocks.useCases.materialize.execute.mockImplementation(async () => {
+      order.push('materialize');
+    });
+    mocks.useCases.getInvestmentsHomeSummary.execute.mockImplementation(async () => {
+      order.push('summary');
+
+      return {
+        currency: 'BRL',
+        currentValueCents: 0,
+        hasPositions: false,
+        income: {
+          count: 0,
+          month: '2026-11',
+          overdueCount: 0,
+          pendingSuggestions: 0,
+          plannedCents: 0,
+          plannedCount: 0,
+          totalCents: 0,
+        },
+        investedCents: 0,
+        nextMaturity: null,
+        quotes: { asOf: null, manualCount: 0, stale: false, withoutPrice: 0 },
+        resultBasisPoints: null,
+        resultCents: 0,
+      };
+    });
+
+    await setup.getSummary(mocks.userId, ['owner-1'], '2026-11-04');
+
+    expect(mocks.useCases.materialize.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ accessibleOwners: mocks.accessibleOwners }),
+    );
+    expect(order).toEqual(['materialize', 'summary']);
+  });
+
   it('SHOULD keep a null asOf AND a null nextMaturity', async () => {
     mocks.useCases.getInvestmentsHomeSummary.execute.mockResolvedValue({
       currency: 'BRL',
       currentValueCents: 0,
       hasPositions: false,
-      income: { count: 0, month: '2026-11', pendingSuggestions: 0, totalCents: 0 },
+      income: {
+        count: 0,
+        month: '2026-11',
+        overdueCount: 0,
+        pendingSuggestions: 0,
+        plannedCents: 0,
+        plannedCount: 0,
+        totalCents: 0,
+      },
       investedCents: 0,
       nextMaturity: null,
       quotes: { asOf: null, manualCount: 0, stale: false, withoutPrice: 0 },

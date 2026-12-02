@@ -106,6 +106,16 @@ export const IncomeApiSchema = z.strictObject({
 export const IncomeWriteApiSchema = z.strictObject({ item: IncomeApiSchema });
 export const IncomeListApiSchema = z.strictObject({
   items: z.array(IncomeApiSchema),
+  lookups: z.strictObject({
+    assets: z.array(
+      z.strictObject({
+        assetClass: z.string(),
+        id: z.uuid(),
+        name: z.string(),
+        ticker: z.string().optional(),
+      }),
+    ),
+  }),
   nextCursor: z.string().nullable(),
   summary: z
     .strictObject({

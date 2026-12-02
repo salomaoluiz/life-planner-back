@@ -69,6 +69,9 @@ export interface IInvestmentDatasource {
     ticker: string,
   ): Promise<InvestmentAsset | null>;
   findAssets(owners: OwnerAccess[], status: InvestmentAssetStatus): Promise<InvestmentAsset[]>;
+  findAssetsByIds(
+    ids: string[],
+  ): Promise<Pick<InvestmentAsset, 'asset_class' | 'id' | 'name' | 'ticker'>[]>;
   findConversionById(id: string): Promise<ConversionRow | null>;
   findConversionsByAssetIds(assetIds: string[]): Promise<ConversionRow[]>;
   findFixedIncomeAdjustmentById(id: string): Promise<InvestmentFixedIncomeAdjustment | null>;

@@ -110,6 +110,21 @@ describe('findAssetById', () => {
   });
 });
 
+describe('findAssetLookups (spec 134)', () => {
+  it('SHOULD map the rows AND skip the query for no ids', async () => {
+    expect(await setup.findAssetLookups([])).toEqual([]);
+    expect(spies.findAssetsByIds).not.toHaveBeenCalled();
+
+    spies.findAssetsByIds.mockResolvedValue([
+      { asset_class: 'BR_REIT', id: 'a-1', name: 'Fund', ticker: 'XPML11' },
+    ]);
+
+    expect(await setup.findAssetLookups(['a-1'])).toEqual([
+      { assetClass: 'BR_REIT', id: 'a-1', name: 'Fund', ticker: 'XPML11' },
+    ]);
+  });
+});
+
 describe('findAssetsByOwners', () => {
   it('SHOULD attach each asset its own operations and latest valuation', async () => {
     spies.findAssets.mockResolvedValue([mocks.asset, { ...mocks.asset, id: 'asset-2' }]);

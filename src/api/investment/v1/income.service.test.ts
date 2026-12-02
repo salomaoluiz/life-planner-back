@@ -116,18 +116,42 @@ describe('reads', () => {
       receivedThisYear: 3,
     };
 
-    useCases.findIncomes.execute.mockResolvedValueOnce({ items: [view], nextCursor: 'c', summary });
+    useCases.findIncomes.execute.mockResolvedValueOnce({
+      assets: [],
+      items: [view],
+      nextCursor: 'c',
+      summary,
+    });
     expect(await setup.findIncomes(userId, { assetId: 'asset-1' })).toMatchObject({
       items: [{ id }],
       nextCursor: 'c',
       summary,
     });
 
-    useCases.findIncomes.execute.mockResolvedValueOnce({ items: [], nextCursor: null });
+    useCases.findIncomes.execute.mockResolvedValueOnce({ assets: [], items: [], nextCursor: null });
     expect(await setup.findIncomes(userId, { from: '2026-01-01', to: '2026-12-31' })).toEqual({
       items: [],
+      lookups: { assets: [] },
       nextCursor: null,
     });
+  });
+
+  it('SHOULD answer the lookups of the assets, leaving a missing ticker out (spec 134)', async () => {
+    useCases.findIncomes.execute.mockResolvedValueOnce({
+      assets: [
+        { assetClass: 'FII', id: 'asset-1', name: 'Fund', ticker: 'XPML11' },
+        { assetClass: 'FIXED_INCOME', id: 'asset-2', name: 'CDB', ticker: null },
+      ],
+      items: [view],
+      nextCursor: null,
+    });
+
+    const result = await setup.findIncomes(userId, { from: '2026-12-01', to: '2026-12-31' });
+
+    expect(result.lookups.assets).toEqual([
+      { assetClass: 'FII', id: 'asset-1', name: 'Fund', ticker: 'XPML11' },
+      { assetClass: 'FIXED_INCOME', id: 'asset-2', name: 'CDB' },
+    ]);
   });
 
   it('SHOULD answer the suggestions with a count AND leave a missing payment date out', async () => {

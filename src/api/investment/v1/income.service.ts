@@ -161,6 +161,12 @@ export class IncomeService {
 
     return {
       items: result.items.map((view) => toIncomeOutput(view)),
+      lookups: {
+        assets: result.assets.map(({ ticker, ...asset }) => ({
+          ...asset,
+          ...(ticker ? { ticker } : {}),
+        })),
+      },
       nextCursor: result.nextCursor,
       ...(result.summary ? { summary: result.summary } : {}),
     };

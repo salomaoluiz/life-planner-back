@@ -8,7 +8,11 @@ import {
 } from '@investment/application/service/IncomeRules';
 import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { narrowOwners, OwnerAccess } from '@investment/domain/entity/OwnerAccess';
-import { IIncomeRepository, IInvestmentRepository } from '@investment/domain/repository';
+import {
+  AssetLookup,
+  IIncomeRepository,
+  IInvestmentRepository,
+} from '@investment/domain/repository';
 import { addDays } from '@investment/domain/service/MarketDate';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
@@ -16,6 +20,7 @@ import { validate } from '@shared/infra/validation';
 const MAX_PERIOD_DAYS = 731;
 
 export interface IncomeListResult {
+  assets: AssetLookup[];
   items: IncomeView[];
   nextCursor: null | string;
   summary?: IncomeListSummary;
@@ -78,7 +83,13 @@ export class GetIncomesUseCase implements UseCaseWithParams<GetIncomesInput, Inc
     const last = page[page.length - 1];
     const today = todayInSaoPaulo();
 
+    // Spec 134 FR 4: the assets the page refers to, read once, so a client can label the rows.
+    const assets = await this.investment.findAssetLookups([
+      ...new Set(page.map((income) => income.assetId)),
+    ]);
+
     return {
+      assets,
       items: page.map((income) => toIncomeView(income, today)),
       nextCursor: rows.length > input.limit && last ? encodeCursor(last) : null,
       ...(asset ? { summary: await this.summary(asset.id, asset.currency, today) } : {}),

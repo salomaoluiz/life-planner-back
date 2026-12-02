@@ -415,7 +415,10 @@ export const InvestmentsSummaryApiSchema = z.strictObject({
   income: z.strictObject({
     count: z.number().int(),
     month: z.string(),
+    overdueCount: z.number().int(),
     pendingSuggestions: z.number().int(),
+    plannedCents: z.number().int(),
+    plannedCount: z.number().int(),
     totalCents: z.number().int(),
   }),
   investedCents: z.number().int(),

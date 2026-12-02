@@ -45,6 +45,21 @@ it('SHOULD page one asset by keyset AND answer the summary of the current year',
   );
 });
 
+it('SHOULD read the lookups of the distinct assets of the page once, AND none for an empty page (spec 134)', async () => {
+  spies.investment.findAssetLookups.mockResolvedValue([]);
+  const result = await setup.execute({ ...base, limit: 2 });
+
+  expect(spies.investment.findAssetLookups).toHaveBeenCalledTimes(1);
+  expect(spies.investment.findAssetLookups).toHaveBeenCalledWith([
+    ...new Set(result.items.map((item) => item.income.assetId)),
+  ]);
+
+  spies.incomes.findIncomes.mockResolvedValue([]);
+  await setup.execute({ ...base, limit: 2 });
+
+  expect(spies.investment.findAssetLookups).toHaveBeenLastCalledWith([]);
+});
+
 it('SHOULD answer no cursor on the last page AND pass the cursor AND the filters on', async () => {
   const cursor = encodeCursor({ id: 'inc-9', paymentDate: '2026-11-01' });
   const result = await setup.execute({
