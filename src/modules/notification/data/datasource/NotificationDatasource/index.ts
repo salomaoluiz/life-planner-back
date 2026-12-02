@@ -10,6 +10,7 @@ import {
   NotificationWithItems,
   ResendRow,
 } from '@notification/data/repository/datasource/INotificationDatasource';
+import { NOTICE_ITEMS_LIMIT } from '@notification/domain/service/NoticeCursor';
 import { Database } from '@shared/infra/db/Database';
 
 function DAY(localDate: string) {
@@ -17,9 +18,11 @@ function DAY(localDate: string) {
 }
 // The center page reads only the columns its response shows (the full item row doubled the read time).
 const PAGE_ITEMS = {
+  _count: { select: { items: true } },
   items: {
     orderBy: { position: 'asc' },
     select: { due_date: true, route: true, snapshot: true, state: true, type: true },
+    take: NOTICE_ITEMS_LIMIT,
   },
 } satisfies Prisma.NotificationInclude;
 const FINAL_STATES = ['DELIVERED', 'SENT', 'FAILED', 'INVALID'] as const;

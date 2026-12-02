@@ -203,3 +203,5 @@ Front and back ship together: the item payload loses `brand`/`barcode`/`estimate
 Fix-6: a `400` caused by request validation carries `details: [{ field, code, message }]` next to `message` (field path and Zod code/message only, never the received value); other 400s are unchanged. `POST /investments/income-suggestions/:id/approve` accepts `withFinance` like create.
 
 Spec 135: `rows` of a stock purchase (view, close preview, SSE) are ordered newest `checkedAt` first (`checkedAt` = last entry into the cart); shape unchanged.
+
+Notice center cap (perf): `GET /notifications` carries at most 50 `items` per notice (`NOTICE_ITEMS_LIMIT`, ordered by `position`, read with a nested `take`) and the real total in `itemCount` (additive field); a daily summary of a big account no longer makes the page grow with the item count. The app shows `itemCount` and the first rows.

@@ -47,6 +47,7 @@ it('SHOULD render a notice with ISO dates AND no user id', async () => {
       {
         createdAt: new Date('2026-11-23T11:00:04Z'),
         id: 'n-1',
+        itemCount: 698,
         items: [
           {
             dedupeKey: 'k',
@@ -79,6 +80,7 @@ it('SHOULD render a notice with ISO dates AND no user id', async () => {
       {
         createdAt: '2026-11-23T11:00:04.000Z',
         id: 'n-1',
+        itemCount: 698,
         items: [
           {
             dueDate: '2026-11-23',

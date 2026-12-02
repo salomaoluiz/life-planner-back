@@ -69,6 +69,7 @@ export interface NoticeItemWrite {
   type: NotificationItem['type'];
 }
 export type NoticePageRow = {
+  _count: { items: number };
   items: Pick<NotificationItem, 'due_date' | 'route' | 'snapshot' | 'state' | 'type'>[];
 } & Notification;
 export interface NoticeWrite {

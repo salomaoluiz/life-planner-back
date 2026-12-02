@@ -105,15 +105,17 @@ describe('findPage', () => {
     );
   });
 
-  it('SHOULD read only the item columns the response shows, in position order', async () => {
+  it('SHOULD read only the item columns the response shows, in position order, at most 50 per notice AND the real count', async () => {
     await setup.findPage({ limit: 21, userId: 'u' });
 
     expect(client.notification.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         include: {
+          _count: { select: { items: true } },
           items: {
             orderBy: { position: 'asc' },
             select: { due_date: true, route: true, snapshot: true, state: true, type: true },
+            take: 50,
           },
         },
       }),
