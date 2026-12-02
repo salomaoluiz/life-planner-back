@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { item } from '@stock/application/mocks/stock.mocks';
+import { item, purchaseRow } from '@stock/application/mocks/stock.mocks';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
 
 import { base, mocks, rowId, setup } from './index.mocks';
@@ -80,4 +80,80 @@ it('SHOULD answer 400 for a wrong check digit WITHOUT writing', async () => {
     BadRequestException,
   );
   expect(mocks.purchases.upsertRow).not.toHaveBeenCalled();
+});
+
+describe('re-scan (spec 136)', () => {
+  function twin(extra = {}) {
+    return purchaseRow('twin-id', {
+      barcode: '7891000100103',
+      description: 'Leite integral 1 L',
+      ...extra,
+    });
+  }
+
+  it('SHOULD skip Open Food Facts AND report rescanned WHEN a row without item has the code', async () => {
+    mocks.purchases.findRows.mockResolvedValue([twin({ quantity: 1, unit: StockUnits.UNIT })]);
+    mocks.purchases.upsertRow.mockResolvedValue({
+      convertedToOutside: false,
+      merged: true,
+      row: twin({ quantity: 2 }),
+    });
+
+    const result = await setup.execute(base);
+
+    expect(mocks.off.getProduct).not.toHaveBeenCalled();
+    expect(mocks.purchases.upsertRow).toHaveBeenCalledWith(
+      expect.objectContaining({ barcode: '7891000100103', quantity: 1 }),
+    );
+    expect(result).toMatchObject({ rescanned: true, source: 'OPEN_FOOD_FACTS' });
+    expect(result.similarItems).toBeUndefined();
+  });
+
+  it('SHOULD answer source NONE WHEN the twin still has the placeholder name', async () => {
+    mocks.purchases.findRows.mockResolvedValue([
+      twin({ description: 'Produto 7891000100103', unit: StockUnits.UNIT }),
+    ]);
+    mocks.purchases.upsertRow.mockResolvedValue({
+      convertedToOutside: false,
+      merged: true,
+      row: twin({ description: 'Produto 7891000100103' }),
+    });
+
+    expect((await setup.execute(base)).source).toBe('NONE');
+  });
+
+  it('SHOULD ignore a twin in NOT_FOUND AND call Open Food Facts', async () => {
+    mocks.purchases.findRows.mockResolvedValue([twin({ state: 'NOT_FOUND' })]);
+
+    const result = await setup.execute(base);
+
+    expect(mocks.off.getProduct).toHaveBeenCalled();
+    expect(result.rescanned).toBe(false);
+  });
+
+  it('SHOULD send no quantity WHEN the twin unit is not unit (kg/L stay empty)', async () => {
+    mocks.purchases.findRows.mockResolvedValue([twin({ unit: StockUnits.KILOGRAM })]);
+    mocks.purchases.upsertRow.mockResolvedValue({
+      convertedToOutside: false,
+      merged: true,
+      row: twin(),
+    });
+
+    await setup.execute(base);
+
+    expect(mocks.purchases.upsertRow.mock.calls[0][0].quantity).toBeUndefined();
+  });
+
+  it('SHOULD report rescanned from the repository for an item holder', async () => {
+    mocks.stock.findByBarcode.mockResolvedValue([
+      { brandId: 'brand-1', item: item([], (f) => f.withId('item-1')) },
+    ]);
+    mocks.purchases.upsertRow.mockResolvedValue({
+      convertedToOutside: false,
+      merged: true,
+      row: twin({ itemId: 'item-1' }),
+    });
+
+    expect((await setup.execute(base)).rescanned).toBe(true);
+  });
 });

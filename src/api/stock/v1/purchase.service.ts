@@ -480,6 +480,7 @@ export class PurchaseService {
     });
 
     return {
+      rescanned: result.rescanned,
       row: toPurchaseRowOutput(result.row),
       ...(result.similarItems ? { similarItems: result.similarItems } : {}),
       source: result.source,

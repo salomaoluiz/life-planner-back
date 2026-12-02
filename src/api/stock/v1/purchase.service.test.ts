@@ -338,6 +338,7 @@ describe('closed purchase edit and delete', () => {
 describe('addRowByCode (spec 121)', () => {
   it('SHOULD pass the owners, the code and the idempotency key AND answer the row with its source', async () => {
     useCases.addRowByCode.execute.mockResolvedValue({
+      rescanned: true,
       row: { ...view.rows[0] },
       source: 'OPEN_FOOD_FACTS',
     });
@@ -348,6 +349,7 @@ describe('addRowByCode (spec 121)', () => {
       expect.objectContaining({ clientId: 'key', code: '7891000100103', purchaseId: 'p1', userId }),
     );
     expect(result.source).toBe('OPEN_FOOD_FACTS');
+    expect(result.rescanned).toBe(true);
     expect(result.row.id).toBe('r1');
   });
 });

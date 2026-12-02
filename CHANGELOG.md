@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.2.0] - 2026-12-02
+
+### Added
+
+- Scanning the same code again adds +1 to the cart row it created, also for products without a stock item; the response carries `rescanned` and Open Food Facts is not asked again (spec 136).
+- A cart row without item and list row can be renamed through the row upsert (spec 136).
+
 ## [8.1.2] - 2026-12-02
 
 ### Fixed

@@ -209,5 +209,7 @@ export interface UpsertPurchaseRowResult {
   // FR 18: the list row was taken by another purchase first; this row became an outside-the-list row.
   conflict?: { purchaseId: string; userName: string };
   convertedToOutside: boolean;
+  // Spec 136: the row returned is an existing twin (same item or same code) that took the quantity.
+  merged: boolean;
   row: PurchaseRowRecord;
 }
