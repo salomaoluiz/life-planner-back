@@ -56,13 +56,16 @@ export class ShoppingListMapper {
             minQuantity: item.min_quantity === null ? undefined : toNumber(item.min_quantity),
             owner: OwnerType[item.owner],
             ownerId: item.owner_id,
-            pricePoints: item.price_history.map((point) => ({
-              brandId: point.brand_id,
-              date: point.date,
-              marketId: point.market_id,
-              marketName: point.market.name,
-              unitPriceCents: point.unit_price_cents,
-            })),
+            // Spec 137 FR 15: only prices paid in the current unit of the item are hints and estimates.
+            pricePoints: item.price_history
+              .filter((point) => point.unit === item.unit)
+              .map((point) => ({
+                brandId: point.brand_id,
+                date: point.date,
+                marketId: point.market_id,
+                marketName: point.market.name,
+                unitPriceCents: point.unit_price_cents,
+              })),
             quantity: fromMilli(
               item.lots.reduce((sum, lot) => sum + toMilli(toNumber(lot.quantity)), 0),
             ),
