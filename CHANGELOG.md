@@ -3,6 +3,12 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [8.1.2] - 2026-12-02
+
+### Fixed
+
+- Shopping cart rows are listed newest first (`checked_at DESC, id DESC`); a row that goes from "Não tinha" back into the cart moves to the top, edits keep the position (spec 135).
+
 ## [8.1.1] - 2026-12-02
 
 ### Fixed

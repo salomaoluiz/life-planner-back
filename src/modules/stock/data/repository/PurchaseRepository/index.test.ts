@@ -115,6 +115,10 @@ describe('reads', () => {
 
     expect(await setup.findRows([])).toEqual([]);
     expect(await setup.findRows(['p1'])).toHaveLength(1);
+    expect(models.stockPurchaseRow.findMany.mock.calls[0][0].orderBy).toEqual([
+      { checked_at: 'desc' },
+      { id: 'desc' },
+    ]);
     expect(await setup.findEventsAfter('list-id', 3n, 10)).toEqual([
       { id: 7n, payload: { a: 1 }, purchaseId: 'p1', type: 'row.upserted' },
     ]);
@@ -307,6 +311,24 @@ describe('upsertRow', () => {
 
     expect(result.row.quantity).toBe(3);
     expect(models.stockPurchaseRow.update.mock.calls[0][0].data.unknown_price).toBe(false);
+  });
+
+  it('SHOULD move the row to the top WHEN it goes from NOT_FOUND to IN_CART', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(rawRow({ state: 'NOT_FOUND' }));
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow());
+
+    await setup.upsertRow({ ...base, state: 'IN_CART' as never });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data.checked_at).toBeInstanceOf(Date);
+  });
+
+  it('SHOULD keep checked_at WHEN a row already in the cart is edited', async () => {
+    models.stockPurchaseRow.findUnique.mockResolvedValue(rawRow());
+    models.stockPurchaseRow.update.mockResolvedValue(rawRow({ quantity: 3 }));
+
+    await setup.upsertRow({ ...base, quantity: 3, state: 'IN_CART' as never });
+
+    expect(models.stockPurchaseRow.update.mock.calls[0][0].data).not.toHaveProperty('checked_at');
   });
 
   it('SHOULD answer the stored row WHEN the client key was already applied', async () => {

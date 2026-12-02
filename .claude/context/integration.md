@@ -201,3 +201,5 @@ Splits on card invoices (spec 130, additive): each invoice detail carries `purch
 Front and back ship together: the item payload loses `brand`/`barcode`/`estimatedUnitPriceCents` and gains `brands`/`nextLot`; lots and movements carry `brandId`; ENTRY movements and purchase closing take a brand; the barcode lookup returns `{ brandId, item }`; new routes for brands, prices per brand, group suggestions, merge and split (see `api.md`). Old clients keep working only for single-brand items and for queued entries with an Idempotency-Key until `LEGACY_BRANDLESS_ENTRY_UNTIL` (2027-01-31).
 
 Fix-6: a `400` caused by request validation carries `details: [{ field, code, message }]` next to `message` (field path and Zod code/message only, never the received value); other 400s are unchanged. `POST /investments/income-suggestions/:id/approve` accepts `withFinance` like create.
+
+Spec 135: `rows` of a stock purchase (view, close preview, SSE) are ordered newest `checkedAt` first (`checkedAt` = last entry into the cart); shape unchanged.
