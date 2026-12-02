@@ -74,3 +74,32 @@ describe('toPurchaseView', () => {
     expect(view.forecastCents).toBe(2600);
   });
 });
+
+describe('unit fields (spec 137)', () => {
+  const lastPrices = new Map();
+
+  it('SHOULD lock the unit WHEN the item has stock AND expose the item unit', () => {
+    const view = toPurchaseRowView(
+      purchaseRow('r', {
+        item: { description: 'Cheese', id: 'i', stock: 2, unit: 'unit' as never },
+        itemId: 'i',
+        unit: 'kilogram' as never,
+      }),
+      lastPrices,
+    );
+
+    expect(view).toMatchObject({ itemUnit: 'unit', unit: 'kilogram', unitLocked: true });
+  });
+
+  it('SHOULD NOT lock WHEN the item is empty OR the row has no item', () => {
+    expect(
+      toPurchaseRowView(
+        purchaseRow('r', {
+          item: { description: 'Cheese', id: 'i', stock: 0, unit: 'unit' as never },
+        }),
+        lastPrices,
+      ).unitLocked,
+    ).toBe(false);
+    expect(toPurchaseRowView(purchaseRow('r'), lastPrices)).toMatchObject({ unitLocked: false });
+  });
+});

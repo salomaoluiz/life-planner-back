@@ -96,6 +96,7 @@ export function toPurchaseRowOutput(row: PurchaseRowView) {
     expirationDate: row.expirationDate ? day(row.expirationDate) : null,
     id: row.id,
     itemId: nullable(row.itemId),
+    itemUnit: nullable(row.itemUnit),
     lastPrice: row.lastPrice
       ? { date: day(row.lastPrice.date), unitPriceCents: row.lastPrice.unitPriceCents }
       : null,
@@ -106,6 +107,7 @@ export function toPurchaseRowOutput(row: PurchaseRowView) {
     quantity: nullable(row.quantity),
     state: row.state,
     unit: nullable(row.unit),
+    unitLocked: row.unitLocked,
     unitPriceCents: nullable(row.unitPriceCents),
     unknownPrice: row.unknownPrice,
   };
@@ -231,6 +233,7 @@ export class PurchaseService {
         suggestion: item.suggestion,
         unit: nullable(item.unit),
       })),
+      unitConflicts: preview.unitConflicts,
       unknownWeight: preview.unknownWeight,
     };
   }

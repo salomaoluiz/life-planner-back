@@ -120,12 +120,16 @@ async function lastPaidPrice(
   itemId: string,
   brandId?: string,
 ): Promise<{ currency: string; unitPriceCents: number } | undefined> {
-  const rows = await tx.stockPriceHistory.findMany({
-    distinct: ['brand_id'],
-    orderBy: [{ brand_id: 'asc' }, { date: 'desc' }, { created_at: 'desc' }],
-    select: { brand_id: true, currency: true, unit_price_cents: true },
-    where: { item_id: itemId },
-  });
+  // Spec 137 FR 15: only history in the item's current unit is a price of the item.
+  const item = await tx.stockItem.findUnique({ select: { unit: true }, where: { id: itemId } });
+  const rows = item
+    ? await tx.stockPriceHistory.findMany({
+        distinct: ['brand_id'],
+        orderBy: [{ brand_id: 'asc' }, { date: 'desc' }, { created_at: 'desc' }],
+        select: { brand_id: true, currency: true, unit_price_cents: true },
+        where: { item_id: itemId, unit: item.unit },
+      })
+    : [];
   const own = rows.find((row) => row.brand_id === brandId);
   const picked =
     own ?? [...rows].sort((a, b) => a.unit_price_cents - b.unit_price_cents)[0] ?? undefined;

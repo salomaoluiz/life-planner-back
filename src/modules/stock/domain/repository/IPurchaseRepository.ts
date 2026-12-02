@@ -172,6 +172,8 @@ export interface PurchaseRowRecord {
     categoryId?: string;
     description: string;
     id: string;
+    // Spec 137 FR 6: the sum of the item lots (every brand), set by the reads that serve views and the closing.
+    stock?: number;
     unit: StockUnits;
   };
   itemId?: string;

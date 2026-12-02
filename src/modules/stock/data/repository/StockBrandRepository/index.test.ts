@@ -79,8 +79,26 @@ describe('create / update / delete / countLots', () => {
 describe('prices', () => {
   it('SHOULD map the price points of the brands AND skip the read for no items', async () => {
     models.stockPriceHistory.findMany.mockResolvedValue([
-      { brand_id: 'b', date: at, market: { name: 'A' }, market_id: 'm', unit_price_cents: 429 },
+      {
+        brand_id: 'b',
+        date: at,
+        item_id: 'i',
+        market: { name: 'A' },
+        market_id: 'm',
+        unit: 'unit',
+        unit_price_cents: 429,
+      },
+      {
+        brand_id: 'b',
+        date: at,
+        item_id: 'i',
+        market: { name: 'A' },
+        market_id: 'm',
+        unit: 'kilogram',
+        unit_price_cents: 9999,
+      },
     ]);
+    models.stockItem.findMany.mockResolvedValue([{ id: 'i', unit: 'unit' }]);
 
     expect(await setup.findPricePoints(['i'], at)).toEqual([
       { brandId: 'b', date: at, marketId: 'm', marketName: 'A', unitPriceCents: 429 },

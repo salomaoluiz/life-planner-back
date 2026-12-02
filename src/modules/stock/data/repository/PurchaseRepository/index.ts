@@ -36,6 +36,7 @@ import { DEFAULT_BRAND_NAME } from '@stock/domain/service/BrandRules';
 import { averageLotPrice } from '@stock/domain/service/LotPrice';
 import { unitFromLine } from '@stock/domain/service/PurchaseMath';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
+import { limitsAfterUnitChange } from '@stock/domain/service/UnitChange';
 
 type RowWithRelations = Prisma.StockPurchaseRowGetPayload<{
   include: { checker: { select: { id: true; name: true } }; item: true };
@@ -112,6 +113,26 @@ export function toRow(raw: RowWithRelations | StockPurchaseRow): PurchaseRowReco
 
 function toNumber(value: { toString(): string } | null | undefined): number | undefined {
   return value === null || value === undefined ? undefined : Number(value.toString());
+}
+
+// Spec 137 FR 6/FR 7: ONE grouped sum of the lots of the items of the rows (+1 query, no include).
+async function withItemStock(tx: Tx, rows: PurchaseRowRecord[]): Promise<PurchaseRowRecord[]> {
+  const itemIds = [...new Set(rows.flatMap((row) => (row.itemId ? [row.itemId] : [])))];
+
+  if (itemIds.length === 0) {
+    return rows;
+  }
+
+  const sums = await tx.stockLot.groupBy({
+    _sum: { quantity: true },
+    by: ['item_id'],
+    where: { item_id: { in: itemIds } },
+  });
+  const stock = new Map(sums.map((sum) => [sum.item_id, toNumber(sum._sum.quantity) ?? 0]));
+
+  return rows.map((row) =>
+    row.item ? { ...row, item: { ...row.item, stock: stock.get(row.item.id) ?? 0 } } : row,
+  );
 }
 
 // FR 23: the event row and the NOTIFY (delivered at commit) are written in the writing transaction.
@@ -199,6 +220,63 @@ async function repriceEntries(
   `);
 }
 
+// Spec 137 FR 12: a row in another unit than its item changes the item unit, but only while the item is still empty
+// (locked in id order, re-checked under the lock); otherwise the whole close rolls back with 409.
+async function applyRowUnits(
+  tx: Tx,
+  stored: ({ item: { id: string; unit: StockUnit } | null } & StockPurchaseRow)[],
+): Promise<void> {
+  const changing = stored
+    .filter((row) => row.item && row.unit && row.unit !== row.item.unit)
+    .sort((a, b) => (a.item_id as string).localeCompare(b.item_id as string));
+  const conflicts: string[] = [];
+
+  for (const row of changing) {
+    const itemId = row.item_id as string;
+    const [locked] = await tx.$queryRaw<
+      { ideal_quantity: null | string; min_quantity: null | string; quick_step: null | string }[]
+    >(
+      Prisma.sql`SELECT "min_quantity", "ideal_quantity", "quick_step" FROM "stock_items" WHERE "id" = ${itemId} FOR UPDATE`,
+    );
+    const { _sum } = await tx.stockLot.aggregate({
+      _sum: { quantity: true },
+      where: { item_id: itemId },
+    });
+
+    if (toMilli(toNumber(_sum.quantity) ?? 0) > 0) {
+      conflicts.push(row.id);
+      continue;
+    }
+
+    const limits = limitsAfterUnitChange(
+      {
+        idealQuantity: toNumber(locked?.ideal_quantity),
+        minQuantity: toNumber(locked?.min_quantity),
+        quickStep: toNumber(locked?.quick_step),
+      },
+      row.unit as StockUnits,
+    );
+
+    await tx.stockItem.update({
+      data: {
+        ideal_quantity: limits.idealQuantity ?? null,
+        min_quantity: limits.minQuantity ?? null,
+        quick_step: limits.quickStep ?? null,
+        unit: row.unit as StockUnit,
+      },
+      where: { id: itemId },
+    });
+  }
+
+  if (conflicts.length > 0) {
+    throw new ConflictException({
+      code: 'UNIT_CONFLICT',
+      message: 'The item is no longer empty: go back to its unit',
+      rows: conflicts,
+    });
+  }
+}
+
 @Injectable()
 export class PurchaseRepository implements IPurchaseRepository {
   constructor(private readonly db: Database) {}
@@ -220,6 +298,9 @@ export class PurchaseRepository implements IPurchaseRepository {
         where: { purchase_id: purchase.id, state: PurchaseRowState.IN_CART },
       });
       const inputs = new Map(params.rows.map((row) => [row.rowId, row]));
+
+      await applyRowUnits(tx, stored);
+
       const newItemIds: string[] = [];
       const missingBrandRows: string[] = [];
       const entries: {
@@ -415,6 +496,7 @@ export class PurchaseRepository implements IPurchaseRepository {
             item_id: row.itemId as string,
             market_id: params.marketId ?? purchase.market_id,
             purchase_id: purchase.id,
+            unit: row.item?.unit as StockUnit,
             unit_price_cents: row.unitPriceCents as number,
           })),
       });
@@ -666,12 +748,16 @@ export class PurchaseRepository implements IPurchaseRepository {
       return new Map();
     }
 
-    const raw = await this.db.client.stockPriceHistory.findMany({
-      distinct: ['item_id'],
-      orderBy: [{ item_id: 'asc' }, { date: 'desc' }, { created_at: 'desc' }],
-      select: { date: true, item_id: true, unit_price_cents: true },
-      where: { item_id: { in: itemIds }, market_id: marketId },
-    });
+    // Spec 137 FR 15: only history in the item's current unit is a last price.
+    const raw = await this.db.client.$queryRaw<
+      { date: Date; item_id: string; unit_price_cents: number }[]
+    >(Prisma.sql`
+      SELECT DISTINCT ON (h."item_id") h."item_id", h."date", h."unit_price_cents"
+      FROM "stock_price_history" h
+      JOIN "stock_items" i ON i."id" = h."item_id" AND i."unit" = h."unit"
+      WHERE h."item_id" IN (${Prisma.join(itemIds)}) AND h."market_id" = ${marketId}
+      ORDER BY h."item_id" ASC, h."date" DESC, h."created_at" DESC
+    `);
 
     return new Map(
       raw.map((price) => [
@@ -759,12 +845,23 @@ export class PurchaseRepository implements IPurchaseRepository {
 
     since.setUTCMonth(since.getUTCMonth() - 24);
 
+    // Spec 137 FR 15: the chart reads history in the item's current unit only.
+    const item = await this.db.client.stockItem.findUnique({
+      select: { unit: true },
+      where: { id: itemId },
+    });
+
+    if (!item) {
+      return [];
+    }
+
     const raw = await this.db.client.stockPriceHistory.findMany({
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
       take: limit,
       where: {
         date: { gte: since },
         item_id: itemId,
+        unit: item.unit,
         ...(marketId ? { market_id: marketId } : {}),
         ...(cursor
           ? { OR: [{ date: { lt: cursor.date } }, { date: cursor.date, id: { lt: cursor.id } }] }
@@ -791,7 +888,7 @@ export class PurchaseRepository implements IPurchaseRepository {
       where: { purchase_id: { in: purchaseIds } },
     });
 
-    return raw.map(toRow);
+    return withItemStock(this.db.client, raw.map(toRow));
   }
 
   // FR 39/41: a row is used when its lot got a movement after the row's entry.
@@ -989,6 +1086,7 @@ export class PurchaseRepository implements IPurchaseRepository {
             item_id: row.itemId as string,
             market_id: updated.market_id,
             purchase_id: purchase.id,
+            unit: row.item?.unit as StockUnit,
             unit_price_cents: row.unitPriceCents as number,
           })),
       });
@@ -1104,6 +1202,8 @@ export class PurchaseRepository implements IPurchaseRepository {
         price_input: params.priceInput,
         quantity: params.quantity,
         state: params.state as PurchaseRowState | undefined,
+        // Spec 137 FR 8: every row takes the unit the user chose (an item row converts at the closing).
+        unit: params.unit as StockUnit | undefined,
         unit_price_cents: params.unitPriceCents,
       };
       const saved = existing
@@ -1139,14 +1239,16 @@ export class PurchaseRepository implements IPurchaseRepository {
             include: ROW_INCLUDE,
           });
 
+      const [row] = await withItemStock(tx, [toRow(saved)]);
+
       await touch(tx, purchase.id);
-      await emit(tx, purchase, 'row.upserted', toRow(saved), params.userId, params.clientId);
+      await emit(tx, purchase, 'row.upserted', row, params.userId, params.clientId);
 
       return {
         conflict,
         convertedToOutside: conflict !== undefined,
         merged: false,
-        row: toRow(saved),
+        row,
       };
     });
   }

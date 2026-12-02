@@ -6,11 +6,13 @@ import { GetClosePreviewInput, GetClosePreviewSchema } from '@stock/application/
 import { loadReadablePurchase } from '@stock/application/service/PurchaseAccess';
 import { missingWeightRows, toClosingRows } from '@stock/application/service/PurchaseClosing';
 import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
+import { StockUnits } from '@stock/domain/entity/StockEntity';
 import {
   IPurchaseRepository,
   IShoppingListRepository,
   IStockCatalogRepository,
   IStockRepository,
+  PurchaseRowRecord,
 } from '@stock/domain/repository';
 import { ClosingError, ClosingPlan, planClosing } from '@stock/domain/service/ClosingPlan';
 import { suggestExpiration } from '@stock/domain/service/ExpirationSuggestion';
@@ -27,7 +29,33 @@ export interface ClosePreview {
     suggestion: { description: string; itemId: string } | null;
     unit?: string;
   }[];
+  unitConflicts: {
+    description: string;
+    itemId: string;
+    itemQuantity: number;
+    itemUnit: StockUnits;
+    rowId: string;
+    rowUnit: StockUnits;
+  }[];
   unknownWeight: string[];
+}
+
+// Spec 137 FR 10: a row in another unit than its item while the item is no longer empty.
+function unitConflictsOf(rows: PurchaseRowRecord[]): ClosePreview['unitConflicts'] {
+  return rows.flatMap((row) =>
+    row.item && row.unit && row.unit !== row.item.unit && (row.item.stock ?? 0) > 0
+      ? [
+          {
+            description: row.item.description,
+            itemId: row.item.id,
+            itemQuantity: row.item.stock ?? 0,
+            itemUnit: row.item.unit,
+            rowId: row.id,
+            rowUnit: row.unit,
+          },
+        ]
+      : [],
+  );
 }
 
 // Spec 120 FR 27-31 and 35: reads and validates only, so the wizard can show every step before the close.
@@ -120,6 +148,7 @@ export class GetClosePreviewUseCase implements UseCaseWithParams<
       needsDefaultFinanceCategory:
         !list?.defaultFinanceCategoryId && closing.rows.some((row) => !row.financeCategoryId),
       newItems,
+      unitConflicts: unitConflictsOf(inCart),
       unknownWeight: missingWeightRows(inCart, new Map()),
     };
   }

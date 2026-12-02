@@ -2,6 +2,7 @@ import {
   accessibleOwners,
   build,
   item,
+  lot,
   purchase,
   purchaseRepositoryMock,
   purchaseRow,
@@ -44,4 +45,4 @@ beforeEach(async () => {
   ]);
 });
 
-export { base, item, mocks, purchaseRow, rowId, setup, shoppingList, shoppingRow };
+export { base, item, lot, mocks, purchaseRow, rowId, setup, shoppingList, shoppingRow };

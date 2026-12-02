@@ -162,6 +162,7 @@ const PurchaseRowSchema = z.object({
   expirationDate: z.string().nullable(),
   id: z.uuid(),
   itemId: z.uuid().nullable(),
+  itemUnit: UnitApiSchema.nullable(),
   lastPrice: z.object({ date: z.string(), unitPriceCents: z.number().int() }).nullable(),
   lineTotalCents: z.number().int().nullable(),
   listRowId: z.uuid().nullable(),
@@ -170,6 +171,7 @@ const PurchaseRowSchema = z.object({
   quantity: z.number().nullable(),
   state: z.enum(['IN_CART', 'NOT_FOUND']),
   unit: UnitApiSchema.nullable(),
+  unitLocked: z.boolean(),
   unitPriceCents: z.number().int().nullable(),
   unknownPrice: z.boolean(),
 });
@@ -244,6 +246,16 @@ export class ClosePreviewOutput extends createZodDto(
         rowId: z.uuid(),
         suggestion: z.object({ description: z.string(), itemId: z.uuid() }).nullable(),
         unit: z.string().nullable(),
+      }),
+    ),
+    unitConflicts: z.array(
+      z.object({
+        description: z.string(),
+        itemId: z.uuid(),
+        itemQuantity: z.number(),
+        itemUnit: UnitApiSchema,
+        rowId: z.uuid(),
+        rowUnit: UnitApiSchema,
       }),
     ),
     unknownWeight: z.array(z.uuid()),

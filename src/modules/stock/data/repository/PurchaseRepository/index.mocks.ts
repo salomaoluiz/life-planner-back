@@ -103,6 +103,9 @@ beforeEach(async () => {
   jest.clearAllMocks();
   raws.$queryRaw.mockResolvedValue([{ id: 'p1' }]);
   raws.$executeRaw.mockResolvedValue(1);
+  models.stockLot.groupBy.mockResolvedValue([]);
+  models.stockLot.aggregate.mockResolvedValue({ _sum: { quantity: null } });
+  models.stockItem.findUnique.mockResolvedValue({ unit: 'unit' });
   models.stockPurchase.findUnique.mockResolvedValue(rawPurchase());
   models.stockPurchase.update.mockImplementation(async ({ data }: { data: object }) =>
     rawPurchase(data as Record<string, unknown>),
