@@ -18,7 +18,11 @@ import {
 } from '@investment/domain/entity/IncomeEntity';
 import { InvestmentAssetClass, InvestmentIncomeType } from '@investment/domain/enum';
 import { QuoteMarket } from '@investment/domain/enum/QuoteMarket';
-import { DashboardIncomeRow, IIncomeRepository } from '@investment/domain/repository';
+import {
+  DashboardIncomeRow,
+  IIncomeRepository,
+  MonthIncomeRow,
+} from '@investment/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 @Injectable()
@@ -121,6 +125,25 @@ export class IncomeRepository implements IIncomeRepository {
     return (await this.datasource.findLastIncomeCategoryId(owner, ownerId, type)) ?? undefined;
   }
 
+  async findMonthIncomesByOwners(
+    owners: { owner: OwnerType; ownerId: string }[],
+    from: string,
+    to: string,
+  ): Promise<MonthIncomeRow[]> {
+    const rows = await this.datasource.findMonthIncomesByOwners(
+      owners,
+      InvestmentMapper.fromCalendarDate(from),
+      InvestmentMapper.fromCalendarDate(to),
+    );
+
+    return rows.map((row) => ({
+      currency: row.currency,
+      netAmount: row.net_amount,
+      paymentDate: InvestmentMapper.toCalendarDate(row.payment_date),
+      received: row.received,
+    }));
+  }
+
   async findPendingSuggestions(assetIds: string[]): Promise<IncomeSuggestionEntity[]> {
     if (assetIds.length === 0) {
       return [];
@@ -129,20 +152,6 @@ export class IncomeRepository implements IIncomeRepository {
     const rows = await this.datasource.findPendingSuggestions(assetIds);
 
     return rows.map((row) => IncomeMapper.toSuggestion(row));
-  }
-
-  async findReceivedByOwners(
-    owners: { owner: OwnerType; ownerId: string }[],
-    from: string,
-    to: string,
-  ): Promise<{ currency: string; netAmount: number }[]> {
-    const rows = await this.datasource.findReceivedByOwners(
-      owners,
-      InvestmentMapper.fromCalendarDate(from),
-      InvestmentMapper.fromCalendarDate(to),
-    );
-
-    return rows.map((row) => ({ currency: row.currency, netAmount: row.net_amount }));
   }
 
   async findSuggestionById(id: string): Promise<IncomeSuggestionEntity | undefined> {

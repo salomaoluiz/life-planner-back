@@ -453,20 +453,25 @@ describe('runExclusive', () => {
 });
 
 describe('home summary reads (spec 109)', () => {
-  it('SHOULD read only the paid incomes of the owners in the period, selecting two scalars', async () => {
-    spies.incomeFindMany.mockResolvedValue([{ currency: 'BRL', net_amount: 7140 }]);
+  it('SHOULD read every income of the owners in the period, selecting four scalars', async () => {
+    const paymentDate = new Date('2026-11-10T00:00:00Z');
+    const row = { currency: 'BRL', net_amount: 7140, payment_date: paymentDate, received: false };
+    spies.incomeFindMany.mockResolvedValue([row]);
     const from = new Date('2026-11-01T00:00:00Z');
     const to = new Date('2026-11-30T00:00:00Z');
 
     expect(
-      await setup.findReceivedByOwners([{ owner: OwnerType.USER, ownerId: 'owner-1' }], from, to),
-    ).toEqual([{ currency: 'BRL', net_amount: 7140 }]);
+      await setup.findMonthIncomesByOwners(
+        [{ owner: OwnerType.USER, ownerId: 'owner-1' }],
+        from,
+        to,
+      ),
+    ).toEqual([row]);
     expect(spies.incomeFindMany).toHaveBeenCalledWith({
-      select: { currency: true, net_amount: true },
+      select: { currency: true, net_amount: true, payment_date: true, received: true },
       where: {
         asset: { OR: [{ owner: 'USER', owner_id: 'owner-1' }] },
         payment_date: { gte: from, lte: to },
-        received: true,
       },
     });
   });

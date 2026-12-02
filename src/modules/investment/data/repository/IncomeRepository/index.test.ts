@@ -136,14 +136,21 @@ it('SHOULD translate suggestion rows AND delegate the writes', async () => {
 });
 
 describe('home summary reads (spec 109)', () => {
-  it('SHOULD send the month as dates AND map the received rows', async () => {
-    spies.findReceivedByOwners.mockResolvedValue([{ currency: 'USD', net_amount: 1000 }]);
+  it('SHOULD send the month as dates AND map the month rows', async () => {
+    spies.findMonthIncomesByOwners.mockResolvedValue([
+      {
+        currency: 'USD',
+        net_amount: 1000,
+        payment_date: new Date('2026-11-10T00:00:00Z'),
+        received: false,
+      },
+    ]);
     const owners = [{ owner: 'USER' as never, ownerId: 'user-1' }];
 
-    expect(await setup.findReceivedByOwners(owners, '2026-11-01', '2026-11-30')).toEqual([
-      { currency: 'USD', netAmount: 1000 },
+    expect(await setup.findMonthIncomesByOwners(owners, '2026-11-01', '2026-11-30')).toEqual([
+      { currency: 'USD', netAmount: 1000, paymentDate: '2026-11-10', received: false },
     ]);
-    expect(spies.findReceivedByOwners).toHaveBeenCalledWith(
+    expect(spies.findMonthIncomesByOwners).toHaveBeenCalledWith(
       owners,
       new Date('2026-11-01T00:00:00Z'),
       new Date('2026-11-30T00:00:00Z'),
