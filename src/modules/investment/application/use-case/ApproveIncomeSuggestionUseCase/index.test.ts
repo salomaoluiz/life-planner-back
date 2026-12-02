@@ -116,3 +116,21 @@ it.each([
 
   await expect(setup.execute(base)).rejects.toBeInstanceOf(ConflictException);
 });
+
+it('SHOULD create the income without a finance row AND without asking for account or category WHEN withFinance is false', async () => {
+  spies.incomes.findDefaultAccountId.mockResolvedValue(undefined);
+  spies.incomes.findLastIncomeCategoryId.mockResolvedValue(undefined);
+
+  await setup.execute({ ...base, withFinance: false });
+
+  expect(spies.incomes.writeIncome).toHaveBeenCalledWith(
+    expect.objectContaining({ accountId: null, categoryId: null, suggestionId: 'sug-1' }),
+  );
+});
+
+it('SHOULD refuse an account WHEN withFinance is false', async () => {
+  await expect(
+    setup.execute({ ...base, accountId: 'acc-1', withFinance: false }),
+  ).rejects.toThrow();
+  expect(spies.incomes.writeIncome).not.toHaveBeenCalled();
+});

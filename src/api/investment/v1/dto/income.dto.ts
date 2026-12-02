@@ -56,7 +56,15 @@ export const ReceiveIncomeApiSchema = z.strictObject({
   netAmount: z.number().int().positive().optional(),
   receivedOn: CalendarDateApiSchema.optional(),
 });
-export const ApproveSuggestionApiSchema = z.strictObject(z.object(fields).partial().shape);
+// Fix-6: the edit path sends `withFinance` like create (the modal hides the toggle, so it is `true`).
+export const ApproveSuggestionApiSchema = z
+  .strictObject({
+    ...z.object(fields).partial().shape,
+    withFinance: z.boolean().optional(),
+  })
+  .refine((data) => data.withFinance !== false || (!data.accountId && !data.categoryId), {
+    message: 'accountId and categoryId must be absent without withFinance',
+  });
 
 export const IncomeDefaultsQuerySchema = z.object({
   exDate: CalendarDateApiSchema.optional(),

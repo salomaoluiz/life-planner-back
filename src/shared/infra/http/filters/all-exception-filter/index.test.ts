@@ -67,6 +67,13 @@ describe('GIVEN a ValidationError', () => {
     expect(mocks.httpAdapterHost.httpAdapter.reply).toHaveBeenCalledWith(
       mocks.getResponse,
       {
+        details: [
+          {
+            code: 'invalid_type',
+            field: 'age',
+            message: 'Expected number, received string',
+          },
+        ],
         message: 'Validation Failed',
         path: '/test-url',
         statusCode: 400,
