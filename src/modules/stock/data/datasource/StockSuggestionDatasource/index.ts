@@ -7,8 +7,15 @@ import {
   StockSuggestionDatasourceRow,
 } from '@stock/data/repository/datasource/IStockSuggestionDatasource';
 
-// The name text every signal is computed on: accent-insensitive, lowercase, name + brand (spec 116 FR 29).
-const NAME_TEXT = Prisma.sql`immutable_unaccent(lower("description" || ' ' || coalesce("brand", '')))`;
+// The name text every signal is computed on: accent-insensitive, lowercase (spec 116 FR 29). Spec 133: the brand moved
+// to the brand table, so the generic item name alone is compared (this is also what the group assistant relies on).
+const NAME_TEXT = Prisma.sql`immutable_unaccent(lower("description"))`;
+// The first named brand of the item, shown next to the suggestion.
+const FIRST_BRAND = Prisma.sql`(
+  SELECT b."name" FROM "stock_item_brands" b
+  WHERE b."item_id" = "stock_items"."id" AND NOT b."is_default" AND b."archived_at" IS NULL
+  ORDER BY b."created_at", b."id" LIMIT 1
+)`;
 
 function toVector(embedding: number[]): string {
   return `[${embedding.join(',')}]`;
@@ -21,7 +28,7 @@ export class StockSuggestionDatasource implements IStockSuggestionDatasource {
 
   async findEmbeddingText(id: string): Promise<null | string> {
     const rows = await this.db.client.$queryRaw<{ text: string }[]>(
-      Prisma.sql`SELECT "description" || ' ' || coalesce("brand", '') AS "text" FROM "stock_items" WHERE "id" = ${id}`,
+      Prisma.sql`SELECT "description" AS "text" FROM "stock_items" WHERE "id" = ${id}`,
     );
 
     return rows[0]?.text.trim() ?? null;
@@ -53,7 +60,7 @@ export class StockSuggestionDatasource implements IStockSuggestionDatasource {
       );
 
       return tx.$queryRaw<StockSuggestionDatasourceRow[]>(Prisma.sql`
-        SELECT "id", "description", "brand", "unit"::text AS "unit",
+        SELECT "id", "description", ${FIRST_BRAND} AS "brand", "unit"::text AS "unit",
                (SELECT coalesce(sum(lot."quantity"), 0) FROM "stock_lots" lot WHERE lot."item_id" = "stock_items"."id")::float8 AS "quantity",
                word_similarity(${query}, ${NAME_TEXT})::float8 AS "trigram",
                ${distance}::float8 AS "distance"
@@ -68,7 +75,7 @@ export class StockSuggestionDatasource implements IStockSuggestionDatasource {
 
   async findWithoutEmbedding(limit: number): Promise<{ id: string; text: string }[]> {
     return this.db.client.$queryRaw<{ id: string; text: string }[]>(Prisma.sql`
-      SELECT "id", trim("description" || ' ' || coalesce("brand", '')) AS "text"
+      SELECT "id", trim("description") AS "text"
       FROM "stock_items" WHERE "name_embedding" IS NULL ORDER BY "created_at", "id" LIMIT ${limit}
     `);
   }

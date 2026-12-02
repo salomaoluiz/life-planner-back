@@ -5,6 +5,7 @@ import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUser
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindItemsByBarcodeUseCase } from '@stock/application/use-case/FindItemsByBarcodeUseCase';
 import { GetAiUsageUseCase } from '@stock/application/use-case/GetAiUsageUseCase';
+import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
 import { SuggestStockItemUseCase } from '@stock/application/use-case/SuggestStockItemUseCase';
 
 const PERSONAL_OWNER_NAME = 'Pessoal';
@@ -16,6 +17,7 @@ export class StockBarcodeService {
     private readonly getAiUsageUseCase: GetAiUsageUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly suggestStockItemUseCase: SuggestStockItemUseCase,
+    private readonly suggestStockItemsUseCase: SuggestStockItemsUseCase,
   ) {}
 
   async getUsage(userId: string) {
@@ -27,11 +29,33 @@ export class StockBarcodeService {
     userId: string,
     input: { barcode?: string; name?: string; owner: OwnerType; ownerId: string },
   ) {
-    return this.suggestStockItemUseCase.execute({
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const suggestion = await this.suggestStockItemUseCase.execute({
       ...input,
-      accessibleOwners: await this.getAccessibleOwners(userId),
+      accessibleOwners,
       userId,
     });
+
+    // Spec 133 FR 21: after a barcode lookup, the owner's items that look like the product (the client asks
+    // "is it a new brand of <item>?"). The BFF aggregates the two use cases.
+    if (input.barcode === undefined || !suggestion.fields.description) {
+      return suggestion;
+    }
+
+    const similar = await this.suggestStockItemsUseCase.execute({
+      accessibleOwners,
+      owner: input.owner,
+      ownerId: input.ownerId,
+      q: suggestion.fields.description,
+    });
+
+    return {
+      ...suggestion,
+      similarItems: similar
+        .filter((item) => !suggestion.fields.unit || item.unit === suggestion.fields.unit)
+        .slice(0, 3)
+        .map(({ description, id, unit }) => ({ description, id, unit })),
+    };
   }
 
   // Spec 121 FR 8: archived families are readable here and flagged read-only.
@@ -42,10 +66,11 @@ export class StockBarcodeService {
 
     return {
       code: lookup.code,
-      matches: lookup.views.map((view) => {
+      matches: lookup.matches.map(({ brandId, view }) => {
         const family = families.find(({ familyId }) => familyId === view.item.ownerId);
 
         return {
+          brandId,
           item: toListItemOutput(view),
           owner: view.item.owner,
           ownerId: view.item.ownerId,

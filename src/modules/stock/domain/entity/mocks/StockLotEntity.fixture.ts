@@ -15,8 +15,14 @@ class StockLotEntityFixture {
     return temp;
   }
 
+  withBrandId(brandId: string) {
+    this.value.brandId = brandId;
+    return this;
+  }
+
   withDefault() {
     this.value = {
+      brandId: faker.string.uuid(),
       createdAt: faker.date.past(),
       expirationDate: undefined,
       id: faker.string.uuid(),

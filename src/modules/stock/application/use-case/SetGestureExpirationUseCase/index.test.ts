@@ -44,6 +44,7 @@ describe('execute', () => {
         {
           lot: {
             create: {
+              brandId: 'brand',
               expirationDate: day('2026-12-05'),
               purchaseDate: day('2026-11-18'),
               quantity: 2,

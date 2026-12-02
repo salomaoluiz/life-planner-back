@@ -23,6 +23,7 @@ import {
   IStockCatalogRepository,
   IStockRepository,
 } from '@stock/domain/repository';
+import { DEFAULT_BRAND_NAME } from '@stock/domain/service/BrandRules';
 import { quantityError } from '@stock/domain/service/StockQuantity';
 
 export class CreateStockItemUseCase implements UseCaseWithParams<
@@ -59,7 +60,8 @@ export class CreateStockItemUseCase implements UseCaseWithParams<
 
     assertStockLimits(input);
 
-    const barcode = input.barcode === undefined ? undefined : normalizeOrThrow(input.barcode);
+    const barcode =
+      input.brand?.barcode === undefined ? undefined : normalizeOrThrow(input.brand.barcode);
 
     if (barcode) {
       await assertBarcodeFree(this.stockRepository, target, barcode);
@@ -78,11 +80,15 @@ export class CreateStockItemUseCase implements UseCaseWithParams<
 
     const today = input.today ?? todayUtc();
     const item = await this.stockRepository.create({
-      barcode,
-      brand: input.brand,
+      brand: {
+        barcode,
+        description: input.brand?.description,
+        estimatedUnitPriceCents: input.brand?.estimatedUnitPriceCents,
+        isDefault: !input.brand?.name,
+        name: input.brand?.name ?? DEFAULT_BRAND_NAME,
+      },
       categoryId: input.categoryId,
       description: input.description,
-      estimatedUnitPriceCents: input.estimatedUnitPriceCents,
       firstLot:
         input.quantity > 0
           ? {

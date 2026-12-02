@@ -14,10 +14,12 @@ import { UpdateShoppingListRowUseCase } from './index';
 const mocks = { accessibleOwners, archivedOwners, lists: shoppingListRepositoryMock() };
 const list = shoppingList('l', { isDefault: true });
 const milk = {
+  brands: [],
   description: 'Milk',
   id: 'milk',
   owner: OwnerType.USER,
   ownerId: 'user-id',
+  pricePoints: [],
   quantity: 2,
   unit: StockUnits.UNIT,
 };

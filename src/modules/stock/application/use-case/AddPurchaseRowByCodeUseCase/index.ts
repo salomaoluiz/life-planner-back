@@ -13,6 +13,7 @@ import {
   loadWritablePurchase,
 } from '@stock/application/service/PurchaseAccess';
 import { PurchaseRowView, toPurchaseRowView } from '@stock/application/service/PurchaseView';
+import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
 import { IPurchaseRepository, IStockRepository } from '@stock/domain/repository';
 import { normalizeBarcode } from '@stock/domain/service/Barcode';
@@ -20,6 +21,8 @@ import { mapOpenFoodFacts } from '@stock/domain/service/OpenFoodFactsMapping';
 
 export interface AddPurchaseRowByCodeOutput {
   row: PurchaseRowView;
+  // Spec 133 FR 22: for an unknown code, up to 3 items of the owner that could be its generic item.
+  similarItems?: { description: string; id: string; unit: StockUnits }[];
   source: ByCodeSource;
 }
 export type ByCodeSource = 'ITEM' | 'NONE' | 'OPEN_FOOD_FACTS';
@@ -37,6 +40,7 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
     private readonly stockRepository: IStockRepository,
     @Inject('IOpenFoodFacts')
     private readonly openFoodFacts: IOpenFoodFacts,
+    private readonly suggestItems: SuggestStockItemsUseCase,
   ) {}
 
   async execute(params: AddPurchaseRowByCodeInput): Promise<AddPurchaseRowByCodeOutput> {
@@ -56,9 +60,9 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
     ensureRowsWritable(purchase, input.userId, new Date());
 
     const rowId = input.rowId ?? uuidV4();
-    const [holder] = await this.stockRepository.findByOwners(
+    const [holder] = await this.stockRepository.findByBarcode(
       [{ owner: purchase.owner, ownerId: purchase.ownerId }],
-      { barcode: code },
+      code,
     );
     const common = {
       clientId: input.clientId,
@@ -70,8 +74,9 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
     if (holder) {
       const { row } = await this.purchaseRepository.upsertRow({
         ...common,
-        itemId: holder.id,
-        quantity: holder.unit === StockUnits.UNIT ? 1 : undefined,
+        brandId: holder.brandId,
+        itemId: holder.item.id,
+        quantity: holder.item.unit === StockUnits.UNIT ? 1 : undefined,
       });
 
       return { row: toPurchaseRowView(row, new Map()), source: 'ITEM' };
@@ -88,8 +93,21 @@ export class AddPurchaseRowByCodeUseCase implements UseCaseWithParams<
       unit,
     });
 
+    const similar = fields.description
+      ? await this.suggestItems.execute({
+          accessibleOwners: input.accessibleOwners,
+          owner: purchase.owner,
+          ownerId: purchase.ownerId,
+          q: fields.description,
+        })
+      : [];
+
     return {
       row: toPurchaseRowView(row, new Map()),
+      similarItems: similar
+        .filter((item) => item.unit === unit)
+        .slice(0, 3)
+        .map(({ description, id, unit: itemUnit }) => ({ description, id, unit: itemUnit })),
       source: fields.description ? 'OPEN_FOOD_FACTS' : 'NONE',
     };
   }

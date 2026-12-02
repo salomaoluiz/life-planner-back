@@ -102,10 +102,17 @@ describe('shopping list (spec 118)', () => {
   it('SHOULD store the list and the typed price WHEN the list is an active one of the same owner', async () => {
     mocks.lists.findById.mockResolvedValue(shoppingList('l'));
 
-    await setup.execute({ ...base, estimatedUnitPriceCents: 489, shoppingListId: 'l' });
+    await setup.execute({
+      ...base,
+      brand: { estimatedUnitPriceCents: 489, name: 'Italac' },
+      shoppingListId: 'l',
+    });
 
     expect(mocks.stock.create).toHaveBeenCalledWith(
-      expect.objectContaining({ estimatedUnitPriceCents: 489, shoppingListId: 'l' }),
+      expect.objectContaining({
+        brand: expect.objectContaining({ estimatedUnitPriceCents: 489, name: 'Italac' }),
+        shoppingListId: 'l',
+      }),
     );
   });
 
@@ -136,29 +143,33 @@ describe('shopping list (spec 118)', () => {
 
 describe('barcode (spec 121)', () => {
   it('SHOULD store the normalized code', async () => {
-    mocks.stock.findByOwners.mockResolvedValue([]);
+    mocks.stock.findByBarcode.mockResolvedValue([]);
 
-    await setup.execute({ ...base, barcode: ' 036000291452 ' });
+    await setup.execute({ ...base, brand: { barcode: ' 036000291452 ', name: 'Italac' } });
 
     expect(mocks.stock.create).toHaveBeenCalledWith(
-      expect.objectContaining({ barcode: '0036000291452' }),
+      expect.objectContaining({
+        brand: expect.objectContaining({ barcode: '0036000291452', isDefault: false }),
+      }),
     );
   });
 
   it('SHOULD refuse a wrong check digit with 422 AND write nothing', async () => {
-    await expect(setup.execute({ ...base, barcode: '7891000100104' })).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    await expect(
+      setup.execute({ ...base, brand: { barcode: '7891000100104', name: 'Italac' } }),
+    ).rejects.toThrow(UnprocessableEntityException);
     expect(mocks.stock.create).not.toHaveBeenCalled();
   });
 
   it('SHOULD answer 409 BARCODE_IN_USE WHEN another item of the owner has the code', async () => {
-    mocks.stock.findByOwners.mockResolvedValue([
-      item([], (f) => f.withDescription('Leite').withId('other')),
+    mocks.stock.findByBarcode.mockResolvedValue([
+      { brandId: 'b1', item: item([], (f) => f.withDescription('Leite').withId('other')) },
     ]);
 
-    await expect(setup.execute({ ...base, barcode: '7891000100103' })).rejects.toMatchObject({
-      response: { code: 'BARCODE_IN_USE', itemId: 'other' },
+    await expect(
+      setup.execute({ ...base, brand: { barcode: '7891000100103', name: 'Italac' } }),
+    ).rejects.toMatchObject({
+      response: { brandId: 'b1', code: 'BARCODE_IN_USE', itemId: 'other' },
     });
     expect(mocks.stock.create).not.toHaveBeenCalled();
   });

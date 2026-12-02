@@ -45,7 +45,13 @@ export const OptionalBarcodeSchema = z
   .max(64)
   .nullish()
   .transform(blankToUndefined);
-export const OptionalBrandSchema = z.string().trim().max(100).nullish().transform(blankToUndefined);
+export const OptionalBrandSchema = z.string().trim().max(60).nullish().transform(blankToUndefined);
+export const OptionalBrandDescriptionSchema = z
+  .string()
+  .trim()
+  .max(60)
+  .nullish()
+  .transform(blankToUndefined);
 export const OptionalDaySchema = DaySchema.nullish().transform((value) => value ?? undefined);
 export const OptionalIdSchema = z.string().min(1).nullish().transform(blankToUndefined);
 export const OptionalNotesSchema = z.string().max(1000).nullish().transform(blankToUndefined);

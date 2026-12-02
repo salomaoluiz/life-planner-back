@@ -11,6 +11,7 @@ import {
   CreateStockMovementInput,
   CreateStockMovementSchema,
 } from '@stock/application/dto/StockMovement';
+import { assertBarcodeFree, normalizeOrThrow } from '@stock/application/service/BarcodeRules';
 import { ensureOwnerWritable } from '@stock/application/service/OwnerWritable';
 import {
   loadCatalogLookup,
@@ -30,7 +31,9 @@ import {
   IStockCatalogRepository,
   IStockRepository,
   MovementOperation,
+  MovementOptions,
 } from '@stock/domain/repository';
+import { activeBrands, hasDuplicateBrand, preselectBrand } from '@stock/domain/service/BrandRules';
 import { planConsumeWithChoice } from '@stock/domain/service/ExpiredLotChoice';
 import {
   defaultOpenLot,
@@ -101,13 +104,15 @@ export class CreateStockMovementUseCase implements UseCaseWithParams<
     }
 
     const today = input.today ?? todayUtc();
+    const newBrand = await resolveNewBrand(this.stockRepository, input, found);
     const catalog = await loadCatalogLookup(this.catalogRepository, [found]);
     // Throwing inside the planner aborts the transaction: a refused movement writes nothing.
     const result = await this.stockRepository.applyMovement(
       input.itemId,
       input.userId,
-      (item) => plan(input, item, today, defaultCurrency(catalog.shoppingLists, found)),
-      { clientId: input.clientId, gestureId: input.gestureId },
+      (item, createdBrandId) =>
+        plan(input, item, today, defaultCurrency(catalog.shoppingLists, found), createdBrandId),
+      { clientId: input.clientId, gestureId: input.gestureId, newBrand },
     );
 
     if (!result) {
@@ -121,6 +126,37 @@ export class CreateStockMovementUseCase implements UseCaseWithParams<
   }
 }
 
+// Spec 133 FR 13: `newBrand` of an ENTRY: the code is normalized and checked in the owner, the name must be free.
+async function resolveNewBrand(
+  repository: IStockRepository,
+  input: Movement,
+  item: StockEntity,
+): Promise<MovementOptions['newBrand']> {
+  if (input.type !== 'ENTRY' || !input.newBrand) {
+    return undefined;
+  }
+
+  if (input.brandId) {
+    throw new UnprocessableEntityException('Send brandId or newBrand, not both');
+  }
+
+  if (hasDuplicateBrand(item.brands, input.newBrand)) {
+    throw new UnprocessableEntityException({
+      code: 'BRAND_DUPLICATE',
+      message: 'The item already has a brand with this name and description',
+    });
+  }
+
+  const barcode =
+    input.newBrand.barcode === undefined ? undefined : normalizeOrThrow(input.newBrand.barcode);
+
+  if (barcode) {
+    await assertBarcodeFree(repository, item, barcode);
+  }
+
+  return { ...input.newBrand, barcode };
+}
+
 // FR 26: the currency of an ENTRY price: the owner's default list, else BRL.
 function defaultCurrency(lists: ShoppingListEntity[], item: StockEntity): string {
   return (
@@ -129,11 +165,59 @@ function defaultCurrency(lists: ShoppingListEntity[], item: StockEntity): string
     )?.currency ?? 'BRL'
   );
 }
+// Spec 133 FR 13 + section 10: an ENTRY names its brand; with one active brand it is implied. Offline entries queued
+// by a client that predates the brands (they carry an Idempotency-Key and no brand) fall back to the brand of the
+// latest lot until LEGACY_BRANDLESS_ENTRY_UNTIL, instead of failing.
+export const LEGACY_BRANDLESS_ENTRY_UNTIL = new Date('2027-01-31T00:00:00.000Z');
+function entryBrandId(
+  movement: Extract<Movement, { type: 'ENTRY' }>,
+  item: StockEntity,
+  today: Date,
+  createdBrandId?: string,
+): string {
+  if (createdBrandId) {
+    return createdBrandId;
+  }
+
+  const active = activeBrands(item.brands);
+
+  if (movement.brandId) {
+    if (!active.some((brand) => brand.id === movement.brandId)) {
+      throw new UnprocessableEntityException({
+        code: 'BRAND_NOT_FOUND',
+        message: 'The brand does not belong to the item or is archived',
+      });
+    }
+
+    return movement.brandId;
+  }
+
+  if (active.length === 1) {
+    return active[0].id;
+  }
+
+  const latest = [...item.lots].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+
+  if (
+    movement.clientId &&
+    today < LEGACY_BRANDLESS_ENTRY_UNTIL &&
+    latest &&
+    active.some((brand) => brand.id === latest.brandId)
+  ) {
+    return latest.brandId;
+  }
+
+  throw new UnprocessableEntityException({
+    code: 'BRAND_REQUIRED',
+    message: 'Choose the brand of the entry',
+  });
+}
 function plan(
   movement: Movement,
   item: StockEntity,
   today: Date,
   fallbackCurrency: string,
+  createdBrandId?: string,
 ): MovementOperation[] {
   const note = movement.note;
 
@@ -162,7 +246,15 @@ function plan(
               movement: adjust,
               update: { quantity: movement.countedQuantity },
             }
-          : { lot: { create: { quantity: movement.countedQuantity } }, movement: adjust },
+          : {
+              lot: {
+                create: {
+                  brandId: (preselectBrand(item.brands) as { id: string }).id,
+                  quantity: movement.countedQuantity,
+                },
+              },
+              movement: adjust,
+            },
       ];
     }
     case 'CONSUME': {
@@ -223,10 +315,11 @@ function plan(
     case 'ENTRY': {
       assertPrecision(item, movement.quantity);
 
+      const brandId = entryBrandId(movement, item, today, createdBrandId);
       const lot =
         movement.expirationDate === undefined && movement.target === 'LATEST_CLOSED'
-          ? latestClosedLot(item.lots)
-          : findEntryLot(item.lots, movement.expirationDate);
+          ? latestClosedLot(item.lots.filter((candidate) => candidate.brandId === brandId))
+          : findEntryLot(item.lots, movement.expirationDate, brandId);
       const currency =
         movement.unitPriceCents === undefined ? undefined : (movement.currency ?? fallbackCurrency);
       const entry = {
@@ -243,6 +336,7 @@ function plan(
           {
             lot: {
               create: {
+                brandId,
                 currency,
                 expirationDate: movement.expirationDate,
                 purchaseDate: movement.purchaseDate ?? today,
@@ -296,6 +390,7 @@ function plan(
             {
               lot: {
                 create: {
+                  brandId: lot.brandId,
                   currency: lot.currency,
                   expirationDate: lot.expirationDate,
                   openedAt: today,

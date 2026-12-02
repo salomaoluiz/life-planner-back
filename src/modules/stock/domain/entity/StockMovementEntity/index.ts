@@ -28,6 +28,7 @@ interface IStockMovementEntity {
   quantity: number;
   type: StockMovementTypes;
   // Optional properties
+  brandId?: string;
   currency?: string;
   gestureId?: string;
   note?: string;
@@ -39,6 +40,7 @@ interface IStockMovementEntity {
 }
 
 class StockMovementEntity {
+  brandId?: string;
   createdAt: Date;
   currency?: string;
   gestureId?: string;
@@ -55,6 +57,7 @@ class StockMovementEntity {
   valueSource?: DiscardValueSources;
 
   constructor(params: IStockMovementEntity) {
+    this.brandId = params.brandId;
     this.createdAt = params.createdAt;
     this.currency = params.currency;
     this.unitPriceCents = params.unitPriceCents;

@@ -16,7 +16,7 @@ let setup: FindItemsByBarcodeUseCase;
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mocks.stock.findByOwners.mockResolvedValue([]);
+  mocks.stock.findByBarcode.mockResolvedValue([]);
   mocks.catalog.findCatalogByOwners.mockResolvedValue({
     categories: [],
     locations: [],

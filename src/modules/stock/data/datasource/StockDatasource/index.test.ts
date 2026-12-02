@@ -1,6 +1,7 @@
 import { mocks, setup, spies } from './index.mocks';
 
 const base = {
+  brand: { is_default: true, name: 'Sem marca' },
   description: 'Rice',
   owner: 'USER' as const,
   owner_id: 'owner',
@@ -15,6 +16,7 @@ describe('Method create', () => {
   it('SHOULD insert the item, its first lot and an ENTRY (MANUAL) movement in one transaction', async () => {
     spies.stockCreate.mockResolvedValue(mocks.stock);
     spies.lotCreate.mockResolvedValue(mocks.lot);
+    spies.stockFindUniqueOrThrow.mockResolvedValue({ ...mocks.stock, lots: [mocks.lot] });
 
     const result = await setup.create({ ...base, first_lot: { quantity: 2 } });
 
@@ -24,16 +26,25 @@ describe('Method create', () => {
         user_id: expect.anything(),
       }),
     });
+    expect(spies.brandCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        is_default: true,
+        item_id: mocks.stock.id,
+        name: 'Sem marca',
+      }),
+    });
     expect(spies.lotCreate).toHaveBeenCalledWith({
-      data: { item_id: mocks.stock.id, quantity: 2 },
+      data: { brand_id: 'brand-new', item_id: mocks.stock.id, quantity: 2 },
     });
     expect(spies.movementCreate).toHaveBeenCalledWith({
       data: {
+        brand_id: 'brand-new',
         item_id: mocks.stock.id,
         lot_id: 'lot',
         quantity: 2,
         reason: 'MANUAL',
         type: 'ENTRY',
+        unit_price_cents: mocks.lot.unit_price_cents,
         user_id: 'user',
       },
     });
@@ -46,11 +57,93 @@ describe('Method create', () => {
     ['a zero first lot', { quantity: 0 }],
   ])('SHOULD create only the item WHEN there is %s', async (_label, firstLot) => {
     spies.stockCreate.mockResolvedValue(mocks.stock);
+    spies.stockFindUniqueOrThrow.mockResolvedValue({ ...mocks.stock, lots: [] });
 
     const result = await setup.create({ ...base, first_lot: firstLot });
 
     expect(result.lots).toEqual([]);
     expect(spies.lotCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('brands (spec 133)', () => {
+  beforeEach(() => {
+    spies.queryRaw.mockResolvedValue([{ id: 'item' }]);
+    spies.stockFindUniqueOrThrow.mockResolvedValue({ ...mocks.stock, lots: [] });
+    spies.lotFindMany.mockResolvedValue([mocks.lot]);
+    spies.movementCreate.mockImplementation(async ({ data }) => ({ ...mocks.movement, ...data }));
+  });
+
+  it('SHOULD create the new brand of an ENTRY before planning AND hand its id to the planner', async () => {
+    spies.brandFindMany.mockResolvedValue([{ id: 'brand-new', item_id: mocks.stock.id }]);
+    const planner = jest.fn().mockReturnValue([]);
+
+    await setup.applyMovement('item', 'user', planner, {
+      new_brand: { barcode: '789', name: 'Piracanjuba' },
+    });
+
+    expect(spies.brandCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ item_id: mocks.stock.id, name: 'Piracanjuba' }),
+    });
+    expect(planner).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      [{ id: 'brand-new', item_id: mocks.stock.id }],
+      'brand-new',
+    );
+  });
+
+  it('SHOULD make the ENTRY price the estimate of its brand', async () => {
+    spies.movementCreate.mockResolvedValue({
+      brand_id: 'brand',
+      quantity: 1,
+      type: 'ENTRY',
+      unit_price_cents: 429,
+    });
+
+    await setup.applyMovement('item', 'user', () => [
+      {
+        lot: { id: 'lot' },
+        movement: { quantity: 1, type: 'ENTRY', unit_price_cents: 429 },
+      },
+    ]);
+
+    expect(spies.brandUpdate).toHaveBeenCalledWith({
+      data: { estimated_unit_price_cents: 429 },
+      where: { id: 'brand' },
+    });
+  });
+
+  it('SHOULD find the items that hold a code, with the brand that owns it', async () => {
+    spies.barcodeFindMany.mockResolvedValue([
+      { brand: { id: 'brand-1', item_id: mocks.stock.id } },
+    ]);
+    spies.stockFindMany.mockResolvedValue([mocks.stock]);
+    spies.lotFindMany.mockResolvedValue([]);
+
+    const result = await setup.findByBarcode(mocks.owners, '789');
+
+    expect(spies.barcodeFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ code: '789' }) }),
+    );
+    expect(result).toEqual([
+      { brand_id: 'brand-1', item: expect.objectContaining({ id: mocks.stock.id }) },
+    ]);
+  });
+
+  it('SHOULD answer nothing for no owners', async () => {
+    expect(await setup.findByBarcode([], '789')).toEqual([]);
+  });
+
+  it('SHOULD match brand name, description and barcode in the search filter', async () => {
+    spies.stockFindMany.mockResolvedValue([]);
+
+    await setup.findByOwners(mocks.owners, { q: 'Piracanjuba' });
+
+    const where = spies.stockFindMany.mock.calls[0][0].where;
+
+    expect(JSON.stringify(where)).toContain('Piracanjuba');
+    expect(JSON.stringify(where)).toContain('barcodes');
   });
 });
 
@@ -194,9 +287,12 @@ describe('Method applyMovement', () => {
       orderBy: { id: 'asc' },
       where: { item_id: 'item' },
     });
-    expect(planner).toHaveBeenCalledWith(expect.objectContaining({ id: mocks.stock.id }), [
-      mocks.lot,
-    ]);
+    expect(planner).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mocks.stock.id }),
+      [mocks.lot],
+      [],
+      undefined,
+    );
   });
 
   it('SHOULD return null WHEN the item no longer exists, without planning', async () => {
@@ -211,7 +307,7 @@ describe('Method applyMovement', () => {
     const result = await setup.applyMovement('item', 'user', () => [
       { lot: { id: 'lot' }, update: { quantity: 1 } },
       {
-        lot: { create: { opened_at: new Date('2026-11-10'), quantity: 1 } },
+        lot: { create: { brand_id: 'brand', opened_at: new Date('2026-11-10'), quantity: 1 } },
         movement: { quantity: 1, type: 'OPEN' },
       },
       { lot: { id: 'lot' }, movement: { quantity: -1, reason: 'EXPIRED', type: 'DISCARD' } },
@@ -219,10 +315,17 @@ describe('Method applyMovement', () => {
 
     expect(spies.lotUpdate).toHaveBeenCalledWith({ data: { quantity: 1 }, where: { id: 'lot' } });
     expect(spies.lotCreate).toHaveBeenCalledWith({
-      data: { item_id: 'item', opened_at: new Date('2026-11-10'), quantity: 1 },
+      data: { brand_id: 'brand', item_id: 'item', opened_at: new Date('2026-11-10'), quantity: 1 },
     });
     expect(spies.movementCreate.mock.calls.map((call) => call[0].data)).toEqual([
-      { item_id: 'item', lot_id: 'new-lot', quantity: 1, type: 'OPEN', user_id: 'user' },
+      {
+        brand_id: 'brand',
+        item_id: 'item',
+        lot_id: 'new-lot',
+        quantity: 1,
+        type: 'OPEN',
+        user_id: 'user',
+      },
       {
         item_id: 'item',
         lot_id: 'lot',
@@ -497,20 +600,39 @@ describe('discard value (spec 123 FR 27)', () => {
       value_cents: 500,
       value_source: 'LOT',
     });
-    expect(spies.priceFindFirst).not.toHaveBeenCalled();
+    expect(spies.priceFindMany).not.toHaveBeenCalled();
   });
 
   it('SHOULD fall back to the last price of the item (its own currency) with source ITEM_LAST', async () => {
     spies.lotFindMany.mockResolvedValue([
       { ...mocks.lot, currency: null, id: 'lot-a', unit_price_cents: null },
     ]);
-    spies.priceFindFirst.mockResolvedValue({ currency: 'EUR', unit_price_cents: 300 });
+    spies.priceFindMany.mockResolvedValue([
+      { brand_id: 'brand', currency: 'EUR', unit_price_cents: 300 },
+    ]);
 
     await setup.applyMovement('item', 'user', () => [{ lot: { id: 'lot-a' }, movement: discard }]);
 
     expect(spies.movementCreate.mock.calls[0][0].data).toMatchObject({
       currency: 'EUR',
       value_cents: 600,
+      value_source: 'ITEM_LAST',
+    });
+  });
+
+  it('SHOULD use the cheapest last price among the item brands WHEN the lot brand has none (spec 133 FR 24)', async () => {
+    spies.lotFindMany.mockResolvedValue([
+      { ...mocks.lot, brand_id: 'brand', currency: null, id: 'lot-a', unit_price_cents: null },
+    ]);
+    spies.priceFindMany.mockResolvedValue([
+      { brand_id: 'other-1', currency: 'BRL', unit_price_cents: 500 },
+      { brand_id: 'other-2', currency: 'BRL', unit_price_cents: 400 },
+    ]);
+
+    await setup.applyMovement('item', 'user', () => [{ lot: { id: 'lot-a' }, movement: discard }]);
+
+    expect(spies.movementCreate.mock.calls[0][0].data).toMatchObject({
+      value_cents: 800,
       value_source: 'ITEM_LAST',
     });
   });

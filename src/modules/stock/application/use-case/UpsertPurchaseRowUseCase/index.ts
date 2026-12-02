@@ -109,6 +109,20 @@ export class UpsertPurchaseRowUseCase implements UseCaseWithParams<
       unit = item.unit;
     }
 
+    // Spec 133 FR 18: the brand must be an active brand of the row's item.
+    const rowItemId = input.itemId ?? existing?.itemId;
+
+    if (input.brandId && rowItemId) {
+      const item = await this.stockRepository.findById(rowItemId);
+
+      if (!item?.brands.some((brand) => brand.id === input.brandId && !brand.archivedAt)) {
+        throw new UnprocessableEntityException({
+          code: 'BRAND_NOT_FOUND',
+          message: 'The brand does not belong to the item or is archived',
+        });
+      }
+    }
+
     if (input.listRowId) {
       const record = await this.listRepository.findRowById(input.listRowId);
 
@@ -128,6 +142,7 @@ export class UpsertPurchaseRowUseCase implements UseCaseWithParams<
 
     const result = await this.purchaseRepository.upsertRow({
       barcode: input.barcode === undefined ? undefined : normalizeOrThrow(input.barcode),
+      brandId: input.brandId,
       clientId: input.clientId,
       description: input.description,
       expirationDate: input.expirationDate,

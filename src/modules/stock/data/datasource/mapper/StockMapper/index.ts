@@ -1,6 +1,10 @@
 import { StockCategory, StockItem, StockLocation, StockLot, StockMovement } from '@db/client';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
-import { StockItemWithLots } from '@stock/data/repository/datasource/IStockDatasource';
+import {
+  StockBrandRow,
+  StockItemWithLots,
+} from '@stock/data/repository/datasource/IStockDatasource';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import StockCategoryEntity, { StockCatalogStatus } from '@stock/domain/entity/StockCategoryEntity';
 import StockEntity, { StockUnits } from '@stock/domain/entity/StockEntity';
 import StockLocationEntity from '@stock/domain/entity/StockLocationEntity';
@@ -13,6 +17,26 @@ import StockMovementEntity, {
 
 // numeric(14,3) arrives as a Decimal: always three decimals at most, safe as a number.
 export class StockMapper {
+  static toBrand(raw: StockBrandRow, lots: StockLot[] = []): BrandEntity {
+    return new BrandEntity({
+      archivedAt: raw.archived_at ?? undefined,
+      barcodes: (raw.barcodes ?? []).map((barcode) => barcode.code),
+      createdAt: raw.created_at,
+      description: raw.description ?? undefined,
+      estimatedUnitPriceCents: raw.estimated_unit_price_cents ?? undefined,
+      id: raw.id,
+      isDefault: raw.is_default,
+      itemId: raw.item_id,
+      name: raw.name,
+      notes: raw.notes ?? undefined,
+      quantity:
+        lots
+          .filter((lot) => lot.brand_id === raw.id)
+          .reduce((sum, lot) => sum + Math.round(toNumber(lot.quantity) * 1000), 0) / 1000,
+      updatedAt: raw.updated_at,
+    });
+  }
+
   static toCategory(raw: StockCategory): StockCategoryEntity {
     return new StockCategoryEntity({
       color: raw.color,
@@ -31,14 +55,13 @@ export class StockMapper {
 
   static toDomain(raw: StockItem | StockItemWithLots): StockEntity {
     const lots = 'lots' in raw ? raw.lots : [];
+    const brands = 'brands' in raw && raw.brands ? raw.brands : [];
 
     return new StockEntity({
-      barcode: raw.barcode ?? undefined,
-      brand: raw.brand ?? undefined,
+      brands: brands.map((brand) => StockMapper.toBrand(brand, lots)),
       categoryId: raw.category_id ?? undefined,
       createdAt: raw.created_at,
       description: raw.description,
-      estimatedUnitPriceCents: raw.estimated_unit_price_cents ?? undefined,
       forecast: raw.forecast_status
         ? {
             computedOn: raw.forecast_computed_on ?? undefined,
@@ -100,6 +123,7 @@ export class StockMapper {
 
   static toLot(raw: StockLot): StockLotEntity {
     return new StockLotEntity({
+      brandId: raw.brand_id,
       createdAt: raw.created_at,
       currency: raw.currency ?? undefined,
       expirationDate: raw.expiration_date ?? undefined,
@@ -119,6 +143,7 @@ export class StockMapper {
 
   static toMovement(raw: StockMovement): StockMovementEntity {
     return new StockMovementEntity({
+      brandId: raw.brand_id ?? undefined,
       createdAt: raw.created_at,
       currency: raw.currency ?? undefined,
       gestureId: raw.gesture_id ?? undefined,

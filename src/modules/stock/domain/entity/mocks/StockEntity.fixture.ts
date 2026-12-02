@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import StockEntity, { StockUnits } from '@stock/domain/entity/StockEntity';
 import StockLotEntity from '@stock/domain/entity/StockLotEntity';
 
@@ -31,8 +32,7 @@ class StockEntityFixture {
       warnDaysClosed: 7,
       warnDaysOpened: 1,
       // Optional properties
-      barcode: undefined,
-      brand: undefined,
+      brands: [],
       categoryId: undefined,
       idealQuantity: undefined,
       locationId: undefined,
@@ -108,13 +108,8 @@ class StockEntityFixture {
 
   // Optional properties
 
-  withBarcode(barcode: string = faker.string.numeric({ length: 13 })) {
-    this.value.barcode = barcode;
-    return this;
-  }
-
-  withBrand(brand: string = faker.company.name()) {
-    this.value.brand = brand;
+  withBrands(brands: BrandEntity[]) {
+    this.value.brands = brands;
     return this;
   }
 

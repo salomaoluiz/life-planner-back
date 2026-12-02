@@ -13,7 +13,7 @@ describe('StockEntity', () => {
     const result = setup(mocks.mandatoryParams);
 
     expect(result.lots).toEqual([]);
-    expect(result.barcode).toBeUndefined();
+    expect(result.brands).toEqual([]);
     expect(result.categoryId).toBeUndefined();
     expect(result.minQuantity).toBeUndefined();
     expect(result.openedShelfLifeDays).toBeUndefined();

@@ -5,6 +5,7 @@ import {
   DescriptionSchema,
   OpenedShelfLifeDaysSchema,
   OptionalBarcodeSchema,
+  OptionalBrandDescriptionSchema,
   OptionalBrandSchema,
   OptionalDaySchema,
   OptionalIdSchema,
@@ -26,7 +27,7 @@ const OptionalShelfLifeSchema = OpenedShelfLifeDaysSchema.nullish().transform(
 const OptionalPriceSchema = z
   .number()
   .int()
-  .min(1)
+  .min(0)
   .max(99_999_999)
   .nullish()
   .transform((value) => value ?? undefined);
@@ -34,11 +35,18 @@ const OptionalStepSchema = StepSchema.nullish().transform((value) => value ?? un
 
 export const CreateStockItemSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
-  barcode: OptionalBarcodeSchema,
-  brand: OptionalBrandSchema,
+  // Spec 133 FR 3: the first brand of the item; without one the item gets the default "Sem marca" brand.
+  brand: z
+    .object({
+      barcode: OptionalBarcodeSchema,
+      description: OptionalBrandDescriptionSchema,
+      estimatedUnitPriceCents: OptionalPriceSchema,
+      name: OptionalBrandSchema,
+    })
+    .nullish()
+    .transform((value) => value ?? undefined),
   categoryId: OptionalIdSchema,
   description: DescriptionSchema,
-  estimatedUnitPriceCents: OptionalPriceSchema,
   expirationDate: OptionalDaySchema,
   idealQuantity: OptionalQuantitySchema,
   locationId: OptionalIdSchema,

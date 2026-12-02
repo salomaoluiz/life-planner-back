@@ -1,6 +1,8 @@
 import {
   OwnerType,
+  StockBrandBarcode,
   StockItem,
+  StockItemBrand,
   StockLot,
   StockMovement,
   StockMovementReason,
@@ -14,12 +16,10 @@ import { WasteGroupRow, WasteItemRow } from '@stock/domain/service/WasteReport';
 import { WasteRow } from '@stock/domain/service/WasteSummary';
 
 export interface CreateStockDatasourceParams {
-  barcode?: string;
-  brand?: string;
+  brand: NewBrandDatasourceParams;
   category_id?: string;
   description: string;
-  estimated_unit_price_cents?: number;
-  first_lot?: NewLotDatasourceParams;
+  first_lot?: Omit<NewLotDatasourceParams, 'brand_id'>;
   ideal_quantity?: number;
   location_id?: string;
   min_quantity?: number;
@@ -49,6 +49,7 @@ export interface GesturePlanDatasource {
   lot_updates: { id: string; opened_at?: null; quantity?: number }[];
 }
 export type GesturePlannerDatasource = (context: {
+  brands: StockBrandRow[];
   foreign_lot_ids: string[];
   item: StockItem;
   later_lot_ids: string[];
@@ -72,7 +73,15 @@ export interface MovementOperationDatasource {
     unit_price_cents?: number;
   };
 }
+export interface NewBrandDatasourceParams {
+  barcode?: string;
+  description?: string;
+  estimated_unit_price_cents?: number;
+  is_default?: boolean;
+  name: string;
+}
 export interface NewLotDatasourceParams {
+  brand_id: string;
   currency?: string;
   expiration_date?: Date;
   opened_at?: Date;
@@ -81,12 +90,15 @@ export interface NewLotDatasourceParams {
   unit_price_cents?: number;
 }
 export interface StockFilterDatasourceParams {
-  barcode?: string;
   category_ids?: string[];
   location_ids?: string[];
+  q?: string;
 }
 // `forecast_row`: the FORECAST row of the item on its list (spec 123), attached by the reads that return items.
+// `brands`: filled by the reads that return items (list: without barcodes; detail and writes: with them).
+export type StockBrandRow = { barcodes?: StockBrandBarcode[] } & StockItemBrand;
 export type StockItemWithLots = {
+  brands?: StockBrandRow[];
   forecast_row?: { list_id: string; quantity: { toString(): string } } | null;
   lots: StockLot[];
 } & StockItem;
@@ -94,6 +106,8 @@ export type StockItemWithLots = {
 export type MovementPlannerDatasource = (
   item: StockItem,
   lots: StockLot[],
+  brands: StockBrandRow[],
+  createdBrandId?: string,
 ) => MovementOperationDatasource[];
 // `undefined` = unchanged (Prisma no-op), `null` = set NULL.
 export interface IStockDatasource {
@@ -106,13 +120,17 @@ export interface IStockDatasource {
     itemId: string,
     userId: string,
     planner: MovementPlannerDatasource,
-    options?: { client_id?: string; gesture_id?: string },
+    options?: { client_id?: string; gesture_id?: string; new_brand?: NewBrandDatasourceParams },
   ): Promise<{ item: StockItemWithLots; movements: StockMovement[]; replayed: boolean } | null>;
   create(params: CreateStockDatasourceParams): Promise<StockItemWithLots>;
   delete(id: string): Promise<void>;
   // Rows deleted; idempotent.
   deleteByOwner(params: DeleteByOwnerStockDatasourceParams): Promise<number>;
   exists(params: ExistsStockDatasourceParams): Promise<boolean>;
+  findByBarcode(
+    owners: OwnerAccess[],
+    code: string,
+  ): Promise<{ brand_id: string; item: StockItemWithLots }[]>;
   findById(id: string, withForecastRow?: boolean): Promise<null | StockItemWithLots>;
   findByIds(ids: string[]): Promise<StockItemWithLots[]>;
   findByLotId(lotId: string): Promise<null | StockItemWithLots>;
@@ -142,11 +160,8 @@ export interface IStockDatasource {
   update(params: UpdateStockDatasourceParams): Promise<StockItemWithLots>;
 }
 export interface UpdateStockDatasourceParams {
-  barcode?: null | string;
-  brand?: null | string;
   category_id?: null | string;
   description?: string;
-  estimated_unit_price_cents?: null | number;
   id: string;
   ideal_quantity?: null | number;
   location_id?: null | string;

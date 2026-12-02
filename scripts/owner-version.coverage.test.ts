@@ -22,6 +22,8 @@ const EXEMPT = new Set([
   'stock_categories', // not finance: stock reads carry no ETag yet (spec 116 FR 36 follow-up)
   'stock_locations', // not finance, same as stock_categories
   'stock_shopping_lists', // not finance, same as stock_categories (spec 118: no stock ETag yet)
+  'stock_brand_barcodes', // not finance, same as stock_categories (spec 133: no stock ETag yet)
+  'stock_group_dismissals', // not finance, same as stock_categories (spec 133)
   'stock_markets', // not finance, same as stock_categories (spec 120: no stock ETag yet)
   'stock_purchases', // not finance, same as stock_categories (spec 120: no stock ETag yet)
   'activity_entries', // not finance: the history carries no ETag (spec 127), and a write of a finance row already bumps

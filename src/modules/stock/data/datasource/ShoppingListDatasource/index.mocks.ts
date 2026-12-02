@@ -12,6 +12,8 @@ import { ShoppingListDatasource } from './index';
 jest.mock('@stock/data/datasource/RestockSync');
 
 const spies = {
+  brandFindFirst: jest.fn(),
+  brandUpdate: jest.fn(),
   dismiss: jest.mocked(dismissIfNeeded),
   dismissalDeleteMany: jest.fn(),
   itemFindMany: jest.fn(),
@@ -27,6 +29,7 @@ const spies = {
   listFindUniqueOrThrow: jest.fn(),
   listUpdate: jest.fn(),
   listUpdateMany: jest.fn(),
+  movementFindFirst: jest.fn(),
   rowCreate: jest.fn(),
   rowDelete: jest.fn(),
   rowFindFirst: jest.fn(),
@@ -45,6 +48,8 @@ const client = {
     findUniqueOrThrow: spies.itemFindUniqueOrThrow,
     update: spies.itemUpdate,
   },
+  stockItemBrand: { findFirst: spies.brandFindFirst, update: spies.brandUpdate },
+  stockMovement: { findFirst: spies.movementFindFirst },
   stockRestockDismissal: { deleteMany: spies.dismissalDeleteMany },
   stockShoppingList: {
     create: spies.listCreate,
@@ -77,6 +82,7 @@ beforeEach(async () => {
     callback(client),
   );
   spies.rowCreate.mockResolvedValue({ id: 'new' });
+  spies.movementFindFirst.mockResolvedValue({ brand_id: 'brand-last' });
   spies.rowFindUniqueOrThrow.mockResolvedValue({ id: 'row' });
   spies.listCreate.mockImplementation(async ({ data }) => ({ id: 'new', ...data }));
   spies.listUpdate.mockResolvedValue({ id: 'l' });

@@ -51,7 +51,11 @@ export class GetStockItemsUseCase implements UseCaseWithParams<
     const locationIds = input.locationIds && [
       ...new Set(input.locationIds.flatMap((id) => descendantIds(catalog.locations, id))),
     ];
-    const items = await this.stockRepository.findByOwners(owners, { categoryIds, locationIds });
+    const items = await this.stockRepository.findByOwners(owners, {
+      categoryIds,
+      locationIds,
+      q: input.q,
+    });
     return items.map((item) => toStockItemView(item, today, catalog)).sort(compareViews);
   }
 }

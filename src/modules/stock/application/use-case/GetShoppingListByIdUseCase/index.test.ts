@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { brand } from '@stock/application/mocks/stock.mocks';
 import { toListDetail } from '@stock/application/service/ShoppingListView';
 import { ShoppingListRowOrigins } from '@stock/domain/entity/ShoppingListRowEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
@@ -9,14 +10,15 @@ import { category, mocks, setup, shoppingList, shoppingRow } from './index.mocks
 
 const list = shoppingList('l', { isDefault: true });
 const milk = {
+  brands: [brand('b1', { estimatedUnitPriceCents: 489 })],
   categoryId: 'cheese',
   description: 'Milk',
-  estimatedUnitPriceCents: 489,
   id: 'milk',
   idealQuantity: 8,
   minQuantity: 3,
   owner: OwnerType.USER,
   ownerId: 'user-id',
+  pricePoints: [],
   quantity: 2,
   unit: StockUnits.UNIT,
 };

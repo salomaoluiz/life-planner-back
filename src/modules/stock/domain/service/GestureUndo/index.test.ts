@@ -78,6 +78,33 @@ describe('planUndo', () => {
     });
   });
 
+  it('SHOULD NOT merge an OPEN split back into a closed lot of another brand (spec 133)', () => {
+    const other = {
+      brandId: 'b2',
+      createdByGesture: false,
+      expirationDate: day('2026-12-01'),
+      id: 'other',
+      purchaseDate: day('2026-11-01'),
+      quantity: 2,
+    };
+    const opened = {
+      brandId: 'b1',
+      createdByGesture: true,
+      expirationDate: day('2026-12-01'),
+      id: 'opened',
+      openedAt: day('2026-11-18'),
+      purchaseDate: day('2026-11-01'),
+      quantity: 1,
+    };
+    const plan = planUndo(
+      [{ lotId: 'opened', quantity: 1, type: StockMovementTypes.OPEN }],
+      [other, opened],
+    );
+
+    expect(plan.deleteLotIds).toEqual([]);
+    expect(plan.lotUpdates).toEqual([{ id: 'opened', openedAt: null, quantity: 1 }]);
+  });
+
   it('SHOULD clear openedAt WHEN the whole lot was opened', () => {
     const plan = planUndo(
       [{ lotId: 'a', quantity: 2, type: StockMovementTypes.OPEN }],

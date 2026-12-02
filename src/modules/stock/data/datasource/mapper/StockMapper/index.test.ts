@@ -6,7 +6,6 @@ describe('toDomain', () => {
     const result = StockMapper.toDomain({ ...mocks.rawFull, lots: [mocks.rawLot] });
 
     expect(result).toMatchObject({
-      barcode: '7890000000001',
       categoryId: 'cat',
       idealQuantity: 5,
       locationId: 'loc',
@@ -20,12 +19,13 @@ describe('toDomain', () => {
       warnDaysOpened: 1,
     });
     expect(result.lots).toHaveLength(1);
+    expect(result.lots[0].brandId).toBe('brand');
   });
 
   it('SHOULD leave nullable columns undefined AND have no lots WHEN none are loaded', () => {
     const result = StockMapper.toDomain(mocks.rawMinimal);
 
-    expect(result.barcode).toBeUndefined();
+    expect(result.brands).toEqual([]);
     expect(result.categoryId).toBeUndefined();
     expect(result.idealQuantity).toBeUndefined();
     expect(result.minQuantity).toBeUndefined();
@@ -169,5 +169,47 @@ describe('spec 123 columns', () => {
       leftoverDismissedQuantity: 2,
       unitPriceCents: 250,
     });
+  });
+});
+
+describe('toBrand (spec 133)', () => {
+  const raw = {
+    archived_at: null,
+    barcodes: [{ code: '7891000100103' }],
+    created_at: new Date('2026-01-01T00:00:00.000Z'),
+    description: 'Integral 1 L',
+    estimated_unit_price_cents: 429,
+    id: 'b1',
+    is_default: false,
+    item_id: 'item',
+    name: 'Italac',
+    notes: null,
+    updated_at: new Date('2026-01-02T00:00:00.000Z'),
+  } as never as Parameters<typeof StockMapper.toBrand>[0];
+
+  it('SHOULD map the columns, the barcodes and the quantity of the brand lots', () => {
+    const lots = [
+      { brand_id: 'b1', quantity: { toString: () => '3' } },
+      { brand_id: 'b1', quantity: { toString: () => '0.6' } },
+      { brand_id: 'other', quantity: { toString: () => '9' } },
+    ] as never as Parameters<typeof StockMapper.toBrand>[1];
+
+    expect(StockMapper.toBrand(raw, lots)).toMatchObject({
+      barcodes: ['7891000100103'],
+      description: 'Integral 1 L',
+      estimatedUnitPriceCents: 429,
+      id: 'b1',
+      quantity: 3.6,
+    });
+  });
+
+  it('SHOULD leave the barcodes empty WHEN the list read did not load them', () => {
+    expect(StockMapper.toBrand({ ...raw, barcodes: undefined })).toMatchObject({ barcodes: [] });
+  });
+
+  it('SHOULD attach the brands to the item entity', () => {
+    const item = StockMapper.toDomain({ ...mocks.rawMinimal, brands: [raw], lots: [] });
+
+    expect(item.brands.map((brand) => brand.id)).toEqual(['b1']);
   });
 });

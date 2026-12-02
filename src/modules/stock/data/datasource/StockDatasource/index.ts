@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma, StockMovement } from '@db/client';
 import { Database } from '@shared/infra/db/Database';
+import { insertBrand, withBrands } from '@stock/data/datasource/BrandSync';
 import { readItemMovementDays, recomputeForecasts } from '@stock/data/datasource/ForecastSync';
 import { toOwnerWhere } from '@stock/data/datasource/mapper/OwnerWhere';
 import { syncRestockRows } from '@stock/data/datasource/RestockSync';
@@ -12,6 +13,7 @@ import {
   GesturePlannerDatasource,
   IStockDatasource,
   MovementPlannerDatasource,
+  NewBrandDatasourceParams,
   StockFilterDatasourceParams,
   StockItemWithLots,
   UpdateStockDatasourceParams,
@@ -22,6 +24,24 @@ import { discardValue } from '@stock/domain/service/LotPrice';
 import { todayUtc } from '@stock/domain/service/Today';
 import { WasteGroupRow, WasteItemRow } from '@stock/domain/service/WasteReport';
 import { WasteRow } from '@stock/domain/service/WasteSummary';
+
+// Spec 133 FR 29: the item description, a brand name/description or a barcode.
+function searchWhere(q: string): Prisma.StockItemWhereInput[] {
+  return [
+    { description: { contains: q, mode: 'insensitive' } },
+    {
+      brands: {
+        some: {
+          OR: [
+            { name: { contains: q, mode: 'insensitive' } },
+            { description: { contains: q, mode: 'insensitive' } },
+            { barcodes: { some: { code: q } } },
+          ],
+        },
+      },
+    },
+  ];
+}
 
 const OPEN_LOTS = { lots: { orderBy: { id: 'asc' as const }, where: { quantity: { gt: 0 } } } };
 
@@ -54,26 +74,36 @@ async function withForecastRows<T extends { id: string }>(
   });
 }
 
-// Spec 123 FR 27: the value of a DISCARD, recorded when it happens: lot price, else the last price paid for the item
-// (any market), else none. Never recomputed afterwards.
+// The item with its open lots, FORECAST row and full brands (what every write returns).
+async function readItem(tx: Prisma.TransactionClient, itemId: string): Promise<StockItemWithLots> {
+  const item = await tx.stockItem.findUniqueOrThrow({ include: OPEN_LOTS, where: { id: itemId } });
+  const [withBrand] = await withBrands(tx, [item], true);
+
+  return (await withForecastRows(tx, [withBrand]))[0];
+}
+// Spec 133 FR 11: a movement carries the brand of its lot.
+async function brandOfLot(
+  tx: Prisma.TransactionClient,
+  lotId: string,
+): Promise<string | undefined> {
+  const lot = await tx.stockLot.findUnique({ select: { brand_id: true }, where: { id: lotId } });
+
+  return lot?.brand_id;
+}
+
+// Spec 123 FR 27 + spec 133 FR 24: the value of a DISCARD, recorded when it happens: lot price, else the last price
+// paid for the lot's brand (any market), else the cheapest last price among the item's brands, else none. Never
+// recomputed afterwards.
 async function discardFields(
   tx: Prisma.TransactionClient,
   itemId: string,
-  lot: { currency: null | string; unit_price_cents: null | number } | undefined,
+  lot: { brand_id?: string; currency: null | string; unit_price_cents: null | number } | undefined,
   quantity: number,
 ) {
-  const last =
-    lot?.unit_price_cents === null || lot?.unit_price_cents === undefined
-      ? await tx.stockPriceHistory.findFirst({
-          orderBy: [{ date: 'desc' }, { created_at: 'desc' }],
-          select: { currency: true, unit_price_cents: true },
-          where: { item_id: itemId },
-        })
-      : null;
+  const needsHistory = lot?.unit_price_cents === null || lot?.unit_price_cents === undefined;
+  const last = needsHistory ? await lastPaidPrice(tx, itemId, lot?.brand_id) : undefined;
   const value = discardValue({
-    lastPrice: last
-      ? { currency: last.currency, unitPriceCents: last.unit_price_cents }
-      : undefined,
+    lastPrice: last,
     lotCurrency: lot?.currency ?? undefined,
     lotPriceCents: lot?.unit_price_cents ?? undefined,
     quantity: Math.abs(quantity),
@@ -84,6 +114,25 @@ async function discardFields(
     value_cents: value.valueCents,
     value_source: value.source,
   };
+}
+async function lastPaidPrice(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+  brandId?: string,
+): Promise<{ currency: string; unitPriceCents: number } | undefined> {
+  const rows = await tx.stockPriceHistory.findMany({
+    distinct: ['brand_id'],
+    orderBy: [{ brand_id: 'asc' }, { date: 'desc' }, { created_at: 'desc' }],
+    select: { brand_id: true, currency: true, unit_price_cents: true },
+    where: { item_id: itemId },
+  });
+  const own = rows.find((row) => row.brand_id === brandId);
+  const picked =
+    own ?? [...rows].sort((a, b) => a.unit_price_cents - b.unit_price_cents)[0] ?? undefined;
+
+  return picked
+    ? { currency: picked.currency, unitPriceCents: picked.unit_price_cents }
+    : undefined;
 }
 
 // Spec 123 FR 25: any movement on a lot clears its dismissed leftover warning.
@@ -138,6 +187,7 @@ export class StockDatasource implements IStockDatasource {
       }
 
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: itemId } });
+      const [{ brands }] = await withBrands(tx, [item], true);
       const lots = await tx.stockLot.findMany({
         orderBy: { id: 'asc' },
         where: { item_id: itemId },
@@ -151,6 +201,7 @@ export class StockDatasource implements IStockDatasource {
         },
       });
       const plan = planner({
+        brands,
         foreign_lot_ids: [...new Set(foreign.map((row) => row.lot_id))],
         item,
         later_lot_ids: [
@@ -199,6 +250,7 @@ export class StockDatasource implements IStockDatasource {
                     operation.movement.quantity,
                   )
                 : {}),
+              brand_id: await brandOfLot(tx, lotId),
               gesture_id: gestureId,
               item_id: itemId,
               lot_id: lotId,
@@ -220,11 +272,7 @@ export class StockDatasource implements IStockDatasource {
         ),
       });
 
-      return (
-        await withForecastRows(tx, [
-          await tx.stockItem.findUniqueOrThrow({ include: OPEN_LOTS, where: { id: itemId } }),
-        ])
-      )[0];
+      return readItem(tx, itemId);
     });
   }
 
@@ -232,7 +280,7 @@ export class StockDatasource implements IStockDatasource {
     itemId: string,
     userId: string,
     planner: MovementPlannerDatasource,
-    options?: { client_id?: string; gesture_id?: string },
+    options?: { client_id?: string; gesture_id?: string; new_brand?: NewBrandDatasourceParams },
   ): Promise<{ item: StockItemWithLots; movements: StockMovement[]; replayed: boolean } | null> {
     return this.db.client.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>(
@@ -257,20 +305,17 @@ export class StockDatasource implements IStockDatasource {
               ? { gesture_id: first.gesture_id, user_id: userId }
               : { id: first.id },
           });
-          const current = await tx.stockItem.findUniqueOrThrow({
-            include: OPEN_LOTS,
-            where: { id: itemId },
-          });
 
-          return {
-            item: (await withForecastRows(tx, [current]))[0],
-            movements: stored,
-            replayed: true,
-          };
+          return { item: await readItem(tx, itemId), movements: stored, replayed: true };
         }
       }
 
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: itemId } });
+      // Spec 133 FR 13: the new brand of an ENTRY is created in the same transaction, before the plan runs.
+      const created = options?.new_brand
+        ? await insertBrand(tx, item, options.new_brand)
+        : undefined;
+      const [{ brands }] = await withBrands(tx, [item], true);
       const lots = await tx.stockLot.findMany({
         orderBy: { id: 'asc' },
         where: { item_id: itemId },
@@ -280,7 +325,7 @@ export class StockDatasource implements IStockDatasource {
       let clientId = options?.client_id;
       const touched = new Set<string>();
 
-      for (const operation of planner(item, lots)) {
+      for (const operation of planner(item, lots, brands, created?.id)) {
         let lotId: string;
 
         if ('create' in operation.lot) {
@@ -312,6 +357,10 @@ export class StockDatasource implements IStockDatasource {
                       operation.movement.quantity,
                     )
                   : {}),
+                brand_id:
+                  'create' in operation.lot
+                    ? operation.lot.create.brand_id
+                    : lots.find((candidate) => candidate.id === lotId)?.brand_id,
                 client_id: clientId,
                 gesture_id: options?.gesture_id,
                 item_id: itemId,
@@ -325,48 +374,59 @@ export class StockDatasource implements IStockDatasource {
         }
       }
 
+      // Spec 133 FR 14: the price typed in an ENTRY becomes the estimate of its brand.
+      for (const entry of movements.filter(
+        (movement) => movement.type === 'ENTRY' && movement.brand_id && movement.unit_price_cents,
+      )) {
+        await tx.stockItemBrand.update({
+          data: { estimated_unit_price_cents: entry.unit_price_cents },
+          where: { id: entry.brand_id as string },
+        });
+      }
+
       await clearLeftoverDismissals(tx, [...touched]);
       // Spec 118 FR 10/11: the smart row follows the new quantity; a lowering movement clears the dismissal.
       await syncRestockRows(tx, [itemId], {
         clearDismissal: movements.some((movement) => Number(movement.quantity) < 0),
       });
 
-      const after = await tx.stockItem.findUniqueOrThrow({
-        include: OPEN_LOTS,
-        where: { id: itemId },
-      });
-
-      return { item: (await withForecastRows(tx, [after]))[0], movements, replayed: false };
+      return { item: await readItem(tx, itemId), movements, replayed: false };
     });
   }
 
   async create(params: CreateStockDatasourceParams): Promise<StockItemWithLots> {
-    const { first_lot: firstLot, user_id: userId, ...data } = params;
+    const { brand, first_lot: firstLot, user_id: userId, ...data } = params;
 
     return this.db.client.$transaction(async (tx) => {
       const item = await tx.stockItem.create({ data });
+      // Spec 133 FR 3: every item has at least one brand, created with the item.
+      const created = await insertBrand(tx, item, brand);
 
       if (!firstLot || firstLot.quantity <= 0) {
         await syncRestockRows(tx, [item.id]);
 
-        return { ...item, lots: [] };
+        return readItem(tx, item.id);
       }
 
-      const lot = await tx.stockLot.create({ data: { ...firstLot, item_id: item.id } });
+      const lot = await tx.stockLot.create({
+        data: { ...firstLot, brand_id: created.id, item_id: item.id },
+      });
 
       await tx.stockMovement.create({
         data: {
+          brand_id: created.id,
           item_id: item.id,
           lot_id: lot.id,
           quantity: lot.quantity,
           reason: 'MANUAL',
           type: 'ENTRY',
+          unit_price_cents: lot.unit_price_cents,
           user_id: userId,
         },
       });
       await syncRestockRows(tx, [item.id]);
 
-      return { ...item, lots: [lot] };
+      return readItem(tx, item.id);
     });
   }
 
@@ -565,10 +625,40 @@ export class StockDatasource implements IStockDatasource {
   }
 
   // Spec 123 FR 25: `quantity` null clears the dismissal.
+  async findByBarcode(
+    owners: OwnerAccess[],
+    code: string,
+  ): Promise<{ brand_id: string; item: StockItemWithLots }[]> {
+    if (owners.length === 0) {
+      return [];
+    }
+
+    const holders = await this.db.client.stockBrandBarcode.findMany({
+      select: { brand: { select: { id: true, item_id: true } } },
+      where: {
+        code,
+        OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })),
+      },
+    });
+    const items = await this.findByIds(holders.map((holder) => holder.brand.item_id));
+
+    return holders.flatMap((holder) => {
+      const item = items.find((candidate) => candidate.id === holder.brand.item_id);
+
+      return item ? [{ brand_id: holder.brand.id, item }] : [];
+    });
+  }
+
   async findById(id: string, withForecastRow = false): Promise<null | StockItemWithLots> {
     const item = await this.db.client.stockItem.findUnique({ include: OPEN_LOTS, where: { id } });
 
-    return item && withForecastRow ? (await withForecastRows(this.db.client, [item]))[0] : item;
+    if (!item) {
+      return null;
+    }
+
+    const [withBrand] = await withBrands(this.db.client, [item], true);
+
+    return withForecastRow ? (await withForecastRows(this.db.client, [withBrand]))[0] : withBrand;
   }
 
   async findByIds(ids: string[]): Promise<StockItemWithLots[]> {
@@ -584,7 +674,11 @@ export class StockDatasource implements IStockDatasource {
 
     return withForecastRows(
       this.db.client,
-      items.map((item) => ({ ...item, lots: lots.filter((lot) => lot.item_id === item.id) })),
+      await withBrands(
+        this.db.client,
+        items.map((item) => ({ ...item, lots: lots.filter((lot) => lot.item_id === item.id) })),
+        true,
+      ),
     );
   }
 
@@ -666,7 +760,7 @@ export class StockDatasource implements IStockDatasource {
       orderBy: { id: 'asc' },
       where: {
         ...toOwnerWhere(owners),
-        ...(filter?.barcode ? { barcode: filter.barcode } : {}),
+        ...(filter?.q ? { OR: searchWhere(filter.q) } : {}),
         ...(filter?.category_ids ? { category_id: { in: filter.category_ids } } : {}),
         ...(filter?.location_ids ? { location_id: { in: filter.location_ids } } : {}),
       },
@@ -681,9 +775,14 @@ export class StockDatasource implements IStockDatasource {
       where: { item_id: { in: items.map((item) => item.id) }, quantity: { gt: 0 } },
     });
 
+    // Spec 133 NFR: the list loads brands without barcodes (one extra statement).
     return withForecastRows(
       this.db.client,
-      items.map((item) => ({ ...item, lots: lots.filter((lot) => lot.item_id === item.id) })),
+      await withBrands(
+        this.db.client,
+        items.map((item) => ({ ...item, lots: lots.filter((lot) => lot.item_id === item.id) })),
+        false,
+      ),
     );
   }
 
@@ -719,20 +818,29 @@ export class StockDatasource implements IStockDatasource {
         await tx.$executeRaw(Prisma.sql`
           UPDATE "stock_shopping_list_rows" r
           SET "description" = LEFT(i."description", 100), "unit" = i."unit", "item_id" = NULL,
-            "estimated_unit_price_cents" = i."estimated_unit_price_cents", "origin" = 'MANUAL', "updated_at" = now()
+            "estimated_unit_price_cents" = NULLIF((
+              SELECT b."estimated_unit_price_cents" FROM "stock_item_brands" b
+              WHERE b."item_id" = i."id" AND b."archived_at" IS NULL
+              ORDER BY b."updated_at" DESC LIMIT 1
+            ), 0), "origin" = 'MANUAL', "updated_at" = now()
           FROM "stock_items" i
           WHERE r."item_id" = i."id" AND i."id" = ${id} AND r."origin" IN ('MANUAL', 'AUTO_EDITED')
         `);
       }
 
       await tx.stockItem.update({ data, where: { id } });
+
+      // Spec 133 FR 20: the barcodes follow the item to its new owner.
+      if (data.owner !== undefined && data.owner_id !== undefined) {
+        await tx.stockBrandBarcode.updateMany({
+          data: { owner: data.owner, owner_id: data.owner_id },
+          where: { brand: { item_id: id } },
+        });
+      }
+
       await syncRestockRows(tx, [id]);
 
-      return (
-        await withForecastRows(tx, [
-          await tx.stockItem.findUniqueOrThrow({ include: OPEN_LOTS, where: { id } }),
-        ])
-      )[0];
+      return readItem(tx, id);
     });
   }
 }

@@ -74,7 +74,7 @@
     "indexes": null,
     "kind": "read",
     "knownException": "Deferred, see perf-roadmap.md",
-    "maxBytes": 680000,
+    "maxBytes": 720000,
     "maxQueries": 9,
     "p50Ms": null,
     "scenario": ""
@@ -94,7 +94,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 8,
+    "maxQueries": 9,
     "p50Ms": null,
     "scenario": "",
     "params": {
@@ -105,7 +105,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 9,
+    "maxQueries": 10,
     "p50Ms": null,
     "scenario": "owner=USER&ownerId={userId}",
     "params": {
@@ -125,7 +125,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 9,
+    "maxQueries": 10,
     "p50Ms": null,
     "scenario": ""
   },
@@ -288,6 +288,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
   "PATCH /api/v1/stock/shopping-lists/rows/:rowId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "PATCH /api/v1/stock/items/:id/brands/:brandId": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -511,7 +520,52 @@
     "scenario": "",
     "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
+  "POST /api/v1/stock/items/:id/brands": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "POST /api/v1/stock/items/:id/brands/:brandId/split": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "POST /api/v1/stock/items/:id/merge": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "POST /api/v1/stock/items/group-suggestions/:key/dismiss": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
   "DELETE /api/v1/stock/lots/:id/leftover-dismissal": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "DELETE /api/v1/stock/items/:id/brands/:brandId": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -538,5 +592,23 @@
     "maxQueries": 8,
     "p50Ms": null,
     "scenario": ""
+  },
+  "GET /api/v1/stock/items/:id/brand-prices": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Needs a seeded purchase: measured when the pinned dataset gains purchases (spec 120); two statements by design (spec 133)."
+  },
+  "GET /api/v1/stock/items/group-suggestions": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "The pinned dataset has no similar item names; the route is two statements plus one hash per group (spec 133)."
   }
 }

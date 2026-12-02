@@ -11,7 +11,7 @@ import {
   UpdateStockItemInput,
   UpdateStockItemSchema,
 } from '@stock/application/dto/UpdateStockItem';
-import { assertBarcodeFree, normalizeOrThrow } from '@stock/application/service/BarcodeRules';
+import { assertBarcodeFree } from '@stock/application/service/BarcodeRules';
 import { planOwnerChange } from '@stock/application/service/OwnerChange';
 import { ensureOwnerWritable } from '@stock/application/service/OwnerWritable';
 import { assertItemShoppingList } from '@stock/application/service/ShoppingListAccess';
@@ -122,21 +122,16 @@ export class UpdateStockItemUseCase implements UseCaseWithParams<
 
     await loadCatalogRefs(this.catalogRepository, target, { categoryId, locationId });
 
-    const barcode =
-      typeof input.barcode === 'string' ? normalizeOrThrow(input.barcode) : input.barcode;
-    const heldCode = barcode === undefined ? item.barcode : barcode;
-
-    // The code moves with the item, so a new owner is checked too (FR 2).
-    if (heldCode && (barcode !== undefined || ownerChanged)) {
-      await assertBarcodeFree(this.stockRepository, target, heldCode, item.id);
+    // Spec 133 FR 20: the codes move with the item, so a new owner is checked for every brand (409 names the holder).
+    if (ownerChanged) {
+      for (const code of item.brands.flatMap((brand) => brand.barcodes)) {
+        await assertBarcodeFree(this.stockRepository, target, code);
+      }
     }
 
     const updated = await this.stockRepository.update({
-      barcode,
-      brand: input.brand,
       categoryId,
       description: input.description,
-      estimatedUnitPriceCents: input.estimatedUnitPriceCents,
       id: input.id,
       idealQuantity: clearLimits || input.idealQuantity !== undefined ? idealQuantity : undefined,
       locationId,
@@ -153,7 +148,7 @@ export class UpdateStockItemUseCase implements UseCaseWithParams<
       warnDaysOpened: input.warnDaysOpened,
     });
 
-    if (input.description !== undefined || input.brand !== undefined) {
+    if (input.description !== undefined) {
       void this.refreshEmbedding.execute({ id: updated.id }).catch(() => undefined);
     }
 

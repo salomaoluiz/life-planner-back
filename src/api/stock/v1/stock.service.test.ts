@@ -20,12 +20,12 @@ describe('items', () => {
       categoryIds: ['c'],
       locationIds: undefined,
       ownerId: 'o',
+      q: undefined,
       today: '2026-11-10',
     });
     expect(row).not.toHaveProperty('lots');
     expect(row).toMatchObject({
-      barcode: null,
-      brand: 'Brand',
+      brands: [],
       category: {
         archived: false,
         name: 'Category cheese',

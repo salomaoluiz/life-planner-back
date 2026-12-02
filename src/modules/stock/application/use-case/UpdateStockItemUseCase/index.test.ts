@@ -13,6 +13,7 @@ import {
   lot,
   shoppingList,
 } from '@stock/application/mocks/stock.mocks';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
 
 import { mocks, OwnerType, setup } from './index.mocks';
@@ -178,13 +179,13 @@ it('SHOULD throw ValidationError WHEN nothing is sent or only half of the owner'
 });
 
 describe('shopping list (spec 118)', () => {
-  it('SHOULD point the item to an active list of its owner AND store the typed price', async () => {
+  it('SHOULD point the item to an active list of its owner', async () => {
     mocks.lists.findById.mockResolvedValue(shoppingList('l'));
 
-    await setup.execute({ ...input, estimatedUnitPriceCents: 489, shoppingListId: 'l' });
+    await setup.execute({ ...input, shoppingListId: 'l' });
 
     expect(mocks.stock.update).toHaveBeenCalledWith(
-      expect.objectContaining({ estimatedUnitPriceCents: 489, shoppingListId: 'l' }),
+      expect.objectContaining({ shoppingListId: 'l' }),
     );
   });
 
@@ -245,35 +246,48 @@ describe('shopping list (spec 118)', () => {
   });
 });
 
-describe('barcode (spec 121)', () => {
-  it('SHOULD normalize the new code', async () => {
-    mocks.stock.findByOwners.mockResolvedValue([]);
+describe('barcode on owner change (spec 133 FR 20)', () => {
+  function brand(code: string) {
+    return new BrandEntity({ ...brandOf(code) });
+  }
 
-    await setup.execute({ ...input, barcode: '036000291452' });
-
-    expect(mocks.stock.update).toHaveBeenCalledWith(
-      expect.objectContaining({ barcode: '0036000291452' }),
+  it('SHOULD check every barcode of every brand in the new owner', async () => {
+    mocks.stock.findById.mockResolvedValue(
+      item([], (f) => f.withBrands([brand('0036000291452'), brand('7891000100103')])),
     );
+
+    await setup.execute({ ...input, owner: OwnerType.FAMILY, ownerId: mocks.familyId });
+
+    expect(mocks.stock.findByBarcode).toHaveBeenCalledTimes(2);
   });
 
-  it('SHOULD clear the code WITHOUT checking conflicts WHEN it is null', async () => {
-    await setup.execute({ ...input, barcode: null });
+  it('SHOULD answer 409 BARCODE_IN_USE WHEN the new owner already has the code', async () => {
+    mocks.stock.findById.mockResolvedValue(item([], (f) => f.withBrands([brand('7891000100103')])));
+    mocks.stock.findByBarcode.mockResolvedValue([
+      { brandId: 'other-brand', item: item([], (f) => f.withId('other')) },
+    ]);
 
-    expect(mocks.stock.update).toHaveBeenCalledWith(expect.objectContaining({ barcode: null }));
-    expect(mocks.stock.findByOwners).not.toHaveBeenCalled();
+    await expect(
+      setup.execute({ ...input, owner: OwnerType.FAMILY, ownerId: mocks.familyId }),
+    ).rejects.toMatchObject({ response: { code: 'BARCODE_IN_USE', itemId: 'other' } });
+    expect(mocks.stock.update).not.toHaveBeenCalled();
   });
 
-  it('SHOULD answer 409 BARCODE_IN_USE WHEN another item of the owner has the code', async () => {
-    mocks.stock.findByOwners.mockResolvedValue([item([], (f) => f.withId('other'))]);
+  it('SHOULD NOT check barcodes WHEN the owner does not change', async () => {
+    await setup.execute({ ...input, notes: 'x' });
 
-    await expect(setup.execute({ ...input, barcode: '7891000100103' })).rejects.toMatchObject({
-      response: { code: 'BARCODE_IN_USE', itemId: 'other' },
-    });
-  });
-
-  it('SHOULD refuse an invalid code with 422', async () => {
-    await expect(setup.execute({ ...input, barcode: '7891000100104' })).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    expect(mocks.stock.findByBarcode).not.toHaveBeenCalled();
   });
 });
+
+function brandOf(code: string) {
+  return {
+    barcodes: [code],
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    id: `brand-${code}`,
+    isDefault: false,
+    itemId: 'item',
+    name: 'Italac',
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+}

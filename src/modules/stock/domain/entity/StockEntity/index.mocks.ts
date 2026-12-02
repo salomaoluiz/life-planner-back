@@ -5,8 +5,7 @@ import StockEntity, { StockUnits } from './index';
 const dateMock = new Date('2025-01-01T12:00:00Z');
 
 const paramsMock: StockEntity = {
-  barcode: '1234567890123',
-  brand: 'Test Brand',
+  brands: [],
   categoryId: 'category-id',
   createdAt: dateMock,
   description: 'Test Product Description',

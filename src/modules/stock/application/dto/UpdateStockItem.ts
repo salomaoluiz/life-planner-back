@@ -3,8 +3,6 @@ import { z } from 'zod';
 import {
   AccessibleOwnersSchema,
   DescriptionSchema,
-  NullableBarcodeSchema,
-  NullableBrandSchema,
   NullableIdSchema,
   NullableNotesSchema,
   NullableQuantitySchema,
@@ -17,11 +15,8 @@ import {
 } from '@stock/application/dto/StockCommon';
 
 const EDITABLE_FIELDS = [
-  'barcode',
-  'brand',
   'categoryId',
   'description',
-  'estimatedUnitPriceCents',
   'idealQuantity',
   'locationId',
   'minQuantity',
@@ -40,11 +35,8 @@ const EDITABLE_FIELDS = [
 export const UpdateStockItemSchema = z
   .object({
     accessibleOwners: AccessibleOwnersSchema,
-    barcode: NullableBarcodeSchema,
-    brand: NullableBrandSchema,
     categoryId: NullableIdSchema,
     description: DescriptionSchema.optional(),
-    estimatedUnitPriceCents: z.number().int().min(1).max(99_999_999).nullable().optional(),
     id: z.string().min(1),
     idealQuantity: NullableQuantitySchema,
     locationId: NullableIdSchema,

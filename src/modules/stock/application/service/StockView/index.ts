@@ -14,6 +14,7 @@ import {
   nearestExpiration,
   worstStatus,
 } from '@stock/domain/service/LotExpiration';
+import { nextLot, NextLot } from '@stock/domain/service/NextLot';
 import { compareNullsLast } from '@stock/domain/service/NullsLast';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
 import { needsRestock, restockQuantity } from '@stock/domain/service/StockRestock';
@@ -57,6 +58,8 @@ export interface StockItemView {
   lots: StockLotView[];
   nearestExpiration?: Date;
   needsRestock: boolean;
+  // Spec 133 FR 10: the lot the consume action takes first (open lots first, then the earliest expiration).
+  nextLot: NextLot | null;
   quantity: number;
   restockQuantity: number;
 }
@@ -162,6 +165,7 @@ export function toStockItemView(
     lots: lotViews,
     nearestExpiration: nearestExpiration(lots, item.openedShelfLifeDays),
     needsRestock: needsRestock(item.stockOnly, quantity, item.minQuantity),
+    nextLot: nextLot(lots, item.openedShelfLifeDays),
     quantity,
     restockQuantity: restockQuantity(quantity, item.idealQuantity),
   };

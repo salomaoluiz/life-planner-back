@@ -15,22 +15,27 @@ export function normalizeOrThrow(raw: string): string {
   return code;
 }
 
-// Spec 121 FR 2: one item per code and owner; 409 `BARCODE_IN_USE` with the item that holds it.
+// Spec 121 FR 2 + spec 133 FR 20: one brand per code and owner; 409 `BARCODE_IN_USE` with the item and the brand that
+// hold it.
 export async function assertBarcodeFree(
   repository: IStockRepository,
   target: { owner: OwnerType; ownerId: string },
   code: string,
-  exceptItemId?: string,
+  exceptBrandId?: string,
 ): Promise<void> {
-  const [holder] = (await repository.findByOwners([target], { barcode: code })).filter(
-    (item) => item.id !== exceptItemId,
+  const [holder] = (await repository.findByBarcode([target], code)).filter(
+    (match) => match.brandId !== exceptBrandId,
   );
 
   if (holder) {
+    const brand = holder.item.brands.find((candidate) => candidate.id === holder.brandId);
+
     throw new ConflictException({
+      brandId: holder.brandId,
+      brandName: brand?.name,
       code: 'BARCODE_IN_USE',
-      description: holder.description,
-      itemId: holder.id,
+      description: holder.item.description,
+      itemId: holder.item.id,
       message: 'Barcode already in use',
     });
   }

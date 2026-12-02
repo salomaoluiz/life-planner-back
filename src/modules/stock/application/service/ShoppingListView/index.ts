@@ -3,6 +3,11 @@ import { ShoppingListRowOrigins } from '@stock/domain/entity/ShoppingListRowEnti
 import StockCategoryEntity from '@stock/domain/entity/StockCategoryEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
 import { ShoppingRowRecord } from '@stock/domain/repository';
+import {
+  BrandPriceHint,
+  estimateUnitPrice,
+  pickBrandPrices,
+} from '@stock/domain/service/BrandPrices';
 import { pathOf } from '@stock/domain/service/CategoryTree';
 import { projectedOnTrip } from '@stock/domain/service/ConsumptionForecast';
 import {
@@ -47,6 +52,8 @@ export interface ShoppingRowGroup {
   unpricedCount: number;
 }
 export interface ShoppingRowView {
+  // Spec 133 FR 16: the latest price of each brand (item rows only).
+  brandPrices?: BrandPriceHint[];
   categoryId?: string;
   description: string;
   estimateCents?: number;
@@ -71,8 +78,15 @@ export interface ShoppingRowView {
 function isAuto(origin: ShoppingListRowOrigins) {
   return origin !== ShoppingListRowOrigins.MANUAL;
 }
+function itemPriceSource(estimate?: { source: 'HISTORY' | 'MANUAL' }): PriceSource {
+  if (!estimate) {
+    return 'NONE';
+  }
 
-// Spec 118 FR 20-22: the price of an item row lives on the item, the one of a text row on the row.
+  return estimate.source === 'HISTORY' ? 'HISTORY_ANY_MARKET' : 'MANUAL';
+}
+
+// Spec 118 FR 20-22 + spec 133 FR 17: the price of an item row follows its brands, the one of a text row is on the row.
 export function toRowView(
   record: ShoppingRowRecord,
   categories: StockCategoryEntity[] = [],
@@ -80,11 +94,15 @@ export function toRowView(
   today: Date = todayUtc(),
 ): ShoppingRowView {
   const { item, row } = record;
-  const { priceSource, unitPriceCents } = resolveUnitPrice(
-    item ? item.estimatedUnitPriceCents : row.estimatedUnitPriceCents,
-  );
+  const brandPrices = item ? pickBrandPrices(item.pricePoints, item.brands, today) : undefined;
+  const itemEstimate =
+    item && estimateUnitPrice(item.lastEntryBrandId, brandPrices ?? [], item.brands);
+  const { priceSource, unitPriceCents } = item
+    ? { priceSource: itemPriceSource(itemEstimate), unitPriceCents: itemEstimate?.unitPriceCents }
+    : resolveUnitPrice(row.estimatedUnitPriceCents);
 
   return {
+    brandPrices: brandPrices && brandPrices.length > 0 ? brandPrices : undefined,
     categoryId: item?.categoryId,
     description: item?.description ?? row.description ?? '',
     estimateCents:

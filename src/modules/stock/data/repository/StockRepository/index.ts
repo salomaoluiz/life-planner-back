@@ -6,6 +6,7 @@ import { StockMapper } from '@stock/data/datasource/mapper/StockMapper';
 import {
   IStockDatasource,
   MovementOperationDatasource,
+  NewBrandDatasourceParams,
 } from '@stock/data/repository/datasource/IStockDatasource';
 import { ExpiringLot } from '@stock/domain/entity/ExpiringLot';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
@@ -18,17 +19,28 @@ import {
   MovementOperation,
   MovementOptions,
   MovementPlanner,
+  NewBrandParams,
   StockFilter,
   UpdateStockRepositoryParams,
 } from '@stock/domain/repository';
 import { daysBetween, effectiveExpiration } from '@stock/domain/service/LotExpiration';
 
+function toDatasourceBrand(brand: NewBrandParams): NewBrandDatasourceParams {
+  return {
+    barcode: brand.barcode,
+    description: brand.description,
+    estimated_unit_price_cents: brand.estimatedUnitPriceCents,
+    is_default: brand.isDefault,
+    name: brand.name,
+  };
+}
 function toDatasourceOperation(operation: MovementOperation): MovementOperationDatasource {
   return {
     lot:
       'create' in operation.lot
         ? {
             create: {
+              brand_id: operation.lot.create.brandId,
               currency: operation.lot.create.currency,
               expiration_date: operation.lot.create.expirationDate,
               opened_at: operation.lot.create.openedAt,
@@ -70,7 +82,11 @@ export class StockRepository implements IStockRepository {
     const result = await this.stockDatasource.applyGestureChange(gestureId, userId, (context) => {
       const plan = planner({
         foreignLotIds: context.foreign_lot_ids,
-        item: StockMapper.toDomain({ ...context.item, lots: context.lots }),
+        item: StockMapper.toDomain({
+          ...context.item,
+          brands: context.brands,
+          lots: context.lots,
+        }),
         laterLotIds: context.later_lot_ids,
         movements: context.movements.map((movement) => StockMapper.toMovement(movement)),
       });
@@ -96,11 +112,15 @@ export class StockRepository implements IStockRepository {
     const result = await this.stockDatasource.applyMovement(
       itemId,
       userId,
-      (item, lots) =>
-        planner(StockMapper.toDomain({ ...item, lots })).map((operation) =>
+      (item, lots, brands, createdBrandId) =>
+        planner(StockMapper.toDomain({ ...item, brands, lots }), createdBrandId).map((operation) =>
           toDatasourceOperation(operation),
         ),
-      options && { client_id: options.clientId, gesture_id: options.gestureId },
+      options && {
+        client_id: options.clientId,
+        gesture_id: options.gestureId,
+        new_brand: options.newBrand && toDatasourceBrand(options.newBrand),
+      },
     );
 
     if (!result) {
@@ -116,16 +136,16 @@ export class StockRepository implements IStockRepository {
 
   async create(params: CreateStockRepositoryParams): Promise<StockEntity> {
     const result = await this.stockDatasource.create({
-      barcode: params.barcode,
-      brand: params.brand,
+      brand: toDatasourceBrand(params.brand),
       category_id: params.categoryId,
       description: params.description,
-      estimated_unit_price_cents: params.estimatedUnitPriceCents,
       first_lot: params.firstLot && {
+        currency: params.firstLot.currency,
         expiration_date: params.firstLot.expirationDate,
         opened_at: params.firstLot.openedAt,
         purchase_date: params.firstLot.purchaseDate,
         quantity: params.firstLot.quantity,
+        unit_price_cents: params.firstLot.unitPriceCents,
       },
       ideal_quantity: params.idealQuantity,
       location_id: params.locationId,
@@ -158,6 +178,12 @@ export class StockRepository implements IStockRepository {
     return this.stockDatasource.exists({ owner: access.owner, owner_id: access.ownerId });
   }
 
+  async findByBarcode(owners: OwnerAccess[], code: string) {
+    const rows = await this.stockDatasource.findByBarcode(owners, code);
+
+    return rows.map((row) => ({ brandId: row.brand_id, item: StockMapper.toDomain(row.item) }));
+  }
+
   async findById(id: string, withForecastRow = false): Promise<StockEntity | undefined> {
     const result = await this.stockDatasource.findById(id, withForecastRow);
 
@@ -183,9 +209,9 @@ export class StockRepository implements IStockRepository {
     const result = await this.stockDatasource.findByOwners(
       owners,
       filter && {
-        barcode: filter.barcode,
         category_ids: filter.categoryIds,
         location_ids: filter.locationIds,
+        q: filter.q,
       },
     );
 
@@ -269,11 +295,8 @@ export class StockRepository implements IStockRepository {
 
   async update(params: UpdateStockRepositoryParams): Promise<StockEntity> {
     const result = await this.stockDatasource.update({
-      barcode: params.barcode,
-      brand: params.brand,
       category_id: params.categoryId,
       description: params.description,
-      estimated_unit_price_cents: params.estimatedUnitPriceCents,
       id: params.id,
       ideal_quantity: params.idealQuantity,
       location_id: params.locationId,

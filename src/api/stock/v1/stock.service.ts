@@ -47,6 +47,7 @@ import { UndoStockGestureUseCase } from '@stock/application/use-case/UndoStockGe
 import { UpdateStockCategoryUseCase } from '@stock/application/use-case/UpdateStockCategoryUseCase';
 import { UpdateStockItemUseCase } from '@stock/application/use-case/UpdateStockItemUseCase';
 import { UpdateStockLocationUseCase } from '@stock/application/use-case/UpdateStockLocationUseCase';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import StockCategoryEntity from '@stock/domain/entity/StockCategoryEntity';
 import StockLocationEntity from '@stock/domain/entity/StockLocationEntity';
@@ -59,8 +60,8 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
   const { item } = view;
 
   return {
-    barcode: item.barcode ?? null,
-    brand: item.brand ?? null,
+    // Spec 133 NFR: an item with only its default brand sends no brand rows and no next lot in the list (payload size).
+    brands: hasBrandParts(item.brands) ? item.brands.map(toBrandRefOutput) : [],
     category: view.category ?? null,
     categoryId: item.categoryId ?? null,
     createdAt: item.createdAt.toISOString(),
@@ -68,9 +69,6 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
     ...(view.effectiveShoppingListId === undefined
       ? {}
       : { effectiveShoppingListId: view.effectiveShoppingListId }),
-    ...(item.estimatedUnitPriceCents === undefined
-      ? {}
-      : { estimatedUnitPriceCents: item.estimatedUnitPriceCents }),
     expirationStatus: view.expirationStatus,
     hasExpiredLot: view.hasExpiredLot,
     ...(view.hasForecastRow ? { hasForecastRow: true } : {}),
@@ -92,6 +90,11 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
     minQuantity: item.minQuantity ?? null,
     nearestExpiration: dayOrNull(view.nearestExpiration),
     needsRestock: view.needsRestock,
+    // The "use first" line only matters when there is a choice between brands.
+    nextLot:
+      item.brands.filter((brand) => !brand.archivedAt).length > 1
+        ? toNextLotOutput(view.nextLot)
+        : null,
     notes: item.notes ?? null,
     openedShelfLifeDays: item.openedShelfLifeDays ?? null,
     owner: item.owner,
@@ -108,7 +111,79 @@ export function toListItemOutput(view: StockItemView): StockListItemApiOutput {
   };
 }
 
+// Absent (not false/null) when default, to keep the 1000-item list lean.
+function hasBrandParts(brands: BrandEntity[]) {
+  return !(brands.length === 1 && brands[0].isDefault && brands[0].barcodes.length === 0);
+}
+function toBrandOutput(brand: BrandEntity) {
+  return {
+    archived: brand.archivedAt !== undefined,
+    barcodes: brand.barcodes,
+    description: brand.description ?? null,
+    estimatedUnitPriceCents: brand.estimatedUnitPriceCents ?? null,
+    id: brand.id,
+    isDefault: brand.isDefault,
+    name: brand.name,
+    notes: brand.notes ?? null,
+    quantity: brand.quantity ?? 0,
+  };
+}
+function toBrandRefOutput(brand: BrandEntity) {
+  return {
+    ...(brand.archivedAt === undefined ? {} : { archived: true }),
+    ...(brand.description === undefined ? {} : { description: brand.description }),
+    id: brand.id,
+    ...(brand.isDefault ? { isDefault: true } : {}),
+    name: brand.name,
+  };
+}
+function toNextLotOutput(next: StockItemView['nextLot']) {
+  return next
+    ? {
+        brandId: next.brandId,
+        expirationDate: dayOrNull(next.expirationDate),
+        lotId: next.lotId,
+        openedAt: dayOrNull(next.openedAt),
+      }
+    : null;
+}
 // The list carries the forecast of an item only when it has a forecast row; the detail always (`toItemOutput`).
+export function toItemOutput(view: StockItemView): StockItemApiOutput {
+  return {
+    ...toListItemOutput(view),
+    brands: view.item.brands.map(toBrandOutput),
+    nextLot: toNextLotOutput(view.nextLot),
+    ...forecastOutput(view),
+    ...(view.hasForecastRow ? {} : { hasForecastRow: false }),
+    forecastRow: view.forecastRow
+      ? {
+          listId: view.forecastRow.listId,
+          listName: view.forecastRow.listName ?? null,
+          quantity: view.forecastRow.quantity,
+        }
+      : null,
+    lots: view.lots.map(
+      ({ effectiveExpiration, expirationStatus, leftoverDismissed, leftoverQuantity, lot }) => ({
+        brandId: lot.brandId,
+        currency: lot.currency ?? null,
+        effectiveExpiration: dayOrNull(effectiveExpiration),
+        expirationDate: dayOrNull(lot.expirationDate),
+        expirationStatus,
+        id: lot.id,
+        leftoverDismissed,
+        leftoverQuantity: leftoverQuantity ?? null,
+        openedAt: dayOrNull(lot.openedAt),
+        purchaseDate: dayOrNull(lot.purchaseDate),
+        quantity: lot.quantity,
+        unitPriceCents: lot.unitPriceCents ?? null,
+      }),
+    ),
+    waste90d: view.waste90d
+      ? { ...view.waste90d, mainReason: view.waste90d.mainReason as StockMovementReasons }
+      : null,
+  };
+}
+
 function day(date: Date) {
   return date.toISOString().slice(0, 10);
 }
@@ -140,38 +215,6 @@ function toCategoryOutput(category: StockCategoryEntity) {
     ownerId: category.ownerId,
     parentId: category.parentId ?? null,
     status: category.status,
-  };
-}
-function toItemOutput(view: StockItemView): StockItemApiOutput {
-  return {
-    ...toListItemOutput(view),
-    ...forecastOutput(view),
-    ...(view.hasForecastRow ? {} : { hasForecastRow: false }),
-    forecastRow: view.forecastRow
-      ? {
-          listId: view.forecastRow.listId,
-          listName: view.forecastRow.listName ?? null,
-          quantity: view.forecastRow.quantity,
-        }
-      : null,
-    lots: view.lots.map(
-      ({ effectiveExpiration, expirationStatus, leftoverDismissed, leftoverQuantity, lot }) => ({
-        currency: lot.currency ?? null,
-        effectiveExpiration: dayOrNull(effectiveExpiration),
-        expirationDate: dayOrNull(lot.expirationDate),
-        expirationStatus,
-        id: lot.id,
-        leftoverDismissed,
-        leftoverQuantity: leftoverQuantity ?? null,
-        openedAt: dayOrNull(lot.openedAt),
-        purchaseDate: dayOrNull(lot.purchaseDate),
-        quantity: lot.quantity,
-        unitPriceCents: lot.unitPriceCents ?? null,
-      }),
-    ),
-    waste90d: view.waste90d
-      ? { ...view.waste90d, mainReason: view.waste90d.mainReason as StockMovementReasons }
-      : null,
   };
 }
 function toLocationOutput(location: StockLocationEntity, itemCount?: number, path?: string) {
@@ -336,7 +379,13 @@ export class StockService {
 
   async findAll(
     userId: string,
-    query: { categoryId?: string[]; locationId?: string[]; ownerId?: string; today?: string },
+    query: {
+      categoryId?: string[];
+      locationId?: string[];
+      ownerId?: string;
+      q?: string;
+      today?: string;
+    },
   ): Promise<StockListItemApiOutput[]> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
     const views = await this.getStockItemsUseCase.execute({
@@ -344,6 +393,7 @@ export class StockService {
       categoryIds: query.categoryId,
       locationIds: query.locationId,
       ownerId: query.ownerId,
+      q: query.q,
       today: query.today,
     });
 
@@ -683,6 +733,7 @@ export class StockService {
       const name = movement.userId ? names.get(movement.userId) : undefined;
 
       return {
+        brandId: movement.brandId ?? null,
         createdAt: movement.createdAt.toISOString(),
         currency: movement.currency ?? null,
         id: movement.id,

@@ -2,6 +2,8 @@ import { StockMovementTypes } from '@stock/domain/entity/StockMovementEntity';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
 
 export interface GestureLot {
+  // Spec 133: an OPEN split merges back only into a lot of the same brand.
+  brandId?: string;
   // True when every movement of the lot belongs to the gesture (the gesture created it).
   createdByGesture: boolean;
   expirationDate?: Date;
@@ -69,6 +71,7 @@ export function planUndo(movements: GestureMovement[], lots: GestureLot[]): Undo
         .filter(
           (candidate) =>
             candidate.id !== lot.id &&
+            candidate.brandId === lot.brandId &&
             !candidate.openedAt &&
             sameDay(candidate.expirationDate, lot.expirationDate) &&
             sameDay(candidate.purchaseDate, lot.purchaseDate),

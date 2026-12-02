@@ -195,3 +195,7 @@ New contract `GET /api/v1/activity` and `GET /api/v1/activity/:id/items` (see `a
 Splits on card invoices (spec 130, additive): each invoice detail carries `purchaseCount` (a split counts once), split parts of `purchases` carry `splitId`, `splitPosition` and `descriptionInherited: true` (when the part uses the split description), and `splits` maps `splitId` to `{ description, date, total (positive cents), partCount, matchedCount, matchedTotal, stockPurchaseId? }`; `matched*` count the parts returned under the request filters. `splits` is omitted when the invoice has no part.
 
 **Spec 132 (additive):** `GET /api/v1/investments/data-sources`, `POST /api/v1/investments/data-sources/:provider/test`, asset `quote.fetchedAt`, notification `types.MARKET_DATA_SOURCE` and snapshot fields `reason/percent/count/resetsOn`. Quote search B3 now answers from brapi's single `/quote/list` call (Yahoo/Finnhub as fallback) and the item still carries `assetClass`.
+
+## Spec 133 (stock brands, breaking)
+
+Front and back ship together: the item payload loses `brand`/`barcode`/`estimatedUnitPriceCents` and gains `brands`/`nextLot`; lots and movements carry `brandId`; ENTRY movements and purchase closing take a brand; the barcode lookup returns `{ brandId, item }`; new routes for brands, prices per brand, group suggestions, merge and split (see `api.md`). Old clients keep working only for single-brand items and for queued entries with an Idempotency-Key until `LEGACY_BRANDLESS_ENTRY_UNTIL` (2027-01-31).

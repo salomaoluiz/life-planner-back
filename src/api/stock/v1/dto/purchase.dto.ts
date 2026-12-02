@@ -50,6 +50,7 @@ export const StartPurchaseApiSchema = z
 export const UpsertPurchaseRowApiSchema = z
   .object({
     barcode: z.string().trim().min(1).max(80).optional(),
+    brandId: z.uuid().nullable().optional(),
     description: DescriptionSchema.optional(),
     expirationDate: DayApiSchema.nullable().optional(),
     itemId: z.uuid().optional(),
@@ -75,11 +76,14 @@ export const ClosePurchaseApiSchema = z
       .array(
         z
           .object({
+            brandId: z.uuid().optional(),
             expirationDate: DayApiSchema.optional(),
             itemId: z.uuid().optional(),
             lineTotalCents: PriceApiSchema.optional(),
             newItem: z
               .object({
+                brandDescription: z.string().trim().max(60).optional(),
+                brandName: z.string().trim().min(1).max(60).optional(),
                 categoryId: z.uuid().optional(),
                 description: DescriptionSchema,
                 locationId: z.uuid().optional(),
@@ -151,6 +155,7 @@ const MarketSchema = z.object({
   status: z.enum(StockCatalogStatus),
 });
 const PurchaseRowSchema = z.object({
+  brandId: z.uuid().nullable(),
   checkedAt: z.string(),
   checkedBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   description: z.string(),
@@ -293,7 +298,19 @@ export class PurchaseHeaderOutput extends createZodDto(PurchaseHeaderSchema) {}
 export const AddRowByCodeApiSchema = z.object({ code: z.string().trim().min(1).max(80) });
 export class AddRowByCodeBody extends createZodDto(AddRowByCodeApiSchema) {}
 export class PurchaseRowByCodeOutput extends createZodDto(
-  z.object({ row: PurchaseRowSchema, source: z.enum(['ITEM', 'NONE', 'OPEN_FOOD_FACTS']) }),
+  z.object({
+    row: PurchaseRowSchema,
+    similarItems: z
+      .array(
+        z.object({
+          description: z.string(),
+          id: z.uuid(),
+          unit: z.enum(['kilogram', 'liter', 'unit']),
+        }),
+      )
+      .optional(),
+    source: z.enum(['ITEM', 'NONE', 'OPEN_FOOD_FACTS']),
+  }),
 ) {}
 export class PurchaseRowResultOutput extends createZodDto(
   z.object({

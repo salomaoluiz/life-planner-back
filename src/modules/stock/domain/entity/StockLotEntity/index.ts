@@ -1,4 +1,5 @@
 interface IStockLotEntity {
+  brandId: string;
   createdAt: Date;
   id: string;
   itemId: string;
@@ -14,6 +15,7 @@ interface IStockLotEntity {
 }
 
 class StockLotEntity {
+  brandId: string;
   createdAt: Date;
   currency?: string;
   expirationDate?: Date;
@@ -27,6 +29,7 @@ class StockLotEntity {
   unitPriceCents?: number;
 
   constructor(params: IStockLotEntity) {
+    this.brandId = params.brandId;
     this.createdAt = params.createdAt;
     this.currency = params.currency;
     this.leftoverDismissedAt = params.leftoverDismissedAt;

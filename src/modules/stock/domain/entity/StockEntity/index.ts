@@ -1,4 +1,5 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import BrandEntity from '@stock/domain/entity/BrandEntity';
 import StockLotEntity from '@stock/domain/entity/StockLotEntity';
 
 export enum StockUnits {
@@ -38,10 +39,8 @@ interface IStockEntity {
   warnDaysClosed: number;
   warnDaysOpened: number;
   // Optional properties
-  barcode?: string;
-  brand?: string;
+  brands?: BrandEntity[];
   categoryId?: string;
-  estimatedUnitPriceCents?: number;
   forecast?: StockForecast;
   forecastRow?: StockForecastRow;
   idealQuantity?: number;
@@ -57,12 +56,11 @@ interface IStockEntity {
 
 // Spec 116: the quantity lives in the lots; the item only keeps its own attributes.
 class StockEntity {
-  barcode?: string;
-  brand?: string;
+  // Spec 133: every item has at least one brand (the list read only fills id/name/description/isDefault).
+  brands: BrandEntity[];
   categoryId?: string;
   createdAt: Date;
   description: string;
-  estimatedUnitPriceCents?: number;
   forecast?: StockForecast;
   forecastRow?: StockForecastRow;
   id: string;
@@ -83,12 +81,10 @@ class StockEntity {
   warnDaysOpened: number;
 
   constructor(params: IStockEntity) {
-    this.barcode = params.barcode;
-    this.brand = params.brand;
+    this.brands = params.brands ?? [];
     this.categoryId = params.categoryId;
     this.createdAt = params.createdAt;
     this.description = params.description;
-    this.estimatedUnitPriceCents = params.estimatedUnitPriceCents;
     this.forecast = params.forecast;
     this.forecastRow = params.forecastRow;
     this.id = params.id;

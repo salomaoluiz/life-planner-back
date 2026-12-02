@@ -45,6 +45,19 @@ function toListOutput(list: ShoppingListEntity) {
 }
 function toRowOutput(row: ShoppingRowView) {
   return {
+    ...(row.brandPrices
+      ? {
+          brandPrices: row.brandPrices.map((hint) => ({
+            brandId: hint.brandId,
+            cheapest: hint.cheapest,
+            date: day(hint.date),
+            label: hint.label,
+            marketId: hint.marketId,
+            marketName: hint.marketName,
+            unitPriceCents: hint.unitPriceCents,
+          })),
+        }
+      : {}),
     description: row.description,
     estimateCents: row.estimateCents ?? null,
     forecast: row.forecast

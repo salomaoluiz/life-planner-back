@@ -13,11 +13,13 @@ const find = jest.fn();
 const access = jest.fn();
 const usage = jest.fn();
 const suggest = jest.fn();
+const similar = jest.fn();
 const service = new StockBarcodeService(
   { execute: find } as never,
   { execute: usage } as never,
   { execute: access } as never,
   { execute: suggest } as never,
+  { execute: similar } as never,
 );
 const emptyCatalog = { categories: [], locations: [], shoppingLists: [] };
 
@@ -35,7 +37,7 @@ beforeEach(() => {
 });
 
 it('SHOULD look the code up in the user AND every family, archived included', async () => {
-  find.mockResolvedValue({ code: '123', views: [] });
+  find.mockResolvedValue({ code: '123', matches: [] });
 
   const result = await service.findByBarcode(userId, '123');
 
@@ -54,10 +56,10 @@ it('SHOULD look the code up in the user AND every family, archived included', as
 it('SHOULD name the owner of each match AND flag archived families as read-only', async () => {
   find.mockResolvedValue({
     code: '123',
-    views: [
-      view(userId, OwnerType.USER),
-      view('family-1', OwnerType.FAMILY),
-      view('family-2', OwnerType.FAMILY),
+    matches: [
+      { brandId: 'b1', view: view(userId, OwnerType.USER) },
+      { brandId: 'b2', view: view('family-1', OwnerType.FAMILY) },
+      { brandId: 'b3', view: view('family-2', OwnerType.FAMILY) },
     ],
   });
 
@@ -68,10 +70,11 @@ it('SHOULD name the owner of each match AND flag archived families as read-only'
     ['Casa', false],
     ['Antiga', true],
   ]);
+  expect(matches.map(({ brandId }) => brandId)).toEqual(['b1', 'b2', 'b3']);
 });
 
 it('SHOULD suggest with every accessible owner so the use case checks the target', async () => {
-  suggest.mockResolvedValue({ ok: true });
+  suggest.mockResolvedValue({ fields: {}, notice: 'NOT_FOUND', sources: {} });
 
   await service.suggest(userId, { barcode: '123', owner: OwnerType.USER, ownerId: userId });
 
@@ -82,6 +85,44 @@ it('SHOULD suggest with every accessible owner so the use case checks the target
     ownerId: userId,
     userId,
   });
+});
+
+it('SHOULD add up to 3 similar items of the same unit to a barcode suggestion (spec 133 FR 21)', async () => {
+  suggest.mockResolvedValue({
+    fields: { description: 'Leite UHT Integral 1 L', unit: 'liter' },
+    notice: null,
+    sources: {},
+  });
+  similar.mockResolvedValue([
+    { description: 'Leite', id: 'i1', unit: 'liter' },
+    { description: 'Leite em pó', id: 'i2', unit: 'kilogram' },
+  ]);
+
+  const result = await service.suggest(userId, {
+    barcode: '123',
+    owner: OwnerType.USER,
+    ownerId: userId,
+  });
+
+  expect(similar).toHaveBeenCalledWith(
+    expect.objectContaining({ ownerId: userId, q: 'Leite UHT Integral 1 L' }),
+  );
+  expect(result).toMatchObject({
+    similarItems: [{ description: 'Leite', id: 'i1', unit: 'liter' }],
+  });
+});
+
+it('SHOULD NOT look for similar items for a name search', async () => {
+  suggest.mockResolvedValue({ fields: { description: 'Leite' }, notice: null, sources: {} });
+
+  const result = await service.suggest(userId, {
+    name: 'Leite',
+    owner: OwnerType.USER,
+    ownerId: userId,
+  });
+
+  expect(similar).not.toHaveBeenCalled();
+  expect(result).not.toHaveProperty('similarItems');
 });
 
 it('SHOULD read the usage of the user', async () => {

@@ -5,6 +5,7 @@ import {
   PurchaseRowRecord,
   ShoppingRowRecord,
 } from '@stock/domain/repository';
+import { estimateUnitPrice, pickBrandPrices } from '@stock/domain/service/BrandPrices';
 import { rowEstimateCents } from '@stock/domain/service/ListEstimate';
 import {
   cartTotals,
@@ -13,6 +14,7 @@ import {
 } from '@stock/domain/service/PurchaseMath';
 
 export interface PurchaseRowView {
+  brandId?: string;
   checkedAt: Date;
   checkedBy?: { id: string; name: string };
   description: string;
@@ -48,6 +50,7 @@ export function toPurchaseRowView(
   const percent = priceChangePercent(lastPrice?.unitPriceCents, row.unitPriceCents);
 
   return {
+    brandId: row.brandId,
     checkedAt: row.checkedAt,
     checkedBy: row.checkedBy,
     description: row.item?.description ?? row.description ?? '',
@@ -90,8 +93,13 @@ export function toPurchaseView(input: {
     ({ row }) => !input.takenListRowIds.has(row.id) && !notFound.has(row.id),
   );
   const estimates = remainingRows.map(({ item, row }) => {
+    // Spec 133 FR 17: the item estimate follows its brands (last bought), then the last price of the market.
     const unitPrice = item
-      ? (item.estimatedUnitPriceCents ?? input.lastPrices.get(item.id)?.unitPriceCents)
+      ? (estimateUnitPrice(
+          item.lastEntryBrandId,
+          pickBrandPrices(item.pricePoints, item.brands, input.purchase.purchaseDate),
+          item.brands,
+        )?.unitPriceCents ?? input.lastPrices.get(item.id)?.unitPriceCents)
       : row.estimatedUnitPriceCents;
 
     return unitPrice === undefined ? undefined : rowEstimateCents(unitPrice, row.quantity);

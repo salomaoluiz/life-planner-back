@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { ValidationError } from '@shared/domain/error/ValidationError';
-import { archivedOwners, day, shoppingList } from '@stock/application/mocks/stock.mocks';
+import { archivedOwners, brand, day, shoppingList } from '@stock/application/mocks/stock.mocks';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
 
 import { item, lot, mocks, operationsOf, setup } from './index.mocks';
@@ -45,6 +45,7 @@ describe('ENTRY', () => {
       {
         lot: {
           create: {
+            brandId: 'brand',
             expirationDate: day('2026-11-20'),
             purchaseDate: day('2026-11-10'),
             quantity: 1,
@@ -77,7 +78,7 @@ describe('ENTRY price (spec 123 FR 26)', () => {
     });
 
     expect(operation.lot).toMatchObject({
-      create: { currency: 'EUR', quantity: 2, unitPriceCents: 250 },
+      create: { brandId: 'brand', currency: 'EUR', quantity: 2, unitPriceCents: 250 },
     });
     expect(operation.movement).toMatchObject({ currency: 'EUR', unitPriceCents: 250 });
   });
@@ -106,7 +107,9 @@ describe('ENTRY price (spec 123 FR 26)', () => {
     const locked = item([lot('a', 3, { currency: 'BRL', unitPriceCents: 200 })]);
     const operations = await operationsOf(locked, { lotId: 'a', quantity: 1, type: 'OPEN' });
 
-    expect(operations[1].lot).toMatchObject({ create: { currency: 'BRL', unitPriceCents: 200 } });
+    expect(operations[1].lot).toMatchObject({
+      create: { currency: 'BRL', unitPriceCents: 200 },
+    });
   });
 });
 
@@ -185,6 +188,7 @@ describe('OPEN', () => {
       {
         lot: {
           create: {
+            brandId: 'brand',
             expirationDate: day('2026-11-30'),
             openedAt: day('2026-11-10'),
             purchaseDate: day('2026-11-01'),
@@ -301,7 +305,7 @@ describe('ADJUST', () => {
   it('SHOULD create a lot WHEN the item is empty and something was counted, and do nothing WHEN nothing changed', async () => {
     expect(await operationsOf(item([]), { countedQuantity: 2, type: 'ADJUST' })).toEqual([
       {
-        lot: { create: { quantity: 2 } },
+        lot: { create: { brandId: 'brand', quantity: 2 } },
         movement: { note: undefined, quantity: 2, type: 'ADJUST' },
       },
     ]);
@@ -476,5 +480,125 @@ describe('quick movement (spec 117)', () => {
       expect.any(Function),
       { clientId, gestureId },
     );
+  });
+});
+
+describe('ENTRY brand (spec 133)', () => {
+  function two(lots = [lot('a', 2, { brandId: 'b1', expirationDate: day('2026-11-20') })]) {
+    return item(lots, (f) => f.withBrands([brand('b1'), brand('b2')]));
+  }
+
+  it('SHOULD NOT join a lot of another brand with the same expiration', async () => {
+    const operations = await operationsOf(two(), {
+      brandId: 'b2',
+      expirationDate: '2026-11-20',
+      quantity: 1,
+      type: 'ENTRY',
+    });
+
+    expect(operations[0].lot).toMatchObject({ create: { brandId: 'b2' } });
+  });
+
+  it('SHOULD join the lot WHEN brand and expiration match', async () => {
+    const operations = await operationsOf(two(), {
+      brandId: 'b1',
+      expirationDate: '2026-11-20',
+      quantity: 1,
+      type: 'ENTRY',
+    });
+
+    expect(operations[0]).toMatchObject({ lot: { id: 'a' }, update: { quantity: 3 } });
+  });
+
+  it('SHOULD answer 422 BRAND_REQUIRED WHEN there are two brands and none is sent', async () => {
+    await expect(operationsOf(two(), { quantity: 1, type: 'ENTRY' })).rejects.toMatchObject({
+      response: { code: 'BRAND_REQUIRED' },
+    });
+  });
+
+  it('SHOULD imply the only active brand', async () => {
+    const only = item([], (f) =>
+      f.withBrands([brand('b1'), brand('old', { archivedAt: day('2026-01-01') })]),
+    );
+    const operations = await operationsOf(only, { quantity: 1, type: 'ENTRY' });
+
+    expect(operations[0].lot).toMatchObject({ create: { brandId: 'b1' } });
+  });
+
+  it('SHOULD refuse a brand that is not an active brand of the item (422)', async () => {
+    await expect(
+      operationsOf(two(), { brandId: 'other', quantity: 1, type: 'ENTRY' }),
+    ).rejects.toMatchObject({ response: { code: 'BRAND_NOT_FOUND' } });
+  });
+
+  it('SHOULD fall back to the brand of the latest lot for a queued entry of an old client (Idempotency-Key)', async () => {
+    const lots = [
+      lot('a', 1, { brandId: 'b1', createdAt: day('2026-11-01') }),
+      lot('b', 1, { brandId: 'b2', createdAt: day('2026-11-05') }),
+    ];
+    const operations = await operationsOf(two(lots), {
+      clientId: '0d6f6f0e-6a62-4d77-8d8e-3d6f0b1a1c11',
+      quantity: 1,
+      type: 'ENTRY',
+    });
+
+    // The latest lot is the one of brand b2: the entry joins it (same brand, same null expiration).
+    expect(operations[0].lot).toEqual({ id: 'b' });
+  });
+
+  it('SHOULD use the brand created in the same transaction for newBrand', async () => {
+    mocks.stock.applyMovement.mockImplementation(
+      async (_i: string, _u: string, planner: (item: unknown, created?: string) => unknown) => ({
+        item: two(),
+        movements: [],
+        operations: planner(two(), 'brand-new'),
+      }),
+    );
+
+    await setup.execute({
+      accessibleOwners: mocks.accessibleOwners,
+      itemId: 'item',
+      newBrand: { barcode: '036000291452', name: 'Piracanjuba' },
+      quantity: 1,
+      today: '2026-11-10',
+      type: 'ENTRY',
+      userId: 'user-id',
+    } as never);
+
+    expect(mocks.stock.applyMovement).toHaveBeenCalledWith(
+      'item',
+      'user-id',
+      expect.any(Function),
+      expect.objectContaining({
+        newBrand: expect.objectContaining({ barcode: '0036000291452', name: 'Piracanjuba' }),
+      }),
+    );
+  });
+
+  it('SHOULD refuse brandId together with newBrand, a duplicate name and a taken code', async () => {
+    async function send(extra: Record<string, unknown>) {
+      return setup.execute({
+        accessibleOwners: mocks.accessibleOwners,
+        itemId: 'item',
+        quantity: 1,
+        today: '2026-11-10',
+        type: 'ENTRY',
+        userId: 'user-id',
+        ...extra,
+      } as never);
+    }
+
+    mocks.stock.findById.mockResolvedValue(two());
+    await expect(send({ brandId: 'b1', newBrand: { name: 'X' } })).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    await expect(send({ newBrand: { name: 'Brand b1' } })).rejects.toMatchObject({
+      response: { code: 'BRAND_DUPLICATE' },
+    });
+
+    mocks.stock.findByBarcode.mockResolvedValue([{ brandId: 'x', item: two() }]);
+    await expect(
+      send({ newBrand: { barcode: '036000291452', name: 'Nova' } }),
+    ).rejects.toMatchObject({ response: { code: 'BARCODE_IN_USE' } });
   });
 });
