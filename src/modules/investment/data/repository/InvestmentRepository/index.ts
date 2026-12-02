@@ -16,8 +16,9 @@ import {
 import { OperationEntity } from '@investment/domain/entity/OperationEntity';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { ValuationEntity } from '@investment/domain/entity/ValuationEntity';
-import { InvestmentAssetStatus } from '@investment/domain/enum';
+import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
 import {
+  AssetLookup,
   CreateAssetRepositoryParams,
   CreateFixedIncomeTitleRepositoryParams,
   IInvestmentRepository,
@@ -152,6 +153,21 @@ export class InvestmentRepository implements IInvestmentRepository {
     const row = await this.datasource.findAssetByTicker(owner, ownerId, ticker);
 
     return row ? InvestmentMapper.toAsset(row) : undefined;
+  }
+
+  async findAssetLookups(ids: string[]): Promise<AssetLookup[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.datasource.findAssetsByIds(ids);
+
+    return rows.map((row) => ({
+      assetClass: InvestmentAssetClass[row.asset_class],
+      id: row.id,
+      name: row.name,
+      ticker: row.ticker,
+    }));
   }
 
   async findAssetsByOwners(

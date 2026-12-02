@@ -14,6 +14,7 @@ import { InvestmentIncomeType } from '@investment/domain/enum';
 import { QuoteMarket } from '@investment/domain/enum/QuoteMarket';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+// Spec 134: one income of a month, planned or received.
 export interface DashboardIncomeRow {
   assetId: string;
   currency: string;
@@ -21,6 +22,12 @@ export interface DashboardIncomeRow {
   paid: boolean;
   paymentDate: string;
   type: InvestmentIncomeType;
+}
+export interface MonthIncomeRow {
+  currency: string;
+  netAmount: number;
+  paymentDate: string;
+  received: boolean;
 }
 // Spec 107. Every write runs in ONE database transaction with the finance row and the account ledger.
 export type IIncomeRepository = {
@@ -54,13 +61,13 @@ export type IIncomeRepository = {
     ownerId: string,
     type: InvestmentIncomeType,
   ): Promise<string | undefined>;
-  findPendingSuggestions(assetIds: string[]): Promise<IncomeSuggestionEntity[]>;
-  // Spec 109: the received (paid) incomes of the owners' assets paid in [from, to], one scalar pair each.
-  findReceivedByOwners(
+  // Specs 109/134: every income (received or planned) of the owners' assets paid in [from, to], four scalars each.
+  findMonthIncomesByOwners(
     owners: { owner: OwnerType; ownerId: string }[],
     from: string,
     to: string,
-  ): Promise<{ currency: string; netAmount: number }[]>;
+  ): Promise<MonthIncomeRow[]>;
+  findPendingSuggestions(assetIds: string[]): Promise<IncomeSuggestionEntity[]>;
   findSuggestionById(id: string): Promise<IncomeSuggestionEntity | undefined>;
   findSuggestionInputs(
     keys: { market: QuoteMarket; ticker: string }[],

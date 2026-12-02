@@ -10,10 +10,11 @@ import {
   valuationFixture,
 } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass, InvestmentOperationType } from '@investment/domain/enum';
+import { MonthIncomeRow } from '@investment/domain/repository';
 import { EMPTY_INDEXES } from '@investment/domain/service/IndexSeries';
 import { Decimal8 } from '@shared/infra/decimal';
 
-import { pickNextMaturity, summarizeHoldings, sumReceivedIncome, toHolding } from './index';
+import { pickNextMaturity, summarizeHoldings, summarizeMonthIncome, toHolding } from './index';
 
 const now = new Date('2026-11-04T18:00:00Z');
 const FX = { pair: 'USD-BRL', quotedAt: now, rate: '5.5601', source: 'BRAPI' };
@@ -298,27 +299,75 @@ describe('pickNextMaturity', () => {
   });
 });
 
-describe('sumReceivedIncome', () => {
-  it('SHOULD sum BRL as is AND convert USD at the rate', () => {
-    expect(
-      sumReceivedIncome(
-        [
-          { currency: 'BRL', netAmount: 100000 },
-          { currency: 'USD', netAmount: 1000 },
-        ],
-        '5.5',
-      ),
-    ).toEqual({ count: 2, totalCents: 105500 });
+function row(overrides: Partial<MonthIncomeRow> = {}): MonthIncomeRow {
+  return {
+    currency: 'BRL',
+    netAmount: 1000,
+    paymentDate: '2026-12-20',
+    received: false,
+    ...overrides,
+  };
+}
+
+describe('summarizeMonthIncome', () => {
+  const TODAY = '2026-12-10';
+  it('SHOULD sum only received rows into count and totalCents', () => {
+    expect(summarizeMonthIncome([row({ received: true })], null, TODAY)).toEqual({
+      count: 1,
+      overdueCount: 0,
+      plannedCents: 0,
+      plannedCount: 0,
+      totalCents: 1000,
+    });
   });
 
-  it('SHOULD leave USD out of the total WHEN there is no rate, but still count it', () => {
-    expect(sumReceivedIncome([{ currency: 'USD', netAmount: 1000 }], null)).toEqual({
-      count: 1,
+  it('SHOULD sum only planned rows into plannedCents and plannedCount', () => {
+    expect(summarizeMonthIncome([row(), row({ netAmount: 500 })], null, TODAY)).toEqual({
+      count: 0,
+      overdueCount: 0,
+      plannedCents: 1500,
+      plannedCount: 2,
       totalCents: 0,
     });
   });
 
-  it('SHOULD return zero for no rows', () => {
-    expect(sumReceivedIncome([], null)).toEqual({ count: 0, totalCents: 0 });
+  it('SHOULD split mixed rows', () => {
+    expect(
+      summarizeMonthIncome([row({ netAmount: 300, received: true }), row()], null, TODAY),
+    ).toMatchObject({ count: 1, plannedCents: 1000, plannedCount: 1, totalCents: 300 });
+  });
+
+  it('SHOULD count a planned row as overdue only WHEN its date is before today', () => {
+    const result = summarizeMonthIncome(
+      [
+        row({ paymentDate: TODAY }),
+        row({ paymentDate: '2026-12-09' }),
+        row({ paymentDate: '2026-12-01', received: true }),
+      ],
+      null,
+      TODAY,
+    );
+
+    expect(result.overdueCount).toBe(1);
+    expect(result.plannedCount).toBe(2);
+  });
+
+  it('SHOULD convert USD at the rate AND count it with 0 cents WHEN there is no rate', () => {
+    expect(
+      summarizeMonthIncome([row({ currency: 'USD', netAmount: 1000 })], '5.5', TODAY),
+    ).toMatchObject({ plannedCents: 5500, plannedCount: 1 });
+    expect(
+      summarizeMonthIncome([row({ currency: 'USD', netAmount: 1000 })], null, TODAY),
+    ).toMatchObject({ plannedCents: 0, plannedCount: 1 });
+  });
+
+  it('SHOULD return zeros for no rows', () => {
+    expect(summarizeMonthIncome([], null, TODAY)).toEqual({
+      count: 0,
+      overdueCount: 0,
+      plannedCents: 0,
+      plannedCount: 0,
+      totalCents: 0,
+    });
   });
 });

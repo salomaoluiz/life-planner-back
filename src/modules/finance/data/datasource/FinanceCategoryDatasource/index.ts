@@ -117,6 +117,14 @@ export class FinanceCategoryDatasource implements IFinanceCategoryDatasource {
     });
   }
 
+  // Spec 129 follow-up: the categories a response refers to, one query, no owner scan.
+  async findByIds(ids: string[]): Promise<FinancialCategoryWithScopes[]> {
+    return this.db.client.financialCategory.findMany({
+      include: WITH_SCOPES,
+      where: { id: { in: ids } },
+    });
+  }
+
   // One query: single-scope rows by owner, ALL rows by any of their scope rows (so each ALL row comes back once).
   async findByOwners(
     params: FindCategoriesByOwnersDatasourceParams,

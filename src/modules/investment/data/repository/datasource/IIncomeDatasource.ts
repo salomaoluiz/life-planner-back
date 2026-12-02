@@ -42,12 +42,12 @@ export type IIncomeDatasource = {
   ): Promise<null | Pick<InvestmentIncome, 'asset_id' | 'id'>>;
   findIncomes(filter: IncomeFilter): Promise<IncomeRow[]>;
   findLastIncomeCategoryId(owner: OwnerType, ownerId: string, type: string): Promise<null | string>;
-  findPendingSuggestions(assetIds: string[]): Promise<SuggestionRow[]>;
-  findReceivedByOwners(
+  findMonthIncomesByOwners(
     owners: OwnerAccess[],
     from: Date,
     to: Date,
-  ): Promise<Pick<InvestmentIncome, 'currency' | 'net_amount'>[]>;
+  ): Promise<Pick<InvestmentIncome, 'currency' | 'net_amount' | 'payment_date' | 'received'>[]>;
+  findPendingSuggestions(assetIds: string[]): Promise<SuggestionRow[]>;
   findSuggestionById(id: string): Promise<null | SuggestionRow>;
   findSuggestionInputs(keys: { market: string; ticker: string }[]): Promise<SuggestionInputsRow>;
   incomeTotals(

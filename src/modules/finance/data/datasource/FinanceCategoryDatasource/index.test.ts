@@ -81,6 +81,18 @@ describe('Method findById', () => {
   });
 });
 
+describe('Method findByIds', () => {
+  it('SHOULD read the rows by id with their scopes in one query', async () => {
+    spies.findMany.mockResolvedValue([mocks.category]);
+
+    expect(await setup.findByIds(['cat-1'])).toEqual([mocks.category]);
+    expect(spies.findMany).toHaveBeenCalledWith({
+      include: { scopes: true },
+      where: { id: { in: ['cat-1'] } },
+    });
+  });
+});
+
 describe('Method findByOwners', () => {
   const ownerWhere = { OR: [{ owner: 'USER', owner_id: mocks.owners[0].ownerId }] };
   const where = {

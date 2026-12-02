@@ -76,6 +76,18 @@ describe('Method countUsage', () => {
   });
 });
 
+describe('Method findByIds', () => {
+  it('SHOULD read the rows by id with their scopes in one query', async () => {
+    spies.findMany.mockResolvedValue([mocks.tag]);
+
+    expect(await setup.findByIds(['tag-1'])).toEqual([mocks.tag]);
+    expect(spies.findMany).toHaveBeenCalledWith({
+      include: { scopes: true },
+      where: { id: { in: ['tag-1'] } },
+    });
+  });
+});
+
 describe('Method findByOwners', () => {
   it('SHOULD query single-scope rows by owner AND ALL rows by scope, with the name filter', async () => {
     spies.findMany.mockResolvedValue([mocks.tag]);

@@ -10,7 +10,7 @@ import {
   NextMaturity,
   pickNextMaturity,
   summarizeHoldings,
-  sumReceivedIncome,
+  summarizeMonthIncome,
   toHolding,
 } from '@investment/application/service/HomeSummary';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
@@ -23,7 +23,15 @@ export interface InvestmentsHomeSummary {
   currency: 'BRL';
   currentValueCents: number;
   hasPositions: boolean;
-  income: { count: number; month: string; pendingSuggestions: number; totalCents: number };
+  income: {
+    count: number;
+    month: string;
+    overdueCount: number;
+    pendingSuggestions: number;
+    plannedCents: number;
+    plannedCount: number;
+    totalCents: number;
+  };
   investedCents: number;
   nextMaturity: NextMaturity | null;
   quotes: { asOf: Date | null; manualCount: number; stale: boolean; withoutPrice: number };
@@ -56,12 +64,19 @@ export class GetInvestmentsHomeSummaryUseCase implements UseCaseWithParams<
     const rows = await this.investment.findAssetsByOwners(owners, InvestmentAssetStatus.ACTIVE);
 
     if (rows.length === 0) {
-      return summaryOf([], null, month, { count: 0, pendingSuggestions: 0, totalCents: 0 });
+      return summaryOf([], null, month, {
+        count: 0,
+        overdueCount: 0,
+        pendingSuggestions: 0,
+        plannedCents: 0,
+        plannedCount: 0,
+        totalCents: 0,
+      });
     }
 
-    const [context, received, pendingSuggestions] = await Promise.all([
+    const [context, monthIncomes, pendingSuggestions] = await Promise.all([
       this.quotes.load(rows),
-      this.incomes.findReceivedByOwners(owners, `${month}-01`, `${month}-${lastDayOf(month)}`),
+      this.incomes.findMonthIncomesByOwners(owners, `${month}-01`, `${month}-${lastDayOf(month)}`),
       this.incomes.countPendingSuggestionsByAssets(rows.map((row) => row.id)),
     ]);
     const fxRate = context.fx?.rate ?? null;
@@ -71,7 +86,7 @@ export class GetInvestmentsHomeSummaryUseCase implements UseCaseWithParams<
       .filter((holding): holding is Holding => holding !== null);
 
     return summaryOf(holdings, pickNextMaturity(views, input.today), month, {
-      ...sumReceivedIncome(received, fxRate),
+      ...summarizeMonthIncome(monthIncomes, fxRate, input.today),
       pendingSuggestions,
     });
   }
@@ -86,7 +101,7 @@ function summaryOf(
   holdings: Holding[],
   nextMaturity: NextMaturity | null,
   month: string,
-  income: { count: number; pendingSuggestions: number; totalCents: number },
+  income: Omit<InvestmentsHomeSummary['income'], 'month'>,
 ): InvestmentsHomeSummary {
   const totals = summarizeHoldings(holdings);
 

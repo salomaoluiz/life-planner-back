@@ -27,7 +27,7 @@ export let setup: GetInvestmentsHomeSummaryUseCase;
 
 beforeEach(async () => {
   jest.resetAllMocks();
-  incomeSpies.findReceivedByOwners.mockResolvedValue([]);
+  incomeSpies.findMonthIncomesByOwners.mockResolvedValue([]);
   incomeSpies.countPendingSuggestionsByAssets.mockResolvedValue(0);
 
   const module = await Test.createTestingModule({

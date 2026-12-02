@@ -43,6 +43,12 @@ export interface SaveFixedIncomeTermsRepositoryParams {
 }
 // Every fixed income write recalculates the redemptions in its own transaction and throws
 // `FixedIncomeRedemptionTooLargeError` (writing nothing) when one no longer fits.
+export interface AssetLookup {
+  assetClass: InvestmentAssetClass;
+  id: string;
+  name: string;
+  ticker: null | string;
+}
 export type IInvestmentRepository = {
   createAsset(params: CreateAssetRepositoryParams): Promise<AssetEntity>;
   createFixedIncomeRate(assetId: string, rate: FixedIncomeRateWrite): Promise<void>;
@@ -77,6 +83,8 @@ export type IInvestmentRepository = {
     ownerId: string,
     ticker: string,
   ): Promise<AssetEntity | undefined>;
+  // Spec 134: id, ticker, name and class of each asset, one query (none for no ids).
+  findAssetLookups(ids: string[]): Promise<AssetLookup[]>;
   findAssetsByOwners(owners: OwnerAccess[], status: InvestmentAssetStatus): Promise<AssetListRow[]>;
   findOperationById(id: string): Promise<OperationEntity | undefined>;
   findOperationByTransactionId(

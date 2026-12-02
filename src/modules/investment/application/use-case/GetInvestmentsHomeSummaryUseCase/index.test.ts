@@ -112,7 +112,15 @@ it('SHOULD answer zeros WITHOUT reading quotes or incomes WHEN the owner has no 
     currency: 'BRL',
     currentValueCents: 0,
     hasPositions: false,
-    income: { count: 0, month: '2026-11', pendingSuggestions: 0, totalCents: 0 },
+    income: {
+      count: 0,
+      month: '2026-11',
+      overdueCount: 0,
+      pendingSuggestions: 0,
+      plannedCents: 0,
+      plannedCount: 0,
+      totalCents: 0,
+    },
     investedCents: 0,
     nextMaturity: null,
     quotes: { asOf: null, manualCount: 0, stale: false, withoutPrice: 0 },
@@ -120,7 +128,7 @@ it('SHOULD answer zeros WITHOUT reading quotes or incomes WHEN the owner has no 
     resultCents: 0,
   });
   expect(quoteSpies.load).not.toHaveBeenCalled();
-  expect(incomeSpies.findReceivedByOwners).not.toHaveBeenCalled();
+  expect(incomeSpies.findMonthIncomesByOwners).not.toHaveBeenCalled();
 });
 
 it('SHOULD not count a closed position AND report no positions', async () => {
@@ -155,22 +163,32 @@ it('SHOULD flag stale WHEN the stored quote is old', async () => {
   expect((await setup.execute(input)).quotes.stale).toBe(true);
 });
 
-it('SHOULD sum the received income of the month, USD at the current rate, AND count the pending suggestions', async () => {
+it('SHOULD split the month income in received and planned, USD at the current rate, AND count the pending suggestions apart', async () => {
   const row = stock();
   spies.findAssetsByOwners.mockResolvedValue([row]);
   quoteSpies.load.mockResolvedValue(
     context({ fx: { pair: 'USD-BRL', quotedAt: now, rate: '5.5', source: 'BRAPI' } }),
   );
-  incomeSpies.findReceivedByOwners.mockResolvedValue([
-    { currency: 'BRL', netAmount: 100000 },
-    { currency: 'USD', netAmount: 1000 },
+  incomeSpies.findMonthIncomesByOwners.mockResolvedValue([
+    { currency: 'BRL', netAmount: 100000, paymentDate: '2026-02-03', received: true },
+    { currency: 'USD', netAmount: 1000, paymentDate: '2026-02-05', received: true },
+    { currency: 'BRL', netAmount: 2000, paymentDate: '2026-02-09', received: false },
+    { currency: 'BRL', netAmount: 3000, paymentDate: '2026-02-10', received: false },
   ]);
   incomeSpies.countPendingSuggestionsByAssets.mockResolvedValue(2);
 
   const { income } = await setup.execute({ ...input, today: '2026-02-10' });
 
-  expect(income).toEqual({ count: 2, month: '2026-02', pendingSuggestions: 2, totalCents: 105500 });
-  expect(incomeSpies.findReceivedByOwners).toHaveBeenCalledWith(
+  expect(income).toEqual({
+    count: 2,
+    month: '2026-02',
+    overdueCount: 1,
+    pendingSuggestions: 2,
+    plannedCents: 5000,
+    plannedCount: 2,
+    totalCents: 105500,
+  });
+  expect(incomeSpies.findMonthIncomesByOwners).toHaveBeenCalledWith(
     [mocks.owners[0]],
     '2026-02-01',
     '2026-02-28',
@@ -185,13 +203,13 @@ it('SHOULD pick the month boundaries on the first and last day', async () => {
   await setup.execute({ ...input, today: '2026-12-31' });
   await setup.execute({ ...input, today: '2028-02-01' });
 
-  expect(incomeSpies.findReceivedByOwners).toHaveBeenNthCalledWith(
+  expect(incomeSpies.findMonthIncomesByOwners).toHaveBeenNthCalledWith(
     1,
     expect.anything(),
     '2026-12-01',
     '2026-12-31',
   );
-  expect(incomeSpies.findReceivedByOwners).toHaveBeenNthCalledWith(
+  expect(incomeSpies.findMonthIncomesByOwners).toHaveBeenNthCalledWith(
     2,
     expect.anything(),
     '2028-02-01',

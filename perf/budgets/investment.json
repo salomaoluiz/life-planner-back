@@ -206,7 +206,7 @@
   "GET /api/v1/investments/summary": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 300,
+    "maxBytes": 340,
     "maxQueries": 3,
     "p50Ms": 30,
     "scenario": "ownerId={userId}"

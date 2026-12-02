@@ -484,6 +484,13 @@ export class InvestmentService {
     today: string,
   ): Promise<InvestmentsSummaryOutputType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
+
+    // Spec 134 FR 2: the planned occurrences of the month exist before the summary counts them.
+    await this.materializeIncomeSeriesUseCase.execute({
+      accessibleOwners,
+      today: todayInSaoPaulo(),
+    });
+
     const summary = await this.getInvestmentsHomeSummaryUseCase.execute({
       accessibleOwners,
       ownerIds,

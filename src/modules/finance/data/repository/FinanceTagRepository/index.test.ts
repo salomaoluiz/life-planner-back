@@ -42,6 +42,22 @@ describe('findTags', () => {
   });
 });
 
+describe('findTagsByIds', () => {
+  it('SHOULD read the rows by id WITHOUT the usage counts AND read nothing for no ids', async () => {
+    mocks.tagDatasource.countUsage.mockClear();
+    mocks.tagDatasource.findByIds.mockClear();
+
+    expect(await setup.findTagsByIds([])).toEqual([]);
+    expect(mocks.tagDatasource.findByIds).not.toHaveBeenCalled();
+
+    await setup.findTagsByIds(['tag-1']);
+
+    expect(mocks.tagDatasource.findByIds).toHaveBeenCalledWith(['tag-1']);
+    expect(mocks.tagDatasource.countUsage).not.toHaveBeenCalled();
+    expect(spies.mapper.toDomain).toHaveBeenLastCalledWith(mocks.tagPersistence);
+  });
+});
+
 describe('findTagById', () => {
   it('SHOULD map the row, or return undefined WHEN not found', async () => {
     expect(await setup.findTagById('id-1')).toBe(mocks.tagEntity);

@@ -110,6 +110,18 @@ describe('findCategories', () => {
   });
 });
 
+describe('findCategoriesByIds', () => {
+  it('SHOULD read the rows by id AND read nothing for no ids', async () => {
+    mocks.categoryDatasource.findByIds.mockClear();
+
+    expect(await setup.findCategoriesByIds([])).toEqual([]);
+    expect(mocks.categoryDatasource.findByIds).not.toHaveBeenCalled();
+
+    expect(await setup.findCategoriesByIds(['cat-1'])).toEqual([mocks.categoryEntity]);
+    expect(mocks.categoryDatasource.findByIds).toHaveBeenCalledWith(['cat-1']);
+  });
+});
+
 describe('findCategoryById', () => {
   it('SHOULD map the row, or return undefined WHEN not found', async () => {
     expect(await setup.findCategoryById('id-1')).toBe(mocks.categoryEntity);

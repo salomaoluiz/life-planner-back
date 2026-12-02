@@ -72,6 +72,16 @@ export class FinanceCategoryRepository implements IFinanceCategoryRepository {
     return result.map((row) => FinanceCategoryMapper.toDomain(row));
   }
 
+  async findCategoriesByIds(ids: string[]): Promise<CategoryEntity[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const result = await this.categoryDatasource.findByIds(ids);
+
+    return result.map((row) => FinanceCategoryMapper.toDomain(row));
+  }
+
   async findCategoryById(id: string): Promise<CategoryEntity | undefined> {
     const result = await this.categoryDatasource.findById(id);
 

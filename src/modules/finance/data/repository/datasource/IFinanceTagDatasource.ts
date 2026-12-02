@@ -35,6 +35,7 @@ export interface IFinanceTagDatasource {
   exists(params: ExistsTagDatasourceParams): Promise<boolean>;
   // Tags (other than `exclude_id`) usable in one of `scopes` whose name equals `name` ignoring case.
   findById(id: string): Promise<FinancialTagWithScopes | null>;
+  findByIds(ids: string[]): Promise<FinancialTagWithScopes[]>;
   findByOwners(params: FindTagsByOwnersDatasourceParams): Promise<FinancialTagWithScopes[]>;
   findConflicts(params: FindTagConflictsDatasourceParams): Promise<FinancialTagWithScopes[]>;
   removeScope(params: TagScopeDatasourceParams): Promise<void>;

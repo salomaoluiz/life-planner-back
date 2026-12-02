@@ -1,4 +1,5 @@
 import { AssetView } from '@investment/application/service/AssetView';
+import { MonthIncomeRow } from '@investment/domain/repository';
 import { Decimal8 } from '@shared/infra/decimal';
 
 // One open position of the portfolio, in BRL cents.
@@ -88,6 +89,14 @@ export function toHolding(view: AssetView, fxRate: null | string): Holding | nul
   };
 }
 // Spec 109 FR 9: the open calculated title with the earliest maturity on or after `today` (ties by name).
+export interface MonthIncomeSummary {
+  count: number;
+  overdueCount: number;
+  plannedCents: number;
+  plannedCount: number;
+  totalCents: number;
+}
+
 export function pickNextMaturity(views: AssetView[], today: string): NextMaturity | null {
   const candidates = views.filter(
     (view) =>
@@ -128,20 +137,38 @@ export function summarizeHoldings(holdings: Holding[]): PortfolioTotals {
     withoutPrice: holdings.filter((holding) => holding.withoutPrice).length,
   };
 }
-// Spec 109 FR 8: USD income at the current rate; without a rate it is counted but not summed.
-export function sumReceivedIncome(
-  rows: { currency: string; netAmount: number }[],
+
+// Spec 109 FR 8 + spec 134 FR 1: USD income at the current rate; without a rate it is counted but not summed.
+// `count`/`totalCents` are the received rows; planned rows dated before `today` are overdue.
+export function summarizeMonthIncome(
+  rows: MonthIncomeRow[],
   fxRate: null | string,
-): { count: number; totalCents: number } {
-  const totalCents = rows.reduce((sum, row) => {
-    if (row.currency !== 'USD') {
-      return sum + row.netAmount;
+  today: string,
+): MonthIncomeSummary {
+  const summary: MonthIncomeSummary = {
+    count: 0,
+    overdueCount: 0,
+    plannedCents: 0,
+    plannedCount: 0,
+    totalCents: 0,
+  };
+
+  for (const row of rows) {
+    const cents = toCents(row, fxRate);
+
+    if (row.received) {
+      summary.count += 1;
+      summary.totalCents += cents;
+    } else {
+      summary.plannedCount += 1;
+      summary.plannedCents += cents;
+      if (row.paymentDate < today) {
+        summary.overdueCount += 1;
+      }
     }
+  }
 
-    return fxRate === null ? sum : sum + convert(row.netAmount, fxRate);
-  }, 0);
-
-  return { count: rows.length, totalCents };
+  return summary;
 }
 
 function convert(cents: number, rate: string): number {
@@ -153,4 +180,11 @@ function oldest(dates: (Date | null)[]): Date | null {
     (min, date) => (date !== null && (min === null || date < min) ? date : min),
     null,
   );
+}
+function toCents(row: MonthIncomeRow, fxRate: null | string): number {
+  if (row.currency !== 'USD') {
+    return row.netAmount;
+  }
+
+  return fxRate === null ? 0 : convert(row.netAmount, fxRate);
 }

@@ -227,22 +227,21 @@ export class IncomeDatasource implements IIncomeDatasource {
     return income?.transaction?.category_id ?? null;
   }
 
+  async findMonthIncomesByOwners(owners: OwnerAccess[], from: Date, to: Date) {
+    return this.db.client.investmentIncome.findMany({
+      select: { currency: true, net_amount: true, payment_date: true, received: true },
+      where: {
+        asset: toOwnerWhere(owners),
+        payment_date: { gte: from, lte: to },
+      },
+    });
+  }
+
   async findPendingSuggestions(assetIds: string[]): Promise<SuggestionRow[]> {
     return this.db.client.investmentIncomeSuggestion.findMany({
       include: { event: true },
       orderBy: [{ event: { ex_date: 'desc' } }, { id: 'asc' }],
       where: { asset_id: { in: assetIds }, status: 'PENDING' },
-    });
-  }
-
-  async findReceivedByOwners(owners: OwnerAccess[], from: Date, to: Date) {
-    return this.db.client.investmentIncome.findMany({
-      select: { currency: true, net_amount: true },
-      where: {
-        asset: toOwnerWhere(owners),
-        payment_date: { gte: from, lte: to },
-        received: true,
-      },
     });
   }
 
