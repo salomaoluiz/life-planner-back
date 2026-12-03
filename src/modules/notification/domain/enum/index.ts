@@ -5,6 +5,7 @@ export const NOTIFICATION_TYPES = [
   'FINANCE_BILL_DUE',
   'FINANCE_INVOICE_DUE',
   'MARKET_DATA_SOURCE',
+  'INVESTMENT_REVIEW_DUE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

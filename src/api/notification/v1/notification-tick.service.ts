@@ -311,6 +311,11 @@ export class NotificationTickService {
       return notice ? 1 : 0;
     }
 
-    return this.createUrgentNoticesUseCase.execute({ candidates: items, now, preferences });
+    // Spec 141: the review reminder lives in the daily summary only.
+    return this.createUrgentNoticesUseCase.execute({
+      candidates: items.filter((item) => item.type !== 'INVESTMENT_REVIEW_DUE'),
+      now,
+      preferences,
+    });
   }
 }

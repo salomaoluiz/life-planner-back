@@ -44,6 +44,8 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   INCOME_SERIES: tx('investmentIncomeSeries'),
   INSTALLMENT_PLAN: tx('financialInstallmentPlan'),
   INSTALLMENT_PREPAYMENT: tx('financialInstallmentPrepayment'),
+  INVESTMENT_REVIEW: tx('investmentAssetReview'),
+  INVESTMENT_REVIEW_SETTINGS: null,
   INVOICE_PAYMENT: tx('financialInvoicePayment'),
   OPERATION: tx('investmentOperation'),
   RECURRENCE: tx('financialRecurrence'),

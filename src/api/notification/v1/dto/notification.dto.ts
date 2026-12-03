@@ -68,6 +68,7 @@ export const SummaryPreviewApiSchema = z.object({ count: z.number().int(), hasIt
 const TypesApiSchema = z.object({
   FINANCE_BILL_DUE: z.boolean(),
   FINANCE_INVOICE_DUE: z.boolean(),
+  INVESTMENT_REVIEW_DUE: z.boolean(),
   MARKET_DATA_SOURCE: z.boolean(),
   STOCK_EXPIRING: z.boolean(),
   STOCK_OPENED_EXPIRING: z.boolean(),
