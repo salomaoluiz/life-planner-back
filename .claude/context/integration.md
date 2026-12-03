@@ -207,3 +207,5 @@ Spec 135: `rows` of a stock purchase (view, close preview, SSE) are ordered newe
 Notice center cap (perf): `GET /notifications` carries at most 50 `items` per notice (`NOTICE_ITEMS_LIMIT`, ordered by `position`, read with a nested `take`) and the real total in `itemCount` (additive field); a daily summary of a big account no longer makes the page grow with the item count. The app shows `itemCount` and the first rows.
 
 - Spec 137: purchase rows add `itemUnit`/`unitLocked`, the upsert takes `unit` for item rows (`422 UNIT_LOCKED`), close preview adds `unitConflicts`, close answers `409 UNIT_CONFLICT { rows }`. Old apps ignore the new fields; deploy the backend first.
+
+**Stock closing resume (spec 138, breaking):** purchase `closing.by` changes from a user id string to `{ id, name }` and gains `expiresAt`; headers and pending items add `closingDraft`; the lock lasts 3 minutes with a 60 s heartbeat; new `PUT|DELETE /stock/purchases/:id/closing/draft`, `takeOver` body and `X-Device-Id` header on `POST .../closing`, close preview `draft`/`draftChanges`, SSE `purchase.closing` / `purchase.closing_released`. Front and back ship together.

@@ -14,10 +14,16 @@ import {
   IStockRepository,
   PurchaseRowRecord,
 } from '@stock/domain/repository';
+import { ClosingDraft, reconcileDraft } from '@stock/domain/service/ClosingDraft';
 import { ClosingError, ClosingPlan, planClosing } from '@stock/domain/service/ClosingPlan';
 import { suggestExpiration } from '@stock/domain/service/ExpirationSuggestion';
 
 export interface ClosePreview {
+  // Spec 138 FR 12/16: the saved draft reconciled with the cart, and what changed since it was saved.
+  draft: ClosingDraft | null;
+  draftChanges: { added: number; removed: number };
+  draftUpdatedAt: Date | null;
+  draftUpdatedBy: { id: string; name: string } | null;
   expirations: { rowId: string; suggestedDate: Date }[];
   financeError?: string;
   financeParts: ClosingPlan['parts'] | null;
@@ -90,6 +96,12 @@ export class GetClosePreviewUseCase implements UseCaseWithParams<
     ]);
     const inCart = rows.filter((row) => row.state === 'IN_CART');
     const closing = toClosingRows(inCart, new Map(), categories);
+    const reconciled = purchase.closingDraft
+      ? reconcileDraft(
+          purchase.closingDraft,
+          inCart.map((row) => row.id),
+        )
+      : undefined;
     const textRows = inCart.filter((row) => !row.itemId);
     const newItems = await Promise.all(
       textRows.map(async (row) => {
@@ -139,6 +151,10 @@ export class GetClosePreviewUseCase implements UseCaseWithParams<
     }
 
     return {
+      draft: reconciled?.draft ?? null,
+      draftChanges: { added: reconciled?.added ?? 0, removed: reconciled?.removed ?? 0 },
+      draftUpdatedAt: purchase.closingDraftUpdatedAt ?? null,
+      draftUpdatedBy: purchase.closingDraftUpdatedBy ?? null,
       expirations,
       financeError,
       financeParts,

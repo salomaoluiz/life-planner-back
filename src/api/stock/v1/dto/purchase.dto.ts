@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ClosingDraftSchema } from '@stock/application/dto/Purchase';
 import { DescriptionSchema, PositiveQuantitySchema } from '@stock/application/dto/StockCommon';
 import { StockCatalogStatus } from '@stock/domain/entity/StockCategoryEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
@@ -177,7 +178,21 @@ const PurchaseRowSchema = z.object({
 });
 const PurchaseHeaderSchema = z.object({
   accountId: z.uuid().nullable(),
-  closing: z.object({ at: z.string(), by: z.string() }).nullable(),
+  closing: z
+    .object({
+      at: z.string(),
+      by: z.object({ id: z.string(), name: z.string() }),
+      expiresAt: z.string(),
+    })
+    .nullable(),
+  closingDraft: z
+    .object({
+      step: z.enum(['PRICES', 'NEW_ITEMS', 'EXPIRATIONS', 'PAYMENT']),
+      stepCount: z.number().int(),
+      stepIndex: z.number().int(),
+      updatedAt: z.string(),
+    })
+    .nullable(),
   creditCardId: z.uuid().nullable(),
   currency: z.string(),
   id: z.uuid(),
@@ -227,6 +242,10 @@ export class ClosedPurchaseOutput extends createZodDto(
 ) {}
 export class ClosePreviewOutput extends createZodDto(
   z.object({
+    draft: z.record(z.string(), z.unknown()).nullable(),
+    draftChanges: z.object({ added: z.number().int(), removed: z.number().int() }),
+    draftUpdatedAt: z.string().nullable(),
+    draftUpdatedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
     expirations: z.array(z.object({ rowId: z.uuid(), suggestedDate: z.string() })),
     financeError: z.string().nullable(),
     financeParts: z
@@ -262,8 +281,15 @@ export class ClosePreviewOutput extends createZodDto(
   }),
 ) {}
 export class ClosePurchaseBody extends createZodDto(ClosePurchaseApiSchema) {}
+export const ClosingLockApiSchema = z.object({ takeOver: z.boolean().optional() });
+export class ClosingDraftBody extends createZodDto(ClosingDraftSchema) {}
+export class ClosingDraftOutput extends createZodDto(z.object({ updatedAt: z.string() })) {}
 export class ClosingLockOutput extends createZodDto(
-  z.object({ closingAt: z.string().nullable(), closingBy: z.string().nullable() }),
+  z.object({
+    closingAt: z.string().nullable(),
+    closingBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+    expiresAt: z.string().nullable(),
+  }),
 ) {}
 export class CreateMarketBody extends createZodDto(CreateMarketApiSchema) {}
 export class DeletedPurchaseOutput extends createZodDto(
@@ -296,6 +322,8 @@ export class PendingPurchasesOutput extends createZodDto(
       z.object({
         cartTotalCents: z.number().int(),
         checkedCount: z.number().int(),
+        closing: PurchaseHeaderSchema.shape.closing,
+        closingDraft: PurchaseHeaderSchema.shape.closingDraft,
         id: z.uuid(),
         lastActivityAt: z.string(),
         listId: z.uuid(),

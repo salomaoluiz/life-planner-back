@@ -5,6 +5,7 @@ import { AddPurchaseRowByCodeUseCase } from '@stock/application/use-case/AddPurc
 import { AddShoppingListRowUseCase } from '@stock/application/use-case/AddShoppingListRowUseCase';
 import { BackfillStockEmbeddingsUseCase } from '@stock/application/use-case/BackfillStockEmbeddingsUseCase';
 import { ChangePurchaseStatusUseCase } from '@stock/application/use-case/ChangePurchaseStatusUseCase';
+import { ClearClosingDraftUseCase } from '@stock/application/use-case/ClearClosingDraftUseCase';
 import { ClosePurchaseUseCase } from '@stock/application/use-case/ClosePurchaseUseCase';
 import { ClosingLockUseCase } from '@stock/application/use-case/ClosingLockUseCase';
 import { ConsumeAiUsageUseCase } from '@stock/application/use-case/ConsumeAiUsageUseCase';
@@ -58,6 +59,7 @@ import { MergePurchaseUseCase } from '@stock/application/use-case/MergePurchaseU
 import { MergeStockItemsUseCase } from '@stock/application/use-case/MergeStockItemsUseCase';
 import { RefreshStaleForecastsUseCase } from '@stock/application/use-case/RefreshStaleForecastsUseCase';
 import { RefreshStockEmbeddingUseCase } from '@stock/application/use-case/RefreshStockEmbeddingUseCase';
+import { SaveClosingDraftUseCase } from '@stock/application/use-case/SaveClosingDraftUseCase';
 import { SetGestureExpirationUseCase } from '@stock/application/use-case/SetGestureExpirationUseCase';
 import { SplitStockBrandUseCase } from '@stock/application/use-case/SplitStockBrandUseCase';
 import { StartPurchaseUseCase } from '@stock/application/use-case/StartPurchaseUseCase';
@@ -89,6 +91,7 @@ import { StockSuggestionRepository } from '@stock/data/repository/StockSuggestio
 
 const useCases = [
   ChangePurchaseStatusUseCase,
+  ClearClosingDraftUseCase,
   ClosePurchaseUseCase,
   ClosingLockUseCase,
   CreateMarketUseCase,
@@ -102,6 +105,7 @@ const useCases = [
   GetPurchaseUseCase,
   GetPurchaseEventsUseCase,
   MergePurchaseUseCase,
+  SaveClosingDraftUseCase,
   StartPurchaseUseCase,
   UpdateClosedPurchaseUseCase,
   UpdateMarketUseCase,

@@ -6,7 +6,11 @@ import {
   ChangePurchaseStatusInput,
   ChangePurchaseStatusSchema,
 } from '@stock/application/dto/Purchase';
-import { isClosingLocked, loadWritablePurchase } from '@stock/application/service/PurchaseAccess';
+import {
+  closingConflict,
+  isClosingLocked,
+  loadWritablePurchase,
+} from '@stock/application/service/PurchaseAccess';
 import PurchaseEntity, { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
 import { IPurchaseRepository } from '@stock/domain/repository';
 
@@ -47,10 +51,7 @@ export class ChangePurchaseStatusUseCase implements UseCaseWithParams<
     }
 
     if (isClosingLocked(purchase, new Date()) && purchase.closingBy !== input.userId) {
-      throw new ConflictException({
-        code: 'PURCHASE_CLOSING',
-        message: 'Someone is closing this purchase',
-      });
+      throw closingConflict(purchase, 'Someone is closing this purchase');
     }
 
     return this.purchaseRepository.transition(

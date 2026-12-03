@@ -252,16 +252,60 @@ describe('transition / closing lock / deleteRow', () => {
     await expect(setup.transition('p1', 'ENDED' as never, user)).rejects.toThrow(ConflictException);
   });
 
-  it('SHOULD set AND clear the closing lock', async () => {
-    await setup.setClosing('p1', user, at);
+  it('SHOULD set AND clear the closing lock, emitting only WHEN the holder or device moved', async () => {
+    const device = '0d6f6f0e-6a62-4d77-8d8e-3d6f0b1a1c11';
+
+    models.stockPurchase.findUnique.mockResolvedValue(rawPurchase());
+    await setup.setClosing('p1', user, at, device);
     expect(models.stockPurchase.update.mock.calls[0][0].data).toEqual({
       closing_at: at,
       closing_by: user,
+      closing_device_id: device,
     });
+    expect(raws.$executeRaw).toHaveBeenCalledTimes(1);
+
+    // Same holder, same device, still valid: a plain renewal emits nothing.
+    models.stockPurchase.findUnique.mockResolvedValue(
+      rawPurchase({ closing_at: at, closing_by: user, closing_device_id: device }),
+    );
+    raws.$executeRaw.mockClear();
+    await setup.setClosing('p1', user, new Date(at.getTime() + 60_000), device);
+    expect(raws.$executeRaw).not.toHaveBeenCalled();
+    // The same user on another device moves the lock.
+    await setup.setClosing('p1', user, new Date(at.getTime() + 60_000), undefined);
+    expect(raws.$executeRaw).toHaveBeenCalledTimes(1);
+
+    // Release of a held lock emits the release event.
+    raws.$executeRaw.mockClear();
     await setup.setClosing('p1', null, at);
-    expect(models.stockPurchase.update.mock.calls[1][0].data).toEqual({
+    expect(models.stockPurchase.update.mock.calls[3][0].data).toEqual({
       closing_at: null,
       closing_by: null,
+      closing_device_id: null,
+    });
+    expect(raws.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD answer 409 WHEN the purchase to lock does not exist', async () => {
+    raws.$queryRaw.mockResolvedValue([]);
+
+    await expect(setup.setClosing('p1', user, at)).rejects.toThrow(ConflictException);
+  });
+
+  it('SHOULD save AND clear the closing draft (spec 138)', async () => {
+    const draft = { step: 'PRICES' as const, version: 1 as const };
+
+    expect(await setup.saveDraft('p1', user, draft, at)).toBe(at);
+    expect(models.stockPurchase.update.mock.calls[0][0].data).toMatchObject({
+      closing_at: at,
+      closing_draft: draft,
+      closing_draft_updated_at: at,
+      closing_draft_updated_by: user,
+    });
+    await setup.clearDraft('p1');
+    expect(models.stockPurchase.update.mock.calls[1][0].data).toMatchObject({
+      closing_draft_updated_at: null,
+      closing_draft_updated_by: null,
     });
   });
 

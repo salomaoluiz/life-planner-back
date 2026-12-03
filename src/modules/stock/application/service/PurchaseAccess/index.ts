@@ -5,8 +5,21 @@ import { hasOwnerAccess, OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import PurchaseEntity, { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
 import { IPurchaseRepository } from '@stock/domain/repository';
 
-// Spec 120 FR 30: a closing lock is valid for 15 minutes and renewed by any closing request.
-export const CLOSING_LOCK_MS = 15 * 60 * 1000;
+// Spec 138 FR 3: a closing lock is valid for 3 minutes and renewed by the heartbeat and every closing request.
+export const CLOSING_LOCK_MS = 3 * 60 * 1000;
+
+export function closingExpiresAt(purchase: PurchaseEntity): Date | undefined {
+  return purchase.closingAt ? new Date(purchase.closingAt.getTime() + CLOSING_LOCK_MS) : undefined;
+}
+// Spec 138 FR 6: the 409 of a lock held by another member, with who and until when.
+export function closingConflict(purchase: PurchaseEntity, message: string): ConflictException {
+  return new ConflictException({
+    by: { id: purchase.closingBy, name: purchase.closingByName ?? '' },
+    code: 'PURCHASE_CLOSING',
+    expiresAt: closingExpiresAt(purchase)?.toISOString(),
+    message,
+  });
+}
 
 // A purchase the caller cannot read answers 404 (it inherits the list owner's access, §4).
 export function isClosingLocked(purchase: PurchaseEntity, now: Date): boolean {
@@ -50,9 +63,6 @@ export function ensureRowsWritable(purchase: PurchaseEntity, userId: string, now
   }
 
   if (isClosingLocked(purchase, now) && purchase.closingBy !== userId) {
-    throw new ConflictException({
-      code: 'PURCHASE_CLOSING',
-      message: 'Someone is closing this purchase',
-    });
+    throw closingConflict(purchase, 'Someone is closing this purchase');
   }
 }

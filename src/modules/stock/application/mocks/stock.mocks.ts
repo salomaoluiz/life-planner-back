@@ -254,6 +254,7 @@ export function purchase(id: string, extra: Partial<PurchaseEntity> = {}) {
 }
 export function purchaseRepositoryMock() {
   return {
+    clearDraft: jest.fn().mockResolvedValue(undefined),
     close: jest.fn(),
     create: jest.fn(),
     deleteByOwner: jest.fn().mockResolvedValue(undefined),
@@ -271,6 +272,7 @@ export function purchaseRepositoryMock() {
     findRows: jest.fn().mockResolvedValue([]),
     findUsedRowIds: jest.fn().mockResolvedValue([]),
     mergeInto: jest.fn(),
+    saveDraft: jest.fn(),
     setClosing: jest.fn(),
     transition: jest.fn(),
     updateClosed: jest.fn(),

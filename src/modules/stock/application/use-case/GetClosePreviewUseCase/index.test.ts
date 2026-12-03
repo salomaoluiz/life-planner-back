@@ -1,3 +1,5 @@
+import { purchase } from '@stock/application/mocks/stock.mocks';
+
 import { day, item, lot, mocks, purchaseRow, setup } from './index.mocks';
 
 const base = { accessibleOwners: mocks.accessibleOwners, id: 'p' };
@@ -103,4 +105,44 @@ it('SHOULD list the rows in another unit WHEN the item is no longer empty (spec 
       rowUnit: 'kilogram',
     },
   ]);
+});
+
+it('SHOULD return the saved draft reconciled with the cart AND count what changed (spec 138)', async () => {
+  const updatedAt = new Date('2026-12-02T12:00:00.000Z');
+
+  mocks.purchases.findById.mockResolvedValue(
+    purchase('p', {
+      closingDraft: {
+        rows: { a: { unitPriceCents: 100 }, gone: { unitPriceCents: 9 } },
+        step: 'PAYMENT',
+        version: 1,
+      },
+      closingDraftUpdatedAt: updatedAt,
+      closingDraftUpdatedBy: { id: 'u', name: 'Ana' },
+    }),
+  );
+  mocks.purchases.findRows.mockResolvedValue([
+    purchaseRow('a', { description: 'Rice', lineTotalCents: 100 }),
+    purchaseRow('new', { description: 'Beans' }),
+  ]);
+
+  const preview = await setup.execute(base);
+
+  expect(preview.draft).toEqual({
+    rows: { a: { unitPriceCents: 100 } },
+    step: 'PAYMENT',
+    version: 1,
+  });
+  expect(preview.draftChanges).toEqual({ added: 1, removed: 1 });
+  expect(preview).toMatchObject({ draftUpdatedAt: updatedAt, draftUpdatedBy: { name: 'Ana' } });
+});
+
+it('SHOULD answer no draft AND no changes WHEN none was saved', async () => {
+  const preview = await setup.execute(base);
+
+  expect(preview).toMatchObject({
+    draft: null,
+    draftChanges: { added: 0, removed: 0 },
+    draftUpdatedAt: null,
+  });
 });

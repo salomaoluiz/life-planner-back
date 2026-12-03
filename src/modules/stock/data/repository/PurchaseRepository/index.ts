@@ -33,6 +33,7 @@ import {
   UpsertPurchaseRowResult,
 } from '@stock/domain/repository';
 import { DEFAULT_BRAND_NAME } from '@stock/domain/service/BrandRules';
+import { ClosingDraft } from '@stock/domain/service/ClosingDraft';
 import { averageLotPrice } from '@stock/domain/service/LotPrice';
 import { unitFromLine } from '@stock/domain/service/PurchaseMath';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
@@ -50,15 +51,25 @@ const ROW_INCLUDE = {
 const EVENT_CHANNEL = 'stock_list_events';
 // FR 8: an OPEN purchase idle for this long (or every ENDED one) is a forgotten purchase.
 const FORGOTTEN_AFTER_MS = 12 * 60 * 60 * 1000;
-const CLOSING_LOCK_MS = 15 * 60 * 1000;
+const CLOSING_LOCK_MS = 3 * 60 * 1000;
+const NAME_SELECT = { select: { id: true, name: true } } as const;
+// Spec 138: the closer and the draft author are read with the purchase (a join, not a query per purchase).
+const PURCHASE_INCLUDE = { closer: NAME_SELECT, draft_updater: NAME_SELECT } as const;
+type PurchaseRaw = Prisma.StockPurchaseGetPayload<{ include: typeof PURCHASE_INCLUDE }>;
 
-export function toPurchase(raw: StockPurchase): PurchaseEntity {
+export function toPurchase(raw: PurchaseRaw | StockPurchase): PurchaseEntity {
+  const named = raw as Partial<PurchaseRaw>;
   return new PurchaseEntity({
     accountId: raw.account_id ?? undefined,
     closedAt: raw.closed_at ?? undefined,
     closedBy: raw.closed_by ?? undefined,
     closingAt: raw.closing_at ?? undefined,
     closingBy: raw.closing_by ?? undefined,
+    closingByName: named.closer?.name,
+    closingDeviceId: raw.closing_device_id ?? undefined,
+    closingDraft: (raw.closing_draft as ClosingDraft | null) ?? undefined,
+    closingDraftUpdatedAt: raw.closing_draft_updated_at ?? undefined,
+    closingDraftUpdatedBy: named.draft_updater ?? undefined,
     creditCardId: raw.credit_card_id ?? undefined,
     currency: raw.currency,
     endedAt: raw.ended_at ?? undefined,
@@ -509,6 +520,10 @@ export class PurchaseRepository implements IPurchaseRepository {
           closed_by: params.userId,
           closing_at: null,
           closing_by: null,
+          closing_device_id: null,
+          closing_draft: Prisma.DbNull,
+          closing_draft_updated_at: null,
+          closing_draft_updated_by: null,
           credit_card_id: params.creditCardId ?? null,
           invoice_month: params.invoiceMonth ?? null,
           market_id: params.marketId ?? purchase.market_id,
@@ -538,7 +553,10 @@ export class PurchaseRepository implements IPurchaseRepository {
 
   async create(params: Parameters<IPurchaseRepository['create']>[0]) {
     return this.db.client.$transaction(async (tx) => {
-      const existing = await tx.stockPurchase.findUnique({ where: { id: params.id } });
+      const existing = await tx.stockPurchase.findUnique({
+        include: PURCHASE_INCLUDE,
+        where: { id: params.id },
+      });
 
       if (existing) {
         if (existing.started_by !== params.userId) {
@@ -559,6 +577,7 @@ export class PurchaseRepository implements IPurchaseRepository {
           purchase_date: params.purchaseDate,
           started_by: params.userId,
         },
+        include: PURCHASE_INCLUDE,
       });
 
       await emit(tx, created, 'purchase.created', { id: created.id }, params.userId);
@@ -685,13 +704,17 @@ export class PurchaseRepository implements IPurchaseRepository {
   }
 
   async findById(id: string): Promise<PurchaseEntity | undefined> {
-    const raw = await this.db.client.stockPurchase.findUnique({ where: { id } });
+    const raw = await this.db.client.stockPurchase.findUnique({
+      include: PURCHASE_INCLUDE,
+      where: { id },
+    });
 
     return raw ? toPurchase(raw) : undefined;
   }
 
   async findByList(listId: string, statuses: PurchaseStatuses[]): Promise<PurchaseEntity[]> {
     const raw = await this.db.client.stockPurchase.findMany({
+      include: PURCHASE_INCLUDE,
       orderBy: [{ started_at: 'asc' }, { id: 'asc' }],
       where: { list_id: listId, status: { in: statuses as StockPurchaseStatus[] } },
     });
@@ -800,6 +823,7 @@ export class PurchaseRepository implements IPurchaseRepository {
     const idleBefore = new Date(now.getTime() - FORGOTTEN_AFTER_MS);
     const raw = await this.db.client.stockPurchase.findMany({
       include: {
+        closer: NAME_SELECT,
         list: { select: { name: true } },
         market: { select: { name: true } },
         rows: { select: { line_total_cents: true, state: true } },
@@ -825,6 +849,7 @@ export class PurchaseRepository implements IPurchaseRepository {
       return {
         cartTotalCents: inCart.reduce((sum, row) => sum + (row.line_total_cents ?? 0), 0),
         checkedCount: inCart.length,
+        closing: toPurchase(purchase),
         id: purchase.id,
         lastActivityAt: purchase.last_activity_at,
         listId: purchase.list_id,
@@ -961,7 +986,16 @@ export class PurchaseRepository implements IPurchaseRepository {
       }
 
       await tx.stockPurchase.update({
-        data: { ended_at: null, status: StockPurchaseStatus.DISCARDED },
+        data: {
+          closing_at: null,
+          closing_by: null,
+          closing_device_id: null,
+          closing_draft: Prisma.DbNull,
+          closing_draft_updated_at: null,
+          closing_draft_updated_by: null,
+          ended_at: null,
+          status: StockPurchaseStatus.DISCARDED,
+        },
         where: { id: source.id },
       });
       const merged = await tx.stockPurchase.update({
@@ -975,13 +1009,88 @@ export class PurchaseRepository implements IPurchaseRepository {
     });
   }
 
-  async setClosing(id: string, userId: null | string, now: Date): Promise<PurchaseEntity> {
-    const updated = await this.db.client.stockPurchase.update({
-      data: { closing_at: userId ? now : null, closing_by: userId },
+  // Spec 138 FR 7/8: `purchase.closing` is emitted when the holder or the device changes or the lock was not valid;
+  // a plain renewal by the same holder and device only moves `closing_at`.
+  async setClosing(
+    id: string,
+    userId: null | string,
+    now: Date,
+    deviceId?: string,
+  ): Promise<PurchaseEntity> {
+    return this.db.client.$transaction(async (tx) => {
+      const before = await lockPurchase(tx, id);
+
+      if (!before) {
+        return notOpen();
+      }
+
+      const wasValid =
+        before.closing_by !== null &&
+        before.closing_at !== null &&
+        now.getTime() - before.closing_at.getTime() < CLOSING_LOCK_MS;
+      const updated = await tx.stockPurchase.update({
+        data: {
+          closing_at: userId ? now : null,
+          closing_by: userId,
+          closing_device_id: userId ? (deviceId ?? null) : null,
+        },
+        include: PURCHASE_INCLUDE,
+        where: { id },
+      });
+
+      if (userId) {
+        const moved =
+          !wasValid ||
+          before.closing_by !== userId ||
+          before.closing_device_id !== (deviceId ?? null);
+
+        if (moved) {
+          await emit(
+            tx,
+            updated,
+            'purchase.closing',
+            {
+              at: now.toISOString(),
+              by: { id: userId, name: updated.closer?.name ?? '' },
+              deviceId: deviceId ?? null,
+              expiresAt: new Date(now.getTime() + CLOSING_LOCK_MS).toISOString(),
+            },
+            userId,
+          );
+        }
+      } else if (before.closing_by) {
+        await emit(tx, updated, 'purchase.closing_released', {}, before.closing_by);
+      }
+
+      return toPurchase(updated);
+    });
+  }
+
+  // Spec 138 FR 11: the whole draft is replaced (last write wins) and the save renews the lock.
+  async clearDraft(id: string): Promise<void> {
+    await this.db.client.stockPurchase.update({
+      data: {
+        closing_draft: Prisma.DbNull,
+        closing_draft_updated_at: null,
+        closing_draft_updated_by: null,
+      },
+      where: { id },
+    });
+  }
+
+  async saveDraft(id: string, userId: string, draft: ClosingDraft, now: Date): Promise<Date> {
+    await this.db.client.stockPurchase.update({
+      data: {
+        closing_at: now,
+        closing_draft: draft as Prisma.InputJsonObject,
+        closing_draft_updated_at: now,
+        closing_draft_updated_by: userId,
+        last_activity_at: now,
+      },
       where: { id },
     });
 
-    return toPurchase(updated);
+    return now;
   }
 
   async transition(
@@ -999,10 +1108,22 @@ export class PurchaseRepository implements IPurchaseRepository {
 
       const updated = await tx.stockPurchase.update({
         data: {
+          // Spec 138 FR 12: a discard clears the lock and the draft; reopen keeps them.
+          ...(to === PurchaseStatuses.DISCARDED
+            ? {
+                closing_at: null,
+                closing_by: null,
+                closing_device_id: null,
+                closing_draft: Prisma.DbNull,
+                closing_draft_updated_at: null,
+                closing_draft_updated_by: null,
+              }
+            : {}),
           ended_at: to === PurchaseStatuses.ENDED ? new Date() : null,
           last_activity_at: new Date(),
           status: to as StockPurchaseStatus,
         },
+        include: PURCHASE_INCLUDE,
         where: { id },
       });
       const type = {

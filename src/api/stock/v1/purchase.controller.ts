@@ -30,6 +30,9 @@ import {
   ClosePreviewQuerySchema,
   ClosePurchaseApiSchema,
   ClosePurchaseBody,
+  ClosingDraftBody,
+  ClosingDraftOutput,
+  ClosingLockApiSchema,
   ClosingLockOutput,
   CreateMarketApiSchema,
   CreateMarketBody,
@@ -60,6 +63,7 @@ import { listLanguageOf } from '@api/stock/v1/shoppingList.controller';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { INotifier } from '@shared/infra/notifier/types';
 import { validate } from '@shared/infra/validation';
+import { ClosingDraftSchema } from '@stock/application/dto/Purchase';
 
 const KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -71,6 +75,10 @@ interface EventResponse {
   write: (chunk: string) => unknown;
 }
 // `Idempotency-Key` (spec 117 FR 21) is a UUID the client generates per write; anything else is ignored.
+// Spec 138 FR 8: a random install id; anything that is not a uuid is ignored.
+function deviceIdOf(header?: string): string | undefined {
+  return header && KEY_PATTERN.test(header) ? header : undefined;
+}
 function keyOf(header?: string): string | undefined {
   return header && KEY_PATTERN.test(header) ? header : undefined;
 }
@@ -138,6 +146,16 @@ export class PurchaseController {
     return this.purchaseService.addRowByCode(req.user.id, id, code, keyOf(key));
   }
 
+  @ApiNoContentResponse()
+  @Delete(':id/closing/draft')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async clearDraft(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.purchaseService.clearClosingDraft(req.user.id, id);
+  }
+
   @HttpCode(HttpStatus.OK)
   @Post(':id/close')
   // Spec 127 FR 4: the only stock action recorded is the finance posting a close creates (one batch entry in
@@ -181,8 +199,18 @@ export class PurchaseController {
   @HttpCode(HttpStatus.OK)
   @Post(':id/closing')
   @ZodResponse({ type: ClosingLockOutput })
-  async closing(@Request() req: JwtPayload & Request, @Param('id', ParseUUIDPipe) id: string) {
-    return this.purchaseService.closingLock(req.user.id, id, false);
+  async closing(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body?: Record<string, unknown>,
+    @Headers('x-device-id') deviceId?: string,
+  ) {
+    const { takeOver } = validate(ClosingLockApiSchema, body ?? {});
+
+    return this.purchaseService.closingLock(req.user.id, id, false, {
+      deviceId: deviceIdOf(deviceId),
+      takeOver,
+    });
   }
 
   @ApiNoContentResponse()
@@ -278,6 +306,20 @@ export class PurchaseController {
     @Headers('idempotency-key') key?: string,
   ) {
     return this.purchaseService.changeStatus(req.user.id, id, 'REOPEN', keyOf(key));
+  }
+
+  @Put(':id/closing/draft')
+  @ZodResponse({ type: ClosingDraftOutput })
+  async saveDraft(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ClosingDraftBody,
+  ) {
+    return this.purchaseService.saveClosingDraft(
+      req.user.id,
+      id,
+      validate(ClosingDraftSchema, body),
+    );
   }
 
   @Patch(':id')

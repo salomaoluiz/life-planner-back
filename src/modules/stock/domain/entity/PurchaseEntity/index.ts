@@ -1,4 +1,5 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ClosingDraft } from '@stock/domain/service/ClosingDraft';
 
 export enum PurchaseStatuses {
   CLOSED = 'CLOSED',
@@ -24,6 +25,11 @@ interface IPurchaseEntity {
   closedBy?: string;
   closingAt?: Date;
   closingBy?: string;
+  closingByName?: string;
+  closingDeviceId?: string;
+  closingDraft?: ClosingDraft;
+  closingDraftUpdatedAt?: Date;
+  closingDraftUpdatedBy?: { id: string; name: string };
   creditCardId?: string;
   endedAt?: Date;
   invoiceMonth?: string;
@@ -40,6 +46,11 @@ class PurchaseEntity {
   closedBy?: string;
   closingAt?: Date;
   closingBy?: string;
+  closingByName?: string;
+  closingDeviceId?: string;
+  closingDraft?: ClosingDraft;
+  closingDraftUpdatedAt?: Date;
+  closingDraftUpdatedBy?: { id: string; name: string };
   creditCardId?: string;
   currency: string;
   endedAt?: Date;
@@ -64,6 +75,11 @@ class PurchaseEntity {
     this.closedBy = params.closedBy;
     this.closingAt = params.closingAt;
     this.closingBy = params.closingBy;
+    this.closingByName = params.closingByName;
+    this.closingDeviceId = params.closingDeviceId;
+    this.closingDraft = params.closingDraft;
+    this.closingDraftUpdatedAt = params.closingDraftUpdatedAt;
+    this.closingDraftUpdatedBy = params.closingDraftUpdatedBy;
     this.creditCardId = params.creditCardId;
     this.currency = params.currency;
     this.endedAt = params.endedAt;

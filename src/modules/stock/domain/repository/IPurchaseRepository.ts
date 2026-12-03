@@ -1,6 +1,7 @@
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import PurchaseEntity, { PurchaseStatuses } from '@stock/domain/entity/PurchaseEntity';
 import { StockUnits } from '@stock/domain/entity/StockEntity';
+import { ClosingDraft } from '@stock/domain/service/ClosingDraft';
 
 export interface ClosedPurchaseResult {
   lots: number;
@@ -98,7 +99,16 @@ export type IPurchaseRepository = {
   discardIdle(owners: OwnerAccess[], before: Date): Promise<number>;
   mergeInto(sourceId: string, targetId: string, userId: string): Promise<PurchaseEntity>;
   // FR 30: sets the lock; `409` data when another closer holds a valid one is decided by the use case.
-  setClosing(id: string, userId: null | string, now: Date): Promise<PurchaseEntity>;
+  // Spec 138: stores the device of the holder and emits `purchase.closing` / `purchase.closing_released`.
+  setClosing(
+    id: string,
+    userId: null | string,
+    now: Date,
+    deviceId?: string,
+  ): Promise<PurchaseEntity>;
+  // Spec 138 FR 11/12: the closing draft of the purchase (null clears it).
+  clearDraft(id: string): Promise<void>;
+  saveDraft(id: string, userId: string, draft: ClosingDraft, now: Date): Promise<Date>;
   transition(
     id: string,
     to: PurchaseStatuses,
@@ -134,6 +144,8 @@ export interface OtherCart {
 export interface PendingPurchase {
   cartTotalCents: number;
   checkedCount: number;
+  // Spec 138 FR 17: the lock and draft state of the purchase, for the Home banner.
+  closing: PurchaseEntity;
   id: string;
   lastActivityAt: Date;
   listId: string;
