@@ -42,7 +42,7 @@ it('SHOULD turn null defaults into undefined', async () => {
 });
 
 it('SHOULD map pending suggestions, AND skip the read WHEN there is no asset', async () => {
-  expect(await setup.findPendingSuggestions([])).toEqual([]);
+  expect(await setup.findPendingSuggestions([], '2026-11-10')).toEqual([]);
   expect(spies.findPendingSuggestions).not.toHaveBeenCalled();
 
   spies.findPendingSuggestions.mockResolvedValue([
@@ -56,7 +56,7 @@ it('SHOULD map pending suggestions, AND skip the read WHEN there is no asset', a
     },
   ]);
 
-  expect(await setup.findPendingSuggestions(['asset-1'])).toMatchObject([
+  expect(await setup.findPendingSuggestions(['asset-1'], '2026-11-10')).toMatchObject([
     { id: 'sug-1', quantity: '300' },
   ]);
 });
@@ -126,7 +126,7 @@ it('SHOULD translate suggestion rows AND delegate the writes', async () => {
   expect(await setup.upsertEvents([])).toHaveLength(1);
   expect(await setup.writeIncome({} as never)).toBe('inc-1');
   expect(await setup.runExclusive(1, jest.fn())).toBe(true);
-  expect(await setup.countPendingSuggestions('a')).toBe(3);
+  expect(await setup.countPendingSuggestions('a', '2026-11-10')).toBe(3);
 
   await setup.deleteIncome('inc-1');
   await setup.rejectSuggestion('sug-1', 'user-1');
@@ -160,8 +160,8 @@ describe('home summary reads (spec 109)', () => {
   it('SHOULD delegate the pending count by assets', async () => {
     spies.countPendingSuggestionsByAssets.mockResolvedValue(4);
 
-    expect(await setup.countPendingSuggestionsByAssets(['a', 'b'])).toBe(4);
-    expect(spies.countPendingSuggestionsByAssets).toHaveBeenCalledWith(['a', 'b']);
+    expect(await setup.countPendingSuggestionsByAssets(['a', 'b'], '2026-11-10')).toBe(4);
+    expect(spies.countPendingSuggestionsByAssets).toHaveBeenCalledWith(['a', 'b'], '2026-11-10');
   });
 });
 

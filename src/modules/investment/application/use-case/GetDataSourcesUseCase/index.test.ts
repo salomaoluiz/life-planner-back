@@ -19,6 +19,7 @@ describe('GetDataSourcesUseCase', () => {
       'FINNHUB',
       'YAHOO',
       'B3',
+      'NASDAQ',
       'AWESOMEAPI',
       'PTAX',
     ]);
@@ -34,7 +35,7 @@ describe('GetDataSourcesUseCase', () => {
       official: false,
     });
     expect(view.providers[3].serves.sort()).toEqual(['CORPORATE', 'INCOME']);
-    expect(view.kinds).toHaveLength(13);
+    expect(view.kinds).toHaveLength(14);
     expect(spies.access.assertInvestor).toHaveBeenCalledWith(owners);
   });
 

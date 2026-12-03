@@ -56,6 +56,7 @@ beforeEach(async () => {
   });
   spies.fetchEvents.execute.mockResolvedValue(mocks.fetched);
   spies.incomes.upsertEvents.mockImplementation(async (rows: unknown[]) => rows);
+  spies.incomes.deleteStaleSuggestions.mockResolvedValue(0);
   spies.incomes.findEvents.mockResolvedValue([mocks.event]);
   spies.incomes.findSuggestionInputs.mockResolvedValue({
     assets: [

@@ -14,6 +14,7 @@ describe('TestDataSourceUseCase', () => {
   it.each([
     ['BRAPI', 'brapi', 'getQuotes', ['PETR4']],
     ['FINNHUB', 'finnhub', 'getQuotes', ['AAPL']],
+    ['NASDAQ', 'nasdaq', 'getDividends', 'AAPL'],
     ['YAHOO', 'yahoo', 'getQuotes', ['PETR4'], 'B3'],
     ['B3', 'b3', 'getEvents', 'PETR4'],
     ['AWESOMEAPI', 'fx', 'getUsdBrl'],
@@ -70,6 +71,7 @@ describe('TestDataSourceUseCase', () => {
         TestDataSourceUseCase,
         { provide: 'IBrapiQuotes', useValue: spies.brapi },
         { provide: 'IFinnhubQuotes', useValue: spies.finnhub },
+        { provide: 'INasdaqQuotes', useValue: spies.nasdaq },
         { provide: 'IYahooQuotes', useValue: spies.yahoo },
         { provide: 'IB3Events', useValue: spies.b3 },
         { provide: 'IFxRates', useValue: spies.fx },

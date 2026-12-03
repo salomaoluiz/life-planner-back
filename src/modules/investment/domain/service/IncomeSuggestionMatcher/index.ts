@@ -73,6 +73,10 @@ export function matchSuggestions(input: MatcherInput): NewSuggestion[] {
       if (event.market !== asset.market || event.ticker !== asset.ticker) {
         continue;
       }
+      // fix-8: only an income with a confirmed payment date from today on is worth a suggestion.
+      if (event.paymentDate === null || event.paymentDate < input.today) {
+        continue;
+      }
       if (event.exDate < asset.firstBuyDate || event.exDate < cutoff) {
         continue;
       }

@@ -70,8 +70,12 @@ export interface IFinnhubQuotes {
   getQuotes(symbols: string[]): Promise<QuoteResult[]>;
   search(query: string): Promise<QuoteResult[]>;
 }
+// fix-8: a dividend of the NASDAQ public page; dates are `YYYY-MM-DD`, `paymentDate` is null while undeclared.
 export interface IFxRates {
   getUsdBrl(): Promise<FxQuote>;
+}
+export interface INasdaqQuotes {
+  getDividends(symbol: string): Promise<NasdaqDividend[]>;
 }
 export interface IncomeEventResult {
   amountPerUnit: string;
@@ -83,6 +87,12 @@ export interface IncomeEventResult {
 }
 export interface IPtaxRates {
   getUsdBrl(): Promise<FxQuote>;
+}
+export interface NasdaqDividend {
+  amountPerUnit: string;
+  currency: string;
+  exDate: string;
+  paymentDate: null | string;
 }
 export interface QuoteResult {
   changePercent: null | string;

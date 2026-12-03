@@ -27,6 +27,7 @@ const spies = {
   seriesFindMany: jest.fn(),
   suggestionCount: jest.fn(),
   suggestionCreateMany: jest.fn(),
+  suggestionDeleteMany: jest.fn(),
   suggestionFindMany: jest.fn(),
   suggestionFindUnique: jest.fn(),
   suggestionUpdate: jest.fn(),
@@ -64,6 +65,7 @@ const tx = {
   investmentIncomeSuggestion: {
     count: spies.suggestionCount,
     createMany: spies.suggestionCreateMany,
+    deleteMany: spies.suggestionDeleteMany,
     findMany: spies.suggestionFindMany,
     findUnique: spies.suggestionFindUnique,
     update: spies.suggestionUpdate,

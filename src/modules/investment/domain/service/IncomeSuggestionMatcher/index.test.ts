@@ -51,6 +51,15 @@ function run(
 }
 
 describe('matchSuggestions', () => {
+  it('SHOULD skip an event without a payment date OR with one before today (fix-8)', () => {
+    expect(run({ events: [event({ paymentDate: null })] })).toEqual([]);
+    expect(run({ events: [event({ paymentDate: '2026-11-09' })] })).toEqual([]);
+  });
+
+  it('SHOULD suggest an event that pays today (fix-8)', () => {
+    expect(run({ events: [event({ paymentDate: TODAY })] })).toHaveLength(1);
+  });
+
   it('SHOULD suggest the event with the quantity held at the ex-date', () => {
     const [suggestion] = run();
 
@@ -137,7 +146,7 @@ describe('series (spec 115 FR 28)', () => {
     expect(runWithSeries({ events: [event({ paymentDate: '2026-12-12' })] })).toEqual([]);
   });
 
-  it('SHOULD still suggest an event farther than 3 days, of another type, asset OR without a payment date', () => {
+  it('SHOULD still suggest an event farther than 3 days, of another type OR asset', () => {
     expect(runWithSeries({ events: [event({ paymentDate: '2026-12-19' })] })).toHaveLength(1);
     expect(
       runWithSeries({
@@ -149,7 +158,6 @@ describe('series (spec 115 FR 28)', () => {
         { ...series, assetId: 'x' },
       ]),
     ).toHaveLength(1);
-    expect(runWithSeries({ events: [event({ paymentDate: null })] })).toHaveLength(1);
   });
 
   it('SHOULD match an occurrence of an ended series by its payment date, not by its ex-date', () => {

@@ -9,6 +9,7 @@ const names = [
   'countPendingSuggestionsByAssets',
   'createSuggestions',
   'deleteIncome',
+  'deleteStaleSuggestions',
   'findCategoryById',
   'findDashboardIncomes',
   'findDefaultAccountId',

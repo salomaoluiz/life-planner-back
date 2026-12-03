@@ -193,7 +193,10 @@ it('SHOULD split the month income in received and planned, USD at the current ra
     '2026-02-01',
     '2026-02-28',
   );
-  expect(incomeSpies.countPendingSuggestionsByAssets).toHaveBeenCalledWith([row.id]);
+  expect(incomeSpies.countPendingSuggestionsByAssets).toHaveBeenCalledWith(
+    [row.id],
+    expect.any(String),
+  );
 });
 
 it('SHOULD pick the month boundaries on the first and last day', async () => {

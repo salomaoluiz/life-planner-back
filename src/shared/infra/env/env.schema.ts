@@ -103,6 +103,10 @@ export const envSchema = z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value !== 'false'),
+    NASDAQ_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
     PTAX_ENABLED: z
       .enum(['true', 'false', ''])
       .optional()

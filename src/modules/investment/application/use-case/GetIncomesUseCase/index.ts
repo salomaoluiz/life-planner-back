@@ -112,7 +112,7 @@ export class GetIncomesUseCase implements UseCaseWithParams<GetIncomesInput, Inc
     const year = today.slice(0, 4);
     const [totals, pendingSuggestions] = await Promise.all([
       this.incomes.incomeTotals(assetId, `${year}-01-01`, `${year}-12-31`),
-      this.incomes.countPendingSuggestions(assetId),
+      this.incomes.countPendingSuggestions(assetId, today),
     ]);
 
     return {

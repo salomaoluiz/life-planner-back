@@ -40,19 +40,19 @@ const INCOME_INCLUDE = {
 export class IncomeDatasource implements IIncomeDatasource {
   constructor(private readonly db: Database) {}
 
-  async countPendingSuggestions(assetId: string): Promise<number> {
+  async countPendingSuggestions(assetId: string, today: string): Promise<number> {
     return this.db.client.investmentIncomeSuggestion.count({
-      where: { asset_id: assetId, status: 'PENDING' },
+      where: { asset_id: assetId, event: upcomingEvent(today), status: 'PENDING' },
     });
   }
 
-  async countPendingSuggestionsByAssets(assetIds: string[]): Promise<number> {
+  async countPendingSuggestionsByAssets(assetIds: string[], today: string): Promise<number> {
     if (assetIds.length === 0) {
       return 0;
     }
 
     return this.db.client.investmentIncomeSuggestion.count({
-      where: { asset_id: { in: assetIds }, status: 'PENDING' },
+      where: { asset_id: { in: assetIds }, event: upcomingEvent(today), status: 'PENDING' },
     });
   }
 
@@ -71,6 +71,7 @@ export class IncomeDatasource implements IIncomeDatasource {
     return result.count;
   }
 
+  // fix-8: pending suggestions without a payment date, or with one before `today`, do not stay in the database.
   async deleteIncome(id: string): Promise<void> {
     await this.db.client.$transaction(async (tx) => {
       const existing = await tx.investmentIncome.findUnique({
@@ -107,6 +108,22 @@ export class IncomeDatasource implements IIncomeDatasource {
         });
       }
     });
+  }
+
+  async deleteStaleSuggestions(today: string): Promise<number> {
+    const result = await this.db.client.investmentIncomeSuggestion.deleteMany({
+      where: {
+        event: {
+          OR: [
+            { payment_date: null },
+            { payment_date: { lt: InvestmentMapper.fromCalendarDate(today) } },
+          ],
+        },
+        status: 'PENDING',
+      },
+    });
+
+    return result.count;
   }
 
   async findCategoryById(id: string): Promise<CategoryRow | null> {
@@ -237,11 +254,11 @@ export class IncomeDatasource implements IIncomeDatasource {
     });
   }
 
-  async findPendingSuggestions(assetIds: string[]): Promise<SuggestionRow[]> {
+  async findPendingSuggestions(assetIds: string[], today: string): Promise<SuggestionRow[]> {
     return this.db.client.investmentIncomeSuggestion.findMany({
       include: { event: true },
-      orderBy: [{ event: { ex_date: 'desc' } }, { id: 'asc' }],
-      where: { asset_id: { in: assetIds }, status: 'PENDING' },
+      orderBy: [{ event: { payment_date: 'asc' } }, { asset: { ticker: 'asc' } }, { id: 'asc' }],
+      where: { asset_id: { in: assetIds }, event: upcomingEvent(today), status: 'PENDING' },
     });
   }
 
@@ -421,6 +438,7 @@ export class IncomeDatasource implements IIncomeDatasource {
   }
 }
 
+// fix-8: the events a pending suggestion may show: payment date today or later (São Paulo market date).
 export function toLinkedRow(
   row: { account_id: null | string; type: string; value: number } | null,
 ): LinkedRow | undefined {
@@ -537,4 +555,8 @@ export async function writeIncomeIn(
   await applyDeltas(tx, ledgerDeltasFor(before, after));
 
   return income.id;
+}
+
+function upcomingEvent(today: string): { payment_date: { gte: Date } } {
+  return { payment_date: { gte: InvestmentMapper.fromCalendarDate(today) } };
 }

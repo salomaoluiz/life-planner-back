@@ -34,6 +34,7 @@ describe('validateEnvironment', () => {
       LLM_USAGE_TIMEZONE: 'America/Sao_Paulo',
       MARKET_DATA_CIRCUIT_MINUTES: 60,
       MARKET_INDEX_JOB_ENABLED: true,
+      NASDAQ_ENABLED: true,
       NOTIFICATION_JOB_ENABLED: true,
       NOTIFICATION_TICK_MINUTES: 15,
       OPEN_FOOD_FACTS_TIMEOUT_MS: 2000,

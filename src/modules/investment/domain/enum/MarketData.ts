@@ -3,6 +3,7 @@ export enum MarketDataKind {
   CORPORATE = 'CORPORATE',
   FX = 'FX',
   INCOME = 'INCOME',
+  INCOME_PAYMENT_DATE = 'INCOME_PAYMENT_DATE',
   QUOTE_CLOSE = 'QUOTE_CLOSE',
   QUOTE_INTRADAY = 'QUOTE_INTRADAY',
   SEARCH = 'SEARCH',
@@ -13,6 +14,7 @@ export enum MarketDataProvider {
   B3 = 'B3',
   BRAPI = 'BRAPI',
   FINNHUB = 'FINNHUB',
+  NASDAQ = 'NASDAQ',
   PTAX = 'PTAX',
   YAHOO = 'YAHOO',
 }

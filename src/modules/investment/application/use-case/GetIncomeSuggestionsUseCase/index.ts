@@ -9,6 +9,7 @@ import {
   loadReadableAsset,
   resolveIncomeDefaults,
 } from '@investment/application/service/IncomeRules';
+import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { AssetDetail } from '@investment/domain/entity/AssetEntity';
 import { narrowOwners } from '@investment/domain/entity/OwnerAccess';
 import { InvestmentAssetStatus, InvestmentIncomeType } from '@investment/domain/enum';
@@ -68,7 +69,10 @@ export class GetIncomeSuggestionsUseCase implements UseCaseWithParams<
     const input = validate(GetIncomeSuggestionsSchema, params);
     const assets = await this.assetsOf(input);
     const byId = new Map(assets.map((asset) => [asset.id, asset]));
-    const suggestions = await this.incomes.findPendingSuggestions(assets.map((asset) => asset.id));
+    const suggestions = await this.incomes.findPendingSuggestions(
+      assets.map((asset) => asset.id),
+      todayInSaoPaulo(),
+    );
     const defaults = new Map<string, IncomeDefaults>();
     const views: IncomeSuggestionView[] = [];
 
@@ -97,8 +101,7 @@ export class GetIncomeSuggestionsUseCase implements UseCaseWithParams<
       views.push({
         amountPerUnit: event.amountPerUnit,
         assetId: asset.id,
-        canApproveDirectly:
-          event.paymentDate !== null && found.accountId !== null && found.categoryId !== null,
+        canApproveDirectly: found.accountId !== null && found.categoryId !== null,
         currency: event.currency,
         estimatedGross: quantity.mulToCents(perUnit),
         estimatedNet: suggestNet(quantity, perUnit, bps),

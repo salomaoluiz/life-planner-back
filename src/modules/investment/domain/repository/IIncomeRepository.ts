@@ -31,12 +31,14 @@ export interface MonthIncomeRow {
 }
 // Spec 107. Every write runs in ONE database transaction with the finance row and the account ledger.
 export type IIncomeRepository = {
-  countPendingSuggestions(assetId: string): Promise<number>;
+  countPendingSuggestions(assetId: string, today: string): Promise<number>;
   // Spec 109: pending suggestions of several assets in one query.
-  countPendingSuggestionsByAssets(assetIds: string[]): Promise<number>;
+  countPendingSuggestionsByAssets(assetIds: string[], today: string): Promise<number>;
   createSuggestions(rows: NewSuggestionRow[]): Promise<number>;
   // Removes the income and its finance row (ledger adjusted when it was paid); a suggestion becomes DISMISSED.
   deleteIncome(id: string): Promise<void>;
+  // fix-8: deletes the PENDING suggestions whose event has no payment date or one before `today`; returns the count.
+  deleteStaleSuggestions(today: string): Promise<number>;
   // The account of the earliest BUY of the asset that has a finance row.
   findCategoryById(id: string): Promise<IncomeCategory | undefined>;
   findDefaultAccountId(assetId: string): Promise<string | undefined>;
@@ -67,7 +69,7 @@ export type IIncomeRepository = {
     from: string,
     to: string,
   ): Promise<MonthIncomeRow[]>;
-  findPendingSuggestions(assetIds: string[]): Promise<IncomeSuggestionEntity[]>;
+  findPendingSuggestions(assetIds: string[], today: string): Promise<IncomeSuggestionEntity[]>;
   findSuggestionById(id: string): Promise<IncomeSuggestionEntity | undefined>;
   findSuggestionInputs(
     keys: { market: QuoteMarket; ticker: string }[],

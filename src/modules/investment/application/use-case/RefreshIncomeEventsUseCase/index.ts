@@ -21,6 +21,7 @@ const LOOKBACK_DAYS = 400;
 export interface RefreshIncomeEventsResult {
   created: number;
   fetched: number;
+  purged: number;
   skipped: boolean;
 }
 
@@ -55,11 +56,13 @@ export class RefreshIncomeEventsUseCase implements UseCase<RefreshIncomeEventsRe
 
   // Spec 132 FR 5: the events job fetches once and hands the result to both steps; alone, this step fetches itself.
   async execute(fetched?: MarketEventsFetched): Promise<RefreshIncomeEventsResult> {
-    const result: RefreshIncomeEventsResult = { created: 0, fetched: 0, skipped: false };
+    const result: RefreshIncomeEventsResult = { created: 0, fetched: 0, purged: 0, skipped: false };
     const ran = await this.incomes.runExclusive(LOCK_KEY, async () => {
       const today = marketDateOf(new Date(), QuoteMarket.B3);
       const { income: rows, keys } = fetched ?? (await this.fetchEvents.execute());
       result.fetched = (await this.incomes.upsertEvents(rows)).length;
+      // fix-8: runs even when no provider answered, before the matcher.
+      result.purged = await this.incomes.deleteStaleSuggestions(today);
       result.created = await this.suggest(keys, today);
     });
     result.skipped = !ran;

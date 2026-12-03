@@ -308,8 +308,8 @@ describe('reads', () => {
     expect(await setup.findIncomeByTransactionId('tx-1')).toEqual({ id: 'inc-1' });
     expect(await setup.findCategoryById('cat-1')).toEqual({ id: 'cat-1' });
     expect(await setup.findSuggestionById('sug-1')).toEqual({ id: 'sug-1' });
-    expect(await setup.findPendingSuggestions(['asset-1'])).toEqual([]);
-    expect(await setup.countPendingSuggestions('asset-1')).toBe(2);
+    expect(await setup.findPendingSuggestions(['asset-1'], '2026-11-10')).toEqual([]);
+    expect(await setup.countPendingSuggestions('asset-1', '2026-11-10')).toBe(2);
     expect(await setup.findEvents([], new Date())).toEqual([]);
     expect(spies.eventFindMany).not.toHaveBeenCalled();
 
@@ -479,11 +479,48 @@ describe('home summary reads (spec 109)', () => {
   it('SHOULD count the pending suggestions of the assets in one query AND skip it for no assets', async () => {
     spies.suggestionCount.mockResolvedValue(2);
 
-    expect(await setup.countPendingSuggestionsByAssets([])).toBe(0);
+    expect(await setup.countPendingSuggestionsByAssets([], '2026-11-10')).toBe(0);
     expect(spies.suggestionCount).not.toHaveBeenCalled();
-    expect(await setup.countPendingSuggestionsByAssets(['a', 'b'])).toBe(2);
+    expect(await setup.countPendingSuggestionsByAssets(['a', 'b'], '2026-11-10')).toBe(2);
     expect(spies.suggestionCount).toHaveBeenCalledWith({
-      where: { asset_id: { in: ['a', 'b'] }, status: 'PENDING' },
+      where: {
+        asset_id: { in: ['a', 'b'] },
+        event: { payment_date: { gte: new Date('2026-11-10T00:00:00.000Z') } },
+        status: 'PENDING',
+      },
+    });
+  });
+
+  it('SHOULD list the pending suggestions of upcoming payments, nearest payment first', async () => {
+    spies.suggestionFindMany.mockResolvedValue([]);
+
+    await setup.findPendingSuggestions(['a'], '2026-11-10');
+
+    expect(spies.suggestionFindMany).toHaveBeenCalledWith({
+      include: { event: true },
+      orderBy: [{ event: { payment_date: 'asc' } }, { asset: { ticker: 'asc' } }, { id: 'asc' }],
+      where: {
+        asset_id: { in: ['a'] },
+        event: { payment_date: { gte: new Date('2026-11-10T00:00:00.000Z') } },
+        status: 'PENDING',
+      },
+    });
+  });
+
+  it('SHOULD delete only PENDING suggestions without a payment date or with one before today', async () => {
+    spies.suggestionDeleteMany.mockResolvedValue({ count: 3 });
+
+    expect(await setup.deleteStaleSuggestions('2026-11-10')).toBe(3);
+    expect(spies.suggestionDeleteMany).toHaveBeenCalledWith({
+      where: {
+        event: {
+          OR: [
+            { payment_date: null },
+            { payment_date: { lt: new Date('2026-11-10T00:00:00.000Z') } },
+          ],
+        },
+        status: 'PENDING',
+      },
     });
   });
 });

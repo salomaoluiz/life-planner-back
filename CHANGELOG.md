@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.3.0] - 2026-12-03
+
+### Changed
+
+- Income suggestions exist only for payments with a confirmed date from today on: older or dateless ones are deleted (migration and every job run), and lists and counts leave them out, nearest payment first (fix-8).
+- US dividends get their payment date from the NASDAQ public page when Yahoo has none; the new source shows on the data sources screen and can be turned off with `NASDAQ_ENABLED` (fix-8).
+
 ## [9.2.0] - 2026-12-03
 
 ### Added
