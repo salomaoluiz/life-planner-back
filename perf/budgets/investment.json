@@ -62,6 +62,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "GET /api/v1/investments/allocation": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Needs investments in the pinned perf dataset (spec 093); reads stored quotes only, at most the queries of GET /investments/summary + 2 (targets and settings) (spec 139)."
+  },
   "GET /api/v1/investments/assets": {
     "indexes": null,
     "kind": "read",
@@ -274,6 +283,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/investments/allocation/simulate": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Spec 139: a POST that only computes; perf tests only read (spec 093). Same loaders as the summary + 2 reads (targets and settings), no write."
+  },
   "POST /api/v1/investments/assets": {
     "indexes": null,
     "kind": "unmeasured",
@@ -462,6 +480,24 @@
     "p50Ms": null,
     "reason": "Writes: calls the external quote APIs and stores quotes; perf tests only read (spec 093).",
     "scenario": ""
+  },
+  "PUT /api/v1/investments/allocation/settings": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "PUT /api/v1/investments/allocation/targets": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
   "PUT /api/v1/investments/assets/:id/fixed-income/adjustments/:date": {
     "indexes": null,

@@ -8,6 +8,7 @@ import {
   OwnerIdSchema,
   OwnerTypeSchema,
   PositiveDecimalSchema,
+  ScoreSchema,
   TickerSchema,
 } from '@investment/application/dto/InvestmentCommon';
 import { TICKER_REQUIRED_CLASSES } from '@investment/domain/enum';
@@ -21,6 +22,7 @@ export const CreateAssetSchema = z
     name: NameSchema,
     owner: OwnerTypeSchema,
     ownerId: OwnerIdSchema,
+    score: ScoreSchema.nullish(),
     ticker: TickerSchema.nullish(),
   })
   .refine((input) => !TICKER_REQUIRED_CLASSES.includes(input.assetClass) || !!input.ticker, {

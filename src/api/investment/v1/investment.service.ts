@@ -94,6 +94,7 @@ export function toAssetItem(
     resultBrlFromAsset: usd?.resultBrlFromAsset ?? null,
     resultBrlFromFx: usd?.resultBrlFromFx ?? null,
     resultBrlPercent: usd?.resultBrlPercent ?? null,
+    score: asset.score,
     status: asset.status,
     ticker: asset.ticker,
   };

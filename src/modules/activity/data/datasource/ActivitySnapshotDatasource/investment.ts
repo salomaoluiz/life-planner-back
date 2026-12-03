@@ -281,7 +281,53 @@ async function titleOf(client: PrismaClient, id: string): Promise<string> {
   return id;
 }
 
+// Spec 139: the id is the owner id; the entry exists while the owner has rows.
+async function allocationSettings(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.investmentContributionSettings.findFirst({ where: { owner_id: id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: id,
+    entityType: ActivityEntityType.ALLOCATION_SETTINGS,
+    fields: { maxAssets: row.max_assets, minBlockCents: Number(row.min_block_cents) },
+    label: 'Where to invest',
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, row.owner, id)],
+  };
+}
+async function allocationTargets(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const rows = await client.investmentAllocationTarget.findMany({
+    orderBy: { asset_class: 'asc' },
+    where: { owner_id: id },
+  });
+  const [first] = rows;
+
+  if (!first) {
+    return null;
+  }
+
+  return {
+    entityId: id,
+    entityType: ActivityEntityType.ALLOCATION_TARGETS,
+    fields: Object.fromEntries(rows.map((row) => [row.asset_class, row.target_bp])),
+    label: 'Allocation targets',
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, first.owner, id)],
+  };
+}
+
 export const INVESTMENT_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
+  [ActivityEntityType.ALLOCATION_SETTINGS]: allocationSettings,
+  [ActivityEntityType.ALLOCATION_TARGETS]: allocationTargets,
   [ActivityEntityType.ASSET]: asset,
   [ActivityEntityType.CONVERSION]: conversion,
   [ActivityEntityType.FIXED_INCOME_TERMS]: fixedIncomeTerms,

@@ -22,6 +22,8 @@ const CalendarDateApiSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // BRL per 1 unit of the foreign currency, a decimal string (spec 104).
 const FxRateApiSchema = z.string().regex(/^\d+(\.\d{1,6})?$/);
 const CurrencyApiSchema = z.enum(SUPPORTED_CURRENCIES);
+// Spec 139 FR 6: integer 0..100.
+export const ScoreApiSchema = z.number().int().min(0).max(100);
 const OwnerTypeApiSchema = z.enum(OwnerType);
 
 const FeeApiSchema = z.strictObject({
@@ -37,6 +39,7 @@ export const CreateAssetApiSchema = z.strictObject({
   name: z.string(),
   owner: OwnerTypeApiSchema,
   ownerId: z.uuid(),
+  score: ScoreApiSchema.nullish(),
   ticker: z.string().nullish(),
 });
 
@@ -47,6 +50,7 @@ export const UpdateAssetApiSchema = z
     name: z.string(),
     owner: OwnerTypeApiSchema,
     ownerId: z.uuid(),
+    score: ScoreApiSchema.nullable(),
     status: z.enum(InvestmentAssetStatus),
     ticker: z.string().nullable(),
   })
@@ -236,6 +240,7 @@ export const AssetItemApiSchema = z.strictObject({
   resultBrlFromAsset: z.number().int().nullable(),
   resultBrlFromFx: z.number().int().nullable(),
   resultBrlPercent: z.number().nullable(),
+  score: ScoreApiSchema.nullable(),
   status: z.enum(InvestmentAssetStatus),
   ticker: z.string().nullable(),
 });

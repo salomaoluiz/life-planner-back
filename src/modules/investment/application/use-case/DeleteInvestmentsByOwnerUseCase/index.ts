@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { OwnerInput, OwnerSchema } from '@investment/application/dto/AssetAccess';
-import { IInvestmentRepository } from '@investment/domain/repository';
+import { IAllocationRepository, IInvestmentRepository } from '@investment/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -11,9 +11,16 @@ export class DeleteInvestmentsByOwnerUseCase implements UseCaseWithParams<OwnerI
   constructor(
     @Inject('IInvestmentRepository')
     private readonly repository: IInvestmentRepository,
+    @Inject('IAllocationRepository')
+    private readonly allocation: IAllocationRepository,
   ) {}
 
   async execute(params: OwnerInput): Promise<number> {
-    return this.repository.deleteAssetsByOwner(validate(OwnerSchema, params));
+    const owner = validate(OwnerSchema, params);
+
+    // Spec 139: the targets and the simulator settings of the owner go with its assets.
+    await this.allocation.deleteByOwner(owner);
+
+    return this.repository.deleteAssetsByOwner(owner);
   }
 }

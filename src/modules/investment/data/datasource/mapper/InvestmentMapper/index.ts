@@ -101,6 +101,7 @@ export class InvestmentMapper {
       name: row.name,
       owner: OwnerType[row.owner],
       ownerId: row.owner_id,
+      score: row.score,
       status: InvestmentAssetStatus[row.status],
       ticker: row.ticker,
     };

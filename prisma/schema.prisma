@@ -1101,6 +1101,8 @@ model InvestmentAsset {
   currency    String                @db.VarChar(3)
   status      InvestmentAssetStatus @default(ACTIVE)
   archived_at DateTime?             @db.Timestamptz(6)
+  // Spec 139: 0..100, null counts as 50 in the allocation.
+  score       Int?                  @db.SmallInt
   owner       OwnerType
   owner_id    String
   created_at  DateTime              @default(now()) @db.Timestamptz(6)
@@ -1908,6 +1910,8 @@ enum ActivityEntityType {
   INCOME_SERIES
   CORPORATE_EVENT
   CONVERSION
+  ALLOCATION_TARGETS
+  ALLOCATION_SETTINGS
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -1995,4 +1999,30 @@ model MarketDataCloseOutcome {
 
   @@id([market, date])
   @@map("market_data_close_outcomes")
+}
+
+// Spec 139: target percentage per asset class of one owner (the sum is checked by the use case).
+model InvestmentAllocationTarget {
+  id          String                @id @default(uuid())
+  owner       OwnerType
+  owner_id    String
+  asset_class InvestmentAssetClass
+  target_bp   Int
+  created_at  DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime              @updatedAt @db.Timestamptz(6)
+
+  @@unique([owner, owner_id, asset_class])
+  @@map("investment_allocation_targets")
+}
+
+// Spec 139: simulator settings remembered per owner.
+model InvestmentContributionSettings {
+  owner           OwnerType
+  owner_id        String
+  max_assets      Int       @default(2) @db.SmallInt
+  min_block_cents BigInt    @default(50000)
+  updated_at      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@id([owner, owner_id])
+  @@map("investment_contribution_settings")
 }

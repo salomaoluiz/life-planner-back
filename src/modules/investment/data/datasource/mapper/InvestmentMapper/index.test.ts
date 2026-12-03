@@ -32,6 +32,7 @@ describe('InvestmentMapper', () => {
       name: 'Name',
       owner: 'FAMILY',
       owner_id: 'owner',
+      score: 7,
       status: 'ACTIVE',
       ticker: 'ITSA4',
       updated_at: new Date('2026-01-01T00:00:00Z'),
@@ -40,6 +41,7 @@ describe('InvestmentMapper', () => {
     expect(asset).toMatchObject({
       assetClass: InvestmentAssetClass.BR_STOCK,
       ownerId: 'owner',
+      score: 7,
       status: 'ACTIVE',
       ticker: 'ITSA4',
     });

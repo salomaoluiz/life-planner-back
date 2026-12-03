@@ -33,6 +33,7 @@ import { DeleteValuationUseCase } from '@investment/application/use-case/DeleteV
 import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
+import { GetAllocationUseCase } from '@investment/application/use-case/GetAllocationUseCase';
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
 import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseCase';
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
@@ -66,6 +67,9 @@ import { RefreshTrackedQuotesUseCase } from '@investment/application/use-case/Re
 import { RejectEventSuggestionUseCase } from '@investment/application/use-case/RejectEventSuggestionUseCase';
 import { RejectIncomeSuggestionUseCase } from '@investment/application/use-case/RejectIncomeSuggestionUseCase';
 import { SearchTickersUseCase } from '@investment/application/use-case/SearchTickersUseCase';
+import { SetAllocationTargetsUseCase } from '@investment/application/use-case/SetAllocationTargetsUseCase';
+import { SetContributionSettingsUseCase } from '@investment/application/use-case/SetContributionSettingsUseCase';
+import { SimulateContributionUseCase } from '@investment/application/use-case/SimulateContributionUseCase';
 import { SimulateFixedIncomeUseCase } from '@investment/application/use-case/SimulateFixedIncomeUseCase';
 import { TestDataSourceUseCase } from '@investment/application/use-case/TestDataSourceUseCase';
 import { UpdateAssetUseCase } from '@investment/application/use-case/UpdateAssetUseCase';
@@ -77,6 +81,7 @@ import { UpdateOperationUseCase } from '@investment/application/use-case/UpdateO
 import { UpsertFixedIncomeAdjustmentUseCase } from '@investment/application/use-case/UpsertFixedIncomeAdjustmentUseCase';
 import { UpsertFixedIncomeTermsUseCase } from '@investment/application/use-case/UpsertFixedIncomeTermsUseCase';
 import { UpsertValuationUseCase } from '@investment/application/use-case/UpsertValuationUseCase';
+import { AllocationDatasource } from '@investment/data/datasource/AllocationDatasource';
 import { CorporateEventDatasource } from '@investment/data/datasource/CorporateEventDatasource';
 import { IncomeDatasource } from '@investment/data/datasource/IncomeDatasource';
 import { IncomeSeriesDatasource } from '@investment/data/datasource/IncomeSeriesDatasource';
@@ -84,6 +89,7 @@ import { InvestmentDatasource } from '@investment/data/datasource/InvestmentData
 import { MarketDataDatasource } from '@investment/data/datasource/MarketDataDatasource';
 import { MarketIndexDatasource } from '@investment/data/datasource/MarketIndexDatasource';
 import { QuoteDatasource } from '@investment/data/datasource/QuoteDatasource';
+import { AllocationRepository } from '@investment/data/repository/AllocationRepository';
 import { CorporateEventRepository } from '@investment/data/repository/CorporateEventRepository';
 import { IncomeRepository } from '@investment/data/repository/IncomeRepository';
 import { IncomeSeriesRepository } from '@investment/data/repository/IncomeSeriesRepository';
@@ -163,8 +169,12 @@ const useCases = [
   DeleteValuationUseCase,
   FindOperationByTransactionIdUseCase,
   GetAssetByIdUseCase,
+  GetAllocationUseCase,
   GetAssetsUseCase,
   GetPriceHistoryUseCase,
+  SetAllocationTargetsUseCase,
+  SetContributionSettingsUseCase,
+  SimulateContributionUseCase,
   HasInvestmentsByOwnerUseCase,
   RefreshQuotesNowUseCase,
   RefreshTrackedQuotesUseCase,
@@ -179,6 +189,8 @@ const useCases = [
   providers: [
     ...services,
     ...useCases,
+    { provide: 'IAllocationRepository', useClass: AllocationRepository },
+    { provide: 'IAllocationDatasource', useClass: AllocationDatasource },
     { provide: 'IInvestmentRepository', useClass: InvestmentRepository },
     { provide: 'IInvestmentDatasource', useClass: InvestmentDatasource },
     { provide: 'ICorporateEventRepository', useClass: CorporateEventRepository },

@@ -30,6 +30,7 @@ export interface CreateAssetDatasourceParams {
   name: string;
   owner: OwnerType;
   owner_id: string;
+  score?: null | number;
   ticker: null | string;
   // First valuation, dated by the caller; `unit_price` is a decimal string.
   valuation?: { date: Date; unit_price: string };
@@ -116,6 +117,7 @@ export interface UpdateAssetDatasourceParams {
   name?: string;
   owner?: OwnerType;
   owner_id?: string;
+  score?: null | number;
   status?: InvestmentAssetStatus;
   ticker?: null | string;
 }

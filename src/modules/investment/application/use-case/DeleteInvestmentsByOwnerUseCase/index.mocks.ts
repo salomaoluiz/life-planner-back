@@ -5,6 +5,7 @@ import { repositorySpies } from '@investment/domain/entity/mocks/investment.fixt
 import { DeleteInvestmentsByOwnerUseCase } from './index';
 
 export const spies = repositorySpies();
+export const allocationSpies = { deleteByOwner: jest.fn() };
 
 export let setup: DeleteInvestmentsByOwnerUseCase;
 
@@ -15,6 +16,7 @@ beforeEach(async () => {
     providers: [
       DeleteInvestmentsByOwnerUseCase,
       { provide: 'IInvestmentRepository', useValue: spies },
+      { provide: 'IAllocationRepository', useValue: allocationSpies },
     ],
   }).compile();
 

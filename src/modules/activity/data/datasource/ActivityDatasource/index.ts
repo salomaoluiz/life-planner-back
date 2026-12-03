@@ -25,9 +25,12 @@ function tx(model: string): EntityLookup {
   return { idField: 'id', model };
 }
 
-// Entity type -> the table whose row "still exists" (FR 10). TRANSACTION_IMPORT has no single item.
+// Entity type -> the table whose row "still exists" (FR 10). TRANSACTION_IMPORT has no single item, and the
+// allocation entries (spec 139) are owner-level settings with no row of their own to link to.
 export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | null> = {
   ACCOUNT: tx('financialAccount'),
+  ALLOCATION_SETTINGS: null,
+  ALLOCATION_TARGETS: null,
   ASSET: tx('investmentAsset'),
   BALANCE_ADJUSTMENT: tx('financialAccount'),
   CARD_EARLY_PAYMENT: tx('financialTransaction'),
