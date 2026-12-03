@@ -98,6 +98,8 @@ export function isProviderEnabled(env: EnvService, provider: MarketDataProvider)
       return Boolean(env.brapiToken);
     case MarketDataProvider.FINNHUB:
       return Boolean(env.finnhubToken);
+    case MarketDataProvider.NASDAQ:
+      return env.nasdaqEnabled;
     case MarketDataProvider.PTAX:
       return env.ptaxEnabled;
     case MarketDataProvider.YAHOO:

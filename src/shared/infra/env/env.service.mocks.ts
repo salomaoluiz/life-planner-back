@@ -52,6 +52,7 @@ const envVarsMock = {
   LLM_USAGE_TIMEZONE: 'America/Sao_Paulo',
   MARKET_DATA_CIRCUIT_MINUTES: 60,
   MARKET_INDEX_JOB_ENABLED: true,
+  NASDAQ_ENABLED: true,
   NODE_ENV: 'test',
   NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
   NOTIFICATION_JOB_ENABLED: true,

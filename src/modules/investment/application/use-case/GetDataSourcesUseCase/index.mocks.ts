@@ -16,6 +16,7 @@ const env = {
   brapiMonthlyLimit: 1000,
   brapiToken: 'your-brapi-token',
   finnhubToken: 'your-finnhub-token',
+  nasdaqEnabled: true,
   ptaxEnabled: true,
   yahooEnabled: true,
 };

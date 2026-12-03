@@ -77,7 +77,10 @@ export class GetInvestmentsHomeSummaryUseCase implements UseCaseWithParams<
     const [context, monthIncomes, pendingSuggestions] = await Promise.all([
       this.quotes.load(rows),
       this.incomes.findMonthIncomesByOwners(owners, `${month}-01`, `${month}-${lastDayOf(month)}`),
-      this.incomes.countPendingSuggestionsByAssets(rows.map((row) => row.id)),
+      this.incomes.countPendingSuggestionsByAssets(
+        rows.map((row) => row.id),
+        input.today,
+      ),
     ]);
     const fxRate = context.fx?.rate ?? null;
     const views = rows.map((row) => toAssetView(row, context));

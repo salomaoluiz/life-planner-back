@@ -32,12 +32,12 @@ export class IncomeRepository implements IIncomeRepository {
     private readonly datasource: IIncomeDatasource,
   ) {}
 
-  async countPendingSuggestions(assetId: string): Promise<number> {
-    return this.datasource.countPendingSuggestions(assetId);
+  async countPendingSuggestions(assetId: string, today: string): Promise<number> {
+    return this.datasource.countPendingSuggestions(assetId, today);
   }
 
-  async countPendingSuggestionsByAssets(assetIds: string[]): Promise<number> {
-    return this.datasource.countPendingSuggestionsByAssets(assetIds);
+  async countPendingSuggestionsByAssets(assetIds: string[], today: string): Promise<number> {
+    return this.datasource.countPendingSuggestionsByAssets(assetIds, today);
   }
 
   async createSuggestions(rows: NewSuggestionRow[]): Promise<number> {
@@ -52,6 +52,10 @@ export class IncomeRepository implements IIncomeRepository {
 
   async deleteIncome(id: string): Promise<void> {
     await this.datasource.deleteIncome(id);
+  }
+
+  async deleteStaleSuggestions(today: string): Promise<number> {
+    return this.datasource.deleteStaleSuggestions(today);
   }
 
   async findCategoryById(id: string): Promise<IncomeCategory | undefined> {
@@ -144,12 +148,15 @@ export class IncomeRepository implements IIncomeRepository {
     }));
   }
 
-  async findPendingSuggestions(assetIds: string[]): Promise<IncomeSuggestionEntity[]> {
+  async findPendingSuggestions(
+    assetIds: string[],
+    today: string,
+  ): Promise<IncomeSuggestionEntity[]> {
     if (assetIds.length === 0) {
       return [];
     }
 
-    const rows = await this.datasource.findPendingSuggestions(assetIds);
+    const rows = await this.datasource.findPendingSuggestions(assetIds, today);
 
     return rows.map((row) => IncomeMapper.toSuggestion(row));
   }

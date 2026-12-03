@@ -18,6 +18,7 @@ export const spies = {
   finnhub: { getQuotes: jest.fn() },
   fx: { getUsdBrl: jest.fn() },
   marketData,
+  nasdaq: { getDividends: jest.fn() },
   ptax: { getUsdBrl: jest.fn() },
   yahoo: { getQuotes: jest.fn() },
 };
@@ -29,6 +30,7 @@ const env = {
   brapiToken: 'your-brapi-token',
   finnhubToken: 'your-finnhub-token',
   marketDataCircuitMinutes: 60,
+  nasdaqEnabled: true,
   ptaxEnabled: true,
   yahooEnabled: true,
 };
@@ -45,6 +47,7 @@ beforeEach(async () => {
       TestDataSourceUseCase,
       { provide: 'IBrapiQuotes', useValue: spies.brapi },
       { provide: 'IFinnhubQuotes', useValue: spies.finnhub },
+      { provide: 'INasdaqQuotes', useValue: spies.nasdaq },
       { provide: 'IYahooQuotes', useValue: spies.yahoo },
       { provide: 'IB3Events', useValue: spies.b3 },
       { provide: 'IFxRates', useValue: spies.fx },

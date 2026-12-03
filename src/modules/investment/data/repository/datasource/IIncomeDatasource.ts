@@ -22,12 +22,14 @@ export type DashboardIncomeRow = Pick<
   'asset_id' | 'currency' | 'net_amount' | 'payment_date' | 'received' | 'type'
 >;
 export type IIncomeDatasource = {
-  countPendingSuggestions(assetId: string): Promise<number>;
-  countPendingSuggestionsByAssets(assetIds: string[]): Promise<number>;
+  countPendingSuggestions(assetId: string, today: string): Promise<number>;
+  countPendingSuggestionsByAssets(assetIds: string[], today: string): Promise<number>;
   createSuggestions(
     rows: { asset_id: string; event_id: string; quantity: string }[],
   ): Promise<number>;
   deleteIncome(id: string): Promise<void>;
+  // fix-8: deletes the PENDING suggestions whose event has no payment date or one before `today`; returns the count.
+  deleteStaleSuggestions(today: string): Promise<number>;
   findCategoryById(id: string): Promise<CategoryRow | null>;
   findDefaultAccountId(assetId: string): Promise<null | string>;
   findEvents(
@@ -47,7 +49,7 @@ export type IIncomeDatasource = {
     from: Date,
     to: Date,
   ): Promise<Pick<InvestmentIncome, 'currency' | 'net_amount' | 'payment_date' | 'received'>[]>;
-  findPendingSuggestions(assetIds: string[]): Promise<SuggestionRow[]>;
+  findPendingSuggestions(assetIds: string[], today: string): Promise<SuggestionRow[]>;
   findSuggestionById(id: string): Promise<null | SuggestionRow>;
   findSuggestionInputs(keys: { market: string; ticker: string }[]): Promise<SuggestionInputsRow>;
   incomeTotals(

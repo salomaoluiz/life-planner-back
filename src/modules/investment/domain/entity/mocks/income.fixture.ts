@@ -76,6 +76,7 @@ export function incomeRepositorySpies(): Record<keyof IIncomeRepository, jest.Mo
     countPendingSuggestionsByAssets: jest.fn(),
     createSuggestions: jest.fn(),
     deleteIncome: jest.fn(),
+    deleteStaleSuggestions: jest.fn(),
     findCategoryById: jest.fn(),
     findDashboardIncomes: jest.fn(),
     findDefaultAccountId: jest.fn(),

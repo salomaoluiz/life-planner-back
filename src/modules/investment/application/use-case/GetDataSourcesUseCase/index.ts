@@ -54,12 +54,14 @@ const ORDER: MarketDataProvider[] = [
   MarketDataProvider.FINNHUB,
   MarketDataProvider.YAHOO,
   MarketDataProvider.B3,
+  MarketDataProvider.NASDAQ,
   MarketDataProvider.AWESOMEAPI,
   MarketDataProvider.PTAX,
 ];
 // Spec 132 FR 18: unofficial means "no contract or key": Yahoo's and AwesomeAPI's endpoints.
 const UNOFFICIAL = new Set<MarketDataProvider>([
   MarketDataProvider.AWESOMEAPI,
+  MarketDataProvider.NASDAQ,
   MarketDataProvider.YAHOO,
 ]);
 const DAY_MS = 24 * 60 * 60 * 1000;

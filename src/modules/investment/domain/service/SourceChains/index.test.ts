@@ -30,7 +30,7 @@ describe('chainFor', () => {
 
 describe('allChains AND kindsServedBy', () => {
   it('SHOULD list every pair', () => {
-    expect(allChains()).toHaveLength(13);
+    expect(allChains()).toHaveLength(14);
   });
 
   it('SHOULD list the kinds of a provider', () => {

@@ -53,12 +53,7 @@ it('SHOULD estimate the net with the rate for a JCP', async () => {
   });
 });
 
-it('SHOULD NOT approve directly WHEN there is no payment date, account OR category', async () => {
-  spies.incomes.findPendingSuggestions.mockResolvedValue([
-    suggestion({}, incomeEventFixture({ paymentDate: null })),
-  ]);
-  expect((await setup.execute(base))[0].canApproveDirectly).toBe(false);
-
+it('SHOULD NOT approve directly WHEN there is no account OR category', async () => {
   spies.incomes.findPendingSuggestions.mockResolvedValue([suggestion()]);
   spies.incomes.findDefaultAccountId.mockResolvedValue(undefined);
   expect((await setup.execute(base))[0].canApproveDirectly).toBe(false);

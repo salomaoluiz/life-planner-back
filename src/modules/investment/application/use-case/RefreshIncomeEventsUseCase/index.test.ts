@@ -9,7 +9,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 it('SHOULD upsert the fetched events AND suggest the ones the position allows', async () => {
-  expect(await setup.execute()).toEqual({ created: 1, fetched: 1, skipped: false });
+  expect(await setup.execute()).toEqual({ created: 1, fetched: 1, purged: 0, skipped: false });
 
   expect(spies.fetchEvents.execute).toHaveBeenCalledTimes(1);
   expect(spies.incomes.upsertEvents).toHaveBeenCalledWith(mocks.fetched.income);
@@ -50,6 +50,29 @@ it('SHOULD skip an asset with no BUY and an event before its position existed', 
 it('SHOULD do nothing WHEN another instance holds the lock', async () => {
   spies.incomes.runExclusive.mockResolvedValue(false);
 
-  expect(await setup.execute()).toEqual({ created: 0, fetched: 0, skipped: true });
+  expect(await setup.execute()).toEqual({ created: 0, fetched: 0, purged: 0, skipped: true });
   expect(spies.incomes.upsertEvents).not.toHaveBeenCalled();
+});
+
+it('SHOULD purge the stale pending suggestions AFTER the events AND BEFORE the matcher, even with no provider answer (fix-8)', async () => {
+  const order: string[] = [];
+
+  spies.incomes.upsertEvents.mockImplementation(async () => {
+    order.push('upsert');
+    return [];
+  });
+  spies.incomes.deleteStaleSuggestions.mockImplementation(async () => {
+    order.push('purge');
+    return 2;
+  });
+  spies.incomes.findSuggestionInputs.mockImplementation(async () => {
+    order.push('match');
+    return { assets: [], existing: [], incomes: [], series: [] };
+  });
+
+  const result = await setup.execute({ corporate: [], income: [], keys: [] });
+
+  expect(order).toEqual(['upsert', 'purge', 'match']);
+  expect(spies.incomes.deleteStaleSuggestions).toHaveBeenCalledWith('2026-11-10');
+  expect(result.purged).toBe(2);
 });

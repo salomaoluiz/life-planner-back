@@ -22,6 +22,7 @@ export const spies = {
     markEventErrors: jest.fn(),
     markEventsFetched: jest.fn(),
   },
+  nasdaq: { getDividends: jest.fn() },
   quotes: quoteRepositorySpies(),
   yahoo: { getEvents: jest.fn() },
 };
@@ -74,6 +75,7 @@ beforeEach(async () => {
       { provide: 'IB3Events', useValue: spies.b3 },
       { provide: 'IYahooQuotes', useValue: spies.yahoo },
       { provide: 'IFinnhubQuotes', useValue: spies.finnhub },
+      { provide: 'INasdaqQuotes', useValue: spies.nasdaq },
       { provide: 'ILogger', useValue: spies.logger },
       { provide: SourceChain, useValue: new SourceChain(gateWith(), spies.marketData as never) },
     ],

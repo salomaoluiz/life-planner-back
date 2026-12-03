@@ -25,6 +25,7 @@ import { B3Events } from './infra/quotes/b3';
 import { BrapiQuotes } from './infra/quotes/brapi';
 import { FinnhubQuotes } from './infra/quotes/finnhub';
 import { FxRates } from './infra/quotes/fx';
+import { NasdaqQuotes } from './infra/quotes/nasdaq';
 import { PtaxRates } from './infra/quotes/ptax';
 import { YahooQuotes } from './infra/quotes/yahoo';
 import { Scheduler } from './infra/scheduler';
@@ -39,6 +40,7 @@ import { Scheduler } from './infra/scheduler';
     'IBuildInfo',
     'IBrapiQuotes',
     'IFinnhubQuotes',
+    'INasdaqQuotes',
     'IFxRates',
     'IB3Events',
     'IPtaxRates',
@@ -67,6 +69,7 @@ import { Scheduler } from './infra/scheduler';
     { provide: 'IAckSigner', useClass: AckSigner },
     { provide: 'IBrapiQuotes', useClass: BrapiQuotes },
     { provide: 'IFinnhubQuotes', useClass: FinnhubQuotes },
+    { provide: 'INasdaqQuotes', useClass: NasdaqQuotes },
     { provide: 'IFxRates', useClass: FxRates },
     { provide: 'IB3Events', useClass: B3Events },
     { provide: 'IPtaxRates', useClass: PtaxRates },

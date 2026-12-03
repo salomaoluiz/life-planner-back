@@ -13,6 +13,7 @@ import {
   IBrapiQuotes,
   IFinnhubQuotes,
   IFxRates,
+  INasdaqQuotes,
   IPtaxRates,
   IYahooQuotes,
 } from '@shared/infra/quotes/types';
@@ -40,6 +41,7 @@ export class TestDataSourceUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IBrapiQuotes') private readonly brapi: IBrapiQuotes,
     @Inject('IFinnhubQuotes') private readonly finnhub: IFinnhubQuotes,
+    @Inject('INasdaqQuotes') private readonly nasdaq: INasdaqQuotes,
     @Inject('IYahooQuotes') private readonly yahoo: IYahooQuotes,
     @Inject('IB3Events') private readonly b3: IB3Events,
     @Inject('IFxRates') private readonly fx: IFxRates,
@@ -104,6 +106,8 @@ export class TestDataSourceUseCase implements UseCaseWithParams<
         return this.brapi.getQuotes(['PETR4']);
       case MarketDataProvider.FINNHUB:
         return this.finnhub.getQuotes(['AAPL']);
+      case MarketDataProvider.NASDAQ:
+        return this.nasdaq.getDividends('AAPL');
       case MarketDataProvider.PTAX:
         return this.ptax.getUsdBrl();
       default:

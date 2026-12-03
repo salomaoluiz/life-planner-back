@@ -4,7 +4,7 @@ import {
   MarketDataProvider,
 } from '@investment/domain/enum/MarketData';
 
-const { AWESOMEAPI, B3, BRAPI, FINNHUB, PTAX, YAHOO } = MarketDataProvider;
+const { AWESOMEAPI, B3, BRAPI, FINNHUB, NASDAQ, PTAX, YAHOO } = MarketDataProvider;
 
 // Spec 132 FR 3: the ordered chain of providers per kind of data and market.
 const CHAINS: Record<string, MarketDataProvider[]> = {
@@ -13,6 +13,8 @@ const CHAINS: Record<string, MarketDataProvider[]> = {
   [`${MarketDataKind.FX}:FX`]: [AWESOMEAPI, PTAX],
   [`${MarketDataKind.INCOME}:B3`]: [B3, YAHOO],
   [`${MarketDataKind.INCOME}:US`]: [YAHOO, FINNHUB],
+  // fix-8: payment date of a US dividend, which Yahoo never returns (the chain can take Finnhub after NASDAQ).
+  [`${MarketDataKind.INCOME_PAYMENT_DATE}:US`]: [NASDAQ],
   [`${MarketDataKind.QUOTE_CLOSE}:B3`]: [BRAPI, YAHOO],
   [`${MarketDataKind.QUOTE_CLOSE}:US`]: [FINNHUB, YAHOO],
   [`${MarketDataKind.QUOTE_INTRADAY}:B3`]: [YAHOO, BRAPI],

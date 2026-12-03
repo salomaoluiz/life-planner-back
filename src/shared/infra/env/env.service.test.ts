@@ -39,6 +39,7 @@ const testCases: { key: EnvVarKey; method: EnvServiceKey }[] = [
   { key: 'BRAPI_JOB_SHARE_PERCENT', method: 'brapiJobSharePercent' },
   { key: 'BRAPI_MONTHLY_LIMIT', method: 'brapiMonthlyLimit' },
   { key: 'MARKET_DATA_CIRCUIT_MINUTES', method: 'marketDataCircuitMinutes' },
+  { key: 'NASDAQ_ENABLED', method: 'nasdaqEnabled' },
   { key: 'PTAX_ENABLED', method: 'ptaxEnabled' },
   { key: 'YAHOO_ENABLED', method: 'yahooEnabled' },
   { key: 'ACTIVITY_RETENTION_JOB_ENABLED', method: 'activityRetentionJobEnabled' },

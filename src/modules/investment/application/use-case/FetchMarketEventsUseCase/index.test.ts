@@ -85,6 +85,88 @@ describe('FetchMarketEventsUseCase', () => {
     expect(fetched.income[0].source).toBe('yahoo');
   });
 
+  describe('payment date fallback (fix-8)', () => {
+    function dateless(exDate: string, amountPerUnit = '0.27') {
+      return {
+        corporate: [],
+        income: [
+          {
+            amountPerUnit,
+            currency: 'USD',
+            exDate,
+            paymentDate: null,
+            ticker: 'AAPL',
+            type: 'DIVIDEND' as const,
+          },
+        ],
+      };
+    }
+
+    beforeEach(() => {
+      spies.quotes.findTrackedSymbols.mockResolvedValue(mocks.tracked(QuoteMarket.US, ['AAPL']));
+    });
+
+    it('SHOULD fill the payment date WHEN NASDAQ has the same ex-date AND an amount within 1%', async () => {
+      spies.yahoo.getEvents.mockResolvedValue(dateless('2026-11-03'));
+      spies.nasdaq.getDividends.mockResolvedValue([
+        {
+          amountPerUnit: '0.2701',
+          currency: 'USD',
+          exDate: '2026-11-03',
+          paymentDate: '2026-11-20',
+        },
+      ]);
+
+      const fetched = await setup.execute();
+
+      expect(spies.nasdaq.getDividends).toHaveBeenCalledWith('AAPL');
+      expect(fetched.income[0]).toMatchObject({ paymentDate: '2026-11-20', source: 'yahoo' });
+    });
+
+    it('SHOULD keep the date null WHEN the amount or the ex-date does not match', async () => {
+      spies.yahoo.getEvents.mockResolvedValue(dateless('2026-11-03'));
+      spies.nasdaq.getDividends.mockResolvedValue([
+        { amountPerUnit: '0.30', currency: 'USD', exDate: '2026-11-03', paymentDate: '2026-11-20' },
+        { amountPerUnit: '0.27', currency: 'USD', exDate: '2026-11-04', paymentDate: '2026-11-21' },
+      ]);
+
+      expect((await setup.execute()).income[0].paymentDate).toBeNull();
+    });
+
+    it('SHOULD keep the date null WHEN NASDAQ fails', async () => {
+      spies.yahoo.getEvents.mockResolvedValue(dateless('2026-11-03'));
+      spies.nasdaq.getDividends.mockRejectedValue(new QuoteSourceNoDataError('none'));
+
+      expect((await setup.execute()).income[0].paymentDate).toBeNull();
+    });
+
+    it('SHOULD NOT call NASDAQ WHEN the event is older than 90 days OR already has a date', async () => {
+      spies.yahoo.getEvents.mockResolvedValue({
+        corporate: [],
+        income: [
+          ...dateless('2026-06-01').income,
+          { ...dateless('2026-11-03').income[0], paymentDate: '2026-11-20' },
+        ],
+      });
+
+      await setup.execute();
+
+      expect(spies.nasdaq.getDividends).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD NOT call NASDAQ for B3 tickers', async () => {
+      spies.quotes.findTrackedSymbols.mockResolvedValue(mocks.tracked(QuoteMarket.B3, ['PETR4']));
+      spies.b3.getEvents.mockResolvedValue({
+        corporate: [],
+        income: [{ ...dateless('2026-11-03').income[0], currency: 'BRL', ticker: 'PETR4' }],
+      });
+
+      await setup.execute();
+
+      expect(spies.nasdaq.getDividends).not.toHaveBeenCalled();
+    });
+  });
+
   it('SHOULD go oldest fetch first (never fetched first)', async () => {
     spies.quotes.findTrackedSymbols.mockResolvedValue(
       mocks.tracked(QuoteMarket.B3, ['AAA3', 'BBB3', 'CCC3']),

@@ -64,6 +64,7 @@ class EnvServiceFixture {
       llmUsageTimezone: 'America/Sao_Paulo',
       marketDataCircuitMinutes: 60,
       marketIndexJobEnabled: true,
+      nasdaqEnabled: true,
       notificationAckSecret: 'your-ack-secret-0123456789',
       notificationJobEnabled: true,
       notificationTickMinutes: 15,

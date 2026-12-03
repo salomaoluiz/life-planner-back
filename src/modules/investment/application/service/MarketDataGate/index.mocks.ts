@@ -32,6 +32,7 @@ const env = {
   brapiToken: 'your-brapi-token',
   finnhubToken: 'your-finnhub-token',
   marketDataCircuitMinutes: 60,
+  nasdaqEnabled: true,
   ptaxEnabled: true,
   yahooEnabled: true,
 };
