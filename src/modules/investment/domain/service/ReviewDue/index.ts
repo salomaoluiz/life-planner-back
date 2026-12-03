@@ -33,6 +33,13 @@ export function daysUntilDue(nextReviewOn: string, today: string): number {
 }
 
 // FR 18: the oldest `coalesce(last review, agenda entry)`; ties by next date, then ticker/name.
+export interface ReviewCounts {
+  dueToday: number;
+  neverReviewed: number;
+  overdue: number;
+  total: number;
+}
+
 export function buildQueue(items: ReviewAgendaItem[], today: string): ReviewQueue {
   const sorted = [...items].sort(
     (a, b) =>
@@ -70,5 +77,18 @@ function toQueueItem(item: ReviewAgendaItem): ReviewQueueItem {
     name: item.name,
     nextReviewOn: item.nextReviewOn,
     ticker: item.ticker,
+  };
+}
+
+// FR 19: `total` counts every agenda asset.
+export function countAgenda(
+  items: Pick<ReviewAgendaItem, 'lastReviewedOn' | 'nextReviewOn'>[],
+  today: string,
+): ReviewCounts {
+  return {
+    dueToday: items.filter((item) => item.nextReviewOn === today).length,
+    neverReviewed: items.filter((item) => item.lastReviewedOn === null).length,
+    overdue: items.filter((item) => item.nextReviewOn < today).length,
+    total: items.length,
   };
 }

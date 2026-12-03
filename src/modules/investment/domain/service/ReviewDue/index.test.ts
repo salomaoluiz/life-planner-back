@@ -1,4 +1,4 @@
-import { buildQueue, daysUntilDue, pickFeatured, ReviewAgendaItem } from './index';
+import { buildQueue, countAgenda, daysUntilDue, pickFeatured, ReviewAgendaItem } from './index';
 
 const TODAY = '2026-12-03';
 
@@ -78,5 +78,20 @@ describe('ReviewDue', () => {
       expect(queue.today.map((entry) => entry.assetId)).toEqual(['now']);
       expect(queue.upcoming.map((entry) => entry.assetId)).toEqual(['soon', 'edge']);
     });
+  });
+});
+
+describe('countAgenda', () => {
+  it('SHOULD count overdue, today and never reviewed assets', () => {
+    expect(
+      countAgenda(
+        [
+          { lastReviewedOn: null, nextReviewOn: '2026-12-01' },
+          { lastReviewedOn: '2026-06-01', nextReviewOn: TODAY },
+          { lastReviewedOn: '2026-06-01', nextReviewOn: '2026-12-20' },
+        ],
+        TODAY,
+      ),
+    ).toEqual({ dueToday: 1, neverReviewed: 1, overdue: 1, total: 3 });
   });
 });

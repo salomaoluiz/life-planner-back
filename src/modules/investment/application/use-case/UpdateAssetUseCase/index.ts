@@ -10,7 +10,9 @@ import { UpdateAssetInput, UpdateAssetSchema } from '@investment/application/dto
 import { AssetView, detailToListRow, toAssetView } from '@investment/application/service/AssetView';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
+import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSync';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
+import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { TICKER_EXISTS_MESSAGE } from '@investment/application/use-case/CreateAssetUseCase';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import {
@@ -33,6 +35,7 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
     private readonly repository: IInvestmentRepository,
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
+    private readonly agenda: ReviewAgendaSync,
   ) {}
 
   async execute(params: UpdateAssetInput): Promise<AssetView> {
@@ -118,6 +121,17 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
       status: input.status,
       ticker: input.ticker,
     });
+    // Spec 141 FR 11-12: archiving, reactivating or moving an asset updates the agenda of the owners involved.
+    if (input.status !== undefined || ownerChanged) {
+      const day = todayInSaoPaulo();
+
+      await this.agenda.reconcile(target, day);
+
+      if (ownerChanged) {
+        await this.agenda.reconcile({ owner: asset.owner, ownerId: asset.ownerId }, day);
+      }
+    }
+
     const detail = await this.repository.findAssetById(asset.id);
 
     const row = detailToListRow(detail ?? { ...updated, operations: [], valuations: [] });

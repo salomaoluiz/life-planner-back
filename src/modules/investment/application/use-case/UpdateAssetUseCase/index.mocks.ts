@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 
 import { quoteProviders } from '@investment/application/service/QuoteContext/index.mocks';
+import { reviewAgendaProviders } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import {
   assetFixture,
   operationFixture,
@@ -37,6 +38,7 @@ beforeEach(async () => {
       UpdateAssetUseCase,
       { provide: 'IInvestmentRepository', useValue: spies },
       ...quoteProviders,
+      ...reviewAgendaProviders,
     ],
   }).compile();
 

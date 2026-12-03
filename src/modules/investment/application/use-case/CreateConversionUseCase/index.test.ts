@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { assetFixture, operationFixture } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
 import { ConversionLaterOperationsError } from '@investment/domain/error/ConversionLaterOperationsError';
@@ -63,6 +64,7 @@ describe('CreateConversionUseCase', () => {
       ratioFrom: Decimal8.parse('1'),
       ratioTo: Decimal8.parse('7.4'),
     });
+    expect(reviewAgendaSpies.reconcile).toHaveBeenCalledTimes(1);
     expect(result.item.id).toBe('conv-1');
     expect(result.toPosition.convertedFrom).toHaveLength(1);
     expect(result.fromPosition.convertedTo).toMatchObject({ ticker: 'BTHF11' });

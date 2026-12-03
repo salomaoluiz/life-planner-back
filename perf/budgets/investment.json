@@ -8,6 +8,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/investments/assets/:id/reviews/postpone": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
   "DELETE /api/v1/investments/conversions/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -105,6 +114,15 @@
     "p50Ms": null,
     "reason": "Needs an asset with a ticker in the pinned perf dataset (spec 093); the seed gets investments in a later spec. Reads stored closes only (3 queries: asset, history range, rate).",
     "scenario": ""
+  },
+  "GET /api/v1/investments/assets/:id/reviews": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Spec 141: needs reviews turned on in the pinned perf dataset (spec 093). Asset, one page of reviews, settings and agenda."
   },
   "GET /api/v1/investments/conversions/:id": {
     "indexes": null,
@@ -211,6 +229,24 @@
     "p50Ms": null,
     "reason": "Path parameter and period; the perf dataset has no stored indexes (spec 113). Reads stored values only: followers, one or two history queries and the family access.",
     "scenario": ""
+  },
+  "GET /api/v1/investments/reviews": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Spec 141: needs reviews turned on in the pinned perf dataset (spec 093). Fixed queries: settings, assets, last review dates, quotes, one last review and one income read."
+  },
+  "GET /api/v1/investments/reviews/summary": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Spec 141: needs reviews turned on in the pinned perf dataset (spec 093). Four queries whatever the number of owners."
   },
   "GET /api/v1/investments/summary": {
     "indexes": null,
@@ -354,6 +390,24 @@
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
+  },
+  "POST /api/v1/investments/assets/:id/reviews": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "POST /api/v1/investments/assets/:id/reviews/postpone": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
   "POST /api/v1/investments/data-sources/:provider/test": {
     "indexes": null,
@@ -525,5 +579,14 @@
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
+  },
+  "PUT /api/v1/investments/reviews/settings": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
   }
 }

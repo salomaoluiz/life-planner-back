@@ -23,7 +23,9 @@ import {
   resolveOperationAccount,
 } from '@investment/application/service/OperationRules';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
+import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSync';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
+import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { TICKER_EXISTS_MESSAGE } from '@investment/application/use-case/CreateAssetUseCase';
 import { AssetDetail } from '@investment/domain/entity/AssetEntity';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
@@ -43,6 +45,7 @@ export class CreateConversionUseCase implements UseCaseWithParams<
     private readonly repository: IInvestmentRepository,
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
+    private readonly agenda: ReviewAgendaSync,
   ) {}
 
   async execute(params: CreateConversionInput): Promise<ConversionWriteResult> {
@@ -86,6 +89,12 @@ export class CreateConversionUseCase implements UseCaseWithParams<
     } catch (error) {
       throw toConversionException(error);
     }
+
+    // Spec 141 FR 12: the origin leaves the review agenda and a new destination enters it.
+    await this.agenda.reconcile(
+      { owner: origin.owner, ownerId: origin.ownerId },
+      todayInSaoPaulo(),
+    );
 
     return readConversionResult(this.repository, this.quotes, conversionId);
   }

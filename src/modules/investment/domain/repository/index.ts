@@ -6,3 +6,4 @@ export * from './IInvestmentRepository';
 export * from './IMarketDataRepository';
 export * from './IMarketIndexRepository';
 export * from './IQuoteRepository';
+export * from './IReviewRepository';

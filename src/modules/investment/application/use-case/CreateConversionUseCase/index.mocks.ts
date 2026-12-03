@@ -4,6 +4,7 @@ import {
   quoteProviders,
   quoteSpies,
 } from '@investment/application/service/QuoteContext/index.mocks';
+import { reviewAgendaProviders } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import {
   conversionScenario,
   repositorySpies,
@@ -32,6 +33,7 @@ beforeEach(async () => {
       CreateConversionUseCase,
       { provide: 'IInvestmentRepository', useValue: spies },
       ...quoteProviders,
+      ...reviewAgendaProviders,
     ],
   }).compile();
 
