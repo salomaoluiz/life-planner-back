@@ -17,7 +17,7 @@ const input = { accessibleOwners: allocationOwners, amountCents: 1_000_000, owne
 describe('SimulateContributionUseCase', () => {
   it('SHOULD recommend the asset furthest below its ideal AND carry its price', async () => {
     spies.findAssetsByOwners.mockResolvedValue([
-      allocationRow('XPLG11', InvestmentAssetClass.BR_REIT, { score: 9 }),
+      allocationRow('XPLG11', InvestmentAssetClass.BR_REIT, { score: 90 }),
       allocationRow('KNRI11', InvestmentAssetClass.BR_REIT, { score: 0 }),
     ]);
     allocationSpies.findTargets.mockResolvedValue([

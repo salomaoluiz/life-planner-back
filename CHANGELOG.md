@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com).
 ### Added
 
 - Target allocation by asset class per owner (`GET /investments/allocation`, `PUT /investments/allocation/targets`): current vs target, gap and status per class, and the ideal weight of each asset inside its class (spec 139).
-- Asset score from 0 to 10 (`score` on assets) that sets the weight of an asset inside its class; 0 never receives new money (spec 139).
+- Asset score from 0 to 100 (`score` on assets) that sets the weight of an asset inside its class; 0 never receives new money (spec 139).
 - "Where to invest" simulator (`POST /investments/allocation/simulate`, settings at `PUT /investments/allocation/settings`): at most N large blocks of at least a minimum amount, from the stored quotes (spec 139).
 - The history records changes of targets and simulator settings (spec 139).
 

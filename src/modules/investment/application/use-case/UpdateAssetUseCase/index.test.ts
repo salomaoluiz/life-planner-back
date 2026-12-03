@@ -37,7 +37,7 @@ it('SHOULD accept a score of 0 (do not invest) AND clear it with null', async ()
 
   expect(spies.updateAsset).toHaveBeenNthCalledWith(1, expect.objectContaining({ score: 0 }));
   expect(spies.updateAsset).toHaveBeenNthCalledWith(2, expect.objectContaining({ score: null }));
-  await expect(setup.execute({ ...base, score: 11 })).rejects.toThrow(ValidationError);
+  await expect(setup.execute({ ...base, score: 101 })).rejects.toThrow(ValidationError);
 });
 
 it('SHOULD answer 404 for a missing asset or one the caller cannot reach', async () => {

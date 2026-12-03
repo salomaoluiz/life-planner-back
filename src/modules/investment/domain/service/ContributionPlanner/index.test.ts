@@ -18,12 +18,12 @@ function fixture(overrides: Partial<Parameters<typeof planContribution>[0]> = {}
   return {
     amountCents: 10_000 * R,
     assets: [
-      asset('XPLG11', C.BR_REIT, 9_000 * R, 9),
-      asset('HGLG11', C.BR_REIT, 9_000 * R, 8),
-      asset('MXRF11', C.BR_REIT, 6_000 * R, 5),
+      asset('XPLG11', C.BR_REIT, 9_000 * R, 90),
+      asset('HGLG11', C.BR_REIT, 9_000 * R, 80),
+      asset('MXRF11', C.BR_REIT, 6_000 * R, 50),
       asset('KNRI11', C.BR_REIT, 4_800 * R, 0),
-      asset('VOO', C.FOREIGN_STOCK, 14_000 * R, 9),
-      asset('QQQ', C.FOREIGN_STOCK, 7_600 * R, 6),
+      asset('VOO', C.FOREIGN_STOCK, 14_000 * R, 90),
+      asset('QQQ', C.FOREIGN_STOCK, 7_600 * R, 60),
       asset('ITSA4', C.BR_STOCK, 45_500 * R, null),
       asset('CDB', C.FIXED_INCOME, 24_100 * R, null),
     ],
@@ -50,7 +50,7 @@ describe('planContribution', () => {
     expect(plan.blocks[0]).toMatchObject({
       kind: 'ASSET',
       reason: { classCurrentBp: 2400, classTargetBp: 3000 },
-      score: 9,
+      score: 90,
     });
     expect(plan.after.find((row) => row.assetClass === C.BR_REIT)?.afterBp).toBe(2754);
     expect(plan.after.find((row) => row.assetClass === C.FOREIGN_STOCK)?.afterBp).toBe(1892);

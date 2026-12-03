@@ -8,8 +8,8 @@ export const ALLOCATION_CLASS_ORDER: InvestmentAssetClass[] = [
   InvestmentAssetClass.FIXED_INCOME,
   InvestmentAssetClass.PRIVATE,
 ];
-// FR 6: an asset without score counts as 5.
-export const DEFAULT_SCORE = 5;
+// FR 6: an asset without score counts as 50.
+export const DEFAULT_SCORE = 50;
 // FR 5: a class is BELOW/ABOVE its target from 1 p.p. of difference.
 export const ON_TARGET_TOLERANCE_BP = 100;
 

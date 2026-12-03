@@ -1101,7 +1101,7 @@ model InvestmentAsset {
   currency    String                @db.VarChar(3)
   status      InvestmentAssetStatus @default(ACTIVE)
   archived_at DateTime?             @db.Timestamptz(6)
-  // Spec 139: 0..10, null counts as 5 in the allocation.
+  // Spec 139: 0..100, null counts as 50 in the allocation.
   score       Int?                  @db.SmallInt
   owner       OwnerType
   owner_id    String

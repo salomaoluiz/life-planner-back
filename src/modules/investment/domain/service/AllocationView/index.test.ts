@@ -76,10 +76,10 @@ describe('buildAllocationView', () => {
     expect(view.classes[1]?.status).toBe('ON_TARGET');
   });
 
-  it('SHOULD weigh assets by score (no score = 5, 0 = never)', () => {
+  it('SHOULD weigh assets by score (no score = 50, 0 = never)', () => {
     const view = buildAllocationView({
       assets: [
-        asset('A', InvestmentAssetClass.BR_REIT, 100_000, 9),
+        asset('A', InvestmentAssetClass.BR_REIT, 100_000, 90),
         asset('B', InvestmentAssetClass.BR_REIT, 100_000, null),
         asset('C', InvestmentAssetClass.BR_REIT, 100_000, 0),
       ],
@@ -87,8 +87,8 @@ describe('buildAllocationView', () => {
     });
 
     expect(view.assets.map((item) => [item.effectiveScore, item.idealInClassBp])).toEqual([
-      [9, 6429],
-      [5, 3571],
+      [90, 6429],
+      [50, 3571],
       [0, 0],
     ]);
     expect(view.assets[0]?.currentInClassBp).toBe(3333);

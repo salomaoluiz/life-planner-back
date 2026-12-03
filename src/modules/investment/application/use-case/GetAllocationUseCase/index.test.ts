@@ -13,7 +13,7 @@ const input = { accessibleOwners: allocationOwners, ownerId: 'user-1' };
 
 describe('GetAllocationUseCase', () => {
   it('SHOULD give classes, asset weights, default settings AND the quote age', async () => {
-    const reit = allocationRow('XPLG11', InvestmentAssetClass.BR_REIT, { score: 9 });
+    const reit = allocationRow('XPLG11', InvestmentAssetClass.BR_REIT, { score: 90 });
     const stock = allocationRow('ITSA4', InvestmentAssetClass.BR_STOCK);
     spies.findAssetsByOwners.mockResolvedValue([reit, stock]);
     allocationSpies.findTargets.mockResolvedValue([
@@ -29,7 +29,7 @@ describe('GetAllocationUseCase', () => {
     expect(result.outsideCents).toBe(105_300);
     expect(result.settings).toEqual({ maxAssets: 2, minBlockCents: 50_000 });
     expect(result.classes[1]).toMatchObject({ currentBp: 10_000, status: 'ABOVE', targetBp: 5000 });
-    expect(result.assets.find((item) => item.ticker === 'XPLG11')?.effectiveScore).toBe(9);
+    expect(result.assets.find((item) => item.ticker === 'XPLG11')?.effectiveScore).toBe(90);
     expect(result.quotes.stale).toBe(false);
     expect(spies.findAssetsByOwners).toHaveBeenCalledWith([allocationOwners[0]], 'ACTIVE');
   });
