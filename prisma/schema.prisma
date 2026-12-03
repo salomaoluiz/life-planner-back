@@ -1910,6 +1910,8 @@ enum ActivityEntityType {
   INCOME_SERIES
   CORPORATE_EVENT
   CONVERSION
+  ALLOCATION_TARGETS
+  ALLOCATION_SETTINGS
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.

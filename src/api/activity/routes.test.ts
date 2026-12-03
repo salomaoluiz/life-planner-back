@@ -10,6 +10,7 @@ import { TagController } from '@api/finance/v1/tag.controller';
 import { TransactionCsvController } from '@api/finance/v1/transaction-csv.controller';
 import { TransactionController } from '@api/finance/v1/transaction.controller';
 import { TransferController } from '@api/finance/v1/transfer.controller';
+import { AllocationController } from '@api/investment/v1/allocation.controller';
 import { ConversionController } from '@api/investment/v1/conversion.controller';
 import { CorporateEventController } from '@api/investment/v1/corporate-event.controller';
 import { FixedIncomeController } from '@api/investment/v1/fixed-income.controller';
@@ -122,6 +123,13 @@ const RECORDED: [Controller, [string, string, string][]][] = [
       ['create', 'CREATE', 'TRANSFER'],
       ['delete', 'DELETE', 'TRANSFER'],
       ['update', 'UPDATE', 'TRANSFER'],
+    ],
+  ],
+  [
+    AllocationController,
+    [
+      ['setSettings', 'UPDATE', 'ALLOCATION_SETTINGS'],
+      ['setTargets', 'UPDATE', 'ALLOCATION_TARGETS'],
     ],
   ],
   [
