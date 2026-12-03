@@ -12,6 +12,8 @@ export interface AssetEntity {
   name: string;
   owner: OwnerType;
   ownerId: string;
+  // Spec 139: 0..10; null = not scored (counts as 5).
+  score: null | number;
   status: InvestmentAssetStatus;
   ticker: null | string;
 }

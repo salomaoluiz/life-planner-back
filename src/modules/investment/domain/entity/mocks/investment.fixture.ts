@@ -38,6 +38,7 @@ export function assetFixture(overrides: Partial<AssetEntity> = {}): AssetEntity 
     name: 'Itausa PN',
     owner: OwnerType.USER,
     ownerId: faker.string.uuid(),
+    score: null,
     status: InvestmentAssetStatus.ACTIVE,
     ticker: 'ITSA4',
     ...overrides,

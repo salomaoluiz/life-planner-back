@@ -48,6 +48,7 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
       name: input.name,
       owner: input.owner,
       ownerId: input.ownerId,
+      score: input.score,
       ticker,
     });
     const detail = await this.repository.findAssetById(asset.id);

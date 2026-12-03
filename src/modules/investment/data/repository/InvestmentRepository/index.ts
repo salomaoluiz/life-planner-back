@@ -46,6 +46,7 @@ export class InvestmentRepository implements IInvestmentRepository {
       name: params.name,
       owner: params.owner,
       owner_id: params.ownerId,
+      score: params.score,
       ticker: params.ticker,
       valuation: params.initialValuation
         ? {
@@ -297,6 +298,7 @@ export class InvestmentRepository implements IInvestmentRepository {
       name: params.name,
       owner: params.owner,
       owner_id: params.ownerId,
+      score: params.score,
       status: params.status,
       ticker: params.ticker,
     });

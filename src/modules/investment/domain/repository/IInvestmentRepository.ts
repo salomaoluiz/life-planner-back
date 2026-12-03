@@ -26,6 +26,7 @@ export interface CreateAssetRepositoryParams {
   name: string;
   owner: OwnerType;
   ownerId: string;
+  score?: null | number;
   ticker: null | string;
 }
 // Spec 105: the contribution of a new calculated title (the asset id exists only after the insert).
@@ -122,6 +123,7 @@ export interface UpdateAssetRepositoryParams {
   name?: string;
   owner?: OwnerType;
   ownerId?: string;
+  score?: null | number;
   status?: InvestmentAssetStatus;
   ticker?: null | string;
 }

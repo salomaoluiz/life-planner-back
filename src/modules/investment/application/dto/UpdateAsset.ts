@@ -9,6 +9,7 @@ import {
   NameSchema,
   OwnerIdSchema,
   OwnerTypeSchema,
+  ScoreSchema,
   TickerSchema,
 } from '@investment/application/dto/InvestmentCommon';
 
@@ -18,6 +19,7 @@ const EDITABLE_FIELDS = [
   'name',
   'owner',
   'ownerId',
+  'score',
   'status',
   'ticker',
 ] as const;
@@ -31,6 +33,7 @@ export const UpdateAssetSchema = z
     name: NameSchema.optional(),
     owner: OwnerTypeSchema.optional(),
     ownerId: OwnerIdSchema.optional(),
+    score: ScoreSchema.nullable().optional(),
     status: AssetStatusSchema.optional(),
     ticker: TickerSchema.nullable().optional(),
   })

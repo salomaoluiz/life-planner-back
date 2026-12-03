@@ -27,6 +27,8 @@ export const NameSchema = z.string().trim().min(1).max(100);
 export const OperationTypeSchema = z.enum(InvestmentOperationType);
 export const OwnerIdSchema = z.string().min(1);
 export const OwnerTypeSchema = z.enum(OwnerType);
+// Spec 139 FR 6: integer 0..10.
+export const ScoreSchema = z.number().int().min(0).max(10);
 export const TickerSchema = z
   .string()
   .trim()

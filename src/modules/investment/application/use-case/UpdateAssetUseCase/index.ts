@@ -114,6 +114,7 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
       name: input.name,
       owner: input.owner,
       ownerId: input.ownerId,
+      score: input.score,
       status: input.status,
       ticker: input.ticker,
     });
