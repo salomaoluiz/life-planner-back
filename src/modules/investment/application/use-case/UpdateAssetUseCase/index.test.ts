@@ -31,6 +31,15 @@ it('SHOULD rename the asset AND return the refreshed view', async () => {
   expect(view.asset.id).toBe(mocks.asset.id);
 });
 
+it('SHOULD accept a score of 0 (do not invest) AND clear it with null', async () => {
+  await setup.execute({ ...base, score: 0 });
+  await setup.execute({ ...base, score: null });
+
+  expect(spies.updateAsset).toHaveBeenNthCalledWith(1, expect.objectContaining({ score: 0 }));
+  expect(spies.updateAsset).toHaveBeenNthCalledWith(2, expect.objectContaining({ score: null }));
+  await expect(setup.execute({ ...base, score: 11 })).rejects.toThrow(ValidationError);
+});
+
 it('SHOULD answer 404 for a missing asset or one the caller cannot reach', async () => {
   spies.findAssetById.mockResolvedValueOnce(undefined);
   await expect(setup.execute({ ...base, name: 'x' })).rejects.toBeInstanceOf(NotFoundException);
