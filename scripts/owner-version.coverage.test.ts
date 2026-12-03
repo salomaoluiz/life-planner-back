@@ -28,6 +28,8 @@ const EXEMPT = new Set([
   'stock_purchases', // not finance, same as stock_categories (spec 120: no stock ETag yet)
   'activity_entries', // not finance: the history carries no ETag (spec 127), and a write of a finance row already bumps
   'notification_items', // not finance: user-scoped notices, read by their user and never by a finance GET (spec 124)
+  'investment_allocation_targets', // not finance: allocation reads carry no ETag (spec 139)
+  'investment_contribution_settings', // not finance: allocation reads carry no ETag (spec 139)
   'investment_assets', // not finance: investment reads carry no ETag; the finance rows an operation writes are bumped
 ]);
 
