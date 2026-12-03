@@ -325,6 +325,47 @@ async function allocationTargets(
   };
 }
 
+// Spec 141: a review is read by its own id; the entry names the asset.
+async function review(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.investmentAssetReview.findUnique({
+    include: { asset: true },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.reviewed_on),
+    entityId: row.id,
+    entityType: ActivityEntityType.INVESTMENT_REVIEW,
+    extra: { assetId: row.asset_id },
+    fields: { hasNote: row.note !== null, score: row.score },
+    label: row.asset.ticker ?? row.asset.name,
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, row.asset.owner, row.asset.owner_id)],
+  };
+}
+// Spec 141: the id is the owner id; the entry exists while the owner has a settings row.
+async function reviewSettings(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.investmentReviewSettings.findFirst({ where: { owner_id: id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: id,
+    entityType: ActivityEntityType.INVESTMENT_REVIEW_SETTINGS,
+    fields: { enabled: row.enabled, windowMonths: row.window_months },
+    label: 'Reviews',
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, row.owner, id)],
+  };
+}
+
 export const INVESTMENT_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ALLOCATION_SETTINGS]: allocationSettings,
   [ActivityEntityType.ALLOCATION_TARGETS]: allocationTargets,
@@ -333,6 +374,8 @@ export const INVESTMENT_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotRe
   [ActivityEntityType.FIXED_INCOME_TERMS]: fixedIncomeTerms,
   [ActivityEntityType.INCOME]: income,
   [ActivityEntityType.INCOME_SERIES]: incomeSeries,
+  [ActivityEntityType.INVESTMENT_REVIEW]: review,
+  [ActivityEntityType.INVESTMENT_REVIEW_SETTINGS]: reviewSettings,
   [ActivityEntityType.OPERATION]: operation,
   [ActivityEntityType.VALUATION]: valuation,
 };

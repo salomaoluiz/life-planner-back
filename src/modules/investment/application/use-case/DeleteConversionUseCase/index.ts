@@ -10,6 +10,8 @@ import {
 } from '@investment/application/service/ConversionWrite';
 import { assertLinkedAccountChangeable } from '@investment/application/service/OperationRules';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
+import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSync';
+import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { IInvestmentRepository } from '@investment/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -20,6 +22,7 @@ export class DeleteConversionUseCase implements UseCaseWithParams<ConversionAcce
   constructor(
     @Inject('IInvestmentRepository')
     private readonly repository: IInvestmentRepository,
+    private readonly agenda: ReviewAgendaSync,
   ) {}
 
   async execute(params: ConversionAccessInput): Promise<void> {
@@ -61,5 +64,11 @@ export class DeleteConversionUseCase implements UseCaseWithParams<ConversionAcce
     } catch (error) {
       throw toConversionException(error);
     }
+
+    // Spec 141 FR 11: the reactivated origin enters the agenda again.
+    await this.agenda.reconcile(
+      { owner: origin.owner, ownerId: origin.ownerId },
+      todayInSaoPaulo(),
+    );
   }
 }

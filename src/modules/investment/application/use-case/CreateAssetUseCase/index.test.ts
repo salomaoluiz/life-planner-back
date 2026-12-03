@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
+import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { valuationFixture } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -25,6 +26,15 @@ beforeEach(() => {
   spies.findAssetByTicker.mockResolvedValue(undefined);
   spies.createAsset.mockResolvedValue(mocks.asset);
   spies.findAssetById.mockResolvedValue({ ...mocks.asset, operations: [], valuations: [] });
+});
+
+it('SHOULD enter the new asset in the review agenda of its owner (spec 141)', async () => {
+  await setup.execute(input);
+
+  expect(reviewAgendaSpies.reconcile).toHaveBeenCalledWith(
+    { owner: OwnerType.USER, ownerId: 'user-1' },
+    expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  );
 });
 
 it('SHOULD store the ticker upper-cased with BRL as default currency', async () => {

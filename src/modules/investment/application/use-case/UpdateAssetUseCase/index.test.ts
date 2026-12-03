@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
+import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { assetFixture } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -20,6 +21,14 @@ beforeEach(() => {
   spies.findAssetById.mockResolvedValue(mocks.detail);
   spies.findAssetByTicker.mockResolvedValue(undefined);
   spies.updateAsset.mockResolvedValue(mocks.asset);
+});
+
+it('SHOULD update the review agenda only when the status or the owner changes (spec 141)', async () => {
+  await setup.execute({ ...base, name: 'Only the name' });
+  expect(reviewAgendaSpies.reconcile).not.toHaveBeenCalled();
+
+  await setup.execute({ ...base, status: InvestmentAssetStatus.ARCHIVED });
+  expect(reviewAgendaSpies.reconcile).toHaveBeenCalledTimes(1);
 });
 
 it('SHOULD rename the asset AND return the refreshed view', async () => {

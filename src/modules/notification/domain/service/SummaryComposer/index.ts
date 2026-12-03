@@ -28,6 +28,7 @@ const COPY = {
       `Today: ${urgent} due, ${upcoming} in the next days`,
     urgentBill: (name: string) => `Bill due today: ${name}`,
     urgentInvoice: (name: string) => `Invoice due today: ${name}`,
+    urgentReview: (name: string) => `Review due: ${name}`,
     urgentStock: (name: string) => `Expires today: ${name}`,
     // Spec 132 FR 21: [title, body] per reason.
     marketCloseMissing: (count: number) => [
@@ -61,6 +62,7 @@ const COPY = {
       `Hoje: ${urgent} vencem, ${upcoming} nos próximos dias`,
     urgentBill: (name: string) => `Conta vence hoje: ${name}`,
     urgentInvoice: (name: string) => `Fatura vence hoje: ${name}`,
+    urgentReview: (name: string) => `Revisão da vez: ${name}`,
     urgentStock: (name: string) => `Vence hoje: ${name}`,
   },
 } as const;
@@ -120,6 +122,7 @@ export function composeUrgent(
   const title = {
     FINANCE_BILL_DUE: copy.urgentBill,
     FINANCE_INVOICE_DUE: copy.urgentInvoice,
+    INVESTMENT_REVIEW_DUE: copy.urgentReview,
     STOCK_EXPIRING: copy.urgentStock,
     STOCK_OPENED_EXPIRING: copy.urgentStock,
   }[input.type](name);

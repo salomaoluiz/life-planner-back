@@ -13,6 +13,7 @@ const mocks = {
   createUrgent: { execute: jest.fn() },
   finance: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
+  investmentReview: { collect: jest.fn() },
   logger: { log: jest.fn() },
   marketData: { collect: jest.fn() },
   resend: { execute: jest.fn() },
@@ -28,6 +29,7 @@ function setup() {
     mocks.finance as never,
     mocks.findDue as never,
     mocks.access as never,
+    mocks.investmentReview as never,
     mocks.logger,
     mocks.marketData as never,
     mocks.resend as never,
@@ -70,6 +72,7 @@ beforeEach(() => {
   mocks.stock.collect.mockResolvedValue([]);
   mocks.finance.collect.mockResolvedValue([]);
   mocks.marketData.collect.mockResolvedValue([]);
+  mocks.investmentReview.collect.mockResolvedValue([]);
   mocks.createSummary.execute.mockResolvedValue({ id: 'n-1' });
   mocks.createUrgent.execute.mockResolvedValue(1);
   mocks.sendPending.execute.mockResolvedValue({});
@@ -423,5 +426,57 @@ describe('run', () => {
     await service.run(new Date('2026-11-23T03:15:00Z'));
 
     expect(mocks.cleanup.execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('investment review notices (spec 141)', () => {
+  const review = item('asset-1', { module: 'INVESTMENT', type: 'INVESTMENT_REVIEW_DUE' });
+
+  it('SHOULD put a due review in the daily summary', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.investmentReview.collect.mockResolvedValue([review]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [expect.objectContaining({ type: 'INVESTMENT_REVIEW_DUE' })],
+      }),
+    );
+  });
+
+  it('SHOULD never offer a review as an urgent candidate', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.investmentReview.collect.mockResolvedValue([review]);
+
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ candidates: [] }),
+    );
+  });
+
+  it('SHOULD drop the review of a user who turned the type off', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [
+        user('user-1', {
+          preferences: {
+            ...defaultPreferences('user-1'),
+            disabledTypes: ['INVESTMENT_REVIEW_DUE'],
+          },
+        }),
+      ],
+    });
+    mocks.investmentReview.collect.mockResolvedValue([review]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [] }),
+    );
   });
 });

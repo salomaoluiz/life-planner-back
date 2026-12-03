@@ -7,6 +7,7 @@ import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLo
 import { MarketDataGate } from '@investment/application/service/MarketDataGate';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
 import { QuoteFetcher } from '@investment/application/service/QuoteFetcher';
+import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSync';
 import { SourceChain } from '@investment/application/service/SourceChain';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { ApproveEventSuggestionUseCase } from '@investment/application/use-case/ApproveEventSuggestionUseCase';
@@ -31,10 +32,12 @@ import { DeleteInvestmentsByOwnerUseCase } from '@investment/application/use-cas
 import { DeleteOperationUseCase } from '@investment/application/use-case/DeleteOperationUseCase';
 import { DeleteValuationUseCase } from '@investment/application/use-case/DeleteValuationUseCase';
 import { FetchMarketEventsUseCase } from '@investment/application/use-case/FetchMarketEventsUseCase';
+import { FindDueReviewsForOwnersUseCase } from '@investment/application/use-case/FindDueReviewsForOwnersUseCase';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { GetAllocationUseCase } from '@investment/application/use-case/GetAllocationUseCase';
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
+import { GetAssetReviewsUseCase } from '@investment/application/use-case/GetAssetReviewsUseCase';
 import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseCase';
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
 import { GetDataSourcesUseCase } from '@investment/application/use-case/GetDataSourcesUseCase';
@@ -52,8 +55,12 @@ import { GetMarketDataNoticesUseCase } from '@investment/application/use-case/Ge
 import { GetMarketIndexesUseCase } from '@investment/application/use-case/GetMarketIndexesUseCase';
 import { GetMarketIndexHistoryUseCase } from '@investment/application/use-case/GetMarketIndexHistoryUseCase';
 import { GetPriceHistoryUseCase } from '@investment/application/use-case/GetPriceHistoryUseCase';
+import { GetReviewsSummaryUseCase } from '@investment/application/use-case/GetReviewsSummaryUseCase';
+import { GetReviewsUseCase } from '@investment/application/use-case/GetReviewsUseCase';
 import { HasInvestmentsByOwnerUseCase } from '@investment/application/use-case/HasInvestmentsByOwnerUseCase';
+import { MarkAssetReviewedUseCase } from '@investment/application/use-case/MarkAssetReviewedUseCase';
 import { MaterializeIncomeSeriesUseCase } from '@investment/application/use-case/MaterializeIncomeSeriesUseCase';
+import { PostponeReviewUseCase } from '@investment/application/use-case/PostponeReviewUseCase';
 import { PreviewFixedIncomeRedemptionUseCase } from '@investment/application/use-case/PreviewFixedIncomeRedemptionUseCase';
 import { PreviewIncomeSeriesUseCase } from '@investment/application/use-case/PreviewIncomeSeriesUseCase';
 import { ReceiveIncomeUseCase } from '@investment/application/use-case/ReceiveIncomeUseCase';
@@ -69,9 +76,11 @@ import { RejectIncomeSuggestionUseCase } from '@investment/application/use-case/
 import { SearchTickersUseCase } from '@investment/application/use-case/SearchTickersUseCase';
 import { SetAllocationTargetsUseCase } from '@investment/application/use-case/SetAllocationTargetsUseCase';
 import { SetContributionSettingsUseCase } from '@investment/application/use-case/SetContributionSettingsUseCase';
+import { SetReviewSettingsUseCase } from '@investment/application/use-case/SetReviewSettingsUseCase';
 import { SimulateContributionUseCase } from '@investment/application/use-case/SimulateContributionUseCase';
 import { SimulateFixedIncomeUseCase } from '@investment/application/use-case/SimulateFixedIncomeUseCase';
 import { TestDataSourceUseCase } from '@investment/application/use-case/TestDataSourceUseCase';
+import { UndoPostponeReviewUseCase } from '@investment/application/use-case/UndoPostponeReviewUseCase';
 import { UpdateAssetUseCase } from '@investment/application/use-case/UpdateAssetUseCase';
 import { UpdateConversionUseCase } from '@investment/application/use-case/UpdateConversionUseCase';
 import { UpdateFixedIncomeRateUseCase } from '@investment/application/use-case/UpdateFixedIncomeRateUseCase';
@@ -89,6 +98,7 @@ import { InvestmentDatasource } from '@investment/data/datasource/InvestmentData
 import { MarketDataDatasource } from '@investment/data/datasource/MarketDataDatasource';
 import { MarketIndexDatasource } from '@investment/data/datasource/MarketIndexDatasource';
 import { QuoteDatasource } from '@investment/data/datasource/QuoteDatasource';
+import { ReviewDatasource } from '@investment/data/datasource/ReviewDatasource';
 import { AllocationRepository } from '@investment/data/repository/AllocationRepository';
 import { CorporateEventRepository } from '@investment/data/repository/CorporateEventRepository';
 import { IncomeRepository } from '@investment/data/repository/IncomeRepository';
@@ -97,8 +107,10 @@ import { InvestmentRepository } from '@investment/data/repository/InvestmentRepo
 import { MarketDataRepository } from '@investment/data/repository/MarketDataRepository';
 import { MarketIndexRepository } from '@investment/data/repository/MarketIndexRepository';
 import { QuoteRepository } from '@investment/data/repository/QuoteRepository';
+import { ReviewRepository } from '@investment/data/repository/ReviewRepository';
 
 const services = [
+  ReviewAgendaSync,
   IncomeSeriesGate,
   HistoryBackfill,
   IndexSeriesLoader,
@@ -169,8 +181,16 @@ const useCases = [
   DeleteValuationUseCase,
   FindOperationByTransactionIdUseCase,
   GetAssetByIdUseCase,
+  FindDueReviewsForOwnersUseCase,
   GetAllocationUseCase,
+  GetAssetReviewsUseCase,
   GetAssetsUseCase,
+  GetReviewsSummaryUseCase,
+  GetReviewsUseCase,
+  MarkAssetReviewedUseCase,
+  PostponeReviewUseCase,
+  SetReviewSettingsUseCase,
+  UndoPostponeReviewUseCase,
   GetPriceHistoryUseCase,
   SetAllocationTargetsUseCase,
   SetContributionSettingsUseCase,
@@ -189,6 +209,8 @@ const useCases = [
   providers: [
     ...services,
     ...useCases,
+    { provide: 'IReviewRepository', useClass: ReviewRepository },
+    { provide: 'IReviewDatasource', useClass: ReviewDatasource },
     { provide: 'IAllocationRepository', useClass: AllocationRepository },
     { provide: 'IAllocationDatasource', useClass: AllocationDatasource },
     { provide: 'IInvestmentRepository', useClass: InvestmentRepository },

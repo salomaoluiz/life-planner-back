@@ -148,6 +148,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
     types: {
       FINANCE_BILL_DUE: true,
       FINANCE_INVOICE_DUE: false,
+      INVESTMENT_REVIEW_DUE: true,
       MARKET_DATA_SOURCE: true,
       STOCK_EXPIRING: true,
       STOCK_OPENED_EXPIRING: true,

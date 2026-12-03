@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.2.0] - 2026-12-03
+
+### Added
+
+- Spaced reviews of investments: a review window per owner spreads the assets over it, one per day, and each review draws the next date again (spec 141).
+- "Mark as reviewed" stores a snapshot of the asset, an optional note and a new score; "Postpone 7 days" can be undone for 10 minutes (spec 141).
+- Reviews section, summary and per-asset history endpoints, and a reminder of due reviews in the daily summary push (spec 141).
+
 ## [9.1.0] - 2026-12-03
 
 ### Added

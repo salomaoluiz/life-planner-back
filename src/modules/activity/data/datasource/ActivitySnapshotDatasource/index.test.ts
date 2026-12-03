@@ -526,3 +526,55 @@ describe('allocation snapshots (spec 139)', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('review snapshots (spec 141)', () => {
+  function reader(review: unknown, settings: unknown) {
+    const client = {
+      family: find({ name: 'Família Silva' }),
+      investmentAssetReview: { findUnique: jest.fn().mockResolvedValue(review) },
+      investmentReviewSettings: { findFirst: jest.fn().mockResolvedValue(settings) },
+      user: find({ name: 'Ana' }),
+    };
+
+    return new ActivitySnapshotDatasource({ client } as unknown as Database);
+  }
+
+  it('SHOULD read a review by its id, named by the ticker of the asset', async () => {
+    const snapshot = await reader(
+      {
+        asset: { name: 'Itausa', ticker: 'ITSA4', ...owner },
+        asset_id: 'a-1',
+        id: 'r-1',
+        note: 'ok',
+        reviewed_on: new Date('2026-12-03T00:00:00Z'),
+        score: 80,
+      },
+      null,
+    ).read(ActivityEntityType.INVESTMENT_REVIEW, 'r-1');
+
+    expect(snapshot).toMatchObject({
+      bookingDate: '2026-12-03',
+      entityId: 'r-1',
+      extra: { assetId: 'a-1' },
+      fields: { hasNote: true, score: 80 },
+      label: 'ITSA4',
+      modules: [ActivityModule.INVESTMENT],
+    });
+  });
+
+  it('SHOULD read the settings of an owner AND nothing without rows', async () => {
+    const snapshot = await reader(null, {
+      enabled: true,
+      window_months: 6,
+      ...owner,
+    }).read(ActivityEntityType.INVESTMENT_REVIEW_SETTINGS, 'f-1');
+
+    expect(snapshot).toMatchObject({ entityId: 'f-1', fields: { enabled: true, windowMonths: 6 } });
+    await expect(
+      reader(null, null).read(ActivityEntityType.INVESTMENT_REVIEW, 'r-1'),
+    ).resolves.toBeNull();
+    await expect(
+      reader(null, null).read(ActivityEntityType.INVESTMENT_REVIEW_SETTINGS, 'f-1'),
+    ).resolves.toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
+import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { INoticeCollector } from '@api/notification/v1/collectors/types';
@@ -54,6 +55,7 @@ export class NotificationTickService {
     private readonly financeNoticeCollector: FinanceNoticeCollector,
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly investmentReviewNoticeCollector: InvestmentReviewNoticeCollector,
     @Inject('ILogger') private readonly logger: ILogger,
     private readonly marketDataNoticeCollector: MarketDataNoticeCollector,
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
@@ -249,6 +251,7 @@ export class NotificationTickService {
       this.stockNoticeCollector,
       this.financeNoticeCollector,
       this.marketDataNoticeCollector,
+      this.investmentReviewNoticeCollector,
     ];
 
     try {
@@ -311,6 +314,11 @@ export class NotificationTickService {
       return notice ? 1 : 0;
     }
 
-    return this.createUrgentNoticesUseCase.execute({ candidates: items, now, preferences });
+    // Spec 141: the review reminder lives in the daily summary only.
+    return this.createUrgentNoticesUseCase.execute({
+      candidates: items.filter((item) => item.type !== 'INVESTMENT_REVIEW_DUE'),
+      now,
+      preferences,
+    });
   }
 }

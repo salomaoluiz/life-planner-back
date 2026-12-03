@@ -1,7 +1,11 @@
 import { Inject } from '@nestjs/common';
 
 import { OwnerInput, OwnerSchema } from '@investment/application/dto/AssetAccess';
-import { IAllocationRepository, IInvestmentRepository } from '@investment/domain/repository';
+import {
+  IAllocationRepository,
+  IInvestmentRepository,
+  IReviewRepository,
+} from '@investment/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -13,6 +17,8 @@ export class DeleteInvestmentsByOwnerUseCase implements UseCaseWithParams<OwnerI
     private readonly repository: IInvestmentRepository,
     @Inject('IAllocationRepository')
     private readonly allocation: IAllocationRepository,
+    @Inject('IReviewRepository')
+    private readonly reviews: IReviewRepository,
   ) {}
 
   async execute(params: OwnerInput): Promise<number> {
@@ -20,6 +26,8 @@ export class DeleteInvestmentsByOwnerUseCase implements UseCaseWithParams<OwnerI
 
     // Spec 139: the targets and the simulator settings of the owner go with its assets.
     await this.allocation.deleteByOwner(owner);
+    // Spec 141: the review settings go too (the reviews and the agenda dates go with the assets).
+    await this.reviews.deleteByOwner(owner);
 
     return this.repository.deleteAssetsByOwner(owner);
   }

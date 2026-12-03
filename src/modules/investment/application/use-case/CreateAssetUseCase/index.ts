@@ -4,8 +4,9 @@ import { CreateAssetInput, CreateAssetSchema } from '@investment/application/dto
 import { AssetView, detailToListRow, toAssetView } from '@investment/application/service/AssetView';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
+import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSync';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
-import { today } from '@investment/application/service/Today';
+import { today, todayInSaoPaulo } from '@investment/application/service/Today';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { IInvestmentRepository } from '@investment/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -19,6 +20,7 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
     private readonly repository: IInvestmentRepository,
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
+    private readonly agenda: ReviewAgendaSync,
   ) {}
 
   async execute(params: CreateAssetInput): Promise<AssetView> {
@@ -51,6 +53,9 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
       score: input.score,
       ticker,
     });
+    // Spec 141 FR 11: a new asset enters the review agenda of its owner when reviews are on.
+    await this.agenda.reconcile(target, todayInSaoPaulo());
+
     const detail = await this.repository.findAssetById(asset.id);
 
     const row = detailToListRow(detail ?? { ...asset, operations: [], valuations: [] });

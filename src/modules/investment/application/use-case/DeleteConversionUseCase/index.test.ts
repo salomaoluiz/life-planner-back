@@ -1,5 +1,6 @@
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
+import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { NegativePositionError } from '@investment/domain/error/NegativePositionError';
 
 import { mocks, setup, spies } from './index.mocks';
@@ -22,6 +23,7 @@ describe('DeleteConversionUseCase', () => {
     await setup.execute({ accessibleOwners: mocks.owners, id: 'conv-1' });
 
     expect(spies.deleteConversion).toHaveBeenCalledWith('conv-1');
+    expect(reviewAgendaSpies.reconcile).toHaveBeenCalledTimes(1);
   });
 
   it('SHOULD answer 404 WHEN the origin is not readable', async () => {
