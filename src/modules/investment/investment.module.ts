@@ -77,6 +77,7 @@ import { UpdateOperationUseCase } from '@investment/application/use-case/UpdateO
 import { UpsertFixedIncomeAdjustmentUseCase } from '@investment/application/use-case/UpsertFixedIncomeAdjustmentUseCase';
 import { UpsertFixedIncomeTermsUseCase } from '@investment/application/use-case/UpsertFixedIncomeTermsUseCase';
 import { UpsertValuationUseCase } from '@investment/application/use-case/UpsertValuationUseCase';
+import { AllocationDatasource } from '@investment/data/datasource/AllocationDatasource';
 import { CorporateEventDatasource } from '@investment/data/datasource/CorporateEventDatasource';
 import { IncomeDatasource } from '@investment/data/datasource/IncomeDatasource';
 import { IncomeSeriesDatasource } from '@investment/data/datasource/IncomeSeriesDatasource';
@@ -84,6 +85,7 @@ import { InvestmentDatasource } from '@investment/data/datasource/InvestmentData
 import { MarketDataDatasource } from '@investment/data/datasource/MarketDataDatasource';
 import { MarketIndexDatasource } from '@investment/data/datasource/MarketIndexDatasource';
 import { QuoteDatasource } from '@investment/data/datasource/QuoteDatasource';
+import { AllocationRepository } from '@investment/data/repository/AllocationRepository';
 import { CorporateEventRepository } from '@investment/data/repository/CorporateEventRepository';
 import { IncomeRepository } from '@investment/data/repository/IncomeRepository';
 import { IncomeSeriesRepository } from '@investment/data/repository/IncomeSeriesRepository';
@@ -179,6 +181,8 @@ const useCases = [
   providers: [
     ...services,
     ...useCases,
+    { provide: 'IAllocationRepository', useClass: AllocationRepository },
+    { provide: 'IAllocationDatasource', useClass: AllocationDatasource },
     { provide: 'IInvestmentRepository', useClass: InvestmentRepository },
     { provide: 'IInvestmentDatasource', useClass: InvestmentDatasource },
     { provide: 'ICorporateEventRepository', useClass: CorporateEventRepository },
