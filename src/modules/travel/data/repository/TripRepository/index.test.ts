@@ -1,0 +1,129 @@
+import { Test } from '@nestjs/testing';
+
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { TripRow } from '@travel/data/repository/datasource/ITripDatasource';
+import { TripGroup, TripStatus } from '@travel/domain/enum';
+
+import { TripRepository } from './index';
+
+const datasource = {
+  convertMembersToGuests: jest.fn(),
+  count: jest.fn(),
+  create: jest.fn(),
+  deleteById: jest.fn(),
+  deleteByOwner: jest.fn(),
+  findById: jest.fn(),
+  findGuestNames: jest.fn(),
+  list: jest.fn(),
+  update: jest.fn(),
+};
+const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
+
+function row(id: string): TripRow {
+  return {
+    color: '#4F5BD5',
+    creator_id: null,
+    currency: null,
+    destinations: [],
+    end_date: new Date('2027-04-26T00:00:00.000Z'),
+    icon: 'airplane',
+    id,
+    name: id,
+    owner: 'USER',
+    owner_id: 'user-1',
+    start_date: new Date('2027-04-12T00:00:00.000Z'),
+    status: 'PLANNING',
+    status_changed_at: new Date(),
+    travelers: [],
+  } as unknown as TripRow;
+}
+
+let setup: TripRepository;
+
+beforeEach(async () => {
+  jest.resetAllMocks();
+
+  const module = await Test.createTestingModule({
+    providers: [TripRepository, { provide: 'ITripDatasource', useValue: datasource }],
+  }).compile();
+
+  setup = module.get(TripRepository);
+});
+
+describe('TripRepository', () => {
+  it('SHOULD map the grouped counts to the four groups, 0 for the missing ones', async () => {
+    datasource.count.mockResolvedValue([
+      { count: 3, status: 'PLANNING' },
+      { count: 1, status: 'IN_PROGRESS' },
+      { count: 7, status: 'DONE' },
+    ]);
+
+    await expect(setup.count(owners)).resolves.toEqual({
+      cancelled: 0,
+      inProgress: 1,
+      past: 7,
+      upcoming: 3,
+    });
+  });
+
+  it('SHOULD cut the page at the limit AND tell when another page follows', async () => {
+    datasource.list.mockResolvedValue([row('a'), row('b'), row('c')]);
+
+    const page = await setup.list({
+      cursor: '1:2027-04-01|x',
+      group: TripGroup.CURRENT,
+      includeCancelled: false,
+      limit: 2,
+      owners,
+    });
+
+    expect(page.hasMore).toBe(true);
+    expect(page.items.map((trip) => trip.id)).toEqual(['a', 'b']);
+    expect(datasource.list).toHaveBeenCalledWith({
+      cursor: { date: '2027-04-01', id: 'x', rank: 1 },
+      group: 'CURRENT',
+      includeCancelled: false,
+      limit: 2,
+      owners,
+    });
+
+    datasource.list.mockResolvedValue([row('a')]);
+
+    await expect(
+      setup.list({ group: TripGroup.PAST, includeCancelled: true, limit: 2, owners }),
+    ).resolves.toMatchObject({ hasMore: false });
+    expect(datasource.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: undefined }),
+    );
+  });
+
+  it('SHOULD map the rows of find, create AND update to entities', async () => {
+    datasource.findById.mockResolvedValueOnce(row('a')).mockResolvedValueOnce(null);
+    datasource.create.mockResolvedValue(row('b'));
+    datasource.update.mockResolvedValue(row('c'));
+
+    await expect(setup.findById('a')).resolves.toMatchObject({
+      id: 'a',
+      status: TripStatus.PLANNING,
+    });
+    await expect(setup.findById('missing')).resolves.toBeNull();
+    await expect(setup.create({} as never, 'user-1')).resolves.toMatchObject({ id: 'b' });
+    await expect(setup.update('c', {} as never, true)).resolves.toMatchObject({ id: 'c' });
+    expect(datasource.create).toHaveBeenCalledWith({}, 'user-1');
+    expect(datasource.update).toHaveBeenCalledWith('c', {}, true);
+  });
+
+  it('SHOULD delegate the deletes, the conversion AND the guest names', async () => {
+    datasource.deleteByOwner.mockResolvedValue(2);
+    datasource.convertMembersToGuests.mockResolvedValue(1);
+    datasource.findGuestNames.mockResolvedValue(['Marta']);
+
+    await setup.deleteById('a');
+    await expect(setup.deleteByOwner(OwnerType.FAMILY, 'fam-1')).resolves.toBe(2);
+    await expect(setup.convertMembersToGuests('user-1', 'fam-1')).resolves.toBe(1);
+    await expect(setup.findGuestNames(OwnerType.USER, 'user-1', 'Mar', 10)).resolves.toEqual([
+      'Marta',
+    ]);
+    expect(datasource.deleteById).toHaveBeenCalledWith('a');
+  });
+});

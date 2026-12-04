@@ -1,0 +1,55 @@
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
+import { TripCounts, TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+
+export interface NewTripTraveler {
+  // Set when the row already exists on the trip (a later spec hangs data on the traveler id).
+  id?: string;
+  kind: TripTravelerKind;
+  name?: string;
+  userId?: string;
+}
+export interface TripListParams {
+  cursor?: string;
+  group: TripGroup;
+  includeCancelled: boolean;
+  limit: number;
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+}
+export interface TripWrite {
+  color: string;
+  currency: null | string;
+  destinations: { countryCode: string; name: string }[];
+  endDate: string;
+  icon: string;
+  name: string;
+  owner: OwnerType;
+  ownerId: string;
+  startDate: string;
+  status: TripStatus;
+  travelers: NewTripTraveler[];
+}
+
+// `hasMore`: the page was cut at the limit and another one follows it.
+export interface ITripRepository {
+  // Rows of `userId` in the trips of the family become GUEST rows with the user's current name (FR 18).
+  convertMembersToGuests(userId: string, familyId: string): Promise<number>;
+  count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCounts>;
+  create(trip: TripWrite, creatorId: string): Promise<TripEntity>;
+  deleteById(id: string): Promise<void>;
+  deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  findById(id: string): Promise<null | TripEntity>;
+  findGuestNames(
+    owner: OwnerType,
+    ownerId: string,
+    prefix: string,
+    limit: number,
+  ): Promise<string[]>;
+  list(params: TripListParams): Promise<TripPage>;
+  update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity>;
+}
+export interface TripPage {
+  hasMore: boolean;
+  items: TripEntity[];
+}

@@ -1,0 +1,79 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { toTripEntity } from '@travel/data/datasource/mapper/TripMapper';
+import { ITripDatasource } from '@travel/data/repository/datasource/ITripDatasource';
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
+import { TripCounts, TripEntity } from '@travel/domain/entity/TripEntity';
+import { ITripRepository, TripListParams, TripPage, TripWrite } from '@travel/domain/repository';
+import { parseCursor } from '@travel/domain/service/TripRules';
+
+@Injectable()
+export class TripRepository implements ITripRepository {
+  constructor(@Inject('ITripDatasource') private readonly datasource: ITripDatasource) {}
+
+  async convertMembersToGuests(userId: string, familyId: string): Promise<number> {
+    return this.datasource.convertMembersToGuests(userId, familyId);
+  }
+
+  // FR 19: the counts of the groups in one grouped query.
+  async count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCounts> {
+    const rows = await this.datasource.count(owners);
+    function of(status: string): number {
+      return rows.find((row) => row.status === status)?.count ?? 0;
+    }
+
+    return {
+      cancelled: of('CANCELLED'),
+      inProgress: of('IN_PROGRESS'),
+      past: of('DONE'),
+      upcoming: of('PLANNING'),
+    };
+  }
+
+  async create(trip: TripWrite, creatorId: string): Promise<TripEntity> {
+    return toTripEntity(await this.datasource.create(trip, creatorId));
+  }
+
+  async deleteById(id: string): Promise<void> {
+    await this.datasource.deleteById(id);
+  }
+
+  async deleteByOwner(owner: OwnerType, ownerId: string): Promise<number> {
+    return this.datasource.deleteByOwner(owner, ownerId);
+  }
+
+  async findById(id: string): Promise<null | TripEntity> {
+    const row = await this.datasource.findById(id);
+
+    return row ? toTripEntity(row) : null;
+  }
+
+  async findGuestNames(
+    owner: OwnerType,
+    ownerId: string,
+    prefix: string,
+    limit: number,
+  ): Promise<string[]> {
+    return this.datasource.findGuestNames(owner, ownerId, prefix, limit);
+  }
+
+  async list(params: TripListParams): Promise<TripPage> {
+    const rows = await this.datasource.list({
+      cursor: params.cursor ? (parseCursor(params.group, params.cursor) ?? undefined) : undefined,
+      group: params.group,
+      includeCancelled: params.includeCancelled,
+      limit: params.limit,
+      owners: params.owners,
+    });
+
+    return {
+      hasMore: rows.length > params.limit,
+      items: rows.slice(0, params.limit).map(toTripEntity),
+    };
+  }
+
+  async update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity> {
+    return toTripEntity(await this.datasource.update(id, trip, changedStatus));
+  }
+}

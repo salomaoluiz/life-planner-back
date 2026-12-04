@@ -121,3 +121,7 @@ Spec 123 services (`domain/service`): `ConsumptionForecast` (`computeForecast`, 
 ## Fundamental matrix services (spec 142)
 
 `computeMatrix(answers)` (only YES and NO count; weighted score = sum of the weight of each YES / sum of the weight of each answered question, half-up integer; a NO in an `ELIMINATORY` group sets `failed`, score 0 and `wouldBeScore`; per-group `yes/answered/blank`), `buildGrid(reviews, baseline, answers, filters)` (columns newest first, rows by the latest snapshot position, `ABSENT`, `changed` against the previous review that has the question, `previousTexts`, `changedOnly`/`groupId`), `prefill`, `AnalysisGroupRules` (limits, error codes, `uniqueName` with the locale suffix, class/default helpers), `getTemplate(locale, keys)` (7 keyed groups, 44 questions, en-US and pt-BR). Entities in `AnalysisEntity`; `IAnalysisRepository` in `domain/repository`.
+
+## Travel services (spec 143)
+
+`suggestTripStatus` (PLANNING between its dates -> IN_PROGRESS, PLANNING or IN_PROGRESS after its end -> DONE, else none), `TripRules` (`checkTripDates` 2000-01-01..2100-12-31 and 366 days, `checkTravelers`, `reconcileTravelers`, `guestNameKey`, the list cursor), `CountryCodes` (249 ISO codes), enum `TRIP_CURRENCIES` (`USD|EUR`, pinned against the finance list).

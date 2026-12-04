@@ -43,6 +43,8 @@ model User {
   notifications                   Notification[]
   activity_entries                ActivityEntry[]
   notification_items              NotificationItem[]
+  trips_created                   Trip[]
+  trip_travelers                  TripTraveler[]
 }
 
 model Family {
@@ -1887,6 +1889,7 @@ model NotificationDelivery {
 enum ActivityModule {
   FINANCE
   INVESTMENT
+  TRAVEL
 }
 
 enum ActivityAction {
@@ -1926,6 +1929,7 @@ enum ActivityEntityType {
   INVESTMENT_REVIEW_SETTINGS
   INVESTMENT_ANALYSIS_GROUP
   INVESTMENT_ASSET_ANALYSIS_GROUPS
+  TRIP
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2183,4 +2187,75 @@ model InvestmentReviewAnswer {
   @@unique([review_id, question_id])
   @@index([question_id, review_id])
   @@map("investment_review_answers")
+}
+
+enum TripStatus {
+  IDEA
+  PLANNING
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TripTravelerKind {
+  MEMBER
+  GUEST
+}
+
+// Spec 143: a trip owned by a user or a family. CHECKs on the dates and the color live in the migration.
+model Trip {
+  id                String     @id @default(uuid())
+  owner             OwnerType
+  owner_id          String
+  creator_id        String?
+  name              String     @db.VarChar(80)
+  start_date        DateTime   @db.Date
+  end_date          DateTime   @db.Date
+  status            TripStatus @default(PLANNING)
+  status_changed_at DateTime   @default(now()) @db.Timestamptz(6)
+  currency          String?    @db.Char(3)
+  color             String     @db.VarChar(7)
+  icon              String     @db.VarChar(64)
+  created_at        DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime   @updatedAt @db.Timestamptz(6)
+
+  creator      User?             @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  destinations TripDestination[]
+  travelers    TripTraveler[]
+
+  @@index([owner, owner_id, status, start_date, id])
+  @@map("trips")
+}
+
+model TripDestination {
+  id           String @id @default(uuid())
+  trip_id      String
+  position     Int
+  name         String @db.VarChar(80)
+  country_code String @db.Char(2)
+
+  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@unique([trip_id, position])
+  @@map("trip_destinations")
+}
+
+// MEMBER rows carry a user (name read at query time); GUEST rows carry a stored name. The CHECKs and the unique index
+// on the guest name (unaccented, lower case) live in the migration.
+model TripTraveler {
+  id            String           @id @default(uuid())
+  trip_id       String
+  kind          TripTravelerKind
+  user_id       String?
+  name          String?          @db.VarChar(60)
+  former_member Boolean          @default(false)
+  position      Int
+  created_at    DateTime         @default(now()) @db.Timestamptz(6)
+
+  trip Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([trip_id, position])
+  @@index([user_id])
+  @@map("trip_travelers")
 }

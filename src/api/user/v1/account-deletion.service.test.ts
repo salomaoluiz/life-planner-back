@@ -145,6 +145,20 @@ it('SHOULD give EVERY family the user belongs to (owned or joined) its own copy 
   expect(mocks.detachTagCreator.execute).toHaveBeenCalledTimes(2);
 });
 
+it('SHOULD turn their traveler rows into guests in EVERY family they belong to, before the purge (spec 143)', async () => {
+  await setup.deleteAccount(mocks.userId, input);
+
+  expect(mocks.convertTravelers.execute).toHaveBeenCalledTimes(2);
+  expect(mocks.convertTravelers.execute).toHaveBeenCalledWith({
+    familyId: 'family-1',
+    userId: mocks.userId,
+  });
+  expect(mocks.convertTravelers.execute).toHaveBeenCalledWith({
+    familyId: 'family-3',
+    userId: mocks.userId,
+  });
+});
+
 it('SHOULD NOT purge anything WHEN the detach step fails (retry finishes the job)', async () => {
   mocks.detachCategoryCreator.execute.mockRejectedValueOnce(new Error('db down'));
 

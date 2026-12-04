@@ -15,6 +15,8 @@ import { DeleteNotificationsByUserUseCase } from '@notification/application/use-
 import { NotificationModule } from '@notification/notification.module';
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
+import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
+import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
@@ -26,6 +28,7 @@ import { UserModule } from '@user/user.module';
     InvestmentModule,
     NotificationModule,
     StockModule,
+    TravelModule,
     UserModule,
   ],
   providers: [
@@ -36,6 +39,7 @@ import { UserModule } from '@user/user.module';
         DeleteFinanceDataByOwnerUseCase,
         DeleteStockItemsByOwnerUseCase,
         DeleteInvestmentsByOwnerUseCase,
+        DeleteTripsByOwnerUseCase,
         DeleteNotificationsByUserUseCase,
         PurgeActivityByOwnerUseCase,
       ],
@@ -44,12 +48,14 @@ import { UserModule } from '@user/user.module';
         deleteFinanceData: DeleteFinanceDataByOwnerUseCase,
         deleteStockItems: DeleteStockItemsByOwnerUseCase,
         deleteInvestments: DeleteInvestmentsByOwnerUseCase,
+        deleteTrips: DeleteTripsByOwnerUseCase,
         deleteNotifications: DeleteNotificationsByUserUseCase,
         purgeActivity: PurgeActivityByOwnerUseCase,
       ): OwnedRecordsPurgeEntry[] => [
         { module: 'finance', purge: deleteFinanceData },
         { module: 'stock', purge: deleteStockItems },
         { module: 'investment', purge: deleteInvestments },
+        { module: 'travel', purge: deleteTrips },
         { module: 'notification', purge: deleteNotifications },
         { module: 'activity', purge: purgeActivity },
       ],

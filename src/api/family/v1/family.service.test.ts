@@ -79,6 +79,15 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD delete the trips of the deleted family (spec 143)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deleteTrips.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+  });
+
   it('SHOULD propagate NotFoundException WHEN the JWT user no longer exists AND create nothing', async () => {
     mocks.findUserByIdUseCase.execute.mockRejectedValueOnce(new NotFoundException());
 

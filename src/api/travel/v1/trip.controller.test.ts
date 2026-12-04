@@ -1,0 +1,92 @@
+import { faker } from '@faker-js/faker';
+import { Test } from '@nestjs/testing';
+
+import { TripController } from '@api/travel/v1/trip.controller';
+import { TripService } from '@api/travel/v1/trip.service';
+import { ValidationError } from '@shared/domain/error/ValidationError';
+import { JwtPayload } from '@shared/infra/jwt/types';
+
+const userId = faker.string.uuid();
+const ownerId = faker.string.uuid();
+const id = faker.string.uuid();
+const request = { user: { id: userId } } as JwtPayload & Request;
+const result = { ok: true };
+const service = {
+  create: jest.fn(),
+  delete: jest.fn(),
+  get: jest.fn(),
+  getGuestSuggestions: jest.fn(),
+  list: jest.fn(),
+  update: jest.fn(),
+};
+
+let setup: TripController;
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  Object.values(service).forEach((spy) => spy.mockResolvedValue(result));
+
+  const module = await Test.createTestingModule({
+    controllers: [TripController],
+    providers: [{ provide: TripService, useValue: service }],
+  }).compile();
+
+  setup = module.get(TripController);
+});
+
+describe('TripController', () => {
+  it('SHOULD list with the validated query AND refuse a missing or unknown group', async () => {
+    expect(
+      await setup.list(request, { group: 'PAST', includeCancelled: 'true', today: '2027-01-01' }),
+    ).toBe(result);
+    expect(service.list).toHaveBeenCalledWith(userId, {
+      group: 'PAST',
+      includeCancelled: true,
+      today: '2027-01-01',
+    });
+
+    await setup.list(request, { group: 'CURRENT', ownerId });
+
+    expect(service.list).toHaveBeenLastCalledWith(userId, {
+      group: 'CURRENT',
+      includeCancelled: false,
+      ownerId,
+    });
+    await expect(setup.list(request, {})).rejects.toThrow(ValidationError);
+    await expect(setup.list(request, { group: 'ALL' })).rejects.toThrow(ValidationError);
+    await expect(setup.list(request, { group: 'PAST', today: 'x' })).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('SHOULD get a trip with the day of the caller', async () => {
+    await setup.get(request, id, { today: '2027-01-01' });
+    await setup.get(request, id, {});
+
+    expect(service.get).toHaveBeenNthCalledWith(1, userId, id, '2027-01-01');
+    expect(service.get).toHaveBeenNthCalledWith(2, userId, id, undefined);
+  });
+
+  it('SHOULD pass the bodies of the writes to the service', async () => {
+    const body = { name: 'Portugal' };
+
+    await setup.create(request, body, { today: '2027-01-01' });
+    await setup.update(request, id, body, {});
+    await setup.delete(request, id);
+
+    expect(service.create).toHaveBeenCalledWith(userId, body, '2027-01-01');
+    expect(service.update).toHaveBeenCalledWith(userId, id, body, undefined);
+    expect(service.delete).toHaveBeenCalledWith(userId, id);
+  });
+
+  it('SHOULD read the guest suggestions with a validated owner AND an optional prefix', async () => {
+    await setup.getGuestSuggestions(request, { ownerId, q: 'Mar' });
+    await setup.getGuestSuggestions(request, { ownerId });
+
+    expect(service.getGuestSuggestions).toHaveBeenNthCalledWith(1, userId, ownerId, 'Mar');
+    expect(service.getGuestSuggestions).toHaveBeenNthCalledWith(2, userId, ownerId, undefined);
+    await expect(setup.getGuestSuggestions(request, { ownerId: 'x' })).rejects.toThrow(
+      ValidationError,
+    );
+  });
+});

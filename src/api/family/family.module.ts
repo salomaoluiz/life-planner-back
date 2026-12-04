@@ -12,6 +12,7 @@ import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
 import { HasStockItemsByOwnerUseCase } from '@stock/application/use-case/HasStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
+import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
@@ -23,6 +24,7 @@ import { UserModule } from '@user/user.module';
     InvestmentModule,
     NotificationModule,
     StockModule,
+    TravelModule,
     UserModule,
   ],
   providers: [

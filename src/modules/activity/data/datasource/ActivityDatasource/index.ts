@@ -57,6 +57,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRANSACTION: tx('financialTransaction'),
   TRANSACTION_IMPORT: null,
   TRANSFER: tx('financialTransfer'),
+  TRIP: tx('trip'),
   VALUATION: tx('investmentValuation'),
 };
 

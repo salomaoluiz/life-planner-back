@@ -1,0 +1,37 @@
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { TripRow } from '@travel/data/repository/datasource/ITripDatasource';
+import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
+
+export function toTripEntity(row: TripRow): TripEntity {
+  return {
+    color: row.color,
+    creatorId: row.creator_id,
+    currency: row.currency,
+    destinations: row.destinations.map((destination) => ({
+      countryCode: destination.country_code,
+      name: destination.name,
+    })),
+    endDate: day(row.end_date),
+    icon: row.icon,
+    id: row.id,
+    name: row.name,
+    owner: row.owner as OwnerType,
+    ownerId: row.owner_id,
+    startDate: day(row.start_date),
+    status: row.status as TripStatus,
+    statusChangedAt: row.status_changed_at,
+    // FR 16: a MEMBER's name is the user's current name, a GUEST's is stored.
+    travelers: row.travelers.map((traveler) => ({
+      formerMember: traveler.former_member,
+      id: traveler.id,
+      kind: traveler.kind as TripTravelerKind,
+      name: (traveler.kind === 'MEMBER' ? traveler.user?.name : traveler.name) ?? '',
+      userId: traveler.user_id,
+    })),
+  };
+}
+
+function day(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}

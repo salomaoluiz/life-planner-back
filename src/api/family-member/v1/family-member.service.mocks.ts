@@ -13,6 +13,7 @@ import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
@@ -62,6 +63,7 @@ const detachCategoryCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
 const addFamilyToTagScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyAccountFavoritesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyNotificationsMock = { execute: jest.fn().mockResolvedValue(undefined) };
+const convertTravelersMock = { execute: jest.fn().mockResolvedValue(0) };
 const detachTagCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFamilyMemberUseCaseMock = { execute: jest.fn() };
 const findUserByIdUseCaseMock = { execute: jest.fn() };
@@ -102,6 +104,7 @@ beforeEach(async () => {
       { provide: AddFamilyToTagScopesUseCase, useValue: addFamilyToTagScopesMock },
       { provide: DetachTagCreatorFromFamilyUseCase, useValue: detachTagCreatorMock },
       { provide: RemoveFamilyNotificationsUseCase, useValue: removeFamilyNotificationsMock },
+      { provide: ConvertMemberTravelersToGuestsUseCase, useValue: convertTravelersMock },
       {
         provide: RemoveFamilyAccountFavoritesUseCase,
         useValue: removeFamilyAccountFavoritesMock,
@@ -128,6 +131,7 @@ const mocks = {
   addFamilyToCategoryScopes: addFamilyToCategoryScopesMock,
   addFamilyToTagScopes: addFamilyToTagScopesMock,
   caller: callerMock,
+  convertTravelers: convertTravelersMock,
   deleteFamilyMemberUseCase: deleteFamilyMemberUseCaseMock,
   detachCategoryCreator: detachCategoryCreatorMock,
   detachTagCreator: detachTagCreatorMock,
