@@ -578,3 +578,62 @@ describe('review snapshots (spec 141)', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('matrix snapshots (spec 142)', () => {
+  function reader(group: unknown, asset: unknown) {
+    const client = {
+      family: find({ name: 'Família Silva' }),
+      investmentAnalysisGroup: { findUnique: jest.fn().mockResolvedValue(group) },
+      investmentAsset: { findUnique: jest.fn().mockResolvedValue(asset) },
+      user: find({ name: 'Ana' }),
+    };
+
+    return new ActivitySnapshotDatasource({ client } as unknown as Database);
+  }
+
+  it('SHOULD read a group with counts only AND nothing for a missing row', async () => {
+    const snapshot = await reader(
+      {
+        archived_at: null,
+        classes: [{ asset_class: 'BR_STOCK' }, { asset_class: 'BR_REIT' }],
+        id: 'g-1',
+        kind: 'WEIGHTED',
+        name: 'Qualitative',
+        owner: 'FAMILY',
+        owner_id: 'f-1',
+        questions: [{}, {}],
+        weight: 2,
+      },
+      null,
+    ).read(ActivityEntityType.INVESTMENT_ANALYSIS_GROUP, 'g-1');
+
+    expect(snapshot).toMatchObject({
+      fields: { archived: false, classes: ['BR_REIT', 'BR_STOCK'], questions: 2, weight: 2 },
+      label: 'Qualitative',
+      modules: [ActivityModule.INVESTMENT],
+    });
+    await expect(
+      reader(null, null).read(ActivityEntityType.INVESTMENT_ANALYSIS_GROUP, 'g-1'),
+    ).resolves.toBeNull();
+  });
+
+  it('SHOULD read the groups of an asset AND nothing for a missing asset', async () => {
+    const snapshot = await reader(null, {
+      analysis_groups: [{}, {}, {}],
+      id: 'a-1',
+      name: 'Itausa',
+      owner: 'FAMILY',
+      owner_id: 'f-1',
+      ticker: null,
+    }).read(ActivityEntityType.INVESTMENT_ASSET_ANALYSIS_GROUPS, 'a-1');
+
+    expect(snapshot).toMatchObject({
+      extra: { assetId: 'a-1' },
+      fields: { groups: 3 },
+      label: 'Itausa',
+    });
+    await expect(
+      reader(null, null).read(ActivityEntityType.INVESTMENT_ASSET_ANALYSIS_GROUPS, 'a-1'),
+    ).resolves.toBeNull();
+  });
+});

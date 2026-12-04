@@ -175,4 +175,64 @@ describe('ReviewRepository', () => {
     );
     expect(unitSpies.setScore).toHaveBeenCalledWith('a1', null);
   });
+
+  it('SHOULD store the matrix and the answers with the review AND read the stored matrix (spec 142)', async () => {
+    unitSpies.insertReview.mockResolvedValue({
+      ...reviewRow,
+      matrix_answered: 3,
+      matrix_failed: true,
+      matrix_score: 0,
+      matrix_total: 5,
+    });
+
+    await setup.withLock(access, async (unit) => {
+      const review = await unit.insertReview({
+        answers: [
+          {
+            answer: 'YES' as never,
+            groupId: 'g1',
+            groupKind: 'WEIGHTED' as never,
+            groupName: 'Brick',
+            groupPosition: 1,
+            groupWeight: 2,
+            questionHint: null,
+            questionId: 'q1',
+            questionPosition: 0,
+            questionText: 'Q',
+          },
+        ],
+        assetId: 'a1',
+        byName: 'Test User',
+        byUserId: 'u',
+        matrix: { answered: 3, failed: true, score: 0, total: 5 },
+        note: null,
+        reviewedOn: '2026-12-03',
+        snapshot: {
+          costCents: 1,
+          currency: 'BRL',
+          currentValueCents: 2,
+          portfolioBp: null,
+          quantity: null,
+          quoteAsOf: null,
+          resultBp: null,
+          score: null,
+          unitPriceCents: null,
+        },
+      });
+
+      expect(review.matrix).toEqual({ answered: 3, failed: true, score: 0, total: 5 });
+    });
+
+    expect(unitSpies.insertReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        answers: [
+          expect.objectContaining({ group_name: 'Brick', question_id: 'q1', question_text: 'Q' }),
+        ],
+        matrix_answered: 3,
+        matrix_failed: true,
+        matrix_score: 0,
+        matrix_total: 5,
+      }),
+    );
+  });
 });

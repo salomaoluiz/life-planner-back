@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { analysisGroupProviders } from '@investment/application/service/AnalysisGroupSync/index.mocks';
 import {
   quoteProviders,
   quoteSpies,
@@ -34,6 +35,7 @@ beforeEach(async () => {
       { provide: 'IInvestmentRepository', useValue: spies },
       ...quoteProviders,
       ...reviewAgendaProviders,
+      ...analysisGroupProviders,
     ],
   }).compile();
 

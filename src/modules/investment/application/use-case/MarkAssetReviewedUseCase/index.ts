@@ -4,14 +4,22 @@ import {
   MarkAssetReviewedInput,
   MarkAssetReviewedSchema,
 } from '@investment/application/dto/Review';
+import { matrixRefusal } from '@investment/application/service/AnalysisAccess';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
 import { reviewSeed } from '@investment/application/service/ReviewAgendaSync';
 import { toReviewNumbers } from '@investment/application/service/ReviewNumbers';
+import { MatrixResult, NewReviewAnswer } from '@investment/domain/entity/AnalysisEntity';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { ReviewEntity } from '@investment/domain/entity/ReviewEntity';
 import { InvestmentAssetStatus } from '@investment/domain/enum';
-import { IInvestmentRepository, IReviewRepository } from '@investment/domain/repository';
+import {
+  IAnalysisRepository,
+  IInvestmentRepository,
+  IReviewRepository,
+} from '@investment/domain/repository';
+import { MATRIX_QUESTION_NOT_LINKED } from '@investment/domain/service/AnalysisGroupRules';
+import { computeMatrix } from '@investment/domain/service/MatrixScore';
 import { normalizeReviewNote, REVIEW_NOTE_MAX } from '@investment/domain/service/ReviewNotes';
 import {
   dailyCapacity,
@@ -27,6 +35,8 @@ export const ASSET_NOT_ACTIVE_CODE = 'ASSET_NOT_ACTIVE';
 export const NOTES_TOO_LONG_CODE = 'NOTES_TOO_LONG';
 
 export interface MarkAssetReviewedResult {
+  // Spec 142: recomputed from the stored answers; null when the asset has no linked group.
+  matrix: MatrixResult | null;
   nextReviewOn: string;
   review: ReviewEntity;
 }
@@ -40,6 +50,7 @@ export class MarkAssetReviewedUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IInvestmentRepository') private readonly investment: IInvestmentRepository,
     @Inject('IReviewRepository') private readonly reviews: IReviewRepository,
+    @Inject('IAnalysisRepository') private readonly analysis: IAnalysisRepository,
     private readonly quotes: QuoteContextLoader,
   ) {}
 
@@ -76,6 +87,8 @@ export class MarkAssetReviewedUseCase implements UseCaseWithParams<
       throw refusal(ASSET_NOT_ACTIVE_CODE, 'Only active assets are reviewed');
     }
 
+    const answerRows = await this.answerRows(asset.id, input.answers ?? []);
+    const matrix = answerRows.length > 0 ? computeMatrix(answerRows) : null;
     const score = input.score === undefined ? numbers.snapshot.score : input.score;
 
     return this.reviews.withLock(owner, async (unit) => {
@@ -103,9 +116,18 @@ export class MarkAssetReviewedUseCase implements UseCaseWithParams<
       }
 
       const review = await unit.insertReview({
+        answers: answerRows,
         assetId: asset.id,
         byName: input.reviewerName,
         byUserId: input.reviewerId,
+        matrix: matrix
+          ? {
+              answered: matrix.answered,
+              failed: matrix.failed,
+              score: matrix.score,
+              total: matrix.total,
+            }
+          : null,
         note,
         reviewedOn: input.today,
         snapshot: { ...numbers.snapshot, score },
@@ -115,8 +137,44 @@ export class MarkAssetReviewedUseCase implements UseCaseWithParams<
         { assetId: asset.id, nextReviewOn, postponedAt: null, postponedFromOn: null },
       ]);
 
-      return { nextReviewOn, review };
+      return { matrix, nextReviewOn, review };
     });
+  }
+
+  // FR 16: one row per active question of the groups linked to the asset now (blank when missing in the request), each
+  // with the snapshot of its question and group. An answer for any other question refuses the whole review (422).
+  private async answerRows(
+    assetId: string,
+    answers: { answer: NewReviewAnswer['answer']; questionId: string }[],
+  ): Promise<NewReviewAnswer[]> {
+    const groups = await this.analysis.findAssetGroups(assetId);
+    const valid = new Set(
+      groups.flatMap((group) => group.questions.map((question) => question.id)),
+    );
+
+    if (answers.some((item) => !valid.has(item.questionId))) {
+      throw matrixRefusal(
+        MATRIX_QUESTION_NOT_LINKED,
+        'An answer is for a question not linked to this asset',
+      );
+    }
+
+    const byQuestion = new Map(answers.map((item) => [item.questionId, item.answer]));
+
+    return groups.flatMap((group) =>
+      group.questions.map((question) => ({
+        answer: byQuestion.get(question.id) ?? null,
+        groupId: group.id,
+        groupKind: group.kind,
+        groupName: group.name,
+        groupPosition: group.position,
+        groupWeight: group.weight,
+        questionHint: question.hint,
+        questionId: question.id,
+        questionPosition: question.position,
+        questionText: question.text,
+      })),
+    );
   }
 }
 

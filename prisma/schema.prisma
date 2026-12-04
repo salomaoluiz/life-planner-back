@@ -1115,6 +1115,7 @@ model InvestmentAsset {
   postponed_at      DateTime?             @db.Timestamptz(6)
 
   reviews                  InvestmentAssetReview[]
+  analysis_groups          InvestmentAssetAnalysisGroup[]
   operations               InvestmentOperation[]
   valuations               InvestmentValuation[]
   fixed_income_terms       InvestmentFixedIncomeTerms?
@@ -1923,6 +1924,8 @@ enum ActivityEntityType {
   ALLOCATION_SETTINGS
   INVESTMENT_REVIEW
   INVESTMENT_REVIEW_SETTINGS
+  INVESTMENT_ANALYSIS_GROUP
+  INVESTMENT_ASSET_ANALYSIS_GROUPS
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2070,10 +2073,114 @@ model InvestmentAssetReview {
   currency            String    @db.VarChar(3)
   quote_as_of         DateTime? @db.Timestamptz(6)
   created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  // Spec 142: the matrix result stored with the review (all null when the asset had no linked group).
+  matrix_score        Int?      @db.SmallInt
+  matrix_failed       Boolean?
+  matrix_answered     Int?      @db.SmallInt
+  matrix_total        Int?      @db.SmallInt
 
-  asset       InvestmentAsset @relation(fields: [asset_id], references: [id], onDelete: Cascade)
-  reviewed_by User?           @relation(fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  asset       InvestmentAsset          @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  reviewed_by User?                    @relation(fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  answers     InvestmentReviewAnswer[]
 
   @@index([asset_id, reviewed_on(sort: Desc), id(sort: Desc)])
   @@map("investment_asset_reviews")
+}
+
+enum AnalysisGroupKind {
+  WEIGHTED
+  ELIMINATORY
+}
+
+enum AnalysisAnswer {
+  YES
+  NO
+  UNKNOWN
+}
+
+// Spec 142: a group of yes/no questions of the Fundamental matrix, owned by a user or a family.
+model InvestmentAnalysisGroup {
+  id          String            @id @default(uuid())
+  owner       OwnerType
+  owner_id    String
+  name        String            @db.VarChar(80)
+  kind        AnalysisGroupKind
+  weight      Int?              @db.SmallInt
+  position    Int
+  archived_at DateTime?         @db.Timestamptz(6)
+  created_at  DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime          @updatedAt @db.Timestamptz(6)
+
+  classes     InvestmentAnalysisGroupClass[]
+  questions   InvestmentAnalysisQuestion[]
+  asset_links InvestmentAssetAnalysisGroup[]
+  answers     InvestmentReviewAnswer[]
+
+  @@index([owner, owner_id, position])
+  @@map("investment_analysis_groups")
+}
+
+model InvestmentAnalysisGroupClass {
+  group_id    String
+  asset_class InvestmentAssetClass
+  is_default  Boolean              @default(false)
+
+  group InvestmentAnalysisGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@id([group_id, asset_class])
+  @@map("investment_analysis_group_classes")
+}
+
+model InvestmentAnalysisQuestion {
+  id          String    @id @default(uuid())
+  group_id    String
+  text        String    @db.VarChar(300)
+  hint        String?   @db.VarChar(500)
+  position    Int
+  archived_at DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @updatedAt @db.Timestamptz(6)
+
+  group   InvestmentAnalysisGroup  @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  answers InvestmentReviewAnswer[]
+
+  @@index([group_id, position])
+  @@map("investment_analysis_questions")
+}
+
+model InvestmentAssetAnalysisGroup {
+  asset_id   String
+  group_id   String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  asset InvestmentAsset         @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  group InvestmentAnalysisGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@id([asset_id, group_id])
+  @@index([group_id])
+  @@map("investment_asset_analysis_groups")
+}
+
+// Spec 142: one answer of a review with the snapshot of its question and group (immutable).
+model InvestmentReviewAnswer {
+  id                String            @id @default(uuid())
+  review_id         String
+  question_id       String?
+  group_id          String?
+  answer            AnalysisAnswer?
+  question_text     String            @db.VarChar(300)
+  question_hint     String?           @db.VarChar(500)
+  question_position Int
+  group_name        String            @db.VarChar(80)
+  group_kind        AnalysisGroupKind
+  group_weight      Int?              @db.SmallInt
+  group_position    Int
+
+  review   InvestmentAssetReview       @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  question InvestmentAnalysisQuestion? @relation(fields: [question_id], references: [id], onDelete: SetNull)
+  group    InvestmentAnalysisGroup?    @relation(fields: [group_id], references: [id], onDelete: SetNull)
+
+  @@unique([review_id, question_id])
+  @@index([question_id, review_id])
+  @@map("investment_review_answers")
 }

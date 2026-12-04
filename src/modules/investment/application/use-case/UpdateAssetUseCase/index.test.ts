@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { analysisGroupSpies } from '@investment/application/service/AnalysisGroupSync/index.mocks';
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { assetFixture } from '@investment/domain/entity/mocks/investment.fixture';
@@ -29,6 +30,16 @@ it('SHOULD update the review agenda only when the status or the owner changes (s
 
   await setup.execute({ ...base, status: InvestmentAssetStatus.ARCHIVED });
   expect(reviewAgendaSpies.reconcile).toHaveBeenCalledTimes(1);
+});
+
+it('SHOULD resync the groups only when the class or the owner changes (spec 142)', async () => {
+  await setup.execute({ ...base, name: 'Only the name' });
+  expect(analysisGroupSpies.onChanged).not.toHaveBeenCalled();
+
+  await setup.execute({ ...base, assetClass: InvestmentAssetClass.BR_REIT, ticker: 'XPTO11' });
+  expect(analysisGroupSpies.onChanged).toHaveBeenCalledWith(
+    expect.objectContaining({ assetClass: InvestmentAssetClass.BR_REIT, id: mocks.asset.id }),
+  );
 });
 
 it('SHOULD rename the asset AND return the refreshed view', async () => {
