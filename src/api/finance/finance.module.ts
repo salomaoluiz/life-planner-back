@@ -36,11 +36,14 @@ import { TransactionService } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TransferController } from '@api/finance/v1/transfer.controller';
 import { TransferService } from '@api/finance/v1/transfer.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
+import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { UpcomingController } from '@api/finance/v1/upcoming.controller';
 import { UpcomingService } from '@api/finance/v1/upcoming.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
+import { TravelModule } from '@travel/travel.module';
 
 @Module({
   // InvoiceController first: its static `credit-cards/invoices` route must win over CreditCardController's `:id`;
@@ -66,9 +69,11 @@ import { InvestmentModule } from '@investment/investment.module';
     TransferController,
     UpcomingController,
   ],
-  imports: [FamilyModule, FinanceModule, InvestmentModule],
+  imports: [FamilyModule, FinanceModule, InvestmentModule, TravelModule],
   providers: [
     AccountService,
+    TripLinkService,
+    TripLookupsService,
     CardCreditService,
     CategoryIconService,
     CategoryService,

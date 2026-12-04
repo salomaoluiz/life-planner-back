@@ -307,6 +307,8 @@ model FinancialTransaction {
   currency                 String                   @default("BRL") @db.VarChar(3)
   owner                    OwnerType
   owner_id                 String
+  // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
+  trip_id                  String?
   created_at               DateTime                 @default(now()) @db.Timestamptz(3)
   updated_at               DateTime                 @updatedAt @db.Timestamptz(6)
 
@@ -330,6 +332,8 @@ model FinancialTransaction {
   early_payment         FinancialTransaction?           @relation("EarlyPaymentDebit")
   discount_of           FinancialInstallmentPrepayment? @relation("PrepaymentDiscount")
   tags                  FinancialTransactionTag[]
+
+  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   @@unique([installment_plan_id, installment_number])
   @@unique([recurrence_id, occurrence_number])
@@ -721,6 +725,8 @@ model FinancialRecurrence {
   currency              String           @default("BRL") @db.VarChar(3)
   owner                 OwnerType
   owner_id              String
+  // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
+  trip_id               String?
   created_at            DateTime         @default(now()) @db.Timestamptz(6)
   updated_at            DateTime         @updatedAt @db.Timestamptz(6)
 
@@ -733,6 +739,8 @@ model FinancialRecurrence {
   splits       FinancialSplit[]
   parts        FinancialRecurrencePart[]
   tags         FinancialRecurrenceTag[]
+
+  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   @@index([owner, owner_id, status, next_occurrence_date])
   @@index([account_id])
@@ -755,6 +763,8 @@ model FinancialInstallmentPlan {
   currency          String    @default("BRL") @db.VarChar(3)
   owner             OwnerType
   owner_id          String
+  // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
+  trip_id           String?
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   updated_at        DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -763,6 +773,8 @@ model FinancialInstallmentPlan {
   transactions FinancialTransaction[]
   refunds      FinancialTransaction[]          @relation("RefundedPlan")
   prepayment   FinancialInstallmentPrepayment?
+
+  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   @@index([credit_card_id])
   @@index([category_id])
@@ -889,6 +901,8 @@ model FinancialTransfer {
   recurrence_id     String?
   occurrence_number Int?
   created_by        String
+  // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
+  trip_id           String?
   created_at        DateTime @default(now()) @db.Timestamptz(6)
   updated_at        DateTime @updatedAt @db.Timestamptz(6)
 
@@ -896,6 +910,8 @@ model FinancialTransfer {
   to_account   FinancialAccount?      @relation("TransferTo", fields: [to_account_id], references: [id], onDelete: SetNull)
   recurrence   FinancialRecurrence?   @relation(fields: [recurrence_id], references: [id], onDelete: Restrict)
   transactions FinancialTransaction[]
+
+  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   @@unique([recurrence_id, occurrence_number])
   @@index([from_account_id])
@@ -1448,6 +1464,8 @@ model FinancialSplit {
   owner_id          String
   created_by        String
   stock_purchase_id String?   @unique @db.Uuid
+  // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
+  trip_id           String?
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   updated_at        DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -1456,6 +1474,8 @@ model FinancialSplit {
   recurrence     FinancialRecurrence?   @relation(fields: [recurrence_id], references: [id], onDelete: Restrict)
   transactions   FinancialTransaction[]
   stock_purchase StockPurchase?         @relation("PurchaseSplit", fields: [stock_purchase_id], references: [id], onDelete: SetNull)
+
+  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   @@unique([recurrence_id, occurrence_number])
   @@index([owner, owner_id, date])
@@ -1896,6 +1916,8 @@ enum ActivityAction {
   CREATE
   UPDATE
   DELETE
+  LINK
+  UNLINK
 }
 
 enum ActivityEntityType {
@@ -2219,9 +2241,14 @@ model Trip {
   created_at        DateTime   @default(now()) @db.Timestamptz(6)
   updated_at        DateTime   @updatedAt @db.Timestamptz(6)
 
-  creator      User?             @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  creator      User?                      @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   destinations TripDestination[]
   travelers    TripTraveler[]
+  transactions FinancialTransaction[]
+  plans        FinancialInstallmentPlan[]
+  recurrences  FinancialRecurrence[]
+  splits       FinancialSplit[]
+  transfers    FinancialTransfer[]
 
   @@index([owner, owner_id, status, start_date, id])
   @@map("trips")

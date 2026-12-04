@@ -52,6 +52,7 @@ export class ExportTransactionsUseCase implements UseCaseWithParams<
             from: input.from,
             owners,
             to: input.to,
+            tripId: input.tripId,
           });
     const transactions = await this.resolveCardRowsPaidUseCase.execute({
       today: input.today,
@@ -71,6 +72,7 @@ export class ExportTransactionsUseCase implements UseCaseWithParams<
       categoryPath: categoryPath(transaction, categories, input.lang),
       splitGroup: transaction.splitId ? groups.codes.get(transaction.splitId) : undefined,
       transaction,
+      tripName: transaction.tripName ?? undefined,
     }));
 
     return {

@@ -19,13 +19,21 @@ import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import {
+  CandidatesOutput,
+  CandidatesQuerySchema,
+  ExpensesOutput,
+  ExpensesQuerySchema,
   GuestsOutput,
   GuestSuggestionsQuerySchema,
+  LinkedOutput,
+  LinksBodySchema,
   ListQuerySchema,
   TodayQuerySchema,
   TripItemOutput,
   TripsOutput,
+  UnlinkQuerySchema,
 } from '@api/travel/v1/dto/trip.dto';
+import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -40,7 +48,10 @@ type Req = JwtPayload & Request;
   version: '1',
 })
 export class TripController {
-  constructor(private readonly tripService: TripService) {}
+  constructor(
+    private readonly tripService: TripService,
+    private readonly tripExpenseService: TripExpenseService,
+  ) {}
 
   @Post('trips')
   @RecordsActivity({
@@ -98,5 +109,63 @@ export class TripController {
     @Query() query: Body,
   ) {
     return this.tripService.update(req.user.id, id, body, validate(TodayQuerySchema, query).today);
+  }
+
+  // Spec 144: the trip's expenses (one page of 30, the totals per currency) and the link writes.
+  @Get('trips/:id/expenses')
+  @ZodResponse({ status: 200, type: ExpensesOutput })
+  async expenses(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Body,
+  ) {
+    return this.tripExpenseService.expenses(req.user.id, id, validate(ExpensesQuerySchema, query));
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('trips/:id/links')
+  @RecordsActivity({
+    action: ActivityAction.LINK,
+    entityType: ActivityEntityType.TRIP,
+    idFrom: fromParam('id'),
+  })
+  @ZodResponse({ status: 200, type: LinkedOutput })
+  async link(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: Body) {
+    return this.tripExpenseService.link(req.user.id, id, validate(LinksBodySchema, body).items);
+  }
+
+  @Get('trips/:id/link-candidates')
+  @ZodResponse({ status: 200, type: CandidatesOutput })
+  async linkCandidates(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Body,
+  ) {
+    return this.tripExpenseService.candidates(
+      req.user.id,
+      id,
+      validate(CandidatesQuerySchema, query),
+    );
+  }
+
+  @Delete('trips/:id/links/:rowId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RecordsActivity({
+    action: ActivityAction.UNLINK,
+    entityType: ActivityEntityType.TRIP,
+    idFrom: fromParam('id'),
+  })
+  async unlink(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('rowId', ParseUUIDPipe) rowId: string,
+    @Query() query: Body,
+  ) {
+    await this.tripExpenseService.unlink(
+      req.user.id,
+      id,
+      rowId,
+      validate(UnlinkQuerySchema, query).scope,
+    );
   }
 }

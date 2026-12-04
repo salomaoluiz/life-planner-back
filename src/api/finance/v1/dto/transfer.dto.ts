@@ -27,6 +27,7 @@ export const CreateTransferApiSchema = z.strictObject({
   fromAccountId: z.uuid(),
   notes: NotesApiSchema.optional(),
   paid: z.boolean(),
+  tripId: z.uuid().optional(),
   // Spec 098 FR 8: a transfer series whose first occurrence is `dateOut`.
   recurrence: z
     .strictObject({

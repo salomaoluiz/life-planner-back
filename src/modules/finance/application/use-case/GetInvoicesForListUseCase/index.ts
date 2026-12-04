@@ -149,6 +149,7 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
         )
       : undefined;
     const tagIds = filter.tagIds?.length ? new Set(filter.tagIds) : undefined;
+    const tripId = filter.tripId;
     const query = filter.q?.trim();
     const search = query
       ? toSearchTerms(
@@ -162,10 +163,11 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
       : null;
 
     return {
-      active: !!categoryIds || !!tagIds || !!filter.q,
+      active: !!categoryIds || !!tagIds || !!tripId || !!filter.q,
       matches: (row: TransactionEntity) =>
         (!categoryIds || categoryIds.has(row.categoryId)) &&
-        (!tagIds || row.tags.some((tag) => tagIds.has(tag.id))),
+        (!tagIds || row.tags.some((tag) => tagIds.has(tag.id))) &&
+        (!tripId || row.tripId === tripId),
       search,
     };
   }

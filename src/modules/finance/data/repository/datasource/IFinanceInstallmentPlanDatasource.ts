@@ -14,6 +14,7 @@ export interface CreateInstallmentPlanDatasourceParams {
   owner_id: string;
   rows: InstallmentRowDatasourceParams[];
   tag_names?: string[];
+  trip_id?: null | string;
 }
 export type FinancialInstallmentPlanWithCard = {
   credit_card: { closing_day: number };

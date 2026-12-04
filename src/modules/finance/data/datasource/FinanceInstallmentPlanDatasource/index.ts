@@ -59,6 +59,7 @@ export class FinanceInstallmentPlanDatasource implements IFinanceInstallmentPlan
           owner: params.owner,
           owner_id: params.owner_id,
           total_value: sumOf(params.rows),
+          trip_id: params.trip_id,
         },
         select: { id: true },
       });

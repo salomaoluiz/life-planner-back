@@ -44,6 +44,7 @@ function toDatasourceParams(params: WriteSplitRepositoryParams): WriteSplitDatas
     })),
     recurrence_id: params.recurrenceId ?? null,
     source_transaction_id: params.sourceTransactionId,
+    trip_id: params.tripId,
   };
 }
 function toRulePart(row: { type: string; value: number }) {

@@ -9,6 +9,7 @@ import { toProjectedOutput } from '@api/finance/v1/recurrence.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
+import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import {
   GetDailyBalancesUseCase,
   MAX_BALANCE_MONTHS_AHEAD,
@@ -41,6 +42,7 @@ export class MonthService {
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
+    private readonly tripLookupsService: TripLookupsService,
   ) {}
 
   async find(
@@ -152,7 +154,11 @@ export class MonthService {
         await this.transferLookupsService.attach(
           accessibleOwners,
           page.items,
-          toTransactionLookups(page.items),
+          await this.tripLookupsService.attach(
+            accessibleOwners,
+            page.items,
+            toTransactionLookups(page.items),
+          ),
         ),
       ),
       month,

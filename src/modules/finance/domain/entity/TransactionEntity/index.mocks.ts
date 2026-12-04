@@ -53,6 +53,8 @@ const paramsMock: TransactionEntity = {
   stockPurchaseId: null,
   tags: [],
   transferId: null,
+  tripId: null,
+  tripName: null,
   type: TransactionType.EXPENSE,
   updatedAt: new Date('2026-10-04T13:00:00.000Z'),
   value: 23490,

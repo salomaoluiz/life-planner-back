@@ -56,6 +56,7 @@ export interface CreateRecurrenceDatasourceParams {
   start_date: Date;
   status: RecurrenceStatus;
   tag_names?: string[];
+  trip_id?: null | string;
   type: TransactionType;
   value: number;
 }

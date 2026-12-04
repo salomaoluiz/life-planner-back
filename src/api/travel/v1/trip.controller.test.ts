@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
 import { ValidationError } from '@shared/domain/error/ValidationError';
@@ -20,15 +21,25 @@ const service = {
   update: jest.fn(),
 };
 
+const expenseService = {
+  candidates: jest.fn(),
+  expenses: jest.fn(),
+  link: jest.fn(),
+  unlink: jest.fn(),
+};
+
 let setup: TripController;
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  Object.values(service).forEach((spy) => spy.mockResolvedValue(result));
+  Object.values({ ...service, ...expenseService }).forEach((spy) => spy.mockResolvedValue(result));
 
   const module = await Test.createTestingModule({
     controllers: [TripController],
-    providers: [{ provide: TripService, useValue: service }],
+    providers: [
+      { provide: TripService, useValue: service },
+      { provide: TripExpenseService, useValue: expenseService },
+    ],
   }).compile();
 
   setup = module.get(TripController);
@@ -88,5 +99,40 @@ describe('TripController', () => {
     await expect(setup.getGuestSuggestions(request, { ownerId: 'x' })).rejects.toThrow(
       ValidationError,
     );
+  });
+
+  it('SHOULD read the expenses AND the candidates with a validated query (spec 144)', async () => {
+    expect(await setup.expenses(request, id, { cursor: 'c', today: '2027-03-05' })).toBe(result);
+    expect(expenseService.expenses).toHaveBeenCalledWith(userId, id, {
+      cursor: 'c',
+      today: '2027-03-05',
+    });
+
+    await setup.linkCandidates(request, id, { q: 'hotel' });
+
+    expect(expenseService.candidates).toHaveBeenCalledWith(userId, id, {
+      q: 'hotel',
+      source: 'ALL',
+    });
+    await expect(setup.linkCandidates(request, id, { source: 'EVERYONE' })).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('SHOULD link up to 100 groups AND unlink a row with its scope (spec 144)', async () => {
+    const item = { groupId: faker.string.uuid(), groupType: 'INSTALLMENT_PLAN' };
+    const rowId = faker.string.uuid();
+
+    expect(await setup.link(request, id, { items: [item] })).toBe(result);
+    expect(expenseService.link).toHaveBeenCalledWith(userId, id, [item]);
+    await expect(setup.link(request, id, { items: [] })).rejects.toThrow(ValidationError);
+
+    await setup.unlink(request, id, rowId, { scope: 'ONLY_THIS' });
+
+    expect(expenseService.unlink).toHaveBeenCalledWith(userId, id, rowId, 'ONLY_THIS');
+
+    await setup.unlink(request, id, rowId, {});
+
+    expect(expenseService.unlink).toHaveBeenLastCalledWith(userId, id, rowId, undefined);
   });
 });

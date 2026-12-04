@@ -244,4 +244,18 @@ describe('TripDatasource', () => {
     await expect(datasource.convertMembersToGuests('user-1', 'fam-1')).resolves.toBe(0);
     expect(spies.travelerUpdate).not.toHaveBeenCalled();
   });
+
+  it('SHOULD read the lookups of the ids with ONE query AND none for no ids (spec 144)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([{ id: 't1' }]);
+
+    await expect(datasource.findLookups([])).resolves.toEqual([]);
+    expect(spies.tripFindMany).not.toHaveBeenCalled();
+    await expect(datasource.findLookups(['t1'])).resolves.toEqual([{ id: 't1' }]);
+    expect(spies.tripFindMany).toHaveBeenCalledWith({
+      select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
+      where: { id: { in: ['t1'] } },
+    });
+  });
 });

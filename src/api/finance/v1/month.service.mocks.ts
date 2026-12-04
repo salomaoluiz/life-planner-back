@@ -5,6 +5,7 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { MonthService } from '@api/finance/v1/month.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
+import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { GetDailyBalancesUseCase } from '@finance/application/use-case/GetDailyBalancesUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetMonthSummaryUseCase } from '@finance/application/use-case/GetMonthSummaryUseCase';
@@ -14,6 +15,10 @@ import { LoadFilterCategoriesUseCase } from '@finance/application/use-case/LoadF
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const tripLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+};
 
 // region Mocks
 
@@ -63,6 +68,7 @@ beforeEach(async () => {
   loadFilterCategoriesUseCaseMock.execute.mockResolvedValue(undefined);
   materializeRecurrencesUseCaseMock.execute.mockResolvedValue(undefined);
   transferLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
+  tripLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.forInvoices.mockImplementation(async (_owners, details) =>
     details.map(() => ({})),
@@ -71,6 +77,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       MonthService,
+      { provide: TripLookupsService, useValue: tripLookupsServiceMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: GetDailyBalancesUseCase, useValue: getDailyBalancesUseCaseMock },
       { provide: GetInvoicesForListUseCase, useValue: getInvoicesForListUseCaseMock },

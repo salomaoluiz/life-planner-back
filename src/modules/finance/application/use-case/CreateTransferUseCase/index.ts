@@ -7,6 +7,7 @@ import {
   loadWritableSides,
   sidesToRepository,
 } from '@finance/application/service/TransferSides';
+import { resolveTripLink } from '@finance/application/service/TripLinkGuard';
 import TransferEntity from '@finance/domain/entity/TransferEntity';
 import { RecurrenceStatus } from '@finance/domain/enum';
 import { IFinanceAccountRepository, IFinanceTransferRepository } from '@finance/domain/repository';
@@ -61,6 +62,7 @@ export class CreateTransferUseCase implements UseCaseWithParams<
       occurrenceNumber: input.occurrenceNumber ?? null,
       paid: input.paid,
       recurrenceId: input.recurrenceId ?? null,
+      tripId: resolveTripLink(input.trip, input.accessibleOwners, [sides.from, sides.to]),
       ...sidesToRepository(sides),
     };
 

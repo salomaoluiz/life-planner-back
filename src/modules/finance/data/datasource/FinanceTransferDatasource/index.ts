@@ -138,6 +138,7 @@ async function insertTransfer(
       created_by: params.created_by,
       occurrence_number: params.occurrence_number,
       recurrence_id: params.recurrence_id,
+      trip_id: params.trip_id,
     },
     select: { id: true },
   });
@@ -219,6 +220,7 @@ export class FinanceTransferDatasource implements IFinanceTransferDatasource {
           start_date: first.date_out,
           status: params.status,
           to_account_id: first.to.account_id,
+          trip_id: first.trip_id,
           type: 'EXPENSE',
           value: first.amount_out,
         },

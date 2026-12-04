@@ -1,0 +1,33 @@
+import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
+import {
+  TripGroupInfo,
+  TripGroupRef,
+  TripLinkCandidate,
+  TripRow,
+  TripUnlinkScope,
+} from '@finance/domain/entity/TripLink';
+
+export interface FindTripCandidatesParams {
+  cursor?: string;
+  from: string;
+  limit: number;
+  owners: OwnerAccess[];
+  q?: string;
+  to: string;
+}
+export type IFinanceTripRepository = {
+  countRows(tripId: string): Promise<number>;
+  // Candidates of "Bring existing": groups with no trip, newest first, `limit + 1` read.
+  findCandidates(params: FindTripCandidatesParams): Promise<TripLinkCandidate[]>;
+  findGroups(refs: TripGroupRef[]): Promise<TripGroupInfo[]>;
+  findRowById(tripId: string, rowId: string): Promise<null | TripRow>;
+  // Every row of the trip (scalars plus the names the list shows).
+  findRows(tripId: string): Promise<TripRow[]>;
+  // Links every group (header and rows) to the trip in ONE transaction; returns the rows linked. `null` when a group
+  // got a trip meanwhile (nothing written).
+  linkGroups(tripId: string, refs: TripGroupRef[]): Promise<null | number>;
+  // Section 4 (P10): clears the links of the user's own rows to the trips of the family.
+  unlinkUserFromFamilyTrips(userId: string, familyId: string): Promise<number>;
+  // Rule 14: clears the row (or its group) from the trip; false when the row is not linked to it.
+  unlinkRow(tripId: string, rowId: string, scope: TripUnlinkScope): Promise<boolean>;
+};

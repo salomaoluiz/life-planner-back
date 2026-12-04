@@ -170,6 +170,7 @@ interface ExportQuery {
   from: string;
   owners: OwnerAccess[];
   to: string;
+  tripId?: string;
 }
 // Spec 045: `from`/`to` bound the date of ACCOUNT rows; CARD rows are bounded by `invoiceRefs` (list-date rule).
 interface CreateTransactionRepositoryParams {
@@ -189,6 +190,8 @@ interface CreateTransactionRepositoryParams {
   projected?: boolean;
   // Spec 043: tag names, resolved (or created) in the owner inside the write.
   tags?: string[];
+  // Spec 144: the trip the new row belongs to.
+  tripId?: string;
   type: TransactionType;
   value: number;
 }
@@ -222,6 +225,7 @@ interface TransactionQuery {
   search?: SearchTerms;
   tagIds?: string[];
   to?: string;
+  tripId?: string;
 }
 interface UpdateTransactionRepositoryParams {
   accountId?: null | string;

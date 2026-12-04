@@ -39,6 +39,7 @@ export interface WriteSplitDatasourceParams {
   parts: WriteSplitPartDatasourceParams[];
   recurrence_id: null | string;
   source_transaction_id?: string;
+  trip_id?: string;
 }
 export interface WriteSplitPartDatasourceParams {
   category_id: string;

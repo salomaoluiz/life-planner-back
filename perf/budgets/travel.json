@@ -8,6 +8,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/trips/:id/links/:rowId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "GET /api/v1/travel/guest-suggestions": {
     "indexes": null,
     "kind": "read",
@@ -41,6 +50,24 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); the list routes are measured on the empty case.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/expenses": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/link-candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
+    "scenario": ""
+  },
   "PATCH /api/v1/travel/trips/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -51,6 +78,15 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/links": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

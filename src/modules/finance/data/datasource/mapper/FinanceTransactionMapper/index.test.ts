@@ -53,6 +53,8 @@ describe('FinanceTransactionMapper.toDomain', () => {
       stockPurchaseId: null,
       tags: [],
       transferId: null,
+      tripId: null,
+      tripName: null,
       type: 'EXPENSE',
       updatedAt: mocks.raw.updated_at,
       value: 23490,
@@ -68,6 +70,16 @@ describe('FinanceTransactionMapper.toDomain', () => {
 
 it('SHOULD map the transfer id of a transfer row (spec 098)', () => {
   expect(FinanceTransactionMapper.toDomain(mocks.raw).transferId).toBeNull();
+  expect(
+    FinanceTransactionMapper.toDomain({
+      ...mocks.raw,
+      trip: { name: 'Lisbon' },
+      trip_id: 'trip-1',
+    }),
+  ).toMatchObject({
+    tripId: 'trip-1',
+    tripName: 'Lisbon',
+  });
   expect(
     FinanceTransactionMapper.toDomain({ ...mocks.raw, transfer_id: 'transfer-1' }).transferId,
   ).toBe('transfer-1');

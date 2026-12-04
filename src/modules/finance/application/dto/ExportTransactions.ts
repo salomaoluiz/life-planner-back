@@ -18,6 +18,7 @@ const ExportQueryFields = {
   owner: ExportScopeSchema.default('ALL'),
   ownerId: OwnerIdSchema.optional(),
   to: CalendarDateSchema,
+  tripId: z.string().min(1).optional(),
 };
 
 function periodRule<T extends z.ZodType<{ from: string; to: string }>>(schema: T) {

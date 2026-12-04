@@ -7,6 +7,7 @@ import {
   loadWritableSource,
   resolveCategoryId,
 } from '@finance/application/service/SplitGuard';
+import { resolveTripLink } from '@finance/application/service/TripLinkGuard';
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import SplitEntity from '@finance/domain/entity/SplitEntity';
@@ -129,6 +130,7 @@ export class CreateSplitUseCase implements UseCaseWithParams<CreateSplitInput, S
       })),
       recurrenceId: sourceRow?.recurrenceId ?? null,
       sourceTransactionId: sourceRow?.id,
+      tripId: resolveTripLink(input.trip, input.accessibleOwners, [source.owner]),
     });
   }
 }

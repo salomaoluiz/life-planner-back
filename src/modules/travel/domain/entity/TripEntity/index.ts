@@ -31,6 +31,15 @@ export interface TripTravelerEntity {
   userId: null | string;
 }
 
+// Spec 144: what a finance row's chip and the filters need of a trip.
+export interface TripLookup {
+  color: string;
+  icon: string;
+  id: string;
+  name: string;
+  owner: OwnerType;
+  ownerId: string;
+}
 // A trip as a reader sees it: read-only for an archived family, with the status the app suggests (FR 7).
 export interface TripCounts {
   cancelled: number;

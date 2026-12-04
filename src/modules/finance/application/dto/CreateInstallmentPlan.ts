@@ -10,6 +10,7 @@ import {
   OwnerIdSchema,
   OwnerTypeSchema,
   TagNamesSchema,
+  TripRefSchema,
   ValueSchema,
 } from '@finance/application/dto/FinanceCommon';
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '@finance/domain/service/InstallmentPlan';
@@ -28,8 +29,10 @@ export const CreateInstallmentPlanSchema = z
     firstInvoiceMonth: InvoiceMonthSchema.optional(),
     installments: InstallmentsSchema,
     notes: NotesSchema.optional(),
+    // Spec 144: link the new group to a trip (checked by the API through the travel use cases).
     owner: OwnerTypeSchema,
     ownerId: OwnerIdSchema,
+    trip: TripRefSchema.optional(),
     // Spec 043 FR 10: attached to every installment row.
     tags: TagNamesSchema.optional(),
     // Local calendar day of the caller: only used to read the card's invoices after the purchase.

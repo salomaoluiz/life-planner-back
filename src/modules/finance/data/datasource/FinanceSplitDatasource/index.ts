@@ -145,6 +145,7 @@ async function insertSplit(
       created_by: params.created_by,
       occurrence_number: params.occurrence_number,
       recurrence_id: params.recurrence_id,
+      trip_id: params.trip_id,
     },
     select: { created_at: true, id: true },
   });

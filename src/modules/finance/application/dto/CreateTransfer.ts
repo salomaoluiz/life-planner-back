@@ -6,6 +6,7 @@ import {
   DescriptionSchema,
   FrequencySchema,
   NotesSchema,
+  TripRefSchema,
   ValueSchema,
 } from '@finance/application/dto/FinanceCommon';
 
@@ -30,8 +31,10 @@ export const CreateTransferSchema = z
       .optional(),
     recurrenceId: z.string().min(1).nullish(),
     requesterId: z.string().min(1),
+    // Spec 144: link the new group to a trip (checked by the API through the travel use cases).
     toAccountId: z.string().min(1),
     today: CalendarDateSchema.optional(),
+    trip: TripRefSchema.optional(),
   })
   .refine(
     (input) => input.recurrence?.endDate === undefined || input.recurrence.endDate >= input.dateOut,

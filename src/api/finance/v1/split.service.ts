@@ -11,6 +11,7 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateSplitUseCase } from '@finance/application/use-case/CreateSplitUseCase';
 import { DeleteSplitUseCase } from '@finance/application/use-case/DeleteSplitUseCase';
 import { GetSplitUseCase } from '@finance/application/use-case/GetSplitUseCase';
@@ -46,6 +47,7 @@ export { toSplitItem };
 @Injectable()
 export class SplitService {
   constructor(
+    private readonly tripLinkService: TripLinkService,
     private readonly createSplitUseCase: CreateSplitUseCase,
     private readonly deleteSplitUseCase: DeleteSplitUseCase,
     private readonly financeAccessService: FinanceAccessService,
@@ -60,8 +62,10 @@ export class SplitService {
     today?: string,
   ): Promise<SplitWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
+    const { tripId, ...fields } = input;
     const split = await this.createSplitUseCase.execute({
-      ...input,
+      ...fields,
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
       accessibleOwners,
       requesterId: userId,
       today: resolveToday(today),

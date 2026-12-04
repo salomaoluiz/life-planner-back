@@ -4,7 +4,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { toTripEntity } from '@travel/data/datasource/mapper/TripMapper';
 import { ITripDatasource } from '@travel/data/repository/datasource/ITripDatasource';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripCounts, TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripCounts, TripEntity, TripLookup } from '@travel/domain/entity/TripEntity';
 import { ITripRepository, TripListParams, TripPage, TripWrite } from '@travel/domain/repository';
 import { parseCursor } from '@travel/domain/service/TripRules';
 
@@ -56,6 +56,19 @@ export class TripRepository implements ITripRepository {
     limit: number,
   ): Promise<string[]> {
     return this.datasource.findGuestNames(owner, ownerId, prefix, limit);
+  }
+
+  async findLookups(ids: string[]): Promise<TripLookup[]> {
+    const rows = await this.datasource.findLookups(ids);
+
+    return rows.map((row) => ({
+      color: row.color,
+      icon: row.icon,
+      id: row.id,
+      name: row.name,
+      owner: OwnerType[row.owner],
+      ownerId: row.owner_id,
+    }));
   }
 
   async list(params: TripListParams): Promise<TripPage> {

@@ -35,6 +35,8 @@ export interface ProjectedOccurrence {
   projected: boolean;
   recurrenceId: string;
   tags: TagRef[];
+  // Spec 144: the trip of the series.
+  tripId?: null | string;
   // Spec 098: set on the two sides of a transfer series occurrence.
   transferSide?: 'IN' | 'OUT';
   type: TransactionType;

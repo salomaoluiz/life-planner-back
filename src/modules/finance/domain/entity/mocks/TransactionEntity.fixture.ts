@@ -131,6 +131,8 @@ class TransactionEntityFixture {
       stockPurchaseId: null,
       tags: [],
       transferId: null,
+      tripId: null,
+      tripName: null,
       type: TransactionType.EXPENSE,
       updatedAt: faker.date.recent(),
       value: faker.number.int({ max: 100_000, min: 1 }),

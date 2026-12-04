@@ -1,0 +1,104 @@
+import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+// Spec 144: the five tables a trip can be linked to. A group moves as a whole.
+export enum TripGroupType {
+  INSTALLMENT_PLAN = 'INSTALLMENT_PLAN',
+  RECURRENCE = 'RECURRENCE',
+  SINGLE = 'SINGLE',
+  SPLIT = 'SPLIT',
+  TRANSFER = 'TRANSFER',
+}
+export enum TripLinkRefusal {
+  ALREADY_IN_TRIP = 'ALREADY_IN_TRIP',
+  EXTERNALLY_LOCKED = 'EXTERNALLY_LOCKED',
+  OWNER_NOT_ALLOWED = 'OWNER_NOT_ALLOWED',
+  STOCK_PURCHASE = 'STOCK_PURCHASE',
+  SYSTEM_ROW = 'SYSTEM_ROW',
+}
+export enum TripUnlinkScope {
+  ALL = 'ALL',
+  ONLY_THIS = 'ONLY_THIS',
+  THIS_AND_NEXT = 'THIS_AND_NEXT',
+}
+
+export interface TripGroupRef {
+  groupId: string;
+  groupType: TripGroupType;
+}
+// What the link rules need to know about one group (read before writing).
+export interface TripGroupInfo extends TripGroupRef {
+  externallyLocked: boolean;
+  owner: OwnerType;
+  ownerId: string;
+  stockPurchase: boolean;
+  // A system row that finance flows own (invoice payment, adjustment...); transfer sides and split adjustments are fine.
+  systemRow: boolean;
+  tripId: null | string;
+}
+// A stored row of a linked trip, as the expenses list and the totals read it.
+export interface TripCurrencyTotal {
+  currency: string;
+  planned: number;
+  spent: number;
+}
+export interface TripExpenseItem {
+  categoryId: string;
+  currency: string;
+  date: string;
+  description: string;
+  groupId: string;
+  groupType: TripGroupType;
+  id: string;
+  installment?: { count: number; number: number };
+  kind: 'EXPENSE' | 'INCOME' | 'TRANSFER';
+  occurrence?: { number: number };
+  outsideTotal?: boolean;
+  owner: OwnerType;
+  ownerId: string;
+  projected?: boolean;
+  sourceName?: string;
+  value: number;
+}
+export interface TripLinkCandidate {
+  currency: string;
+  date: string;
+  description: string;
+  frequency?: { interval: number; unit: string };
+  groupId: string;
+  groupType: TripGroupType;
+  installmentCount?: number;
+  owner: OwnerType;
+  ownerId: string;
+  projected?: boolean;
+  sourceName?: string;
+  value: number;
+}
+export interface TripRow {
+  accountName: null | string;
+  cardTitle: null | string;
+  categoryIcon: string;
+  categoryIconColor: string;
+  categoryId: string;
+  categoryName: string;
+  createdAt: Date;
+  currency: string;
+  date: string;
+  description: string;
+  id: string;
+  installmentCount: null | number;
+  installmentNumber: null | number;
+  installmentPlanId: null | string;
+  occurrenceNumber: null | number;
+  owner: OwnerType;
+  ownerId: string;
+  projected: boolean;
+  recurrenceId: null | string;
+  splitDescription: null | string;
+  splitId: null | string;
+  systemKey: null | SystemCategoryKey;
+  transferDescription: null | string;
+  transferId: null | string;
+  type: TransactionType;
+  value: number;
+}

@@ -50,6 +50,7 @@ const rawTransactionMock: FinancialTransactionWithRelations = {
   split_position: null,
   stock_purchase_id: null,
   transfer_id: null,
+  trip_id: null,
   type: 'EXPENSE',
   updated_at: faker.date.recent(),
   value: 23490,

@@ -9,6 +9,7 @@ import {
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { toTransactionOutput } from '@api/finance/v1/transaction.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CardInvoiceData } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { CreateRecurrenceUseCase } from '@finance/application/use-case/CreateRecurrenceUseCase';
 import { DeleteOccurrenceUseCase } from '@finance/application/use-case/DeleteOccurrenceUseCase';
@@ -86,6 +87,7 @@ export { toProjectedOutput, toRecurrenceOutput };
 @Injectable()
 export class RecurrenceService {
   constructor(
+    private readonly tripLinkService: TripLinkService,
     private readonly createRecurrenceUseCase: CreateRecurrenceUseCase,
     private readonly deleteOccurrenceUseCase: DeleteOccurrenceUseCase,
     private readonly deleteRecurrenceUseCase: DeleteRecurrenceUseCase,
@@ -102,8 +104,10 @@ export class RecurrenceService {
 
   async create(userId: string, input: CreateRecurrenceApiInput, today?: string) {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
+    const { tripId, ...fields } = input;
     const result = await this.createRecurrenceUseCase.execute({
-      ...input,
+      ...fields,
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
       accessibleOwners,
       today: resolveToday(today),
     });

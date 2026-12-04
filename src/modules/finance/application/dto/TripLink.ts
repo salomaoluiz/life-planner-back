@@ -1,0 +1,35 @@
+import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
+import { TripGroupRef, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+// The trip the caller already authorized (readable, owner checks done by travel's AssertTripLinkableUseCase).
+export interface FindTripLinkCandidatesInput extends TripLinkBaseInput {
+  cursor?: string;
+  from?: string;
+  q?: string;
+  source: 'ALL' | 'FAMILY' | 'PERSONAL';
+  to?: string;
+}
+export interface FindTripRowsInput extends TripLinkBaseInput {
+  cursor?: string;
+  today: string;
+}
+export interface LinkRowsToTripInput extends TripLinkBaseInput {
+  items: TripGroupRef[];
+}
+export interface TripLinkBaseInput {
+  accessibleOwners: OwnerAccess[];
+  actorUserId: string;
+  trip: TripLinkTripInput;
+}
+export interface TripLinkTripInput {
+  endDate: string;
+  id: string;
+  owner: OwnerType;
+  ownerId: string;
+  startDate: string;
+}
+export interface UnlinkRowsFromTripInput extends TripLinkBaseInput {
+  rowId: string;
+  scope?: TripUnlinkScope;
+}

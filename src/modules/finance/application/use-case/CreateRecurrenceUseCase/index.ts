@@ -7,6 +7,7 @@ import {
 import { assertFrequencyAllowed } from '@finance/application/service/FrequencyGuard';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
+import { resolveTripLink } from '@finance/application/service/TripLinkGuard';
 import {
   CardInvoiceData,
   ComputeCardInvoicesUseCase,
@@ -116,6 +117,9 @@ export class CreateRecurrenceUseCase implements UseCaseWithParams<
       startDate: input.date,
       status: plan.status,
       tags: input.tags,
+      tripId: resolveTripLink(input.trip, input.accessibleOwners, [
+        { owner: input.owner, ownerId: input.ownerId },
+      ]),
       type: input.type,
       value: input.value,
     });

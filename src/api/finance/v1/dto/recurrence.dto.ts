@@ -37,6 +37,7 @@ export const CreateRecurrenceApiSchema = z
     paid: z.boolean().optional(),
     projected: z.boolean().optional(),
     tags: TagNamesApiSchema.optional(),
+    tripId: z.uuid().optional(),
     type: TransactionTypeApiSchema,
     value: ValueApiSchema,
   })

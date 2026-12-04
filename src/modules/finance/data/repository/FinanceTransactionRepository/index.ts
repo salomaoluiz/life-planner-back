@@ -328,6 +328,7 @@ export function toCreateParams(params: CreateTransactionRepositoryParams) {
     paid: params.paid,
     projected: params.projected,
     tag_names: params.tags,
+    trip_id: params.tripId,
     type: params.type,
     value: params.value,
   };
@@ -340,5 +341,6 @@ function toExportParams(query: ExportQuery) {
     from: query.from,
     owners: query.owners,
     to: query.to,
+    trip_id: query.tripId,
   };
 }

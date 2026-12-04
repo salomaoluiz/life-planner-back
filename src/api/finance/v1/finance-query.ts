@@ -47,6 +47,7 @@ export const TransactionFilterQueryFields = {
   q: SearchQuerySchema,
   tagId: IdListQuerySchema,
   to: CalendarDateApiSchema.optional(),
+  tripId: z.uuid().optional(),
 };
 
 export const TransactionFilterQuerySchema = withPeriodRules(z.object(TransactionFilterQueryFields));
@@ -77,6 +78,7 @@ export function toTransactionFilter(query: TransactionFilterQuery): TransactionF
     q: query.q === '' ? undefined : query.q,
     tagIds: toOwnerIds(query.tagId),
     to: query.to,
+    tripId: query.tripId,
   };
 
   return hasFilter(filter) ? filter : undefined;

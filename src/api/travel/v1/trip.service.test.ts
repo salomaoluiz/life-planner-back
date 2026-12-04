@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { TripService } from '@api/travel/v1/trip.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRowsUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
@@ -15,6 +16,7 @@ import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripGroup, TripStatus } from '@travel/domain/enum';
 
 const spies = {
+  count: jest.fn(),
   create: jest.fn(),
   delete: jest.fn(),
   families: jest.fn(),
@@ -45,6 +47,7 @@ beforeEach(async () => {
     { status: 'JOINED', userId: null },
   ]);
   spies.icons.mockResolvedValue([{ name: 'airplane' }]);
+  spies.count.mockResolvedValue(0);
 
   const module = await Test.createTestingModule({
     providers: [
@@ -58,6 +61,7 @@ beforeEach(async () => {
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(GetFamilyMembersUseCase, spies.members),
       provide(GetCategoryIconsUseCase, spies.icons),
+      provide(CountTripRowsUseCase, spies.count),
     ],
   }).compile();
 
@@ -101,6 +105,16 @@ describe('TripService', () => {
 
     expect(plain).not.toHaveProperty('currency');
     expect(plain).not.toHaveProperty('suggestedStatus');
+  });
+
+  it('SHOULD carry the number of linked rows on the detail (spec 144 rule 15)', async () => {
+    spies.get.mockResolvedValue({ ...tripFixture({ id: 'trip-9' }), readOnly: false });
+    spies.count.mockResolvedValue(9);
+
+    const { item } = await setup.get('user-1', 'trip-9');
+
+    expect(item.linkedCount).toBe(9);
+    expect(spies.count).toHaveBeenCalledWith({ tripId: 'trip-9' });
   });
 
   it('SHOULD list for the caller with the UTC day when the client sends none', async () => {

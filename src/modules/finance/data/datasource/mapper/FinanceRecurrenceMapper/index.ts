@@ -63,6 +63,7 @@ export class FinanceRecurrenceMapper {
         : null,
       toAccountId: raw.to_account_id,
       toCurrency: (raw.to_account?.currency as CurrencyCode | undefined) ?? null,
+      tripId: raw.trip_id,
       type: TransactionType[raw.type],
       updatedAt: raw.updated_at,
       value: raw.value,
