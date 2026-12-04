@@ -72,6 +72,8 @@ export interface IFinnhubQuotes {
 }
 // fix-8: a dividend of the NASDAQ public page; dates are `YYYY-MM-DD`, `paymentDate` is null while undeclared.
 export interface IFxRates {
+  // Spec 145: `<CURRENCY>-BRL` for a calendar day (`YYYY-MM-DD`): the live quote for today or later, the daily history before.
+  getDailyRate(currency: string, date: string): Promise<FxQuote>;
   getUsdBrl(): Promise<FxQuote>;
 }
 export interface INasdaqQuotes {
@@ -86,6 +88,8 @@ export interface IncomeEventResult {
   type: IncomeEventType;
 }
 export interface IPtaxRates {
+  // Spec 145: PTAX of the day, or of the last business day before it, for any BCB currency.
+  getDailyRate(currency: string, date: string): Promise<FxQuote>;
   getUsdBrl(): Promise<FxQuote>;
 }
 export interface NasdaqDividend {

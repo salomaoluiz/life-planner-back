@@ -49,6 +49,7 @@ import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseC
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
 import { GetDataSourcesUseCase } from '@investment/application/use-case/GetDataSourcesUseCase';
 import { GetEventSuggestionsUseCase } from '@investment/application/use-case/GetEventSuggestionsUseCase';
+import { GetFxRateForDateUseCase } from '@investment/application/use-case/GetFxRateForDateUseCase';
 import { GetIncomeByIdUseCase } from '@investment/application/use-case/GetIncomeByIdUseCase';
 import { GetIncomeDefaultsUseCase } from '@investment/application/use-case/GetIncomeDefaultsUseCase';
 import { GetIncomeSeriesByIdUseCase } from '@investment/application/use-case/GetIncomeSeriesByIdUseCase';
@@ -217,6 +218,7 @@ const useCases = [
   PostponeReviewUseCase,
   SetReviewSettingsUseCase,
   UndoPostponeReviewUseCase,
+  GetFxRateForDateUseCase,
   GetPriceHistoryUseCase,
   SetAllocationTargetsUseCase,
   SetContributionSettingsUseCase,
