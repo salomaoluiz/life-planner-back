@@ -90,15 +90,42 @@ describe('ReviewService', () => {
   });
 
   it('SHOULD review with the name of the user AND serialize the result', async () => {
-    spies.markReviewed.mockResolvedValue({ nextReviewOn: '2027-05-14', review: reviewFixture() });
+    spies.markReviewed.mockResolvedValue({
+      matrix: { answered: 1, failed: false, perGroup: [], score: 80, total: 2 },
+      nextReviewOn: '2027-05-14',
+      review: reviewFixture({ matrix: { answered: 1, failed: false, score: 80, total: 2 } }),
+    });
 
-    const result = await setup.markReviewed('user-1', 'a1', { note: 'ok', today: '2026-12-03' });
+    const result = await setup.markReviewed('user-1', 'a1', {
+      answers: [{ answer: null, questionId: 'q-1' }],
+      note: 'ok',
+      today: '2026-12-03',
+    });
 
     expect(spies.markReviewed).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'a1', reviewerId: 'user-1', reviewerName: 'Test User' }),
     );
+    expect(spies.markReviewed).toHaveBeenCalledWith(
+      expect.objectContaining({ answers: [{ answer: null, questionId: 'q-1' }] }),
+    );
     expect(result.nextReviewOn).toBe('2027-05-14');
     expect(result.review.snapshot.quoteAsOf).toBeNull();
+    expect(result.review.matrix).toEqual({ failed: false, score: 80 });
+    expect(result.matrix).toEqual({
+      answered: 1,
+      failed: false,
+      perGroup: [],
+      score: 80,
+      total: 2,
+    });
+
+    spies.markReviewed.mockResolvedValue({
+      matrix: null,
+      nextReviewOn: '2027-05-14',
+      review: reviewFixture(),
+    });
+
+    expect((await setup.markReviewed('user-1', 'a1', {})).matrix).toBeNull();
   });
 
   it('SHOULD postpone, undo, save settings, summarize AND list the history', async () => {

@@ -46,6 +46,15 @@ function toReview(row: InvestmentAssetReview): ReviewEntity {
     byUserId: row.reviewed_by_user_id,
     createdAt: row.created_at,
     id: row.id,
+    matrix:
+      row.matrix_total === null
+        ? null
+        : {
+            answered: row.matrix_answered ?? 0,
+            failed: row.matrix_failed ?? false,
+            score: row.matrix_score,
+            total: row.matrix_total,
+          },
     note: row.note,
     reviewedOn: InvestmentMapper.toCalendarDate(row.reviewed_on),
     snapshot: {
@@ -130,10 +139,26 @@ export class ReviewRepository implements IReviewRepository {
         insertReview: async (review) =>
           toReview(
             await unit.insertReview({
+              answers: review.answers?.map((answer) => ({
+                answer: answer.answer,
+                group_id: answer.groupId,
+                group_kind: answer.groupKind,
+                group_name: answer.groupName,
+                group_position: answer.groupPosition,
+                group_weight: answer.groupWeight,
+                question_hint: answer.questionHint,
+                question_id: answer.questionId,
+                question_position: answer.questionPosition,
+                question_text: answer.questionText,
+              })),
               asset_id: review.assetId,
               cost_cents: review.snapshot.costCents,
               currency: review.snapshot.currency,
               current_value_cents: review.snapshot.currentValueCents,
+              matrix_answered: review.matrix?.answered ?? null,
+              matrix_failed: review.matrix?.failed ?? null,
+              matrix_score: review.matrix?.score ?? null,
+              matrix_total: review.matrix?.total ?? null,
               note: review.note,
               portfolio_bp: review.snapshot.portfolioBp,
               quantity: review.snapshot.quantity,

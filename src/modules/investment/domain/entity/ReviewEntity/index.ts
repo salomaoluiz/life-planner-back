@@ -1,3 +1,4 @@
+import { NewReviewAnswer, ReviewMatrix } from '@investment/domain/entity/AnalysisEntity';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // Spec 141: one active asset of an owner in the review agenda. Dates are `YYYY-MM-DD`.
@@ -31,9 +32,12 @@ export interface DueReview {
   ticker: null | string;
 }
 export interface NewReview {
+  answers?: NewReviewAnswer[];
   assetId: string;
   byName: string;
   byUserId: null | string;
+  // Spec 142 FR 16: recomputed from the stored answers, never from the client.
+  matrix?: null | ReviewMatrix;
   note: null | string;
   reviewedOn: string;
   snapshot: ReviewSnapshot;
@@ -45,6 +49,7 @@ export interface ReviewEntity {
   byUserId: null | string;
   createdAt: Date;
   id: string;
+  matrix: null | ReviewMatrix;
   note: null | string;
   reviewedOn: string;
   snapshot: ReviewSnapshot;

@@ -104,10 +104,20 @@ export function isEventType(type: InvestmentOperationType): boolean {
 }
 
 // Spec 112 FR 8: the two operations of a conversion, one on each asset.
+export enum AnalysisAnswer {
+  NO = 'NO',
+  UNKNOWN = 'UNKNOWN',
+  YES = 'YES',
+}
+export * from './MarketIndex';
+export enum AnalysisGroupKind {
+  ELIMINATORY = 'ELIMINATORY',
+  WEIGHTED = 'WEIGHTED',
+}
+
 export function isConversionType(type: InvestmentOperationType): boolean {
   return (
     type === InvestmentOperationType.CONVERSION_OUT ||
     type === InvestmentOperationType.CONVERSION_IN
   );
 }
-export * from './MarketIndex';

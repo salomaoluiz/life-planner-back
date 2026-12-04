@@ -170,4 +170,28 @@ describe('ReviewDatasource', () => {
       expect.objectContaining({ where: expect.objectContaining({ status: { not: 'ACTIVE' } }) }),
     );
   });
+
+  it('SHOULD write the answers with the review (spec 142) AND skip them when there are none', async () => {
+    spies.settingsUpsert.mockResolvedValue({});
+    spies.reviewCreate.mockResolvedValue({ id: 'r1' });
+
+    const datasource = await setup();
+    const answer = { answer: 'YES', question_text: 'Q' } as never;
+
+    await datasource.withLock('USER' as never, 'u', async (unit) => {
+      await unit.insertReview({ answers: [answer], asset_id: 'a1', matrix_total: 1 } as never);
+      await unit.insertReview({ answers: [], asset_id: 'a1' } as never);
+      await unit.insertReview({ asset_id: 'a1' } as never);
+    });
+
+    expect(spies.reviewCreate).toHaveBeenNthCalledWith(1, {
+      data: {
+        answers: { createMany: { data: [answer] } },
+        asset_id: 'a1',
+        matrix_total: 1,
+      },
+    });
+    expect(spies.reviewCreate).toHaveBeenNthCalledWith(2, { data: { asset_id: 'a1' } });
+    expect(spies.reviewCreate).toHaveBeenNthCalledWith(3, { data: { asset_id: 'a1' } });
+  });
 });

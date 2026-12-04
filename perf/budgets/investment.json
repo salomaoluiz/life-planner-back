@@ -80,6 +80,24 @@
     "scenario": "",
     "reason": "Needs investments in the pinned perf dataset (spec 093); reads stored quotes only, at most the queries of GET /investments/summary + 2 (targets and settings) (spec 139)."
   },
+  "GET /api/v1/investments/analysis-groups": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 142: needs matrix groups in the pinned perf dataset (spec 093). Fixed queries: groups with classes, active questions and the asset link count (one joined read).",
+    "scenario": ""
+  },
+  "GET /api/v1/investments/analysis-groups/template": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 142: static data, no database read; the suggested template is a pure service.",
+    "scenario": ""
+  },
   "GET /api/v1/investments/assets": {
     "indexes": null,
     "kind": "read",
@@ -95,6 +113,33 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Needs an asset in the pinned perf dataset (spec 093); the seed gets investments in a later spec.",
+    "scenario": ""
+  },
+  "GET /api/v1/investments/assets/:id/analysis": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 142: path parameter and needs matrix reviews in the pinned perf dataset (spec 093). Fixed queries: asset, owner groups, asset links, last 12 matrix reviews and the answers of the last two (a count only when 12 reviews are full).",
+    "scenario": ""
+  },
+  "GET /api/v1/investments/assets/:id/analysis/form": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 142: path parameter and needs linked groups in the pinned perf dataset (spec 093). Fixed queries: asset, linked groups with questions, latest answers per question (DISTINCT ON), previous matrix review and its answers.",
+    "scenario": ""
+  },
+  "GET /api/v1/investments/assets/:id/analysis/history": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 142: path parameter and needs matrix reviews in the pinned perf dataset (spec 093). Fixed queries: asset, one page of six reviews, the review count and one answer read for the page.",
     "scenario": ""
   },
   "GET /api/v1/investments/assets/:id/income-defaults": {
@@ -265,6 +310,15 @@
     "reason": "Calls an external quote API (brapi or Finnhub); results are cached 10 minutes in memory and no query reaches the database (spec 104).",
     "scenario": ""
   },
+  "PATCH /api/v1/investments/analysis-groups/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PATCH /api/v1/investments/assets/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -327,6 +381,33 @@
     "p50Ms": null,
     "scenario": "",
     "reason": "Spec 139: a POST that only computes; perf tests only read (spec 093). Same loaders as the summary + 2 reads (targets and settings), no write."
+  },
+  "POST /api/v1/investments/analysis-groups": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/investments/analysis-groups/copy": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/investments/analysis-groups/template": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
   },
   "POST /api/v1/investments/assets": {
     "indexes": null,
@@ -552,6 +633,24 @@
     "p50Ms": null,
     "scenario": "",
     "reason": "Writes are not measured: perf tests only read (spec 093)."
+  },
+  "PUT /api/v1/investments/analysis-groups/order": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/investments/assets/:id/analysis-groups": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
   },
   "PUT /api/v1/investments/assets/:id/fixed-income/adjustments/:date": {
     "indexes": null,

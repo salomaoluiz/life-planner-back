@@ -10,6 +10,7 @@ import {
   CreateConversionInput,
   CreateConversionSchema,
 } from '@investment/application/dto/ConversionInput';
+import { AnalysisGroupSync } from '@investment/application/service/AnalysisGroupSync';
 import { ConversionWriteResult } from '@investment/application/service/ConversionView';
 import {
   ARCHIVED_DESTINATION_MESSAGE,
@@ -46,6 +47,7 @@ export class CreateConversionUseCase implements UseCaseWithParams<
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
     private readonly agenda: ReviewAgendaSync,
+    private readonly groups: AnalysisGroupSync,
   ) {}
 
   async execute(params: CreateConversionInput): Promise<ConversionWriteResult> {
@@ -88,6 +90,24 @@ export class CreateConversionUseCase implements UseCaseWithParams<
       });
     } catch (error) {
       throw toConversionException(error);
+    }
+
+    // Spec 142 FR 9: a new destination is linked to the default groups of its class.
+    if ('newAsset' in destination) {
+      const created = await this.repository.findAssetByTicker(
+        origin.owner,
+        origin.ownerId,
+        destination.newAsset.ticker ?? '',
+      );
+
+      if (created) {
+        await this.groups.onCreated({
+          assetClass: created.assetClass,
+          id: created.id,
+          owner: created.owner,
+          ownerId: created.ownerId,
+        });
+      }
     }
 
     // Spec 141 FR 12: the origin leaves the review agenda and a new destination enters it.

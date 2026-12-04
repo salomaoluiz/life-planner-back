@@ -75,7 +75,13 @@ function unitOf(
         where: { ...where, next_review_on: { not: null }, status: { not: 'ACTIVE' } },
       });
     },
-    insertReview: async (row: NewReviewRow) => tx.investmentAssetReview.create({ data: row }),
+    insertReview: async ({ answers, ...row }: NewReviewRow) =>
+      tx.investmentAssetReview.create({
+        data: {
+          ...row,
+          ...(answers && answers.length > 0 ? { answers: { createMany: { data: answers } } } : {}),
+        },
+      }),
     saveSettings: async (enabled, windowMonths) =>
       tx.investmentReviewSettings.upsert({
         create: { ...where, enabled, window_months: windowMonths },

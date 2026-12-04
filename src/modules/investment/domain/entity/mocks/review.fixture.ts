@@ -31,6 +31,7 @@ export function reviewFixture(overrides: Partial<ReviewEntity> = {}): ReviewEnti
     byUserId: 'user-1',
     createdAt: new Date('2026-06-01T12:00:00Z'),
     id: 'review-1',
+    matrix: null,
     note: 'Vacancy went up.',
     reviewedOn: '2026-06-01',
     snapshot: {

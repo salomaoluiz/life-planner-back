@@ -366,6 +366,60 @@ async function reviewSettings(client: PrismaClient, id: string): Promise<Activit
   };
 }
 
+// Spec 142: the group is read by its own id; question texts are personal, so only counts are recorded.
+async function analysisGroup(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.investmentAnalysisGroup.findUnique({
+    include: { classes: true, questions: { where: { archived_at: null } } },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.INVESTMENT_ANALYSIS_GROUP,
+    fields: {
+      archived: row.archived_at !== null,
+      classes: row.classes.map((item) => item.asset_class).sort(),
+      kind: row.kind,
+      name: row.name,
+      questions: row.questions.length,
+      weight: row.weight,
+    },
+    label: row.name,
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+// Spec 142: the id is the asset id; the entry counts the groups linked to it.
+async function assetAnalysisGroups(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.investmentAsset.findUnique({
+    include: { analysis_groups: true },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.INVESTMENT_ASSET_ANALYSIS_GROUPS,
+    extra: { assetId: row.id },
+    fields: { groups: row.analysis_groups.length },
+    label: row.ticker ?? row.name,
+    modules: INVESTMENT,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
 export const INVESTMENT_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ALLOCATION_SETTINGS]: allocationSettings,
   [ActivityEntityType.ALLOCATION_TARGETS]: allocationTargets,
@@ -374,6 +428,8 @@ export const INVESTMENT_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotRe
   [ActivityEntityType.FIXED_INCOME_TERMS]: fixedIncomeTerms,
   [ActivityEntityType.INCOME]: income,
   [ActivityEntityType.INCOME_SERIES]: incomeSeries,
+  [ActivityEntityType.INVESTMENT_ANALYSIS_GROUP]: analysisGroup,
+  [ActivityEntityType.INVESTMENT_ASSET_ANALYSIS_GROUPS]: assetAnalysisGroups,
   [ActivityEntityType.INVESTMENT_REVIEW]: review,
   [ActivityEntityType.INVESTMENT_REVIEW_SETTINGS]: reviewSettings,
   [ActivityEntityType.OPERATION]: operation,

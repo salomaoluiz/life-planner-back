@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.4.0] - 2026-12-04
+
+### Added
+
+- Fundamental matrix: groups of yes/no questions per owner (weighted or eliminatory, by asset class, with defaults), chosen per asset, with a suggested template and "copy groups from" another owner (spec 142).
+- Reviews can carry the answers of the matrix: one stored row per question with a snapshot of its text and group, and a 0-100 score that suggests the asset score (0 when an eliminatory answer is No) (spec 142).
+- Per-asset analysis block and a question by review history grid, with the answers that changed (spec 142).
+
 ## [9.3.0] - 2026-12-03
 
 ### Changed

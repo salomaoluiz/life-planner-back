@@ -1,4 +1,5 @@
 export * from './IAllocationRepository';
+export * from './IAnalysisRepository';
 export * from './ICorporateEventRepository';
 export * from './IIncomeRepository';
 export * from './IIncomeSeriesRepository';
