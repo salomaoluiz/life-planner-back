@@ -11,25 +11,25 @@
   "GET /api/v1/travel/guest-suggestions": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": null,
+    "maxBytes": 14,
     "maxQueries": 3,
-    "p50Ms": null,
+    "p50Ms": 6,
     "scenario": "ownerId={userId}"
   },
   "GET /api/v1/travel/trips #current": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": null,
+    "maxBytes": 102,
     "maxQueries": 4,
-    "p50Ms": null,
+    "p50Ms": 9,
     "scenario": "group=CURRENT&today=2026-12-04"
   },
   "GET /api/v1/travel/trips #past": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": null,
+    "maxBytes": 102,
     "maxQueries": 4,
-    "p50Ms": null,
+    "p50Ms": 9,
     "scenario": "group=PAST&includeCancelled=true&today=2026-12-04"
   },
   "GET /api/v1/travel/trips/:id": {
