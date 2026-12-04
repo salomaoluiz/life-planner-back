@@ -10,7 +10,9 @@ export interface ExportRow {
   belongsTo: string;
   // Spec 119 FR 37: the code (`G1`, `G2`, ...) shared by the parts of one split in the file.
   splitGroup?: string;
+  // Spec 144 rule 22: the name of the trip the row belongs to.
   transaction: TransactionEntity;
+  tripName?: string;
 }
 
 // Spec 047 FR 5: the columns, in this order, in the app language.
@@ -33,6 +35,7 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'Notes',
     'Transfer ID',
     'Split group',
+    'Trip',
   ],
   'pt-BR': [
     'Data',
@@ -52,6 +55,7 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'Notas',
     'ID da transferência',
     'Grupo',
+    'Viagem',
   ],
 };
 
@@ -143,5 +147,6 @@ export function toCsvRow(row: ExportRow, format: CsvFormat, lang: CsvLanguage): 
     transaction.notes ?? '',
     transaction.transferId ?? '',
     row.splitGroup ?? '',
+    row.tripName ?? '',
   ];
 }

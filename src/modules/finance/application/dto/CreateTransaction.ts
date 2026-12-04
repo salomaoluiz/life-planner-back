@@ -11,6 +11,7 @@ import {
   OwnerTypeSchema,
   TagNamesSchema,
   TransactionTypeSchema,
+  TripRefSchema,
   ValueSchema,
 } from '@finance/application/dto/FinanceCommon';
 
@@ -34,6 +35,8 @@ export const CreateTransactionSchema = z
     projected: z.boolean().optional(),
     // Spec 043: tag names (max 10, 30 characters each).
     tags: TagNamesSchema.optional(),
+    // Spec 144: link the new row to a trip (the API checked it through the travel use cases).
+    trip: TripRefSchema.optional(),
     // Local calendar day of the caller: only used to read the card's invoices after a purchase.
     today: CalendarDateSchema,
     type: TransactionTypeSchema,

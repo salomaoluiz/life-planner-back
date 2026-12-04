@@ -18,6 +18,7 @@ const ExportCountQueryFields = {
   ownerId: OwnerIdApiSchema.optional(),
   to: CalendarDateApiSchema,
   today: CalendarDateApiSchema.optional(),
+  tripId: z.uuid().optional(),
 };
 
 export const ExportCountQuerySchema = withPeriodRules(z.object(ExportCountQueryFields)).refine(

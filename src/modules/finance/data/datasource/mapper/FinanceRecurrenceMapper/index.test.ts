@@ -41,6 +41,7 @@ describe('FinanceRecurrenceMapper.toDomain', () => {
       toAccount: null,
       toAccountId: null,
       toCurrency: null,
+      tripId: null,
       type: 'EXPENSE',
       updatedAt: mocks.raw.updated_at,
       value: 200000,

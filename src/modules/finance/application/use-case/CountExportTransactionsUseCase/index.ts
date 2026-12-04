@@ -33,6 +33,7 @@ export class CountExportTransactionsUseCase implements UseCaseWithParams<
       from: input.from,
       owners,
       to: input.to,
+      tripId: input.tripId,
     });
 
     return { count };

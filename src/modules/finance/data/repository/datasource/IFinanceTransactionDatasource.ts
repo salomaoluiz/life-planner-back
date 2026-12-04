@@ -43,6 +43,7 @@ export interface CreateTransactionDatasourceParams {
   paid?: boolean | null;
   projected?: boolean;
   tag_names?: string[];
+  trip_id?: null | string;
   type: TransactionType;
   value: number;
 }
@@ -116,6 +117,7 @@ export interface ExportTransactionsDatasourceParams {
   from: string;
   owners: OwnerAccess[];
   to: string;
+  trip_id?: string;
 }
 export type FinancialTransactionWithRelations = {
   account: null | Pick<FinancialAccount, 'icon' | 'id' | 'name'>;
@@ -138,6 +140,8 @@ export type FinancialTransactionWithRelations = {
   refunded_transaction: null | Pick<FinancialTransaction, 'description'>;
   // Spec 043: present on every read through TRANSACTION_RELATIONS, in the stored order.
   tags?: { tag: { id: string; name: string } }[];
+  // Spec 144: only the export read joins the trip name.
+  trip?: { name: string } | null;
 } & FinancialTransaction;
 // Spec 082: the scalars /finance/upcoming needs from an unpaid account row.
 export interface FindTransactionsFilter {
@@ -158,6 +162,7 @@ export interface FindTransactionsFilter {
   search?: SearchTerms;
   tagIds?: string[];
   to?: string;
+  tripId?: string;
 }
 export interface IFinanceTransactionDatasource {
   countByAccountId(accountId: string): Promise<number>;

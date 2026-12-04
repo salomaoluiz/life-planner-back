@@ -39,6 +39,12 @@ export const IconSchema = z.string().trim().min(1).max(50);
 export const NameSchema = z.string().trim().min(1).max(60);
 export const OwnerIdSchema = z.string().min(1);
 export const OwnerTypeSchema = z.enum(OwnerType);
+// Spec 144: the trip a create links to (the API authorized it; the owner is what the section 4 rules need).
+export const TripRefSchema = z.object({
+  id: z.string().min(1),
+  owner: OwnerTypeSchema,
+  ownerId: OwnerIdSchema,
+});
 export const IconColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 // Spec 043 FR 1/4: 1-30 characters after trimming, at most 10 per record.
 export const TagNameSchema = z.string().trim().min(1).max(30);
@@ -76,6 +82,7 @@ export const TransactionFilterSchema = z
     q: z.string().trim().min(1).max(100).optional(),
     tagIds: z.array(z.string().min(1)).optional(),
     to: CalendarDateSchema.optional(),
+    tripId: z.string().min(1).optional(),
   })
   .refine((value) => (value.from === undefined) === (value.to === undefined), {
     message: 'from and to go together',

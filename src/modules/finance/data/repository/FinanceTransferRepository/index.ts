@@ -41,6 +41,7 @@ function toDatasourceParams(params: WriteTransferRepositoryParams): WriteTransfe
     paid: params.paid,
     recurrence_id: params.recurrenceId ?? null,
     to: side(params.to),
+    trip_id: params.tripId,
   };
 }
 

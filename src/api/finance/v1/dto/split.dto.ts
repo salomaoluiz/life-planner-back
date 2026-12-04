@@ -47,6 +47,7 @@ export const CreateSplitApiSchema = z.strictObject({
   ...SplitSharedApiShape,
   currency: CurrencyApiSchema.optional(),
   fromTransactionId: z.uuid().nullish(),
+  tripId: z.uuid().optional(),
 });
 
 // The full replacement, or only `{ paid }` (FR 19).

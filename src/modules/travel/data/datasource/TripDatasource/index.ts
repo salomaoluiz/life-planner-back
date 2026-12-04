@@ -7,6 +7,7 @@ import {
   TRIP_INCLUDE,
   TripCountRow,
   TripListQuery,
+  TripLookupRow,
   TripRow,
 } from '@travel/data/repository/datasource/ITripDatasource';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
@@ -182,6 +183,17 @@ export class TripDatasource implements ITripDatasource {
       include: TRIP_INCLUDE,
       relationLoadStrategy: 'join',
       where: { id },
+    });
+  }
+
+  async findLookups(ids: string[]): Promise<TripLookupRow[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.db.client.trip.findMany({
+      select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
+      where: { id: { in: ids } },
     });
   }
   // FR 17: distinct names (accent and case insensitive) by prefix, the most recently added first.

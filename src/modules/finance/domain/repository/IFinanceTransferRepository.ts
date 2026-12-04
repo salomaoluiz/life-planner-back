@@ -23,6 +23,7 @@ export interface WriteTransferRepositoryParams {
   paid: boolean;
   recurrenceId?: null | string;
   to: TransferSide;
+  tripId?: string;
 }
 
 // Spec 098 FR 8: a new transfer series and its first occurrences (the first is the user's, numbered 1).

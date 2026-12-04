@@ -1,6 +1,8 @@
 export enum ActivityAction {
   CREATE = 'CREATE',
   DELETE = 'DELETE',
+  LINK = 'LINK',
+  UNLINK = 'UNLINK',
   UPDATE = 'UPDATE',
 }
 export enum ActivityModule {
@@ -14,6 +16,8 @@ export enum ActivityActionFilter {
   BATCH = 'BATCH',
   CREATE = 'CREATE',
   DELETE = 'DELETE',
+  LINK = 'LINK',
+  UNLINK = 'UNLINK',
   UPDATE = 'UPDATE',
 }
 export enum ActivityEntityType {

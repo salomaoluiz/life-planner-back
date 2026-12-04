@@ -9,6 +9,7 @@ import {
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
+import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRowsUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
@@ -64,6 +65,7 @@ export class TripService {
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
+    private readonly countTripRowsUseCase: CountTripRowsUseCase,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -93,8 +95,9 @@ export class TripService {
       id,
       today,
     });
+    const linkedCount = await this.countTripRowsUseCase.execute({ tripId: trip.id });
 
-    return { item: toTripOutput(trip) };
+    return { item: { ...toTripOutput(trip), linkedCount } };
   }
 
   async getGuestSuggestions(userId: string, ownerId: string, q?: string): Promise<GuestsApiType> {

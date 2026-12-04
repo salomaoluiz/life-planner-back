@@ -1,0 +1,175 @@
+import { Injectable } from '@nestjs/common';
+
+import { CandidatesApiType, ExpensesApiType, LinkedApiType } from '@api/travel/v1/dto/trip.dto';
+import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
+import {
+  FindTripRowsUseCase,
+  TripExpenseView,
+} from '@finance/application/use-case/FindTripRowsUseCase';
+import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToTripUseCase';
+import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
+import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
+import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
+import { TripEntity } from '@travel/domain/entity/TripEntity';
+
+function toExpenseOutput(
+  item: TripExpenseView,
+  names: Map<string, string>,
+): ExpensesApiType['items'][number] {
+  const { outsideTotal, payerUserId, projected, ...rest } = item;
+
+  return {
+    ...rest,
+    ...(outsideTotal ? { outsideTotal: true as const } : {}),
+    ...(projected ? { projected: true as const } : {}),
+    ...(payerUserId ? { payer: { id: payerUserId, name: names.get(payerUserId) ?? '' } } : {}),
+  };
+}
+function tripRef(trip: TripEntity) {
+  return {
+    endDate: trip.endDate,
+    id: trip.id,
+    owner: trip.owner,
+    ownerId: trip.ownerId,
+    startDate: trip.startDate,
+  };
+}
+function utcToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// Spec 144: the trip's expenses and the link writes. The API resolves who the caller is and which trip they read;
+// every rule lives in the finance use cases.
+@Injectable()
+export class TripExpenseService {
+  constructor(
+    private readonly assertTripLinkableUseCase: AssertTripLinkableUseCase,
+    private readonly findTripRowsUseCase: FindTripRowsUseCase,
+    private readonly findTripLinkCandidatesUseCase: FindTripLinkCandidatesUseCase,
+    private readonly linkRowsToTripUseCase: LinkRowsToTripUseCase,
+    private readonly unlinkRowsFromTripUseCase: UnlinkRowsFromTripUseCase,
+    private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+  ) {}
+
+  async candidates(
+    userId: string,
+    id: string,
+    query: {
+      cursor?: string;
+      from?: string;
+      q?: string;
+      source: 'ALL' | 'FAMILY' | 'PERSONAL';
+      to?: string;
+    },
+  ): Promise<CandidatesApiType> {
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const trip = await this.assertTripLinkableUseCase.execute({ accessibleOwners, id });
+    const result = await this.findTripLinkCandidatesUseCase.execute({
+      ...query,
+      accessibleOwners,
+      actorUserId: userId,
+      trip: tripRef(trip),
+    });
+
+    return {
+      items: result.items.map((item) => ({
+        currency: item.currency,
+        date: item.date,
+        description: item.description,
+        ...(item.frequency ? { frequency: item.frequency } : {}),
+        groupId: item.groupId,
+        groupType: item.groupType,
+        ...(item.installmentCount ? { installmentCount: item.installmentCount } : {}),
+        ...(item.projected ? { projected: true as const } : {}),
+        ...(item.sourceName ? { sourceName: item.sourceName } : {}),
+        value: item.value,
+      })),
+      nextCursor: result.nextCursor,
+    };
+  }
+
+  async expenses(
+    userId: string,
+    id: string,
+    query: { cursor?: string; today?: string },
+  ): Promise<ExpensesApiType> {
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const trip = await this.assertTripLinkableUseCase.execute({ accessibleOwners, id });
+    const result = await this.findTripRowsUseCase.execute({
+      accessibleOwners,
+      actorUserId: userId,
+      cursor: query.cursor,
+      today: query.today ?? utcToday(),
+      trip: tripRef(trip),
+    });
+    const names = new Map<string, string>();
+
+    for (const traveler of trip.travelers) {
+      if (traveler.userId) {
+        names.set(traveler.userId, traveler.name);
+      }
+    }
+
+    return {
+      count: result.count,
+      items: result.items.map((item) => toExpenseOutput(item, names)),
+      lookups: { categories: result.categories },
+      nextCursor: result.nextCursor,
+      totals: result.totals,
+    };
+  }
+
+  private async getAccessibleOwners(userId: string): Promise<(FinanceOwnerAccess & OwnerAccess)[]> {
+    const families = await this.getUserFamilyAccessUseCase.execute(userId);
+
+    return [
+      { owner: OwnerType.USER, ownerId: userId },
+      ...families.map(({ archived, familyId }) => ({
+        archived,
+        owner: OwnerType.FAMILY,
+        ownerId: familyId,
+      })),
+    ];
+  }
+
+  async link(
+    userId: string,
+    id: string,
+    items: { groupId: string; groupType: TripGroupType }[],
+  ): Promise<LinkedApiType> {
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const trip = await this.assertTripLinkableUseCase.execute({
+      accessibleOwners,
+      id,
+      write: true,
+    });
+
+    return this.linkRowsToTripUseCase.execute({
+      accessibleOwners,
+      actorUserId: userId,
+      items,
+      trip: tripRef(trip),
+    });
+  }
+
+  async unlink(userId: string, id: string, rowId: string, scope?: TripUnlinkScope): Promise<void> {
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const trip = await this.assertTripLinkableUseCase.execute({
+      accessibleOwners,
+      id,
+      write: true,
+    });
+
+    await this.unlinkRowsFromTripUseCase.execute({
+      accessibleOwners,
+      actorUserId: userId,
+      rowId,
+      scope,
+      trip: tripRef(trip),
+    });
+  }
+}

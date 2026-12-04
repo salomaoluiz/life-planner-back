@@ -176,7 +176,12 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
     filter: TransactionFilter,
     resolved: { categoryIds?: Set<string>; searchCategoryIds: Set<string> },
   ): Promise<ProjectedOccurrence[]> {
-    if (!this.externalSource || filter.tagIds?.length || filter.creditCardIds?.length) {
+    if (
+      !this.externalSource ||
+      filter.tagIds?.length ||
+      filter.creditCardIds?.length ||
+      filter.tripId
+    ) {
       return [];
     }
 
@@ -350,6 +355,7 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
         projected: series.projected,
         recurrenceId: series.id,
         tags: series.tags,
+        tripId: series.tripId,
         type: series.type,
         value: series.value,
       };
@@ -380,6 +386,7 @@ function matchesSeries(
   return (
     (!categoryIds || categoryIds.has(item.categoryId)) &&
     (!tagIds || (item.tags ?? []).some((tag) => tagIds.has(tag.id))) &&
+    (!filter.tripId || item.tripId === filter.tripId) &&
     (!hasSources || inSources) &&
     (!filter.q ||
       matchesTransactionQuery(

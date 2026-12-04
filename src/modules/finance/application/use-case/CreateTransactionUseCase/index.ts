@@ -5,6 +5,7 @@ import {
   CreateTransactionSchema,
 } from '@finance/application/dto/CreateTransaction';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
+import { resolveTripLink } from '@finance/application/service/TripLinkGuard';
 import {
   CardInvoiceData,
   ComputeCardInvoicesUseCase,
@@ -101,6 +102,9 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       // Account rows start paid when dated up to today (ISO dates compare as strings).
       paid: input.accountId === undefined ? undefined : (input.paid ?? input.date <= input.today),
       tags: input.tags,
+      tripId: resolveTripLink(input.trip, input.accessibleOwners, [
+        { owner: input.owner, ownerId: input.ownerId },
+      ]),
       type: input.type,
       value: input.value,
     });

@@ -87,6 +87,8 @@ export class FinanceTransactionMapper {
       stockPurchaseId: raw.stock_purchase_id,
       tags: toTagRefs(raw.tags),
       transferId: raw.transfer_id,
+      tripId: raw.trip_id,
+      tripName: raw.trip?.name ?? null,
       type: TransactionType[raw.type],
       updatedAt: raw.updated_at,
       value: raw.value,

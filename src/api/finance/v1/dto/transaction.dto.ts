@@ -51,7 +51,11 @@ export const CreateTransactionApiSchema = TransactionFieldsSchema.partial({
   paid: true,
   tags: true,
 })
-  .extend({ currency: CurrencyApiSchema.optional(), projected: z.boolean().optional() })
+  .extend({
+    currency: CurrencyApiSchema.optional(),
+    projected: z.boolean().optional(),
+    tripId: z.uuid().optional(),
+  })
   .refine((value) => (value.accountId === undefined) !== (value.creditCardId === undefined), {
     message: 'Send either accountId or creditCardId',
   });
@@ -159,6 +163,8 @@ export const TransactionItemApiSchema = z.strictObject({
   recurrenceFrequency: FrequencyApiSchema.optional(),
   recurrenceId: z.uuid().optional(),
   tagIds: z.array(z.uuid()).optional(),
+  // Spec 144: the trip of the row (`lookups.trips[tripId]`).
+  tripId: z.uuid().optional(),
   // Spec 119: a part of a split (`lookups.splits[splitId]`); true when the row stores the header description.
   descriptionInherited: z.literal(true).optional(),
   splitId: z.uuid().optional(),
@@ -212,6 +218,10 @@ export const TransactionLookupsApiSchema = z.strictObject({
     )
     .optional(),
   tags: z.record(z.uuid(), z.strictObject({ name: z.string() })),
+  // Spec 144: present only when a row belongs to a trip the caller reads.
+  trips: z
+    .record(z.uuid(), z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }))
+    .optional(),
   // Spec 098: present only when a row belongs to a transfer. A side the caller cannot read is left out and
   // `counterpartHidden` is true (the row is read-only, "Conta de outro dono").
   transfers: z

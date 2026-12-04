@@ -5,6 +5,8 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransactionService } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
+import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
@@ -17,6 +19,11 @@ import { TransactionType } from '@finance/domain/enum';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
+const tripLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+};
 
 // region Mocks
 
@@ -127,6 +134,8 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       TransactionService,
+      { provide: TripLinkService, useValue: tripLinkServiceMock },
+      { provide: TripLookupsService, useValue: tripLookupsServiceMock },
       {
         provide: ConfirmProjectedTransactionUseCase,
         useValue: confirmProjectedTransactionUseCaseMock,
@@ -173,6 +182,7 @@ const mocks = {
 const spies = {
   splitLookupsService: splitLookupsServiceMock,
   transferLookupsService: transferLookupsServiceMock,
+  tripLinkService: tripLinkServiceMock,
 };
 
 export { mocks, setup, spies };

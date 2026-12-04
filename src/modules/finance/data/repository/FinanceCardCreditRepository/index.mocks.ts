@@ -52,6 +52,7 @@ const rawMock: FinancialTransactionWithRelations = {
   split_position: null,
   stock_purchase_id: null,
   transfer_id: null,
+  trip_id: null,
   type: 'INCOME',
   updated_at: new Date('2026-10-16T13:00:00.000Z'),
   value: 20000,

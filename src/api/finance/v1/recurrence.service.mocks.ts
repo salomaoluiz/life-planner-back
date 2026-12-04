@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { RecurrenceService } from '@api/finance/v1/recurrence.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateRecurrenceUseCase } from '@finance/application/use-case/CreateRecurrenceUseCase';
 import { DeleteOccurrenceUseCase } from '@finance/application/use-case/DeleteOccurrenceUseCase';
 import { DeleteRecurrenceUseCase } from '@finance/application/use-case/DeleteRecurrenceUseCase';
@@ -17,6 +18,8 @@ import { UpdateRecurrenceUseCase } from '@finance/application/use-case/UpdateRec
 import RecurrenceEntityFixture from '@finance/domain/entity/mocks/RecurrenceEntity.fixture';
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
 
 // region Mocks
 
@@ -91,6 +94,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       RecurrenceService,
+      { provide: TripLinkService, useValue: tripLinkServiceMock },
       { provide: CreateRecurrenceUseCase, useValue: createMock },
       { provide: DeleteOccurrenceUseCase, useValue: deleteOccurrenceMock },
       { provide: DeleteRecurrenceUseCase, useValue: deleteRecurrenceMock },

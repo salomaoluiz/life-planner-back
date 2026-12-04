@@ -16,6 +16,7 @@ export interface ExportRequest {
   ownerId?: string;
   to: string;
   today?: string;
+  tripId?: string;
 }
 export type ImportRequest = Omit<ImportTransactionsInput, 'accessibleOwners' | 'today'>;
 
@@ -40,6 +41,7 @@ export class TransactionCsvService {
       owner: request.owner,
       ownerId: request.ownerId,
       to: request.to,
+      tripId: request.tripId,
     });
   }
 
@@ -61,6 +63,7 @@ export class TransactionCsvService {
       ownerNames: familyNames,
       to: request.to,
       today: resolveToday(request.today),
+      tripId: request.tripId,
     });
   }
 

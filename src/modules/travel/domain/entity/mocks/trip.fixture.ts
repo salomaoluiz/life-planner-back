@@ -49,6 +49,7 @@ export function tripRepositorySpies(): Record<keyof ITripRepository, jest.Mock> 
     deleteByOwner: jest.fn(),
     findById: jest.fn(),
     findGuestNames: jest.fn(),
+    findLookups: jest.fn(),
     list: jest.fn(),
     update: jest.fn(),
   };

@@ -1,6 +1,6 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripCounts, TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripCounts, TripEntity, TripLookup } from '@travel/domain/entity/TripEntity';
 import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 
 export interface NewTripTraveler {
@@ -40,12 +40,14 @@ export interface ITripRepository {
   deleteById(id: string): Promise<void>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   findById(id: string): Promise<null | TripEntity>;
+  // Spec 144: name, color and icon of the trips, one query.
   findGuestNames(
     owner: OwnerType,
     ownerId: string,
     prefix: string,
     limit: number,
   ): Promise<string[]>;
+  findLookups(ids: string[]): Promise<TripLookup[]>;
   list(params: TripListParams): Promise<TripPage>;
   update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity>;
 }

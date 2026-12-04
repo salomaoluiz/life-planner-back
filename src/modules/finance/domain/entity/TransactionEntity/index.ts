@@ -90,6 +90,10 @@ interface ITransactionEntity {
   splitPosition?: null | number;
   // Spec 098: set on the out, in and fee rows of a transfer.
   transferId?: null | string;
+  // Spec 144: the trip the row belongs to (opaque id).
+  tripId?: null | string;
+  // Set by the export read only.
+  tripName?: null | string;
   type: TransactionType;
   updatedAt: Date;
   value: number;
@@ -145,6 +149,8 @@ class TransactionEntity {
   stockPurchaseId: null | string;
   tags: TagRef[];
   transferId: null | string;
+  tripId: null | string;
+  tripName: null | string;
   type: TransactionType;
   updatedAt: Date;
   // Integer cents, always > 0; the sign comes from `type`.
@@ -191,6 +197,8 @@ class TransactionEntity {
     this.splitPosition = params.splitPosition ?? null;
     this.descriptionInherited = params.descriptionInherited ?? false;
     this.transferId = params.transferId ?? null;
+    this.tripId = params.tripId ?? null;
+    this.tripName = params.tripName ?? null;
     this.type = params.type;
     this.updatedAt = params.updatedAt;
     this.value = params.value;

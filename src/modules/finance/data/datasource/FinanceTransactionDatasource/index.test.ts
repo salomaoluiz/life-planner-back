@@ -1252,12 +1252,24 @@ describe('Method countForExport / findForExport (spec 047)', () => {
     expect(spies.findMany.mock.calls[0][0].where.AND).toContainEqual({ projected: false });
   });
 
+  it('SHOULD add the trip of the export filter AND join the trip name (spec 144 rule 21)', async () => {
+    spies.findMany.mockResolvedValueOnce([]);
+
+    await setup.findForExport({ ...params, trip_id: 'trip-1' });
+
+    expect(spies.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: expect.arrayContaining([{ trip_id: 'trip-1' }]) },
+      }),
+    );
+  });
+
   it('SHOULD match a row of a chosen account OR card, ordered by date then creation', async () => {
     await setup.findForExport({ ...params, account_ids: ['a1'], credit_card_ids: ['c1'] });
 
     expect(spies.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: mocks.include,
+        include: { ...mocks.include, trip: { select: { name: true } } },
         orderBy: [{ date: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
         where: {
           AND: expect.arrayContaining([

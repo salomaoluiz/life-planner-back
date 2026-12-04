@@ -33,6 +33,7 @@ export const CreateInstallmentPlanApiSchema = z
     ownerId: OwnerIdApiSchema,
     tags: TagNamesApiSchema.optional(),
     today: CalendarDateApiSchema.optional(),
+    tripId: z.uuid().optional(),
     value: ValueApiSchema,
   })
   .refine((body) => body.value >= body.installments, {

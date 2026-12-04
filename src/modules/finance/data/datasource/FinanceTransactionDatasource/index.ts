@@ -248,7 +248,8 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     params: ExportTransactionsDatasourceParams,
   ): Promise<FinancialTransactionWithRelations[]> {
     return this.db.client.financialTransaction.findMany({
-      include: TRANSACTION_RELATIONS,
+      // Spec 144 rule 22: the export adds the trip name column.
+      include: { ...TRANSACTION_RELATIONS, trip: { select: { name: true } } },
       orderBy: [{ date: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
       where: exportWhere(params),
     });
@@ -841,6 +842,7 @@ function exportWhere(
       ...(picked.length > 0 ? [{ OR: picked }] : []),
       // Spec 096 FR 13: a projected purchase is not a real charge yet.
       { projected: false },
+      ...(params.trip_id ? [{ trip_id: params.trip_id }] : []),
     ],
   };
 }
@@ -894,6 +896,11 @@ function filterWhere(source: TransactionSource, filter: FindTransactionsFilter) 
 
   if (filter.projected !== undefined) {
     where.push({ projected: filter.projected });
+  }
+
+  // Spec 144 rule 21: the trip filter applies to account and card rows alike.
+  if (filter.tripId) {
+    where.push({ trip_id: filter.tripId });
   }
 
   // Spec 103: the currency of the row, for account and card rows alike.

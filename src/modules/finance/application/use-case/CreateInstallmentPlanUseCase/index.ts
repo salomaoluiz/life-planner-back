@@ -5,6 +5,7 @@ import {
   CreateInstallmentPlanSchema,
 } from '@finance/application/dto/CreateInstallmentPlan';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
+import { resolveTripLink } from '@finance/application/service/TripLinkGuard';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
 import {
@@ -89,6 +90,9 @@ export class CreateInstallmentPlanUseCase implements UseCaseWithParams<
       owner: input.owner,
       ownerId: input.ownerId,
       tags: input.tags,
+      tripId: resolveTripLink(input.trip, input.accessibleOwners, [
+        { owner: input.owner, ownerId: input.ownerId },
+      ]),
       values: splitInstallments(input.value, input.installments),
     });
 

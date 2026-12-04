@@ -14,6 +14,7 @@ const datasource = {
   deleteByOwner: jest.fn(),
   findById: jest.fn(),
   findGuestNames: jest.fn(),
+  findLookups: jest.fn(),
   list: jest.fn(),
   update: jest.fn(),
 };
@@ -111,6 +112,31 @@ describe('TripRepository', () => {
     await expect(setup.update('c', {} as never, true)).resolves.toMatchObject({ id: 'c' });
     expect(datasource.create).toHaveBeenCalledWith({}, 'user-1');
     expect(datasource.update).toHaveBeenCalledWith('c', {}, true);
+  });
+
+  it('SHOULD map the lookups of the trips (spec 144)', async () => {
+    datasource.findLookups.mockResolvedValue([
+      {
+        color: '#112233',
+        icon: 'airplane',
+        id: 't1',
+        name: 'Lisbon',
+        owner: 'FAMILY',
+        owner_id: 'fam-1',
+      },
+    ]);
+
+    await expect(setup.findLookups(['t1'])).resolves.toEqual([
+      {
+        color: '#112233',
+        icon: 'airplane',
+        id: 't1',
+        name: 'Lisbon',
+        owner: OwnerType.FAMILY,
+        ownerId: 'fam-1',
+      },
+    ]);
+    expect(datasource.findLookups).toHaveBeenCalledWith(['t1']);
   });
 
   it('SHOULD delegate the deletes, the conversion AND the guest names', async () => {

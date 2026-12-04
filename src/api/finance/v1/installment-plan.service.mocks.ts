@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateInstallmentPlanUseCase } from '@finance/application/use-case/CreateInstallmentPlanUseCase';
 import { DeleteInstallmentPlanUseCase } from '@finance/application/use-case/DeleteInstallmentPlanUseCase';
 import { GetInstallmentPlanUseCase } from '@finance/application/use-case/GetInstallmentPlanUseCase';
@@ -13,6 +14,8 @@ import { UpdateInstallmentPlanUseCase } from '@finance/application/use-case/Upda
 import InstallmentPlanEntityFixture from '@finance/domain/entity/mocks/InstallmentPlanEntity.fixture';
 import { InvoiceStatus } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
 
 // region Mocks
 
@@ -67,6 +70,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       InstallmentPlanService,
+      { provide: TripLinkService, useValue: tripLinkServiceMock },
       { provide: CreateInstallmentPlanUseCase, useValue: createUseCaseMock },
       { provide: DeleteInstallmentPlanUseCase, useValue: deleteUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },

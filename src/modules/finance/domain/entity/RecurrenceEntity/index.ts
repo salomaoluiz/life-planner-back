@@ -39,6 +39,7 @@ interface IRecurrenceEntity {
   toAccount?: null | TransactionAccountSummary;
   toAccountId?: null | string;
   toCurrency?: CurrencyCode | null;
+  tripId?: null | string;
   type: TransactionType;
   updatedAt: Date;
   value: number;
@@ -83,6 +84,7 @@ class RecurrenceEntity {
   // Spec 098: set = transfer series from `accountId` to `toAccountId`.
   toAccount: null | TransactionAccountSummary;
   toAccountId: null | string;
+  tripId: null | string;
   // Currency of the destination account of a transfer series.
   toCurrency: CurrencyCode | null;
   type: TransactionType;
@@ -118,6 +120,7 @@ class RecurrenceEntity {
     this.tags = params.tags ?? [];
     this.toAccount = params.toAccount ?? null;
     this.toAccountId = params.toAccountId ?? null;
+    this.tripId = params.tripId ?? null;
     this.toCurrency = params.toCurrency ?? null;
     this.type = params.type;
     this.updatedAt = params.updatedAt;

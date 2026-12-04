@@ -19,6 +19,7 @@ export interface FinancialTransferRecord {
   recurrence_id: null | string;
   to_account_id: null | string;
   transactions: { category_id: string; id: string }[];
+  trip_id?: string;
   updated_at: Date;
 }
 export interface TransferSideRecord {
@@ -41,6 +42,7 @@ export interface WriteTransferDatasourceParams {
   paid: boolean;
   recurrence_id: null | string;
   to: TransferSideRecord;
+  trip_id?: string;
 }
 
 // Spec 098 FR 8: the first transfers of a new series (occurrence numbers set by the caller, the first one is the

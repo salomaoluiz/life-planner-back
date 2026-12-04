@@ -22,6 +22,7 @@ export interface ITripDatasource {
     prefix: string,
     limit: number,
   ): Promise<string[]>;
+  findLookups(ids: string[]): Promise<TripLookupRow[]>;
   // One row more than `limit` when another page follows.
   list(query: TripListQuery): Promise<TripRow[]>;
   update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripRow>;
@@ -36,5 +37,13 @@ export interface TripListQuery {
   includeCancelled: boolean;
   limit: number;
   owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+}
+export interface TripLookupRow {
+  color: string;
+  icon: string;
+  id: string;
+  name: string;
+  owner: 'FAMILY' | 'USER';
+  owner_id: string;
 }
 export type TripRow = Prisma.TripGetPayload<{ include: typeof TRIP_INCLUDE }>;

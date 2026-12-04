@@ -27,6 +27,31 @@ describe('create', () => {
     expect(result).toEqual(mocks.transactionApi);
     expect(result.item.date).toBe('2026-10-03');
   });
+
+  it('SHOULD resolve the trip of the body through travel AND hand it to the use case instead of the id (spec 144 rule 8)', async () => {
+    const trip = { id: 'trip-1', owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+    const body = {
+      accountId: mocks.transactionItem.accountId,
+      categoryId: mocks.transactionItem.categoryId,
+      date: '2026-10-03',
+      description: 'Hotel',
+      owner: OwnerType.USER,
+      ownerId: mocks.userId,
+      tripId: 'trip-1',
+      type: TransactionType.EXPENSE,
+      value: 23490,
+    };
+    spies.tripLinkService.resolve.mockResolvedValueOnce({ trip });
+
+    await setup.create(mocks.userId, body, '2026-10-15');
+
+    expect(spies.tripLinkService.resolve).toHaveBeenCalledWith(mocks.accessibleOwners, 'trip-1');
+
+    const sent = mocks.createTransactionUseCase.execute.mock.lastCall?.[0];
+
+    expect(sent).toMatchObject({ trip });
+    expect(sent).not.toHaveProperty('tripId');
+  });
 });
 
 describe('projected rows (spec 096)', () => {

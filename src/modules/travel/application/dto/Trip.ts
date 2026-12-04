@@ -116,3 +116,18 @@ export const ConvertMembersSchema = z.object({
   userId: IdSchema,
 });
 export type ConvertMembersInput = z.input<typeof ConvertMembersSchema>;
+
+// Spec 144: the trips a list of finance rows refers to (ids come from rows the caller already reads).
+export const TripLookupsSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  ids: z.array(IdSchema).max(500),
+});
+export type TripLookupsInput = z.input<typeof TripLookupsSchema>;
+
+// Spec 144 rule 8: the trip a link or a create names, readable (and writable when `write`) by the caller.
+export const AssertTripLinkableSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+  write: z.boolean().default(false),
+});
+export type AssertTripLinkableInput = z.input<typeof AssertTripLinkableSchema>;

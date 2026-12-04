@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TransferService } from '@api/finance/v1/transfer.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateTransferUseCase } from '@finance/application/use-case/CreateTransferUseCase';
 import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTransferUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
@@ -12,6 +13,8 @@ import { UpdateTransferUseCase } from '@finance/application/use-case/UpdateTrans
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import TransferEntityFixture from '@finance/domain/entity/mocks/TransferEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
 
 // region Mocks
 
@@ -48,6 +51,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       TransferService,
+      { provide: TripLinkService, useValue: tripLinkServiceMock },
       { provide: CreateTransferUseCase, useValue: createTransferUseCaseMock },
       { provide: DeleteTransferUseCase, useValue: deleteTransferUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },

@@ -8,6 +8,7 @@ import { AttachAccountBalancesUseCase } from '@finance/application/use-case/Atta
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { CountExportTransactionsUseCase } from '@finance/application/use-case/CountExportTransactionsUseCase';
+import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRowsUseCase';
 import { CreateAccountUseCase } from '@finance/application/use-case/CreateAccountUseCase';
 import { CreateCardEarlyPaymentUseCase } from '@finance/application/use-case/CreateCardEarlyPaymentUseCase';
 import { CreateCardRefundUseCase } from '@finance/application/use-case/CreateCardRefundUseCase';
@@ -39,6 +40,8 @@ import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-ca
 import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
 import { ExportTransactionsUseCase } from '@finance/application/use-case/ExportTransactionsUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
+import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
+import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import { GetAccountsUseCase } from '@finance/application/use-case/GetAccountsUseCase';
@@ -74,6 +77,7 @@ import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUse
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
 import { HasFinanceDataByOwnerUseCase } from '@finance/application/use-case/HasFinanceDataByOwnerUseCase';
 import { ImportTransactionsUseCase } from '@finance/application/use-case/ImportTransactionsUseCase';
+import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToTripUseCase';
 import { LoadFilterCategoriesUseCase } from '@finance/application/use-case/LoadFilterCategoriesUseCase';
 import { MaterializeOccurrenceUseCase } from '@finance/application/use-case/MaterializeOccurrenceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
@@ -88,6 +92,8 @@ import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/R
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
+import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
+import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { UpdateCardEarlyPaymentUseCase } from '@finance/application/use-case/UpdateCardEarlyPaymentUseCase';
 import { UpdateCardRefundUseCase } from '@finance/application/use-case/UpdateCardRefundUseCase';
@@ -116,6 +122,7 @@ import { FinanceSplitDatasource } from '@finance/data/datasource/FinanceSplitDat
 import { FinanceTagDatasource } from '@finance/data/datasource/FinanceTagDatasource';
 import { FinanceTransactionDatasource } from '@finance/data/datasource/FinanceTransactionDatasource';
 import { FinanceTransferDatasource } from '@finance/data/datasource/FinanceTransferDatasource';
+import { FinanceTripDatasource } from '@finance/data/datasource/FinanceTripDatasource';
 import { FinanceAccountFavoriteRepository } from '@finance/data/repository/FinanceAccountFavoriteRepository';
 import { FinanceAccountRepository } from '@finance/data/repository/FinanceAccountRepository';
 import { FinanceCardCreditRepository } from '@finance/data/repository/FinanceCardCreditRepository';
@@ -132,6 +139,7 @@ import { FinanceSplitRepository } from '@finance/data/repository/FinanceSplitRep
 import { FinanceTagRepository } from '@finance/data/repository/FinanceTagRepository';
 import { FinanceTransactionRepository } from '@finance/data/repository/FinanceTransactionRepository';
 import { FinanceTransferRepository } from '@finance/data/repository/FinanceTransferRepository';
+import { FinanceTripRepository } from '@finance/data/repository/FinanceTripRepository';
 
 const useCases = [
   EndRecurrencesBySourceUseCase,
@@ -233,6 +241,12 @@ const useCases = [
   GetTagsUseCase,
   RemoveFamilyFromTagScopesUseCase,
   UpdateTagUseCase,
+  LinkRowsToTripUseCase,
+  UnlinkRowsFromTripUseCase,
+  FindTripRowsUseCase,
+  FindTripLinkCandidatesUseCase,
+  UnlinkUserRowsFromFamilyTripsUseCase,
+  CountTripRowsUseCase,
 ];
 
 @Module({
@@ -270,6 +284,8 @@ const useCases = [
     { provide: 'IFinanceTransactionDatasource', useClass: FinanceTransactionDatasource },
     { provide: 'IFinanceSplitRepository', useClass: FinanceSplitRepository },
     { provide: 'IFinanceSplitDatasource', useClass: FinanceSplitDatasource },
+    { provide: 'IFinanceTripRepository', useClass: FinanceTripRepository },
+    { provide: 'IFinanceTripDatasource', useClass: FinanceTripDatasource },
     { provide: 'IFinanceTransferRepository', useClass: FinanceTransferRepository },
     { provide: 'IFinanceTransferDatasource', useClass: FinanceTransferDatasource },
   ],

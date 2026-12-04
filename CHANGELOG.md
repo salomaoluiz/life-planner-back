@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.6.0] - 2026-12-05
+
+### Added
+
+- Trip expenses: finance rows and their groups (installment plans, recurring series, splits, transfers) can be linked to a trip, from inside the trip only; the trip lists them with totals per currency, a "Planned" figure and read-only rows of other members (spec 144).
+- Create routes accept an optional trip, and the finance list, invoices, projections and CSV export can be filtered by trip, with a trip chip data and a "Trip" CSV column (spec 144).
+- A member who leaves a family loses their personal links to the family's trips (spec 144).
+
 ## [9.5.0] - 2026-12-04
 
 ### Added

@@ -12,6 +12,8 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
+import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
@@ -123,6 +125,7 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     stockPurchaseId: transaction.stockPurchaseId ?? undefined,
     tagIds: transaction.tags.length > 0 ? transaction.tags.map((tag) => tag.id) : undefined,
     transferId: transaction.transferId ?? undefined,
+    tripId: transaction.tripId ?? undefined,
     type: transaction.type,
     value: transaction.value,
   };
@@ -182,6 +185,7 @@ export { toTransactionItem, toTransactionLookups, toTransactionOutput };
 @Injectable()
 export class TransactionService {
   constructor(
+    private readonly tripLinkService: TripLinkService,
     private readonly confirmProjectedTransactionUseCase: ConfirmProjectedTransactionUseCase,
     private readonly createTransactionUseCase: CreateTransactionUseCase,
     private readonly deleteTransactionUseCase: DeleteTransactionUseCase,
@@ -194,6 +198,7 @@ export class TransactionService {
     private readonly resolveCardRowsPaidUseCase: ResolveCardRowsPaidUseCase,
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
+    private readonly tripLookupsService: TripLookupsService,
     private readonly updateTransactionUseCase: UpdateTransactionUseCase,
   ) {}
 
@@ -218,7 +223,12 @@ export class TransactionService {
       transactions: [transaction],
     });
 
-    return toWithLookups(resolved, transaction.creditCardId ? overLimit : undefined);
+    const created = toWithLookups(resolved, transaction.creditCardId ? overLimit : undefined);
+
+    return {
+      ...created,
+      lookups: await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+    };
   }
 
   async create(
@@ -228,8 +238,10 @@ export class TransactionService {
   ): Promise<TransactionWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
+    const { tripId, ...fields } = input;
     const { invoiceData, overLimit, transaction } = await this.createTransactionUseCase.execute({
-      ...input,
+      ...fields,
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
       accessibleOwners,
       today: resolveToday(today),
     });
@@ -295,7 +307,11 @@ export class TransactionService {
         await this.transferLookupsService.attach(
           accessibleOwners,
           resolved,
-          toTransactionLookups(resolved),
+          await this.tripLookupsService.attach(
+            accessibleOwners,
+            resolved,
+            toTransactionLookups(resolved),
+          ),
         ),
       ),
       nextCursor,
@@ -321,7 +337,11 @@ export class TransactionService {
       lookups: await this.splitLookupsService.attach(
         accessibleOwners,
         [resolved],
-        await this.transferLookupsService.attach(accessibleOwners, [resolved], withLookups.lookups),
+        await this.transferLookupsService.attach(
+          accessibleOwners,
+          [resolved],
+          await this.tripLookupsService.attach(accessibleOwners, [resolved], withLookups.lookups),
+        ),
       ),
     };
   }

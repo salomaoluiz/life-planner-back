@@ -8,6 +8,7 @@ import {
 } from '@api/finance/v1/dto/installment-plan.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateInstallmentPlanUseCase } from '@finance/application/use-case/CreateInstallmentPlanUseCase';
 import { DeleteInstallmentPlanUseCase } from '@finance/application/use-case/DeleteInstallmentPlanUseCase';
 import {
@@ -56,6 +57,7 @@ export { toInstallmentPlanOutput };
 @Injectable()
 export class InstallmentPlanService {
   constructor(
+    private readonly tripLinkService: TripLinkService,
     private readonly createInstallmentPlanUseCase: CreateInstallmentPlanUseCase,
     private readonly deleteInstallmentPlanUseCase: DeleteInstallmentPlanUseCase,
     private readonly financeAccessService: FinanceAccessService,
@@ -72,8 +74,10 @@ export class InstallmentPlanService {
     today?: string,
   ): Promise<InstallmentPlanOutputShape> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
+    const { tripId, ...fields } = input;
     const details = await this.createInstallmentPlanUseCase.execute({
-      ...input,
+      ...fields,
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
       accessibleOwners,
       today: resolveToday(input.today ?? today),
     });

@@ -10,6 +10,7 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
+import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { CreateTransferUseCase } from '@finance/application/use-case/CreateTransferUseCase';
 import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTransferUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
@@ -50,6 +51,7 @@ export { toTransferItem };
 @Injectable()
 export class TransferService {
   constructor(
+    private readonly tripLinkService: TripLinkService,
     private readonly createTransferUseCase: CreateTransferUseCase,
     private readonly deleteTransferUseCase: DeleteTransferUseCase,
     private readonly financeAccessService: FinanceAccessService,
@@ -65,8 +67,10 @@ export class TransferService {
     today?: string,
   ): Promise<TransferWithRows> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
+    const { tripId, ...fields } = input;
     const transfer = await this.createTransferUseCase.execute({
-      ...input,
+      ...fields,
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
       accessibleOwners,
       requesterId: userId,
       today: resolveToday(today),

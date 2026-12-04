@@ -125,3 +125,7 @@ Spec 123 services (`domain/service`): `ConsumptionForecast` (`computeForecast`, 
 ## Travel services (spec 143)
 
 `suggestTripStatus` (PLANNING between its dates -> IN_PROGRESS, PLANNING or IN_PROGRESS after its end -> DONE, else none), `TripRules` (`checkTripDates` 2000-01-01..2100-12-31 and 366 days, `checkTravelers`, `reconcileTravelers`, `guestNameKey`, the list cursor), `CountryCodes` (249 ISO codes), enum `TRIP_CURRENCIES` (`USD|EUR`, pinned against the finance list).
+
+## Trip links (spec 144)
+
+Pure services in `finance/domain/service`: `TripTotals` (`computeTripTotals`: per currency spent = expenses - incomes, transfer out/in outside, fee and split adjustment in, projected rows and extra amounts in `planned`, BRL then the trip currency first), `TripLinkRules` (`isOwnerLinkable`, `linkRefusal` in the order of rule 5, `canUnlinkRow`, `canReadRow`), `TripExpenseItems` (`buildTripExpenseItems`: a split and a transfer are one item, `pageTripExpenseItems` keyset `date|id`). Entity file `TripLink` (group types, refusals, scopes, `TripRow`). `TransactionEntity` and `RecurrenceEntity` carry `tripId`; `TransactionEntity.tripName` only on the export read.

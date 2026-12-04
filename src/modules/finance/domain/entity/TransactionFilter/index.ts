@@ -19,6 +19,8 @@ export interface TransactionFilter {
   q?: string;
   tagIds?: string[];
   to?: string;
+  // Spec 144: only the rows (and series) linked to this trip.
+  tripId?: string;
 }
 
 export function hasFilter(filter?: TransactionFilter): boolean {

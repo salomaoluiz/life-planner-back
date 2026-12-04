@@ -11,6 +11,7 @@ import {
   OwnerTypeSchema,
   TagNamesSchema,
   TransactionTypeSchema,
+  TripRefSchema,
   ValueSchema,
 } from '@finance/application/dto/FinanceCommon';
 
@@ -25,6 +26,8 @@ export const CreateRecurrenceSchema = z
     date: CalendarDateSchema,
     description: DescriptionSchema,
     notes: NotesSchema.optional(),
+    // Spec 144: link the new group to a trip (checked by the API through the travel use cases).
+    trip: TripRefSchema.optional(),
     // Inclusive; omitted = runs until the user ends it.
     endDate: CalendarDateSchema.optional(),
     frequency: FrequencySchema,

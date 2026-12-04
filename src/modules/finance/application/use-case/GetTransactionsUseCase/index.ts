@@ -121,6 +121,7 @@ export class GetTransactionsUseCase implements UseCaseWithParams<
       search: search ?? undefined,
       tagIds: filter.tagIds,
       to: filter.to,
+      tripId: filter.tripId,
     });
 
     return { ...toPage(rows, input.limit), invoiceData };
