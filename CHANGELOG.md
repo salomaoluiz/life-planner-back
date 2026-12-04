@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.5.0] - 2026-12-04
+
+### Added
+
+- Travel: trips of a user or a family with destinations, dates, a manual status the app suggests from the dates, travelers (family members or guests by name) and an optional destination currency, with a paged list by group and guest-name suggestions (spec 143).
+- Family delete and account deletion remove the trips; a member who leaves a family stays on its trips as a guest (spec 143).
+- The activity history lists trip writes under a new "Trips" module (spec 143).
+
 ## [9.4.0] - 2026-12-04
 
 ### Added

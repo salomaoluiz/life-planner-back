@@ -81,3 +81,7 @@ Adding a new module alias = update **all three** places (tsconfig `paths`, jest 
 ## Activity module (spec 127)
 
 `src/modules/activity` (`@activity/*`) owns the history tables, the read use cases and the retention. `src/api/activity` holds the read controller, the retention job and the recorder (`ActivityRecorderInterceptor` + `RecordsActivity` + `descriptors.ts`). The interceptor takes only `Reflector` and `ModuleRef` and resolves `Database`, `RecordActivityUseCase`, `ReadActivity*UseCase` and `FindUserByIdUseCase` when a decorated route runs, so a controller needs no extra imports. `ActivitySnapshotDatasource` is the only place that reads other modules' tables (read-only projections).
+
+## Travel module (spec 143)
+
+`src/modules/travel` (`@travel/*`; `TravelModule` exports its use cases) owns trips, destinations and travelers. It never imports another module: the API layer resolves the owners, the family members and the icon catalog and passes them in. Family and account hooks live in `FamilyAPIModule` / `FamilyMemberAPIModule` / `UserAPIModule`. The alias is in `tsconfig.json`, `jest.config.js` and `eslint/rules/constants.mjs`.

@@ -19,6 +19,7 @@ import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
+import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
@@ -52,6 +53,7 @@ export class FamilyMemberService {
     private readonly detachCategoryCreatorFromFamilyUseCase: DetachCategoryCreatorFromFamilyUseCase,
     private readonly detachTagCreatorFromFamilyUseCase: DetachTagCreatorFromFamilyUseCase,
     private readonly removeFamilyAccountFavoritesUseCase: RemoveFamilyAccountFavoritesUseCase,
+    private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly removeFamilyNotificationsUseCase: RemoveFamilyNotificationsUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
@@ -98,6 +100,11 @@ export class FamilyMemberService {
       });
       // Spec 124 section 4: their family switch and the notice items of this family leave their center.
       await this.removeFamilyNotificationsUseCase.execute({
+        familyId: removed.familyId,
+        userId: removed.userId,
+      });
+      // Spec 143 section 4: they stay on the family's trips as guests with their name.
+      await this.convertMemberTravelersToGuestsUseCase.execute({
         familyId: removed.familyId,
         userId: removed.userId,
       });

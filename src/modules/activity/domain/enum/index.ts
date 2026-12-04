@@ -6,6 +6,7 @@ export enum ActivityAction {
 export enum ActivityModule {
   FINANCE = 'FINANCE',
   INVESTMENT = 'INVESTMENT',
+  TRAVEL = 'TRAVEL',
 }
 
 // The list filter also accepts BATCH (`batch = true`); it is not an action of an entry.
@@ -45,6 +46,7 @@ export enum ActivityEntityType {
   TRANSACTION = 'TRANSACTION',
   TRANSACTION_IMPORT = 'TRANSACTION_IMPORT',
   TRANSFER = 'TRANSFER',
+  TRIP = 'TRIP',
   VALUATION = 'VALUATION',
 }
 

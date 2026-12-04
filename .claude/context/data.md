@@ -136,3 +136,7 @@ Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked
 ## Fundamental matrix (spec 142)
 
 `AnalysisDatasource` (`IAnalysisDatasource`) and `AnalysisRepository`: every group write is one `$transaction` (`createGroups` appends at `max(position)+1` and can link the class defaults to the owner's ACTIVE assets, `updateGroup` drops the links of removed classes and archives the questions missing from the list); a unique violation becomes 409 `MATRIX_GROUP_NAME_IN_USE`. `findLatestAnswers` is one raw `DISTINCT ON (question_id)` over non-blank answers. The review answers are written by `ReviewDatasource.insertReview` as a nested `createMany` in the same statement block as the review.
+
+## Travel (spec 143)
+
+`TripDatasource` (`ITripDatasource`) and `TripRepository` (thin: maps rows with `toTripEntity`, builds `hasMore` from a page of `limit + 1`). Reads join destinations and travelers (+ the user name) with `relationLoadStrategy: 'join'`; the list orders CURRENT by `status desc` (enum order puts `IN_PROGRESS` before `PLANNING`), `start_date`, `id` and PAST by `start_date desc`, `id`, both keyset on `(rank, start_date, id)`; counts are one `groupBy status`. `update` is one `$transaction` (destinations replaced, travelers deleted/updated/created by id). `convertMembersToGuests` renames a clashing guest name with ` (2)`. Guest suggestions are one raw query grouped by `lower(immutable_unaccent(name))`.

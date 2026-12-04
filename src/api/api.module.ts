@@ -10,6 +10,7 @@ import { FinanceAPIModule } from '@api/finance/finance.module';
 import { InvestmentAPIModule } from '@api/investment/investment.module';
 import { NotificationAPIModule } from '@api/notification/notification.module';
 import { StockAPIModule } from '@api/stock/stock.module';
+import { TravelAPIModule } from '@api/travel/travel.module';
 import { UserAPIModule } from '@api/user/user.module';
 import { VersionAPIModule } from '@api/version/version.module';
 
@@ -27,6 +28,7 @@ import { HealthModule } from './health/health.module';
     InvestmentAPIModule,
     NotificationAPIModule,
     StockAPIModule,
+    TravelAPIModule,
     UserAPIModule,
     UserExistsCheckModule,
     VersionAPIModule,

@@ -1,0 +1,62 @@
+import { Test } from '@nestjs/testing';
+
+import { Database } from '@shared/infra/db/Database';
+
+import { TripDatasource } from './index';
+
+const spies = {
+  destinationCreateMany: jest.fn(),
+  destinationDeleteMany: jest.fn(),
+  queryRaw: jest.fn(),
+  travelerCreate: jest.fn(),
+  travelerDeleteMany: jest.fn(),
+  travelerFindMany: jest.fn(),
+  travelerUpdate: jest.fn(),
+  tripCreate: jest.fn(),
+  tripDelete: jest.fn(),
+  tripDeleteMany: jest.fn(),
+  tripFindMany: jest.fn(),
+  tripFindUnique: jest.fn(),
+  tripFindUniqueOrThrow: jest.fn(),
+  tripGroupBy: jest.fn(),
+  tripUpdate: jest.fn(),
+};
+const client = {
+  $queryRaw: spies.queryRaw,
+  $transaction: jest.fn(),
+  trip: {
+    create: spies.tripCreate,
+    delete: spies.tripDelete,
+    deleteMany: spies.tripDeleteMany,
+    findMany: spies.tripFindMany,
+    findUnique: spies.tripFindUnique,
+    findUniqueOrThrow: spies.tripFindUniqueOrThrow,
+    groupBy: spies.tripGroupBy,
+    update: spies.tripUpdate,
+  },
+  tripDestination: {
+    createMany: spies.destinationCreateMany,
+    deleteMany: spies.destinationDeleteMany,
+  },
+  tripTraveler: {
+    create: spies.travelerCreate,
+    deleteMany: spies.travelerDeleteMany,
+    findMany: spies.travelerFindMany,
+    update: spies.travelerUpdate,
+  },
+};
+
+async function setup(): Promise<TripDatasource> {
+  jest.resetAllMocks();
+  client.$transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) =>
+    work(client),
+  );
+
+  const module = await Test.createTestingModule({
+    providers: [TripDatasource, { provide: Database, useValue: { client } }],
+  }).compile();
+
+  return module.get(TripDatasource);
+}
+
+export { setup, spies };

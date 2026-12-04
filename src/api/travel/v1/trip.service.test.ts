@@ -1,0 +1,208 @@
+import { Type } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+
+import { TripService } from '@api/travel/v1/trip.service';
+import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
+import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
+import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
+import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
+import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
+import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
+import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
+import { TripGroup, TripStatus } from '@travel/domain/enum';
+
+const spies = {
+  create: jest.fn(),
+  delete: jest.fn(),
+  families: jest.fn(),
+  get: jest.fn(),
+  guests: jest.fn(),
+  icons: jest.fn(),
+  list: jest.fn(),
+  members: jest.fn(),
+  update: jest.fn(),
+};
+const owners = [
+  { owner: 'USER', ownerId: 'user-1' },
+  { archived: false, owner: 'FAMILY', ownerId: 'fam-1' },
+];
+let setup: TripService;
+
+function provide(token: Type, execute: jest.Mock) {
+  return { provide: token, useValue: { execute } };
+}
+
+beforeEach(async () => {
+  jest.resetAllMocks();
+  spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
+  spies.members.mockResolvedValue([
+    { status: 'JOINED', userId: 'user-1' },
+    { status: 'JOINED', userId: 'user-2' },
+    { status: 'PENDING', userId: 'user-3' },
+    { status: 'JOINED', userId: null },
+  ]);
+  spies.icons.mockResolvedValue([{ name: 'airplane' }]);
+
+  const module = await Test.createTestingModule({
+    providers: [
+      TripService,
+      provide(ListTripsUseCase, spies.list),
+      provide(GetTripByIdUseCase, spies.get),
+      provide(CreateTripUseCase, spies.create),
+      provide(UpdateTripUseCase, spies.update),
+      provide(DeleteTripUseCase, spies.delete),
+      provide(GetGuestSuggestionsUseCase, spies.guests),
+      provide(GetUserFamilyAccessUseCase, spies.families),
+      provide(GetFamilyMembersUseCase, spies.members),
+      provide(GetCategoryIconsUseCase, spies.icons),
+    ],
+  }).compile();
+
+  setup = module.get(TripService);
+});
+
+describe('TripService', () => {
+  it('SHOULD shape a trip omitting the empty currency, suggestion, former member flag AND user id', async () => {
+    spies.get.mockResolvedValue({
+      ...tripFixture({
+        currency: 'EUR',
+        travelers: [
+          { formerMember: true, id: 'a', kind: 'GUEST' as never, name: 'Old', userId: null },
+          { formerMember: false, id: 'b', kind: 'MEMBER' as never, name: 'Me', userId: 'user-1' },
+        ],
+      }),
+      readOnly: false,
+      suggestedStatus: TripStatus.IN_PROGRESS,
+    });
+
+    const { item } = await setup.get('user-1', 'trip-1', '2027-04-12');
+
+    expect(item).toMatchObject({
+      currency: 'EUR',
+      owner: { id: 'user-1', type: 'USER' },
+      readOnly: false,
+      suggestedStatus: 'IN_PROGRESS',
+    });
+    expect(item.travelers).toEqual([
+      { formerMember: true, id: 'a', kind: 'GUEST', name: 'Old' },
+      { id: 'b', kind: 'MEMBER', name: 'Me', userId: 'user-1' },
+    ]);
+    expect(spies.get).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      id: 'trip-1',
+      today: '2027-04-12',
+    });
+
+    spies.get.mockResolvedValue({ ...tripFixture(), readOnly: true });
+    const plain = (await setup.get('user-1', 'trip-1')).item;
+
+    expect(plain).not.toHaveProperty('currency');
+    expect(plain).not.toHaveProperty('suggestedStatus');
+  });
+
+  it('SHOULD list for the caller with the UTC day when the client sends none', async () => {
+    spies.list.mockResolvedValue({
+      counts: { cancelled: 0, inProgress: 0, past: 0, upcoming: 1 },
+      items: [{ ...tripFixture(), readOnly: false }],
+      nextCursor: null,
+    });
+
+    const result = await setup.list('user-1', {
+      group: TripGroup.CURRENT,
+      includeCancelled: false,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(spies.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accessibleOwners: owners,
+        group: 'CURRENT',
+        today: new Date().toISOString().slice(0, 10),
+      }),
+    );
+  });
+
+  it('SHOULD create a personal trip with the caller as the only possible member, no icon lookup without an icon', async () => {
+    spies.create.mockResolvedValue({ ...tripFixture(), readOnly: false });
+
+    await setup.create(
+      'user-1',
+      { ownerId: 'user-1', ownerType: 'USER', userId: 'spoofed' },
+      '2027-01-01',
+    );
+
+    expect(spies.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accessibleOwners: owners,
+        iconCatalog: undefined,
+        memberUserIds: ['user-1'],
+        today: '2027-01-01',
+        userId: 'user-1',
+      }),
+    );
+    expect(spies.icons).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD create a family trip with the joined members as possible travelers AND the icon catalog', async () => {
+    spies.create.mockResolvedValue({ ...tripFixture(), readOnly: false });
+
+    await setup.create('user-1', { icon: 'airplane', ownerId: 'fam-1', ownerType: 'FAMILY' });
+
+    expect(spies.create).toHaveBeenCalledWith(
+      expect.objectContaining({ iconCatalog: ['airplane'], memberUserIds: ['user-1', 'user-2'] }),
+    );
+  });
+
+  it('SHOULD give no possible members for a family the caller is not in, or one that cannot be read', async () => {
+    spies.create.mockResolvedValue({ ...tripFixture(), readOnly: false });
+
+    await setup.create('user-1', { ownerId: 'other', ownerType: 'FAMILY' });
+    expect(spies.create).toHaveBeenLastCalledWith(expect.objectContaining({ memberUserIds: [] }));
+
+    spies.members.mockRejectedValue(new Error('404'));
+    await setup.create('user-1', { ownerId: 'fam-1', ownerType: 'FAMILY' });
+    expect(spies.create).toHaveBeenLastCalledWith(expect.objectContaining({ memberUserIds: [] }));
+  });
+
+  it('SHOULD update a trip taking the members from the owner it has, or from the family it moves to', async () => {
+    spies.get.mockResolvedValue({
+      ...tripFixture({ owner: 'FAMILY' as never, ownerId: 'fam-1' }),
+      readOnly: false,
+    });
+    spies.update.mockResolvedValue({ ...tripFixture(), readOnly: false });
+
+    await setup.update('user-1', 'trip-1', { name: 'X' }, '2027-01-01');
+    expect(spies.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'trip-1', memberUserIds: ['user-1', 'user-2'], name: 'X' }),
+    );
+
+    spies.get.mockResolvedValue({ ...tripFixture(), readOnly: false });
+    await setup.update('user-1', 'trip-1', { ownerId: 'fam-1', ownerType: 'FAMILY' });
+    expect(spies.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ memberUserIds: ['user-1', 'user-2'] }),
+    );
+
+    await setup.update('user-1', 'trip-1', { name: 'Y' });
+    expect(spies.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ memberUserIds: ['user-1'] }),
+    );
+  });
+
+  it('SHOULD delete AND read the guest suggestions for the caller', async () => {
+    spies.guests.mockResolvedValue(['Marta']);
+
+    await setup.delete('user-1', 'trip-1');
+    await expect(setup.getGuestSuggestions('user-1', 'user-1', 'Mar')).resolves.toEqual({
+      items: ['Marta'],
+    });
+    expect(spies.delete).toHaveBeenCalledWith({ accessibleOwners: owners, id: 'trip-1' });
+    expect(spies.guests).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      ownerId: 'user-1',
+      q: 'Mar',
+    });
+  });
+});

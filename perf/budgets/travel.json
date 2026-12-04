@@ -1,0 +1,62 @@
+{
+  "DELETE /api/v1/travel/trips/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/guest-suggestions": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 3,
+    "p50Ms": null,
+    "scenario": "ownerId={userId}"
+  },
+  "GET /api/v1/travel/trips #current": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 4,
+    "p50Ms": null,
+    "scenario": "group=CURRENT&today=2026-12-04"
+  },
+  "GET /api/v1/travel/trips #past": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 4,
+    "p50Ms": null,
+    "scenario": "group=PAST&includeCancelled=true&today=2026-12-04"
+  },
+  "GET /api/v1/travel/trips/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); the list routes are measured on the empty case.",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/trips/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  }
+}

@@ -1,0 +1,247 @@
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
+import { TripWrite } from '@travel/domain/repository';
+
+import { setup, spies } from './index.mocks';
+
+const owners = [
+  { owner: OwnerType.USER, ownerId: 'user-1' },
+  { owner: OwnerType.FAMILY, ownerId: 'fam-1' },
+];
+const ownerWhere = {
+  OR: [
+    { owner: 'USER', owner_id: 'user-1' },
+    { owner: 'FAMILY', owner_id: 'fam-1' },
+  ],
+};
+const write: TripWrite = {
+  color: '#4F5BD5',
+  currency: 'EUR',
+  destinations: [{ countryCode: 'PT', name: 'Lisbon' }],
+  endDate: '2027-04-26',
+  icon: 'airplane',
+  name: 'Portugal',
+  owner: OwnerType.USER,
+  ownerId: 'user-1',
+  startDate: '2027-04-12',
+  status: 'PLANNING' as never,
+  travelers: [
+    { kind: TripTravelerKind.MEMBER, userId: 'user-1' },
+    { kind: TripTravelerKind.GUEST, name: 'Ana' },
+  ],
+};
+
+describe('TripDatasource', () => {
+  it('SHOULD create the trip with its destinations and travelers in one nested write', async () => {
+    const datasource = await setup();
+
+    spies.tripCreate.mockResolvedValue({ id: 't-1' });
+
+    await expect(datasource.create(write, 'user-1')).resolves.toEqual({ id: 't-1' });
+    expect(spies.tripCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          creator_id: 'user-1',
+          destinations: { create: [{ country_code: 'PT', name: 'Lisbon', position: 0 }] },
+          end_date: new Date('2027-04-26T00:00:00.000Z'),
+          travelers: {
+            create: [
+              { former_member: false, kind: 'MEMBER', name: null, position: 0, user_id: 'user-1' },
+              { kind: 'GUEST', name: 'Ana', position: 1, user_id: null },
+            ],
+          },
+        }),
+      }),
+    );
+  });
+
+  it('SHOULD update the trip, replace the destinations AND reconcile the travelers by id', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+
+    await datasource.update(
+      't-1',
+      {
+        ...write,
+        travelers: [
+          { id: 'tr-1', kind: TripTravelerKind.GUEST, name: 'Ana' },
+          { kind: TripTravelerKind.GUEST, name: 'Maria' },
+        ],
+      },
+      true,
+    );
+
+    expect(spies.tripUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status_changed_at: expect.any(Date) }),
+        where: { id: 't-1' },
+      }),
+    );
+    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({ where: { trip_id: 't-1' } });
+    expect(spies.destinationCreateMany).toHaveBeenCalledWith({
+      data: [{ country_code: 'PT', name: 'Lisbon', position: 0, trip_id: 't-1' }],
+    });
+    expect(spies.travelerDeleteMany).toHaveBeenCalledWith({
+      where: { id: { notIn: ['tr-1'] }, trip_id: 't-1' },
+    });
+    expect(spies.travelerUpdate).toHaveBeenCalledWith({
+      data: { kind: 'GUEST', name: 'Ana', position: 0, user_id: null },
+      where: { id: 'tr-1' },
+    });
+    expect(spies.travelerCreate).toHaveBeenCalledWith({
+      data: { kind: 'GUEST', name: 'Maria', position: 1, trip_id: 't-1', user_id: null },
+    });
+  });
+
+  it('SHOULD keep status_changed_at when the status did not change', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+    await datasource.update('t-1', write, false);
+
+    expect(spies.tripUpdate.mock.calls[0][0].data).not.toHaveProperty('status_changed_at');
+  });
+
+  it('SHOULD list CURRENT as IN_PROGRESS first and page after the cursor of a trip in progress', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([]);
+    await datasource.list({
+      cursor: { date: '2027-04-12', id: 'x', rank: 0 },
+      group: TripGroup.CURRENT,
+      includeCancelled: false,
+      limit: 30,
+      owners,
+    });
+
+    const args = spies.tripFindMany.mock.calls[0][0];
+
+    expect(args.take).toBe(31);
+    expect(args.orderBy).toEqual([{ status: 'desc' }, { start_date: 'asc' }, { id: 'asc' }]);
+    expect(args.where.AND[0]).toEqual(ownerWhere);
+    expect(args.where.AND[1]).toEqual({ status: { in: ['IN_PROGRESS', 'PLANNING'] } });
+    expect(args.where.AND[2].OR).toHaveLength(2);
+    expect(args.where.AND[2].OR[1]).toEqual({ status: 'PLANNING' });
+  });
+
+  it('SHOULD page CURRENT after a PLANNING trip within PLANNING only, AND start at the top without cursor', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([]);
+    await datasource.list({
+      cursor: { date: '2027-04-12', id: 'x', rank: 1 },
+      group: TripGroup.CURRENT,
+      includeCancelled: false,
+      limit: 30,
+      owners,
+    });
+    await datasource.list({
+      group: TripGroup.CURRENT,
+      includeCancelled: false,
+      limit: 30,
+      owners,
+    });
+
+    expect(spies.tripFindMany.mock.calls[0][0].where.AND[2].OR).toHaveLength(1);
+    expect(spies.tripFindMany.mock.calls[1][0].where.AND).toHaveLength(2);
+  });
+
+  it('SHOULD list PAST by newest start, with CANCELLED only when asked', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([]);
+    await datasource.list({
+      cursor: { date: '2027-04-12', id: 'x', rank: 0 },
+      group: TripGroup.PAST,
+      includeCancelled: true,
+      limit: 30,
+      owners,
+    });
+    await datasource.list({ group: TripGroup.PAST, includeCancelled: false, limit: 30, owners });
+
+    const [withCancelled, without] = spies.tripFindMany.mock.calls.map((call) => call[0]);
+
+    expect(withCancelled.orderBy).toEqual([{ start_date: 'desc' }, { id: 'asc' }]);
+    expect(withCancelled.where.AND[1]).toEqual({ status: { in: ['DONE', 'CANCELLED'] } });
+    expect(withCancelled.where.AND[2].OR[0]).toEqual({
+      start_date: { lt: new Date('2027-04-12T00:00:00.000Z') },
+    });
+    expect(without.where.AND[1]).toEqual({ status: { in: ['DONE'] } });
+    expect(without.where.AND).toHaveLength(2);
+  });
+
+  it('SHOULD count by status in one grouped query', async () => {
+    const datasource = await setup();
+
+    spies.tripGroupBy.mockResolvedValue([{ _count: { _all: 4 }, status: 'DONE' }]);
+
+    await expect(datasource.count(owners)).resolves.toEqual([{ count: 4, status: 'DONE' }]);
+    expect(spies.tripGroupBy).toHaveBeenCalledWith({
+      _count: { _all: true },
+      by: ['status'],
+      where: ownerWhere,
+    });
+  });
+
+  it('SHOULD read, delete AND purge trips', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUnique.mockResolvedValue({ id: 't-1' });
+    spies.tripDeleteMany.mockResolvedValue({ count: 3 });
+
+    await expect(datasource.findById('t-1')).resolves.toEqual({ id: 't-1' });
+    await datasource.deleteById('t-1');
+    await expect(datasource.deleteByOwner(OwnerType.FAMILY, 'fam-1')).resolves.toBe(3);
+    expect(spies.tripDelete).toHaveBeenCalledWith({ where: { id: 't-1' } });
+    expect(spies.tripDeleteMany).toHaveBeenCalledWith({
+      where: { owner: 'FAMILY', owner_id: 'fam-1' },
+    });
+  });
+
+  it('SHOULD return the guest names found by prefix', async () => {
+    const datasource = await setup();
+
+    spies.queryRaw.mockResolvedValue([{ name: 'Marta' }, { name: 'Marcos' }]);
+
+    await expect(datasource.findGuestNames(OwnerType.USER, 'user-1', 'Mar', 10)).resolves.toEqual([
+      'Marta',
+      'Marcos',
+    ]);
+  });
+
+  it('SHOULD convert the member rows to guests with the user name, numbering a taken name', async () => {
+    const datasource = await setup();
+
+    spies.travelerFindMany
+      .mockResolvedValueOnce([
+        { id: 'r1', trip_id: 't-1', user: { name: 'Ana' } },
+        { id: 'r2', trip_id: 't-2', user: { name: 'Ana' } },
+        { id: 'r3', trip_id: 't-3', user: null },
+      ])
+      .mockResolvedValueOnce([{ name: 'ANA', trip_id: 't-1' }]);
+
+    await expect(datasource.convertMembersToGuests('user-1', 'fam-1')).resolves.toBe(3);
+    expect(spies.travelerUpdate).toHaveBeenNthCalledWith(1, {
+      data: { former_member: true, kind: 'GUEST', name: 'Ana (2)', user_id: null },
+      where: { id: 'r1' },
+    });
+    expect(spies.travelerUpdate).toHaveBeenNthCalledWith(2, {
+      data: { former_member: true, kind: 'GUEST', name: 'Ana', user_id: null },
+      where: { id: 'r2' },
+    });
+    expect(spies.travelerUpdate).toHaveBeenNthCalledWith(3, {
+      data: { former_member: true, kind: 'GUEST', name: 'Guest', user_id: null },
+      where: { id: 'r3' },
+    });
+  });
+
+  it('SHOULD convert nothing when the user has no rows in the family trips', async () => {
+    const datasource = await setup();
+
+    spies.travelerFindMany.mockResolvedValue([]);
+
+    await expect(datasource.convertMembersToGuests('user-1', 'fam-1')).resolves.toBe(0);
+    expect(spies.travelerUpdate).not.toHaveBeenCalled();
+  });
+});

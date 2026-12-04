@@ -1,0 +1,118 @@
+import { z } from 'zod';
+
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import {
+  MAX_DESTINATIONS,
+  MAX_TRAVELERS,
+  TripGroup,
+  TripStatus,
+  TripTravelerKind,
+} from '@travel/domain/enum';
+
+const AccessibleOwnersSchema = z.array(
+  z.object({
+    archived: z.boolean().optional(),
+    owner: z.enum(OwnerType),
+    ownerId: z.string().min(1),
+  }),
+);
+const DaySchema = z.iso.date();
+const NameSchema = z.string().trim().min(1).max(80);
+const ColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+const IdSchema = z.string().min(1);
+
+const DestinationSchema = z.object({
+  countryCode: z.string().length(2),
+  name: NameSchema,
+});
+const TravelerSchema = z.discriminatedUnion('kind', [
+  z.object({ id: IdSchema.optional(), kind: z.literal(TripTravelerKind.MEMBER), userId: IdSchema }),
+  z.object({
+    id: IdSchema.optional(),
+    kind: z.literal(TripTravelerKind.GUEST),
+    name: z.string().trim().min(1).max(60),
+  }),
+]);
+
+// Fields both writes share. Business refusals (422) are the use cases' job; the schema only shapes the input.
+const FieldsShape = {
+  color: ColorSchema.optional(),
+  currency: z.string().length(3).nullable().optional(),
+  destinations: z.array(DestinationSchema).min(1).max(MAX_DESTINATIONS),
+  endDate: DaySchema,
+  // The icon names of the shared catalog, resolved by the API layer only when an icon is sent.
+  icon: z.string().min(1).max(64).optional(),
+  iconCatalog: z.array(z.string()).optional(),
+  name: NameSchema,
+  startDate: DaySchema,
+  status: z.enum(TripStatus).optional(),
+  // Users that may travel on the target owner (the owner user, or the accepted members of the family).
+  memberUserIds: z.array(IdSchema),
+  today: DaySchema,
+  travelers: z.array(TravelerSchema).max(MAX_TRAVELERS),
+};
+
+export const CreateTripSchema = z.object({
+  ...FieldsShape,
+  accessibleOwners: AccessibleOwnersSchema,
+  ownerId: IdSchema,
+  ownerType: z.enum(OwnerType),
+  userId: IdSchema,
+});
+export type CreateTripInput = z.input<typeof CreateTripSchema>;
+
+// `memberUserIds` and `today` stay required: they come from the API layer, never from the client.
+export const UpdateTripSchema = z
+  .object(FieldsShape)
+  .partial()
+  .extend({
+    accessibleOwners: AccessibleOwnersSchema,
+    id: IdSchema,
+    memberUserIds: FieldsShape.memberUserIds,
+    ownerId: IdSchema.optional(),
+    ownerType: z.enum(OwnerType).optional(),
+    today: FieldsShape.today,
+  });
+export type UpdateTripInput = z.input<typeof UpdateTripSchema>;
+
+export const GetTripSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+  today: DaySchema,
+});
+export type GetTripInput = z.input<typeof GetTripSchema>;
+
+export const DeleteTripSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+});
+export type DeleteTripInput = z.input<typeof DeleteTripSchema>;
+
+export const ListTripsSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  cursor: z.string().max(200).optional(),
+  group: z.enum(TripGroup),
+  includeCancelled: z.boolean().default(false),
+  ownerId: IdSchema.optional(),
+  today: DaySchema,
+});
+export type ListTripsInput = z.input<typeof ListTripsSchema>;
+
+export const GuestSuggestionsSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  ownerId: IdSchema,
+  q: z.string().trim().max(60).default(''),
+});
+export type GuestSuggestionsInput = z.input<typeof GuestSuggestionsSchema>;
+
+export const OwnerPurgeSchema = z.object({
+  owner: z.enum(OwnerType),
+  ownerId: IdSchema,
+});
+export type OwnerPurgeInput = z.input<typeof OwnerPurgeSchema>;
+
+export const ConvertMembersSchema = z.object({
+  familyId: IdSchema,
+  userId: IdSchema,
+});
+export type ConvertMembersInput = z.input<typeof ConvertMembersSchema>;

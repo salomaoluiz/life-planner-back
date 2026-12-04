@@ -22,6 +22,7 @@
       "@investment/*": ["src/modules/investment/*"],
       "@notification/*": ["src/modules/notification/*"],
       "@stock/*": ["src/modules/stock/*"],
+      "@travel/*": ["src/modules/travel/*"],
       "@user/*": ["src/modules/user/*"],
       "@auth/*": ["src/modules/auth/*"],
       "@version/*": ["src/modules/version/*"],
