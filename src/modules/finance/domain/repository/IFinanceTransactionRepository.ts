@@ -5,6 +5,7 @@ import TransactionEntity, {
 } from '@finance/domain/entity/TransactionEntity';
 import { TransactionSource, TransactionType } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
+import { LocalAmount } from '@finance/domain/service/LocalAmount';
 import { SearchTerms } from '@finance/domain/service/TransactionSearch';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -80,6 +81,7 @@ interface DuplicateQuery {
 type TransactionScalars = { category: Pick<TransactionCategorySummary, 'systemKey'> } & Pick<
   TransactionEntity,
   | 'accountId'
+  | 'amountEstimated'
   | 'categoryId'
   | 'creditCardId'
   | 'currency'
@@ -89,6 +91,7 @@ type TransactionScalars = { category: Pick<TransactionCategorySummary, 'systemKe
   | 'installmentNumber'
   | 'installmentPlanId'
   | 'invoiceMonth'
+  | 'local'
   | 'occurrenceNumber'
   | 'owner'
   | 'ownerId'
@@ -175,12 +178,14 @@ interface ExportQuery {
 // Spec 045: `from`/`to` bound the date of ACCOUNT rows; CARD rows are bounded by `invoiceRefs` (list-date rule).
 interface CreateTransactionRepositoryParams {
   accountId?: string;
+  // Spec 145: the row is created estimated with its local-currency data.
   categoryId: string;
   creditCardId?: string;
   currency: CurrencyCode;
   date: string;
   description: string;
   invoiceMonth?: string;
+  local?: LocalAmount;
   notes?: null | string;
   owner: OwnerType;
   ownerId: string;
@@ -229,12 +234,16 @@ interface TransactionQuery {
 }
 interface UpdateTransactionRepositoryParams {
   accountId?: null | string;
+  // Spec 145: `false` confirms the real BRL amount of an estimated row.
+  amountEstimated?: boolean;
+  // Spec 145: new original amount and/or rate of an estimated row (the source becomes MANUAL when the rate changes).
   categoryId?: string;
   creditCardId?: null | string;
   date?: string;
   description?: string;
   id: string;
   invoiceMonth?: null | string;
+  local?: { fxRate?: string; originalAmount?: number };
   notes?: null | string;
   owner?: OwnerType;
   ownerId?: string;

@@ -26,6 +26,13 @@ export const UpdateTransactionSchema = z
     id: z.string().min(1),
     // Spec 095: the invoice of a card purchase (or of an installment row, with `scope`).
     invoiceMonth: InvoiceMonthSchema.optional(),
+    // Spec 145 rule 19: new original amount and/or rate of an estimated row; `value` is recomputed.
+    local: z
+      .object({
+        fxRate: z.string().optional(),
+        originalAmount: z.number().int().positive().optional(),
+      })
+      .optional(),
     notes: NotesSchema.optional(),
     owner: OwnerTypeSchema.optional(),
     ownerId: OwnerIdSchema.optional(),
@@ -49,6 +56,7 @@ export const UpdateTransactionSchema = z
       input.date !== undefined ||
       input.description !== undefined ||
       input.invoiceMonth !== undefined ||
+      input.local !== undefined ||
       input.notes !== undefined ||
       input.owner !== undefined ||
       input.ownerId !== undefined ||

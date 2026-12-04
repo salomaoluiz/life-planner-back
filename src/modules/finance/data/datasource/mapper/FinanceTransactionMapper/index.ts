@@ -10,6 +10,7 @@ import {
   TransactionType,
 } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
+import { FxRateSource } from '@finance/domain/service/LocalAmount';
 import { totalOccurrences } from '@finance/domain/service/RecurrenceSchedule';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -20,6 +21,7 @@ export class FinanceTransactionMapper {
         ? { icon: raw.account.icon, id: raw.account.id, name: raw.account.name }
         : null,
       accountId: raw.account_id,
+      amountEstimated: raw.amount_estimated,
       category: {
         excludeFromTotals: raw.category.exclude_from_totals,
         icon: raw.category.icon,
@@ -56,6 +58,18 @@ export class FinanceTransactionMapper {
       installmentNumber: raw.installment_number,
       installmentPlanId: raw.installment_plan_id,
       invoiceMonth: raw.invoice_month,
+      local:
+        raw.original_amount !== null &&
+        raw.original_currency !== null &&
+        raw.fx_rate !== null &&
+        raw.fx_rate_source !== null
+          ? {
+              fxRate: raw.fx_rate.toFixed(6),
+              fxRateSource: raw.fx_rate_source as FxRateSource,
+              originalAmount: raw.original_amount,
+              originalCurrency: raw.original_currency,
+            }
+          : null,
       notes: raw.notes,
       occurrenceCount: raw.recurrence
         ? totalOccurrences(

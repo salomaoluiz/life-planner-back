@@ -7,6 +7,7 @@ import { FinancialTransactionWithRelations } from '@finance/data/repository/data
 const rawTransactionMock: FinancialTransactionWithRelations = {
   account: { icon: 'bank', id: faker.string.uuid(), name: 'Checking' },
   account_id: faker.string.uuid(),
+  amount_estimated: false,
   category: {
     exclude_from_totals: false,
     icon: 'cart',
@@ -25,6 +26,8 @@ const rawTransactionMock: FinancialTransactionWithRelations = {
   description_inherited: false,
   early_payment: null,
   external_lock: null,
+  fx_rate: null,
+  fx_rate_source: null,
   id: faker.string.uuid(),
   installment_number: null,
   installment_plan: null,
@@ -32,6 +35,8 @@ const rawTransactionMock: FinancialTransactionWithRelations = {
   invoice_month: null,
   notes: null,
   occurrence_number: null,
+  original_amount: null,
+  original_currency: null,
   owner: 'FAMILY',
   owner_id: faker.string.uuid(),
   paid: true,

@@ -8,6 +8,7 @@ import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
+import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
@@ -92,6 +93,7 @@ const transactionLookupsMock = {
 };
 const transactionApiMock = { item: transactionItemMock, lookups: transactionLookupsMock };
 
+const confirmTransactionAmountUseCaseMock = { execute: jest.fn() };
 const confirmProjectedTransactionUseCaseMock = {
   execute: jest.fn().mockResolvedValue({ overLimit: false, transaction: transactionResultMock }),
 };
@@ -140,6 +142,7 @@ beforeEach(async () => {
         provide: ConfirmProjectedTransactionUseCase,
         useValue: confirmProjectedTransactionUseCaseMock,
       },
+      { provide: ConfirmTransactionAmountUseCase, useValue: confirmTransactionAmountUseCaseMock },
       { provide: CreateTransactionUseCase, useValue: createTransactionUseCaseMock },
       { provide: DeleteTransactionUseCase, useValue: deleteTransactionUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
@@ -164,6 +167,7 @@ beforeEach(async () => {
 const mocks = {
   accessibleOwners,
   confirmProjectedTransactionUseCase: confirmProjectedTransactionUseCaseMock,
+  confirmTransactionAmountUseCase: confirmTransactionAmountUseCaseMock,
   createTransactionUseCase: createTransactionUseCaseMock,
   deleteTransactionUseCase: deleteTransactionUseCaseMock,
   findIncomeByTransactionIdUseCase: findIncomeByTransactionIdUseCaseMock,

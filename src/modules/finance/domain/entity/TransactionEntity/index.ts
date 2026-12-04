@@ -6,6 +6,7 @@ import {
   TransactionType,
 } from '@finance/domain/enum';
 import { CurrencyCode, DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
+import { LocalAmount } from '@finance/domain/service/LocalAmount';
 import { RecurrenceFrequency } from '@finance/domain/service/RecurrenceInterval';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -41,6 +42,8 @@ export interface TransactionEarlyPaymentSummary {
 interface ITransactionEntity {
   account: null | TransactionAccountSummary;
   accountId: null | string;
+  // Spec 145: the BRL `value` is an estimate until confirmed with the real amount.
+  amountEstimated?: boolean;
   category: TransactionCategorySummary;
   categoryId: string;
   createdAt: Date;
@@ -58,6 +61,8 @@ interface ITransactionEntity {
   installmentPlanId: null | string;
   // `YYYY-MM` of the invoice a card purchase belongs to; null for account rows.
   invoiceMonth: null | string;
+  // Spec 145: the amount typed in the trip's destination currency and the rate used.
+  local?: LocalAmount | null;
   // Series position, total of the series (null without end date), series id and frequency (spec 034); all null outside a series.
   occurrenceCount?: null | number;
   occurrenceNumber?: null | number;
@@ -102,6 +107,7 @@ interface ITransactionEntity {
 class TransactionEntity {
   account: null | TransactionAccountSummary;
   accountId: null | string;
+  amountEstimated: boolean;
   category: TransactionCategorySummary;
   categoryId: string;
   createdAt: Date;
@@ -120,6 +126,7 @@ class TransactionEntity {
   installmentPlanId: null | string;
   // `YYYY-MM` of the invoice a card purchase belongs to; null for account rows.
   invoiceMonth: null | string;
+  local: LocalAmount | null;
   // Position in the recurring series and the series total (null without an end date or outside a series).
   occurrenceCount: null | number;
   occurrenceNumber: null | number;
@@ -159,6 +166,7 @@ class TransactionEntity {
   constructor(params: ITransactionEntity) {
     this.account = params.account;
     this.accountId = params.accountId;
+    this.amountEstimated = params.amountEstimated ?? false;
     this.category = params.category;
     this.categoryId = params.categoryId;
     this.createdAt = params.createdAt;
@@ -174,6 +182,7 @@ class TransactionEntity {
     this.installmentNumber = params.installmentNumber;
     this.installmentPlanId = params.installmentPlanId;
     this.invoiceMonth = params.invoiceMonth;
+    this.local = params.local ?? null;
     this.occurrenceCount = params.occurrenceCount ?? null;
     this.occurrenceNumber = params.occurrenceNumber ?? null;
     this.owner = params.owner;

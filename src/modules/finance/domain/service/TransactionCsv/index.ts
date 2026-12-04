@@ -1,5 +1,6 @@
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
+import { minorUnitDigits } from '@finance/domain/service/CurrencyMinorUnits';
 
 export type CsvFormat = 'BR' | 'INTL';
 export type CsvLanguage = 'en-US' | 'pt-BR';
@@ -36,6 +37,10 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'Transfer ID',
     'Split group',
     'Trip',
+    'Original amount',
+    'Original currency',
+    'Rate',
+    'Estimated',
   ],
   'pt-BR': [
     'Data',
@@ -56,6 +61,10 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'ID da transferência',
     'Grupo',
     'Viagem',
+    'Valor original',
+    'Moeda original',
+    'Cotação',
+    'Estimado',
   ],
 };
 
@@ -118,6 +127,7 @@ export function formatCsvDate(date: string, format: CsvFormat): string {
 export function localizedPersonal(lang: CsvLanguage): string {
   return WORDS[lang].personal;
 }
+// Spec 145 rule 17: original amount (in its currency's minor units), its currency, the entry rate and the estimated flag.
 export function toCsvRow(row: ExportRow, format: CsvFormat, lang: CsvLanguage): string[] {
   const words = WORDS[lang];
   const { transaction } = row;
@@ -148,5 +158,31 @@ export function toCsvRow(row: ExportRow, format: CsvFormat, lang: CsvLanguage): 
     transaction.transferId ?? '',
     row.splitGroup ?? '',
     row.tripName ?? '',
+    ...localColumns(transaction, format, yesNo),
+  ];
+}
+
+function localColumns(
+  transaction: TransactionEntity,
+  format: CsvFormat,
+  yesNo: (value: boolean) => string,
+): string[] {
+  const { local } = transaction;
+
+  if (!local) {
+    return ['', '', '', ''];
+  }
+
+  const digits = minorUnitDigits(local.originalCurrency);
+  const amount = (local.originalAmount / 10 ** digits).toFixed(digits);
+  function separate(text: string): string {
+    return format === 'BR' ? text.replace('.', ',') : text;
+  }
+
+  return [
+    separate(amount),
+    local.originalCurrency,
+    separate(local.fxRate),
+    yesNo(transaction.amountEstimated),
   ];
 }

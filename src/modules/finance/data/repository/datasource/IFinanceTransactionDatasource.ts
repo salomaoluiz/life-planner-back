@@ -11,6 +11,7 @@ import {
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TransactionSource } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
+import { LocalAmount } from '@finance/domain/service/LocalAmount';
 import { SearchTerms } from '@finance/domain/service/TransactionSearch';
 
 // Spec 129: one grouped row of the description dictionary (snake_case as read from SQL).
@@ -36,6 +37,7 @@ export interface CreateTransactionDatasourceParams {
   date: Date;
   description: string;
   invoice_month?: null | string;
+  local?: LocalAmount;
   notes?: null | string;
   owner: OwnerType;
   owner_id: string;
@@ -215,16 +217,21 @@ export type ProjectedPurchaseRecord = Pick<
 export type TransactionScalarsRecord = { category: { system_key: null | string } } & Pick<
   FinancialTransaction,
   | 'account_id'
+  | 'amount_estimated'
   | 'category_id'
   | 'credit_card_id'
   | 'currency'
   | 'date'
   | 'external_lock'
+  | 'fx_rate_source'
+  | 'fx_rate'
   | 'id'
   | 'installment_number'
   | 'installment_plan_id'
   | 'invoice_month'
   | 'occurrence_number'
+  | 'original_amount'
+  | 'original_currency'
   | 'owner_id'
   | 'owner'
   | 'paid'
@@ -252,13 +259,17 @@ export type UnpaidAccountRowRecord = { split: { description: string } | null } &
 >;
 export interface UpdateTransactionDatasourceParams {
   account_id?: null | string;
+  amount_estimated?: boolean;
   category_id?: string;
   credit_card_id?: null | string;
   date?: Date;
   description?: string;
+  fx_rate?: string;
+  fx_rate_source?: string;
   id: string;
   invoice_month?: null | string;
   notes?: null | string;
+  original_amount?: number;
   owner?: OwnerType;
   owner_id?: string;
   // true/false on account rows, null when the row moves to a card (spec 033).

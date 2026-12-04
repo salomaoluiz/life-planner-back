@@ -7,6 +7,7 @@ import { AdjustAccountBalanceUseCase } from '@finance/application/use-case/Adjus
 import { AttachAccountBalancesUseCase } from '@finance/application/use-case/AttachAccountBalancesUseCase';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
+import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CountExportTransactionsUseCase } from '@finance/application/use-case/CountExportTransactionsUseCase';
 import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRowsUseCase';
 import { CreateAccountUseCase } from '@finance/application/use-case/CreateAccountUseCase';
@@ -169,6 +170,7 @@ const useCases = [
   AttachAccountBalancesUseCase,
   ComputeCardInvoicesUseCase,
   ConfirmProjectedTransactionUseCase,
+  ConfirmTransactionAmountUseCase,
   CreateAccountUseCase,
   CreateCategoryUseCase,
   CreateCreditCardUseCase,

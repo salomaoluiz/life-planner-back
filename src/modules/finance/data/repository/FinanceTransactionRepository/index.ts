@@ -31,6 +31,7 @@ import {
   UnpaidAccountRow,
   UpdateTransactionRepositoryParams,
 } from '@finance/domain/repository';
+import { FxRateSource } from '@finance/domain/service/LocalAmount';
 import { SearchTerms } from '@finance/domain/service/TransactionSearch';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -201,6 +202,7 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
 
     return {
       accountId: row.account_id,
+      amountEstimated: row.amount_estimated,
       category: {
         systemKey: row.category.system_key
           ? SystemCategoryKey[row.category.system_key as keyof typeof SystemCategoryKey]
@@ -215,6 +217,18 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
       installmentNumber: row.installment_number,
       installmentPlanId: row.installment_plan_id,
       invoiceMonth: row.invoice_month,
+      local:
+        row.original_amount !== null &&
+        row.original_currency !== null &&
+        row.fx_rate !== null &&
+        row.fx_rate_source !== null
+          ? {
+              fxRate: row.fx_rate.toFixed(6),
+              fxRateSource: row.fx_rate_source as FxRateSource,
+              originalAmount: row.original_amount,
+              originalCurrency: row.original_currency,
+            }
+          : null,
       occurrenceNumber: row.occurrence_number,
       owner: OwnerType[row.owner],
       ownerId: row.owner_id,
@@ -293,13 +307,17 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
   async updateTransaction(params: UpdateTransactionRepositoryParams): Promise<TransactionEntity> {
     const result = await this.transactionDatasource.update({
       account_id: params.accountId,
+      amount_estimated: params.amountEstimated,
       category_id: params.categoryId,
       credit_card_id: params.creditCardId,
       date: params.date === undefined ? undefined : fromCalendarDate(params.date),
       description: params.description,
+      fx_rate: params.local?.fxRate,
+      fx_rate_source: params.local?.fxRate === undefined ? undefined : 'MANUAL',
       id: params.id,
       invoice_month: params.invoiceMonth,
       notes: params.notes,
+      original_amount: params.local?.originalAmount,
       owner: params.owner,
       owner_id: params.ownerId,
       paid: params.paid,
@@ -322,6 +340,7 @@ export function toCreateParams(params: CreateTransactionRepositoryParams) {
     date: fromCalendarDate(params.date),
     description: params.description,
     invoice_month: params.invoiceMonth,
+    local: params.local,
     notes: params.notes,
     owner: params.owner,
     owner_id: params.ownerId,

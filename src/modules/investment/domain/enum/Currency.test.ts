@@ -2,6 +2,9 @@ import { SUPPORTED_CURRENCIES as FINANCE_CURRENCIES } from '@finance/domain/enum
 
 import { SUPPORTED_CURRENCIES } from './Currency';
 
-it('SHOULD list the same currencies as finance', () => {
-  expect([...SUPPORTED_CURRENCIES]).toEqual([...FINANCE_CURRENCIES]);
+// Spec 145: finance grew to 11 currencies; investment keeps its own (shorter) list, always inside finance's.
+it('SHOULD only list currencies that finance supports', () => {
+  for (const currency of SUPPORTED_CURRENCIES) {
+    expect(FINANCE_CURRENCIES).toContain(currency);
+  }
 });

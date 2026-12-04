@@ -309,6 +309,12 @@ model FinancialTransaction {
   owner_id                 String
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id                  String?
+  // Spec 145: local-currency entry on a BRL source; `value` stays the BRL amount (estimated until confirmed).
+  original_amount          Int?
+  original_currency        String?                  @db.VarChar(3)
+  fx_rate                  Decimal?                 @db.Decimal(14, 6)
+  fx_rate_source           String?
+  amount_estimated         Boolean                  @default(false)
   created_at               DateTime                 @default(now()) @db.Timestamptz(3)
   updated_at               DateTime                 @updatedAt @db.Timestamptz(6)
 
@@ -2270,14 +2276,16 @@ model TripDestination {
 // MEMBER rows carry a user (name read at query time); GUEST rows carry a stored name. The CHECKs and the unique index
 // on the guest name (unaccented, lower case) live in the migration.
 model TripTraveler {
-  id            String           @id @default(uuid())
-  trip_id       String
-  kind          TripTravelerKind
-  user_id       String?
-  name          String?          @db.VarChar(60)
-  former_member Boolean          @default(false)
-  position      Int
-  created_at    DateTime         @default(now()) @db.Timestamptz(6)
+  id              String           @id @default(uuid())
+  trip_id         String
+  kind            TripTravelerKind
+  user_id         String?
+  name            String?          @db.VarChar(60)
+  former_member   Boolean          @default(false)
+  // Spec 145: the user turned the travel mode off for this trip.
+  travel_mode_off Boolean          @default(false)
+  position        Int
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
 
   trip Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)

@@ -22,6 +22,7 @@ import {
   SystemCategoryKey,
   TransactionExternalLock,
 } from '@finance/domain/enum';
+import { FX_RATE_SOURCES } from '@finance/domain/service/LocalAmount';
 
 const TransactionFieldsSchema = z.object({
   accountId: z.uuid(),
@@ -42,6 +43,18 @@ const TransactionFieldsSchema = z.object({
   value: ValueApiSchema,
 });
 
+// Spec 145: the amount typed in the trip currency; `value` must equal amount × rate (422 LOCAL_AMOUNT_MISMATCH).
+export const LocalAmountApiSchema = z.strictObject({
+  fxRate: z.string(),
+  fxRateSource: z.enum(FX_RATE_SOURCES),
+  originalAmount: z.number().int().positive(),
+  originalCurrency: CurrencyApiSchema,
+});
+export const LocalAmountPatchApiSchema = z.strictObject({
+  fxRate: z.string().optional(),
+  originalAmount: z.number().int().positive().optional(),
+});
+
 // Exactly one of accountId / creditCardId: a card purchase has no account (spec 029).
 export const CreateTransactionApiSchema = TransactionFieldsSchema.partial({
   accountId: true,
@@ -53,6 +66,7 @@ export const CreateTransactionApiSchema = TransactionFieldsSchema.partial({
 })
   .extend({
     currency: CurrencyApiSchema.optional(),
+    local: LocalAmountApiSchema.optional(),
     projected: z.boolean().optional(),
     tripId: z.uuid().optional(),
   })
@@ -67,8 +81,14 @@ export const ConfirmTransactionApiSchema = z.strictObject({
   value: ValueApiSchema,
 });
 
+// Spec 145 rule 17: the real BRL amount of an estimated row.
+export const ConfirmAmountApiSchema = z.strictObject({ value: ValueApiSchema });
+
 export const UpdateTransactionApiSchema = TransactionFieldsSchema.partial()
-  .extend({ scope: z.enum(InstallmentEditScope).optional() })
+  .extend({
+    local: LocalAmountPatchApiSchema.optional(),
+    scope: z.enum(InstallmentEditScope).optional(),
+  })
   .strict()
   .refine((value) => value.accountId === undefined || value.creditCardId === undefined, {
     message: 'Send either accountId or creditCardId',
@@ -129,10 +149,12 @@ export const TransactionApiSchema = z.object({
   value: z.number().int(),
 });
 
+export type ConfirmAmountApiInput = z.infer<typeof ConfirmAmountApiSchema>;
 export type ConfirmTransactionApiInput = z.infer<typeof ConfirmTransactionApiSchema>;
 export type CreateTransactionApiInput = z.infer<typeof CreateTransactionApiSchema>;
 export type UpdateTransactionApiInput = z.infer<typeof UpdateTransactionApiSchema>;
 
+export class ConfirmAmountBody extends createZodDto(ConfirmAmountApiSchema) {}
 export class ConfirmTransactionBody extends createZodDto(ConfirmTransactionApiSchema) {}
 export class CreateTransactionBody extends createZodDto(CreateTransactionApiSchema) {}
 // Spec 079: a row carries ids only; the entities it references come once in `lookups`. Null and empty
@@ -145,6 +167,8 @@ export const TransactionItemApiSchema = z.strictObject({
   date: z.string(),
   description: z.string(),
   earlyPayment: TransactionApiSchema.shape.earlyPayment.unwrap().optional(),
+  // Spec 145: the BRL value is an estimate until confirmed (absent when false).
+  estimated: z.literal(true).optional(),
   // Spec 107: the module that manages the row; edit and delete go through it (422 `EXTERNALLY_LOCKED`).
   externalLock: z.enum(TransactionExternalLock).optional(),
   id: z.uuid(),
@@ -152,6 +176,14 @@ export const TransactionItemApiSchema = z.strictObject({
   installmentNumber: z.number().int().optional(),
   installmentPlanId: z.uuid().optional(),
   invoiceMonth: z.string().optional(),
+  // Spec 145: the original amount in the trip currency and the entry rate.
+  local: z
+    .strictObject({
+      fxRate: z.string(),
+      originalAmount: z.number().int(),
+      originalCurrency: CurrencyApiSchema,
+    })
+    .optional(),
   notes: z.string().optional(),
   occurrenceCount: z.number().int().optional(),
   occurrenceNumber: z.number().int().optional(),

@@ -949,3 +949,63 @@ describe('stock purchase posting (spec 120 FR 40)', () => {
     );
   });
 });
+
+describe('estimated rows (spec 145 rule 19)', () => {
+  const estimated = {
+    ...mocks.transaction,
+    amountEstimated: true,
+    local: {
+      fxRate: '6.123400',
+      fxRateSource: 'AWESOMEAPI',
+      originalAmount: 3850,
+      originalCurrency: 'EUR',
+    },
+  };
+
+  async function codeOf(promise: Promise<unknown>): Promise<unknown> {
+    try {
+      await promise;
+    } catch (error) {
+      return (error as { getResponse: () => { code?: string } }).getResponse().code;
+    }
+
+    return undefined;
+  }
+
+  it('SHOULD answer 422 USE_CONFIRM_AMOUNT for a value edit on an estimated row AND write nothing', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValueOnce(estimated);
+
+    expect(await codeOf(run({ value: 100 }))).toBe('USE_CONFIRM_AMOUNT');
+    expect(mocks.transactionRepository.updateTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recompute the value from the new original amount and keep the rate', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValueOnce(estimated);
+
+    await run({ local: { originalAmount: 4000 } });
+
+    expect(mocks.transactionRepository.updateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ local: { originalAmount: 4000 }, value: 24494 }),
+    );
+  });
+
+  it('SHOULD recompute the value from a new rate', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValueOnce(estimated);
+
+    await run({ local: { fxRate: '6.5' } });
+
+    expect(mocks.transactionRepository.updateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ local: { fxRate: '6.5' }, value: 25025 }),
+    );
+  });
+
+  it('SHOULD answer 422 NOT_ESTIMATED WHEN the row has no local data to edit', async () => {
+    expect(await codeOf(run({ local: { originalAmount: 4000 } }))).toBe('NOT_ESTIMATED');
+  });
+
+  it('SHOULD answer 400 for an invalid rate', async () => {
+    mocks.transactionRepository.findTransactionScalarsById.mockResolvedValueOnce(estimated);
+
+    await expect(run({ local: { fxRate: '0' } })).rejects.toThrow(BadRequestException);
+  });
+});

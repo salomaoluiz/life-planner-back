@@ -6,6 +6,7 @@ import CreditCardEntity from '@finance/domain/entity/CreditCardEntity';
 import { isPeriodValid } from '@finance/domain/entity/TransactionFilter';
 import { RecurrenceUnit, TransactionType } from '@finance/domain/enum';
 import { SUPPORTED_CURRENCIES } from '@finance/domain/enum/Currency';
+import { FX_RATE_SOURCES } from '@finance/domain/service/LocalAmount';
 import { normalizeNotes, NOTES_MAX } from '@finance/domain/service/Notes';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -41,9 +42,18 @@ export const OwnerIdSchema = z.string().min(1);
 export const OwnerTypeSchema = z.enum(OwnerType);
 // Spec 144: the trip a create links to (the API authorized it; the owner is what the section 4 rules need).
 export const TripRefSchema = z.object({
+  // Spec 145: the trip's destination currency (null on a national trip).
+  currency: z.string().nullable().optional(),
   id: z.string().min(1),
   owner: OwnerTypeSchema,
   ownerId: OwnerIdSchema,
+});
+// Spec 145 rule 13: the local-currency entry of a trip expense (all four fields together).
+export const LocalAmountSchema = z.object({
+  fxRate: z.string(),
+  fxRateSource: z.enum(FX_RATE_SOURCES),
+  originalAmount: z.number().int().positive(),
+  originalCurrency: CurrencySchema,
 });
 export const IconColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 // Spec 043 FR 1/4: 1-30 characters after trimming, at most 10 per record.

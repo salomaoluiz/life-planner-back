@@ -60,17 +60,22 @@ describe('findTransactionScalarsById (spec 085)', () => {
   it('SHOULD map the scalar row, or return undefined WHEN not found', async () => {
     mocks.transactionDatasource.findScalarsById.mockResolvedValueOnce({
       account_id: 'account-1',
+      amount_estimated: true,
       category: { system_key: 'INVOICE_PAYMENT' },
       category_id: 'category-1',
       credit_card_id: null,
       currency: 'BRL',
       date: new Date('2026-10-03T00:00:00.000Z'),
       external_lock: null,
+      fx_rate: { toFixed: () => '6.123400' },
+      fx_rate_source: 'AWESOMEAPI',
       id: 'id-1',
       installment_number: null,
       installment_plan_id: null,
       invoice_month: null,
       occurrence_number: 4,
+      original_amount: 3850,
+      original_currency: 'EUR',
       owner: 'USER',
       owner_id: 'owner-1',
       paid: true,
@@ -81,6 +86,7 @@ describe('findTransactionScalarsById (spec 085)', () => {
 
     expect(await setup.findTransactionScalarsById('id-1')).toEqual({
       accountId: 'account-1',
+      amountEstimated: true,
       category: { systemKey: 'INVOICE_PAYMENT' },
       categoryId: 'category-1',
       creditCardId: null,
@@ -91,6 +97,12 @@ describe('findTransactionScalarsById (spec 085)', () => {
       installmentNumber: null,
       installmentPlanId: null,
       invoiceMonth: null,
+      local: {
+        fxRate: '6.123400',
+        fxRateSource: 'AWESOMEAPI',
+        originalAmount: 3850,
+        originalCurrency: 'EUR',
+      },
       occurrenceNumber: 4,
       owner: 'USER',
       ownerId: 'owner-1',

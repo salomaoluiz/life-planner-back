@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 
 import {
   CreateTransactionInput,
@@ -21,10 +26,19 @@ import {
   isOverLimit,
   isPurchaseInvoiceAllowed,
 } from '@finance/domain/service/InvoiceCalculator';
+import {
+  computeValue,
+  isValidFxRate,
+  LocalAmount as LocalAmountInput,
+} from '@finance/domain/service/LocalAmount';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
 export const PROJECTED_ONLY_CARD_EXPENSES = 'Projected is only for card expenses';
+
+function unprocessable(code: string, message: string): UnprocessableEntityException {
+  return new UnprocessableEntityException({ code, message, statusCode: 422 });
+}
 
 // `overLimit` is true only for a card purchase that leaves the card above its limit (spec 029 FR 11): the write still succeeds.
 export interface TransactionWithLimit {
@@ -85,16 +99,23 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       }
     }
 
+    const sourceCurrency = (card ?? (account as AccountEntity)).currency;
+
+    if (input.local) {
+      this.assertLocalAmount(input, sourceCurrency);
+    }
+
     const transaction = await this.transactionRepository.createTransaction({
       accountId: input.accountId,
       categoryId: input.categoryId,
       creditCardId: input.creditCardId,
-      currency: (card ?? (account as AccountEntity)).currency,
+      currency: sourceCurrency,
       date: input.date,
       description: input.description,
       invoiceMonth: card
         ? (input.invoiceMonth ?? invoiceMonthOf(input.date, card.closingDay))
         : undefined,
+      local: input.local,
       notes: input.notes,
       owner: input.owner,
       ownerId: input.ownerId,
@@ -123,5 +144,44 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       overLimit: isOverLimit(invoiceData[0].invoices, card.limit),
       transaction,
     };
+  }
+
+  // Spec 145 rules 11 and 13: only a trip row on a BRL source, typed in the trip currency, value = amount × rate.
+  private assertLocalAmount(
+    input: ReturnType<typeof CreateTransactionSchema.parse>,
+    sourceCurrency: string,
+  ): void {
+    const local = input.local as LocalAmountInput;
+
+    if (!input.trip) {
+      throw unprocessable('LOCAL_CURRENCY_REQUIRES_TRIP', 'Local currency needs a trip');
+    }
+    if (sourceCurrency !== 'BRL') {
+      throw unprocessable(
+        'LOCAL_CURRENCY_SOURCE_NOT_BRL',
+        'Local currency needs a BRL account or card',
+      );
+    }
+    if (local.originalCurrency === 'BRL' || local.originalCurrency !== input.trip.currency) {
+      throw unprocessable(
+        'LOCAL_CURRENCY_NOT_TRIP_CURRENCY',
+        'The original currency must be the trip currency',
+      );
+    }
+    if (
+      (input.type !== TransactionType.EXPENSE && input.type !== TransactionType.INCOME) ||
+      input.projected === true
+    ) {
+      throw unprocessable(
+        'LOCAL_CURRENCY_NOT_ALLOWED',
+        'Local currency is only for expenses and incomes',
+      );
+    }
+    if (!isValidFxRate(local.fxRate)) {
+      throw new BadRequestException('Invalid rate');
+    }
+    if (computeValue(local.originalAmount, local.fxRate, local.originalCurrency) !== input.value) {
+      throw unprocessable('LOCAL_AMOUNT_MISMATCH', 'The value does not match amount × rate');
+    }
   }
 }
