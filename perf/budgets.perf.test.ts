@@ -13,6 +13,7 @@ import { DEFAULT_PERF_EMAIL } from '../scripts/perf/seed';
 import { ApiClient } from '../scripts/perf/seed/client';
 import type { SeedManifest } from '../scripts/perf/seed/manifest';
 import { verifyDataset } from '../scripts/perf/measure/dataset';
+import { restoreNotices, verifyNotices, withPerfDb } from '../scripts/perf/measure/notices';
 import {
   expandPath,
   expandScenario,
@@ -54,6 +55,9 @@ beforeAll(async () => {
     process.env.PERF_USER_PASSWORD ?? '',
   );
   await verifyDataset(client, manifest);
+  // Fixed notice set of the perf user (fix-10): a real daily summary grows with the days the API has been running.
+  await withPerfDb((db) => restoreNotices(db, manifest.userId, manifest));
+  await withPerfDb((db) => verifyNotices(db, manifest.userId));
   fx = await resolveFixtures(client, manifest);
 });
 

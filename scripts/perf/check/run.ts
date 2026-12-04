@@ -30,6 +30,8 @@ export interface CheckDeps {
   roundTrip(): Promise<number>;
   login(baseUrl: string): Promise<{ fixtures: Fixtures; token: string }>;
   startServer(port: number): RunningServer;
+  // Optional: checks the perf user's fixed notice set is intact after the measurements (fix-10).
+  verifyNotices?(): Promise<void>;
   waitHealthy(baseUrl: string, timeoutMs: number): Promise<void>;
   writeSummary(text: string): void;
 }
@@ -258,6 +260,11 @@ export async function checkMain(
     }
     for (const [name, updates] of baselines) deps.applyBaseline(name, updates);
   }
+  try {
+    await deps.verifyNotices?.();
+  } catch (error) {
+    errors.push((error as Error).message);
+  }
   failures.push(...errors);
   const verdict =
     (update && errors.length === 0) || failures.length === 0
@@ -303,6 +310,7 @@ function defaultDeps(): CheckDeps {
     // The counter makes the API expose its pool pressure (spec 069); recording is off until a request asks.
     roundTrip: dbRoundTrip,
     startServer: (port) => startServer({ env: { ...process.env, PERF_COUNT_QUERIES: '1' }, port }),
+    verifyNotices: async () => (await import('./explain-boot')).verifyPerfNotices(),
     waitHealthy: (baseUrl, timeoutMs) => waitHealthy(baseUrl, timeoutMs),
     writeSummary: (text) => {
       mkdirSync(join(ROOT, 'perf-report'), { recursive: true });

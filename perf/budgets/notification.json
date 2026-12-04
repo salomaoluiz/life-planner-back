@@ -11,9 +11,9 @@
   "GET /api/v1/notifications": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 36000,
+    "maxBytes": 9337,
     "maxQueries": 2,
-    "p50Ms": 34,
+    "p50Ms": 7,
     "scenario": ""
   },
   "GET /api/v1/notifications/devices": {

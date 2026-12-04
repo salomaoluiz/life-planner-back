@@ -8,6 +8,7 @@ import { configureApp } from '@shared/infra/http/configure-app';
 
 import { AppModule } from '../../../src/modules/app.module';
 import { verifyDataset } from '../measure/dataset';
+import { restoreNotices, verifyNotices, withPerfDb } from '../measure/notices';
 import { Fixtures, resolveFixtures } from '../measure/fixtures';
 import { DEFAULT_PERF_EMAIL } from '../seed';
 import { ApiClient } from '../seed/client';
@@ -51,6 +52,18 @@ export async function loginPerfUser(
   );
 
   await verifyDataset(client, manifest);
+  // The tick job fills the perf user with daily summaries of the seeded stock: restore the fixed set right before
+  // measuring (fix-10), and check it is still the fixed one when the measurement ends (see `verifyPerfNotices`).
+  await withPerfDb((db) => restoreNotices(db, manifest.userId, manifest));
+  await withPerfDb((db) => verifyNotices(db, manifest.userId));
 
   return { fixtures: await resolveFixtures(client, manifest), token: client.accessToken ?? '' };
+}
+
+// Called after the timing part: the tick job must not have refilled the set while it ran.
+export async function verifyPerfNotices(): Promise<void> {
+  const manifest = JSON.parse(
+    readFileSync(join(ROOT, 'perf/seed.manifest.json'), 'utf8'),
+  ) as SeedManifest;
+  await withPerfDb((db) => verifyNotices(db, manifest.userId));
 }
