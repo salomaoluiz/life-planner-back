@@ -12,6 +12,7 @@ const spies = {
   travelerDeleteMany: jest.fn(),
   travelerFindMany: jest.fn(),
   travelerUpdate: jest.fn(),
+  travelerUpdateMany: jest.fn(),
   tripCreate: jest.fn(),
   tripDelete: jest.fn(),
   tripDeleteMany: jest.fn(),
@@ -43,6 +44,7 @@ const client = {
     deleteMany: spies.travelerDeleteMany,
     findMany: spies.travelerFindMany,
     update: spies.travelerUpdate,
+    updateMany: spies.travelerUpdateMany,
   },
 };
 

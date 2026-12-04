@@ -15,11 +15,13 @@ import {
 } from '@finance/domain/entity/TripLink';
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { FindTripCandidatesParams, IFinanceTripRepository } from '@finance/domain/repository';
+import { FxRateSource } from '@finance/domain/service/LocalAmount';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 function toRow(record: TripRowRecord): TripRow {
   return {
     accountName: record.account?.name ?? null,
+    amountEstimated: record.amount_estimated,
     cardTitle: record.credit_card?.title ?? null,
     categoryIcon: record.category.icon,
     categoryIconColor: record.category.icon_color,
@@ -33,6 +35,18 @@ function toRow(record: TripRowRecord): TripRow {
     installmentCount: record.installment_plan?.installment_count ?? null,
     installmentNumber: record.installment_number,
     installmentPlanId: record.installment_plan_id,
+    local:
+      record.original_amount !== null &&
+      record.original_currency !== null &&
+      record.fx_rate !== null &&
+      record.fx_rate_source !== null
+        ? {
+            fxRate: record.fx_rate.toFixed(6),
+            fxRateSource: record.fx_rate_source as FxRateSource,
+            originalAmount: record.original_amount,
+            originalCurrency: record.original_currency,
+          }
+        : null,
     occurrenceNumber: record.occurrence_number,
     owner: OwnerType[record.owner],
     ownerId: record.owner_id,

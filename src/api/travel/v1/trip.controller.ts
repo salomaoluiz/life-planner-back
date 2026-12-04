@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Request,
 } from '@nestjs/common';
@@ -29,6 +30,8 @@ import {
   LinksBodySchema,
   ListQuerySchema,
   TodayQuerySchema,
+  TravelModeBodySchema,
+  TravelModeOutput,
   TripItemOutput,
   TripsOutput,
   UnlinkQuerySchema,
@@ -81,6 +84,14 @@ export class TripController {
     return this.tripService.get(req.user.id, id, validate(TodayQuerySchema, query).today);
   }
 
+  // Spec 145 FR 4: static path, before `trips/:id`.
+  @Get('travel-mode')
+  @ZodResponse({ status: 200, type: TravelModeOutput })
+  async getTravelMode(@Request() req: Req) {
+    return this.tripService.getTravelMode(req.user.id);
+  }
+
+  // Spec 145 FR 2: a personal preference, nothing is recorded in the activity history.
   @Get('guest-suggestions')
   @ZodResponse({ status: 200, type: GuestsOutput })
   async getGuestSuggestions(@Request() req: Req, @Query() query: Body) {
@@ -93,6 +104,20 @@ export class TripController {
   @ZodResponse({ status: 200, type: TripsOutput })
   async list(@Request() req: Req, @Query() query: Body) {
     return this.tripService.list(req.user.id, validate(ListQuerySchema, query));
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Put('trips/:id/travel-mode')
+  async setTravelMode(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Body,
+  ) {
+    await this.tripService.setTravelMode(
+      req.user.id,
+      id,
+      validate(TravelModeBodySchema, body).enabled,
+    );
   }
 
   @Patch('trips/:id')

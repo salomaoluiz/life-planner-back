@@ -7,6 +7,7 @@ import { QuoteRepository } from './index';
 const names = [
   'findFx',
   'findFxHistory',
+  'findFxHistoryOfPairs',
   'findFxOnOrBefore',
   'findHistory',
   'findHistoryBatch',

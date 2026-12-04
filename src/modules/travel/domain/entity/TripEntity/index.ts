@@ -28,6 +28,8 @@ export interface TripTravelerEntity {
   kind: TripTravelerKind;
   // A MEMBER's name is read from the user at query time; a GUEST's name is stored.
   name: string;
+  // Spec 145: the traveler turned the travel mode off for this trip.
+  travelModeOff: boolean;
   userId: null | string;
 }
 
@@ -39,6 +41,21 @@ export interface TripLookup {
   name: string;
   owner: OwnerType;
   ownerId: string;
+}
+// Spec 145 FR 4: what the clients need of an active trip to default the finance forms.
+export interface TravelModeTrip {
+  color: string;
+  currency: null | string;
+  endDate: string;
+  icon: string;
+  id: string;
+  name: string;
+  startDate: string;
+}
+// Spec 145 section 7: the requester's mode on a trip.
+export interface TravelModeState {
+  available: boolean;
+  enabled: boolean;
 }
 // A trip as a reader sees it: read-only for an archived family, with the status the app suggests (FR 7).
 export interface TripCounts {

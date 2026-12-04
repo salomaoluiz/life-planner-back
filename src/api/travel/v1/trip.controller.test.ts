@@ -17,7 +17,9 @@ const service = {
   delete: jest.fn(),
   get: jest.fn(),
   getGuestSuggestions: jest.fn(),
+  getTravelMode: jest.fn(),
   list: jest.fn(),
+  setTravelMode: jest.fn(),
   update: jest.fn(),
 };
 
@@ -105,8 +107,13 @@ describe('TripController', () => {
     expect(await setup.expenses(request, id, { cursor: 'c', today: '2027-03-05' })).toBe(result);
     expect(expenseService.expenses).toHaveBeenCalledWith(userId, id, {
       cursor: 'c',
+      estimated: false,
       today: '2027-03-05',
     });
+
+    await setup.expenses(request, id, { estimated: 'true' });
+
+    expect(expenseService.expenses).toHaveBeenLastCalledWith(userId, id, { estimated: true });
 
     await setup.linkCandidates(request, id, { q: 'hotel' });
 
@@ -134,5 +141,21 @@ describe('TripController', () => {
     await setup.unlink(request, id, rowId, {});
 
     expect(expenseService.unlink).toHaveBeenLastCalledWith(userId, id, rowId, undefined);
+  });
+
+  it('SHOULD read the travel mode AND validate the body of the switch (spec 145)', async () => {
+    expect(await setup.getTravelMode(request)).toBe(result);
+    expect(service.getTravelMode).toHaveBeenCalledWith(userId);
+
+    await setup.setTravelMode(request, id, { enabled: false });
+
+    expect(service.setTravelMode).toHaveBeenCalledWith(userId, id, false);
+    await expect(setup.setTravelMode(request, id, {})).rejects.toThrow(ValidationError);
+    await expect(setup.setTravelMode(request, id, { enabled: 'no' })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(setup.setTravelMode(request, id, { enabled: true, x: 1 })).rejects.toThrow(
+      ValidationError,
+    );
   });
 });

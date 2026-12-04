@@ -56,7 +56,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
+    "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4. Spec 145 adds at most 1 query (the batched exchange rates, only when a row is in another currency).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/link-candidates": {
@@ -87,6 +87,24 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips/:id/links": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/travel-mode": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 145); budget when measured: travel-mode <= 2 queries.",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/travel-mode": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

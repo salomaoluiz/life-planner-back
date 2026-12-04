@@ -8,6 +8,7 @@ import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsU
 import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToTripUseCase';
 import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
@@ -16,6 +17,7 @@ const spies = {
   assert: jest.fn(),
   candidates: jest.fn(),
   families: jest.fn(),
+  fxRates: jest.fn(),
   link: jest.fn(),
   rows: jest.fn(),
   unlink: jest.fn(),
@@ -31,8 +33,22 @@ const trip = tripFixture({
   ownerId: 'fam-1',
   startDate: '2027-03-01',
   travelers: [
-    { formerMember: false, id: 'a', kind: 'MEMBER' as never, name: 'Ana', userId: 'user-2' },
-    { formerMember: false, id: 'b', kind: 'GUEST' as never, name: 'Guest', userId: null },
+    {
+      formerMember: false,
+      id: 'a',
+      kind: 'MEMBER' as never,
+      name: 'Ana',
+      travelModeOff: false,
+      userId: 'user-2',
+    },
+    {
+      formerMember: false,
+      id: 'b',
+      kind: 'GUEST' as never,
+      name: 'Guest',
+      travelModeOff: false,
+      userId: null,
+    },
   ],
 });
 const ref = {
@@ -62,6 +78,7 @@ beforeEach(async () => {
       provide(LinkRowsToTripUseCase, spies.link),
       provide(UnlinkRowsFromTripUseCase, spies.unlink),
       provide(GetUserFamilyAccessUseCase, spies.families),
+      provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
     ],
   }).compile();
 
@@ -71,6 +88,7 @@ beforeEach(async () => {
 describe('TripExpenseService (spec 144)', () => {
   it('SHOULD read the expenses of a readable trip AND name the payer of a personal row', async () => {
     spies.rows.mockResolvedValue({
+      approx: { approxBrl: 10, approxMissing: 0, estimatedBrl: 0, estimatedCount: 0 },
       categories: [{ color: '#112233', icon: 'cart', id: 'cat-1', name: 'Food' }],
       count: 2,
       items: [
@@ -107,6 +125,8 @@ describe('TripExpenseService (spec 144)', () => {
       accessibleOwners: owners,
       actorUserId: 'user-1',
       cursor: 'c',
+      estimatedOnly: false,
+      resolveRates: expect.any(Function),
       today: '2027-03-05',
       trip: ref,
     });
@@ -115,6 +135,35 @@ describe('TripExpenseService (spec 144)', () => {
     expect(result.items[2]).toMatchObject({ payer: { id: 'user-9', name: '' } });
     expect(result.lookups.categories).toHaveLength(1);
     expect(result.count).toBe(2);
+    expect(result.approx).toEqual({
+      approxBrl: 10,
+      approxMissing: 0,
+      estimatedBrl: 0,
+      estimatedCount: 0,
+    });
+  });
+
+  it('SHOULD ask only for the estimated rows AND read the rates through investment WHEN told', async () => {
+    spies.rows.mockResolvedValue({
+      approx: {},
+      categories: [],
+      count: 0,
+      items: [],
+      nextCursor: null,
+      totals: [],
+    });
+    spies.fxRates.mockResolvedValue([{ currency: 'EUR', date: '2027-03-10', rate: '6' }]);
+
+    await setup.expenses('user-1', 'trip-1', { estimated: true });
+
+    const input = spies.rows.mock.calls[0][0];
+    const needs = [{ currency: 'EUR', date: '2027-03-10' }];
+
+    expect(input.estimatedOnly).toBe(true);
+    expect(await input.resolveRates(needs)).toEqual([
+      { currency: 'EUR', date: '2027-03-10', rate: '6' },
+    ]);
+    expect(spies.fxRates).toHaveBeenCalledWith({ needs });
   });
 
   it('SHOULD use the UTC day WHEN the client sends none', async () => {

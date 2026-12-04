@@ -7,6 +7,7 @@ import { buildTripExpenseItems, cursorOf, pageTripExpenseItems } from './index';
 function row(overrides: Partial<TripRow>): TripRow {
   return {
     accountName: null,
+    amountEstimated: false,
     cardTitle: null,
     categoryIcon: 'cart',
     categoryIconColor: '#112233',
@@ -20,6 +21,7 @@ function row(overrides: Partial<TripRow>): TripRow {
     installmentCount: null,
     installmentNumber: null,
     installmentPlanId: null,
+    local: null,
     occurrenceNumber: null,
     owner: OwnerType.USER,
     ownerId: 'user-1',

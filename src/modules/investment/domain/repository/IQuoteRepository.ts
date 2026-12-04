@@ -17,6 +17,8 @@ export type IQuoteRepository = {
   findFx(pair: string): Promise<FxRateEntity | undefined>;
   // The latest stored rate on or before `date` (a calendar day), or undefined.
   findFxHistory(pair: string, from: string, to: string): Promise<FxHistoryRow[]>;
+  // Spec 145: several pairs in ONE query, `date` ascending per pair.
+  findFxHistoryOfPairs(pairs: string[], from: string, to: string): Promise<FxHistoryRow[]>;
   findFxOnOrBefore(pair: string, date: string): Promise<string | undefined>;
   findHistory(
     market: QuoteMarket,

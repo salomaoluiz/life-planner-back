@@ -12,10 +12,12 @@ const datasource = {
   create: jest.fn(),
   deleteById: jest.fn(),
   deleteByOwner: jest.fn(),
+  findActiveTravelModeTrips: jest.fn(),
   findById: jest.fn(),
   findGuestNames: jest.fn(),
   findLookups: jest.fn(),
   list: jest.fn(),
+  setTravelModeOff: jest.fn(),
   update: jest.fn(),
 };
 const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
@@ -151,5 +153,17 @@ describe('TripRepository', () => {
       'Marta',
     ]);
     expect(datasource.deleteById).toHaveBeenCalledWith('a');
+  });
+
+  it('SHOULD map the active travel mode trips AND forward the flag write (spec 145)', async () => {
+    datasource.findActiveTravelModeTrips.mockResolvedValue([row('t1')]);
+
+    expect((await setup.findActiveTravelModeTrips('user-1')).map((trip) => trip.id)).toEqual([
+      't1',
+    ]);
+
+    await setup.setTravelModeOff('t1', 'user-1', true);
+
+    expect(datasource.setTravelModeOff).toHaveBeenCalledWith('t1', 'user-1', true);
   });
 });

@@ -27,6 +27,7 @@ export function toTripEntity(row: TripRow): TripEntity {
       id: traveler.id,
       kind: traveler.kind as TripTravelerKind,
       name: (traveler.kind === 'MEMBER' ? traveler.user?.name : traveler.name) ?? '',
+      travelModeOff: traveler.travel_mode_off,
       userId: traveler.user_id,
     })),
   };

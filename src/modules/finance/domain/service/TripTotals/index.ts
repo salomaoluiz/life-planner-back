@@ -1,5 +1,6 @@
-import { TripCurrencyTotal, TripRow } from '@finance/domain/entity/TripLink';
+import { TripApproxTotals, TripCurrencyTotal, TripRow } from '@finance/domain/entity/TripLink';
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
+import { computeValue } from '@finance/domain/service/LocalAmount';
 
 const OUTSIDE_TOTAL: (null | SystemCategoryKey)[] = [
   SystemCategoryKey.TRANSFER_OUT,
@@ -61,4 +62,71 @@ export function computeTripTotals(
   return [...totals.values()].sort(
     (a, b) => rank(a.currency) - rank(b.currency) || a.currency.localeCompare(b.currency),
   );
+}
+
+// Spec 145 rule 21: a rate needed to convert a foreign-currency row (the row's own `fx_rate` wins when it carries one).
+export interface FxNeed {
+  currency: string;
+  date: string;
+}
+export type FxRateOf = (currency: string, date: string) => null | string;
+
+function isEffective(row: TripRow): boolean {
+  return !isOutsideTotal(row) && !row.projected;
+}
+function signedOf(row: TripRow): number {
+  return row.type === TransactionType.EXPENSE ? 1 : -1;
+}
+
+// The (currency, date) pairs the approximate total has to look up: effective rows in another currency.
+export function fxNeedsOf(rows: TripRow[]): FxNeed[] {
+  const needs = new Map<string, FxNeed>();
+
+  for (const row of rows) {
+    if (isEffective(row) && row.currency !== 'BRL') {
+      needs.set(`${row.currency}|${row.date}`, { currency: row.currency, date: row.date });
+    }
+  }
+
+  return [...needs.values()];
+}
+
+// Spec 145 rules 16 and 21: BRL rows count by `value`, other currencies by `value × rate` of their day; rows with no rate
+// are left out and counted in `approxMissing`. Estimated rows (always BRL) add up in `estimatedBrl`.
+export function computeApproxTotals(rows: TripRow[], rateOf: FxRateOf): TripApproxTotals {
+  const totals: TripApproxTotals = {
+    approxBrl: 0,
+    approxMissing: 0,
+    estimatedBrl: 0,
+    estimatedCount: 0,
+  };
+
+  for (const row of rows) {
+    if (!isEffective(row)) {
+      continue;
+    }
+
+    const sign = signedOf(row);
+
+    if (row.amountEstimated) {
+      totals.estimatedBrl += sign * row.value;
+      totals.estimatedCount += 1;
+    }
+
+    if (row.currency === 'BRL') {
+      totals.approxBrl += sign * row.value;
+      continue;
+    }
+
+    const rate = row.local?.fxRate ?? rateOf(row.currency, row.date);
+
+    if (rate === null) {
+      totals.approxMissing += 1;
+      continue;
+    }
+
+    totals.approxBrl += sign * computeValue(row.value, rate, row.currency);
+  }
+
+  return totals;
 }

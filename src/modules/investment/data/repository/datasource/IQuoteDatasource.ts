@@ -3,6 +3,7 @@ import { FxRate, FxRateHistory, InvestmentPriceHistory, InvestmentQuote } from '
 export type IQuoteDatasource = {
   findFx(pair: string): Promise<FxRate | null>;
   findFxHistory(pair: string, from: Date, to: Date): Promise<FxRateHistory[]>;
+  findFxHistoryOfPairs(pairs: string[], from: Date, to: Date): Promise<FxRateHistory[]>;
   findFxOnOrBefore(pair: string, date: Date): Promise<FxRateHistory | null>;
   findHistory(
     market: string,

@@ -1,4 +1,5 @@
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
+import { LocalAmount } from '@finance/domain/service/LocalAmount';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // Spec 144: the five tables a trip can be linked to. A group moves as a whole.
@@ -42,17 +43,27 @@ export interface TripCurrencyTotal {
   planned: number;
   spent: number;
 }
+// Spec 145 rule 22: the BRL totals of the trip beside the per-currency tiles.
+export interface TripApproxTotals {
+  approxBrl: number;
+  approxMissing: number;
+  estimatedBrl: number;
+  estimatedCount: number;
+}
 export interface TripExpenseItem {
   categoryId: string;
   currency: string;
   date: string;
   description: string;
+  // Spec 145: the BRL value is an estimate (the row carries the amount typed in the trip currency).
+  estimated?: true;
   groupId: string;
   groupType: TripGroupType;
   id: string;
   installment?: { count: number; number: number };
   kind: 'EXPENSE' | 'INCOME' | 'TRANSFER';
   occurrence?: { number: number };
+  original?: { amount: number; currency: string; fxRate: string };
   outsideTotal?: boolean;
   owner: OwnerType;
   ownerId: string;
@@ -76,6 +87,7 @@ export interface TripLinkCandidate {
 }
 export interface TripRow {
   accountName: null | string;
+  amountEstimated: boolean;
   cardTitle: null | string;
   categoryIcon: string;
   categoryIconColor: string;
@@ -89,6 +101,7 @@ export interface TripRow {
   installmentCount: null | number;
   installmentNumber: null | number;
   installmentPlanId: null | string;
+  local: LocalAmount | null;
   occurrenceNumber: null | number;
   owner: OwnerType;
   ownerId: string;

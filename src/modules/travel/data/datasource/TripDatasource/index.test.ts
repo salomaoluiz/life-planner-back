@@ -258,4 +258,32 @@ describe('TripDatasource', () => {
       where: { id: { in: ['t1'] } },
     });
   });
+
+  it('SHOULD read the active travel mode trips in ONE query, latest start first (spec 145 FR 4)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([{ id: 't1' }]);
+
+    await expect(datasource.findActiveTravelModeTrips('user-1')).resolves.toEqual([{ id: 't1' }]);
+    expect(spies.tripFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.tripFindMany).toHaveBeenCalledWith({
+      include: expect.anything(),
+      orderBy: [{ start_date: 'desc' }, { id: 'asc' }],
+      where: {
+        status: 'IN_PROGRESS',
+        travelers: { some: { kind: 'MEMBER', travel_mode_off: false, user_id: 'user-1' } },
+      },
+    });
+  });
+
+  it('SHOULD flip the flag of the member row of the user only (spec 145 FR 2)', async () => {
+    const datasource = await setup();
+
+    await datasource.setTravelModeOff('t1', 'user-1', true);
+
+    expect(spies.travelerUpdateMany).toHaveBeenCalledWith({
+      data: { travel_mode_off: true },
+      where: { kind: 'MEMBER', trip_id: 't1', user_id: 'user-1' },
+    });
+  });
 });

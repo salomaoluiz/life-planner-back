@@ -45,12 +45,17 @@ describe('QuoteDatasource reads', () => {
 
     expect(await setup.findFx('USD-BRL')).toEqual({ pair: 'USD-BRL' });
     await setup.findFxHistory('USD-BRL', from, to);
+    await setup.findFxHistoryOfPairs(['EUR-BRL', 'USD-BRL'], from, to);
     await setup.findFxOnOrBefore('USD-BRL', to);
     await setup.findHistory('B3', 'ITSA4', from, to);
 
     expect(spies.fxHistoryFindMany).toHaveBeenCalledWith({
       orderBy: { date: 'asc' },
       where: { date: { gte: from, lte: to }, pair: 'USD-BRL' },
+    });
+    expect(spies.fxHistoryFindMany).toHaveBeenCalledWith({
+      orderBy: [{ pair: 'asc' }, { date: 'asc' }],
+      where: { date: { gte: from, lte: to }, pair: { in: ['EUR-BRL', 'USD-BRL'] } },
     });
     expect(spies.fxHistoryFindFirst).toHaveBeenCalledWith({
       orderBy: { date: 'desc' },

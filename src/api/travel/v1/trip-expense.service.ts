@@ -11,6 +11,7 @@ import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToT
 import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
@@ -53,6 +54,7 @@ export class TripExpenseService {
     private readonly linkRowsToTripUseCase: LinkRowsToTripUseCase,
     private readonly unlinkRowsFromTripUseCase: UnlinkRowsFromTripUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
   ) {}
 
   async candidates(
@@ -95,7 +97,7 @@ export class TripExpenseService {
   async expenses(
     userId: string,
     id: string,
-    query: { cursor?: string; today?: string },
+    query: { cursor?: string; estimated?: boolean; today?: string },
   ): Promise<ExpensesApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
     const trip = await this.assertTripLinkableUseCase.execute({ accessibleOwners, id });
@@ -103,6 +105,9 @@ export class TripExpenseService {
       accessibleOwners,
       actorUserId: userId,
       cursor: query.cursor,
+      estimatedOnly: query.estimated === true,
+      // Spec 145 rule 21: the rates live in investment; ONE batched read, only when a row is in another currency.
+      resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today: query.today ?? utcToday(),
       trip: tripRef(trip),
     });
@@ -115,6 +120,7 @@ export class TripExpenseService {
     }
 
     return {
+      approx: result.approx,
       count: result.count,
       items: result.items.map((item) => toExpenseOutput(item, names)),
       lookups: { categories: result.categories },
