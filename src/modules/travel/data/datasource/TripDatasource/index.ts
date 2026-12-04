@@ -1,0 +1,265 @@
+import { Injectable } from '@nestjs/common';
+
+import { OwnerType, Prisma } from '@db/client';
+import { Database } from '@shared/infra/db/Database';
+import {
+  ITripDatasource,
+  TRIP_INCLUDE,
+  TripCountRow,
+  TripListQuery,
+  TripRow,
+} from '@travel/data/repository/datasource/ITripDatasource';
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
+import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
+import { NewTripTraveler, TripWrite } from '@travel/domain/repository';
+import { guestNameKey } from '@travel/domain/service/TripRules';
+
+const GUEST_NAME_LIMIT = 60;
+
+function ownersWhere(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.TripWhereInput {
+  return { OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })) };
+}
+function toDate(day: string): Date {
+  return new Date(`${day}T00:00:00.000Z`);
+}
+function travelerData(traveler: NewTripTraveler, position: number) {
+  const isMember = traveler.kind === TripTravelerKind.MEMBER;
+
+  return {
+    kind: traveler.kind,
+    name: isMember ? null : (traveler.name as string),
+    position,
+    user_id: isMember ? (traveler.userId as string) : null,
+    // A row that becomes (or is) a MEMBER is not a former member.
+    ...(isMember ? { former_member: false } : {}),
+  };
+}
+// FR 19: CURRENT = IN_PROGRESS then PLANNING by start date; PAST = DONE (+ CANCELLED) newest start first.
+// Postgres orders an enum by declaration (PLANNING < IN_PROGRESS), so `status desc` lists IN_PROGRESS first.
+function listArgs(query: TripListQuery): Prisma.TripFindManyArgs {
+  const base = ownersWhere(query.owners);
+  const { cursor } = query;
+
+  if (query.group === TripGroup.PAST) {
+    const statuses: ('CANCELLED' | 'DONE')[] = query.includeCancelled
+      ? ['DONE', 'CANCELLED']
+      : ['DONE'];
+    const after: Prisma.TripWhereInput[] = cursor
+      ? [
+          {
+            OR: [
+              { start_date: { lt: toDate(cursor.date) } },
+              { id: { gt: cursor.id }, start_date: toDate(cursor.date) },
+            ],
+          },
+        ]
+      : [];
+
+    return {
+      orderBy: [{ start_date: 'desc' }, { id: 'asc' }],
+      where: { AND: [base, { status: { in: statuses } }, ...after] },
+    };
+  }
+
+  const after: Prisma.TripWhereInput[] = cursor
+    ? [
+        {
+          OR: [
+            {
+              OR: [
+                { start_date: { gt: toDate(cursor.date) } },
+                { id: { gt: cursor.id }, start_date: toDate(cursor.date) },
+              ],
+              status: cursor.rank === 0 ? 'IN_PROGRESS' : 'PLANNING',
+            },
+            ...(cursor.rank === 0 ? [{ status: 'PLANNING' as const }] : []),
+          ],
+        },
+      ]
+    : [];
+
+  return {
+    orderBy: [{ status: 'desc' }, { start_date: 'asc' }, { id: 'asc' }],
+    where: { AND: [base, { status: { in: ['IN_PROGRESS', 'PLANNING'] } }, ...after] },
+  };
+}
+function uniqueName(name: string, taken: Set<string>): string {
+  const base = name.trim().slice(0, GUEST_NAME_LIMIT) || 'Guest';
+  let candidate = base;
+
+  for (let index = 2; taken.has(guestNameKey(candidate)); index += 1) {
+    const suffix = ` (${index})`;
+
+    candidate = `${base.slice(0, GUEST_NAME_LIMIT - suffix.length)}${suffix}`;
+  }
+
+  return candidate;
+}
+
+@Injectable()
+export class TripDatasource implements ITripDatasource {
+  constructor(private readonly db: Database) {}
+  // FR 18: the rows become GUEST rows (same id) with the user's current name. A name already used by a guest of
+  // that trip gets a number, so the unique guest name never blocks a member leaving.
+  async convertMembersToGuests(userId: string, familyId: string): Promise<number> {
+    return this.db.client.$transaction(async (tx) => {
+      const rows = await tx.tripTraveler.findMany({
+        include: { user: { select: { name: true } } },
+        where: { trip: { owner: 'FAMILY', owner_id: familyId }, user_id: userId },
+      });
+      if (rows.length === 0) {
+        return 0;
+      }
+      const guests = await tx.tripTraveler.findMany({
+        select: { name: true, trip_id: true },
+        where: { kind: 'GUEST', trip_id: { in: rows.map((row) => row.trip_id) } },
+      });
+      for (const row of rows) {
+        const taken = new Set(
+          guests
+            .filter((guest) => guest.trip_id === row.trip_id)
+            .map((guest) => guestNameKey(guest.name as string)),
+        );
+        const name = uniqueName(row.user?.name ?? '', taken);
+        await tx.tripTraveler.update({
+          data: { former_member: true, kind: 'GUEST', name, user_id: null },
+          where: { id: row.id },
+        });
+        guests.push({ name, trip_id: row.trip_id });
+      }
+      return rows.length;
+    });
+  }
+
+  async count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCountRow[]> {
+    const rows = await this.db.client.trip.groupBy({
+      _count: { _all: true },
+      by: ['status'],
+      where: ownersWhere(owners),
+    });
+    return rows.map((row) => ({ count: row._count._all, status: row.status }));
+  }
+
+  async create(trip: TripWrite, creatorId: string): Promise<TripRow> {
+    return this.db.client.trip.create({
+      data: {
+        color: trip.color,
+        creator_id: creatorId,
+        currency: trip.currency,
+        destinations: {
+          create: trip.destinations.map((destination, position) => ({
+            country_code: destination.countryCode,
+            name: destination.name,
+            position,
+          })),
+        },
+        end_date: toDate(trip.endDate),
+        icon: trip.icon,
+        name: trip.name,
+        owner: trip.owner,
+        owner_id: trip.ownerId,
+        start_date: toDate(trip.startDate),
+        status: trip.status,
+        travelers: {
+          create: trip.travelers.map((traveler, position) => travelerData(traveler, position)),
+        },
+      },
+      include: TRIP_INCLUDE,
+    });
+  }
+
+  async deleteById(id: string): Promise<void> {
+    await this.db.client.trip.delete({ where: { id } });
+  }
+
+  async deleteByOwner(owner: OwnerType, ownerId: string): Promise<number> {
+    const result = await this.db.client.trip.deleteMany({ where: { owner, owner_id: ownerId } });
+    return result.count;
+  }
+
+  async findById(id: string): Promise<null | TripRow> {
+    return this.db.client.trip.findUnique({
+      include: TRIP_INCLUDE,
+      relationLoadStrategy: 'join',
+      where: { id },
+    });
+  }
+  // FR 17: distinct names (accent and case insensitive) by prefix, the most recently added first.
+  async findGuestNames(
+    owner: OwnerType,
+    ownerId: string,
+    prefix: string,
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await this.db.client.$queryRaw<{ name: string }[]>`
+      SELECT (array_agg(tt."name" ORDER BY tt."created_at" DESC))[1] AS "name"
+      FROM "trip_travelers" tt
+      JOIN "trips" t ON t."id" = tt."trip_id"
+      WHERE tt."kind" = 'GUEST'
+        AND t."owner" = ${owner}::"OwnerType"
+        AND t."owner_id" = ${ownerId}
+        AND starts_with(lower(immutable_unaccent(tt."name")), lower(immutable_unaccent(${prefix})))
+      GROUP BY lower(immutable_unaccent(tt."name"))
+      ORDER BY MAX(tt."created_at") DESC
+      LIMIT ${limit}`;
+    return rows.map((row) => row.name);
+  }
+
+  async list(query: TripListQuery): Promise<TripRow[]> {
+    return this.db.client.trip.findMany({
+      ...listArgs(query),
+      include: TRIP_INCLUDE,
+      relationLoadStrategy: 'join',
+      take: query.limit + 1,
+    }) as Promise<TripRow[]>;
+  }
+  // FR 18: destinations replace in full; a traveler with an id of the trip keeps its row, the others are created and
+  // the rows not sent are removed (deletes first, so a freed guest name can be reused).
+  async update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripRow> {
+    return this.db.client.$transaction(async (tx) => {
+      await tx.trip.update({
+        data: {
+          color: trip.color,
+          currency: trip.currency,
+          end_date: toDate(trip.endDate),
+          icon: trip.icon,
+          name: trip.name,
+          owner: trip.owner,
+          owner_id: trip.ownerId,
+          start_date: toDate(trip.startDate),
+          status: trip.status,
+          ...(changedStatus ? { status_changed_at: new Date() } : {}),
+        },
+        where: { id },
+      });
+      await tx.tripDestination.deleteMany({ where: { trip_id: id } });
+      await tx.tripDestination.createMany({
+        data: trip.destinations.map((destination, position) => ({
+          country_code: destination.countryCode,
+          name: destination.name,
+          position,
+          trip_id: id,
+        })),
+      });
+      await tx.tripTraveler.deleteMany({
+        where: {
+          id: { notIn: trip.travelers.flatMap((traveler) => traveler.id ?? []) },
+          trip_id: id,
+        },
+      });
+      for (const [position, traveler] of trip.travelers.entries()) {
+        if (traveler.id) {
+          await tx.tripTraveler.update({
+            data: travelerData(traveler, position),
+            where: { id: traveler.id },
+          });
+        } else {
+          await tx.tripTraveler.create({
+            data: { ...travelerData(traveler, position), trip_id: id },
+          });
+        }
+      }
+      return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
+    });
+  }
+}

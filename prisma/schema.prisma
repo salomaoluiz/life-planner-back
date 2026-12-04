@@ -43,6 +43,8 @@ model User {
   notifications                   Notification[]
   activity_entries                ActivityEntry[]
   notification_items              NotificationItem[]
+  trips_created                   Trip[]
+  trip_travelers                  TripTraveler[]
 }
 
 model Family {
@@ -1115,6 +1117,7 @@ model InvestmentAsset {
   postponed_at      DateTime?             @db.Timestamptz(6)
 
   reviews                  InvestmentAssetReview[]
+  analysis_groups          InvestmentAssetAnalysisGroup[]
   operations               InvestmentOperation[]
   valuations               InvestmentValuation[]
   fixed_income_terms       InvestmentFixedIncomeTerms?
@@ -1886,6 +1889,7 @@ model NotificationDelivery {
 enum ActivityModule {
   FINANCE
   INVESTMENT
+  TRAVEL
 }
 
 enum ActivityAction {
@@ -1923,6 +1927,9 @@ enum ActivityEntityType {
   ALLOCATION_SETTINGS
   INVESTMENT_REVIEW
   INVESTMENT_REVIEW_SETTINGS
+  INVESTMENT_ANALYSIS_GROUP
+  INVESTMENT_ASSET_ANALYSIS_GROUPS
+  TRIP
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2070,10 +2077,185 @@ model InvestmentAssetReview {
   currency            String    @db.VarChar(3)
   quote_as_of         DateTime? @db.Timestamptz(6)
   created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  // Spec 142: the matrix result stored with the review (all null when the asset had no linked group).
+  matrix_score        Int?      @db.SmallInt
+  matrix_failed       Boolean?
+  matrix_answered     Int?      @db.SmallInt
+  matrix_total        Int?      @db.SmallInt
 
-  asset       InvestmentAsset @relation(fields: [asset_id], references: [id], onDelete: Cascade)
-  reviewed_by User?           @relation(fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  asset       InvestmentAsset          @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  reviewed_by User?                    @relation(fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  answers     InvestmentReviewAnswer[]
 
   @@index([asset_id, reviewed_on(sort: Desc), id(sort: Desc)])
   @@map("investment_asset_reviews")
+}
+
+enum AnalysisGroupKind {
+  WEIGHTED
+  ELIMINATORY
+}
+
+enum AnalysisAnswer {
+  YES
+  NO
+  UNKNOWN
+}
+
+// Spec 142: a group of yes/no questions of the Fundamental matrix, owned by a user or a family.
+model InvestmentAnalysisGroup {
+  id          String            @id @default(uuid())
+  owner       OwnerType
+  owner_id    String
+  name        String            @db.VarChar(80)
+  kind        AnalysisGroupKind
+  weight      Int?              @db.SmallInt
+  position    Int
+  archived_at DateTime?         @db.Timestamptz(6)
+  created_at  DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime          @updatedAt @db.Timestamptz(6)
+
+  classes     InvestmentAnalysisGroupClass[]
+  questions   InvestmentAnalysisQuestion[]
+  asset_links InvestmentAssetAnalysisGroup[]
+  answers     InvestmentReviewAnswer[]
+
+  @@index([owner, owner_id, position])
+  @@map("investment_analysis_groups")
+}
+
+model InvestmentAnalysisGroupClass {
+  group_id    String
+  asset_class InvestmentAssetClass
+  is_default  Boolean              @default(false)
+
+  group InvestmentAnalysisGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@id([group_id, asset_class])
+  @@map("investment_analysis_group_classes")
+}
+
+model InvestmentAnalysisQuestion {
+  id          String    @id @default(uuid())
+  group_id    String
+  text        String    @db.VarChar(300)
+  hint        String?   @db.VarChar(500)
+  position    Int
+  archived_at DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @updatedAt @db.Timestamptz(6)
+
+  group   InvestmentAnalysisGroup  @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  answers InvestmentReviewAnswer[]
+
+  @@index([group_id, position])
+  @@map("investment_analysis_questions")
+}
+
+model InvestmentAssetAnalysisGroup {
+  asset_id   String
+  group_id   String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  asset InvestmentAsset         @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+  group InvestmentAnalysisGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@id([asset_id, group_id])
+  @@index([group_id])
+  @@map("investment_asset_analysis_groups")
+}
+
+// Spec 142: one answer of a review with the snapshot of its question and group (immutable).
+model InvestmentReviewAnswer {
+  id                String            @id @default(uuid())
+  review_id         String
+  question_id       String?
+  group_id          String?
+  answer            AnalysisAnswer?
+  question_text     String            @db.VarChar(300)
+  question_hint     String?           @db.VarChar(500)
+  question_position Int
+  group_name        String            @db.VarChar(80)
+  group_kind        AnalysisGroupKind
+  group_weight      Int?              @db.SmallInt
+  group_position    Int
+
+  review   InvestmentAssetReview       @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  question InvestmentAnalysisQuestion? @relation(fields: [question_id], references: [id], onDelete: SetNull)
+  group    InvestmentAnalysisGroup?    @relation(fields: [group_id], references: [id], onDelete: SetNull)
+
+  @@unique([review_id, question_id])
+  @@index([question_id, review_id])
+  @@map("investment_review_answers")
+}
+
+enum TripStatus {
+  IDEA
+  PLANNING
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TripTravelerKind {
+  MEMBER
+  GUEST
+}
+
+// Spec 143: a trip owned by a user or a family. CHECKs on the dates and the color live in the migration.
+model Trip {
+  id                String     @id @default(uuid())
+  owner             OwnerType
+  owner_id          String
+  creator_id        String?
+  name              String     @db.VarChar(80)
+  start_date        DateTime   @db.Date
+  end_date          DateTime   @db.Date
+  status            TripStatus @default(PLANNING)
+  status_changed_at DateTime   @default(now()) @db.Timestamptz(6)
+  currency          String?    @db.Char(3)
+  color             String     @db.VarChar(7)
+  icon              String     @db.VarChar(64)
+  created_at        DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime   @updatedAt @db.Timestamptz(6)
+
+  creator      User?             @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  destinations TripDestination[]
+  travelers    TripTraveler[]
+
+  @@index([owner, owner_id, status, start_date, id])
+  @@map("trips")
+}
+
+model TripDestination {
+  id           String @id @default(uuid())
+  trip_id      String
+  position     Int
+  name         String @db.VarChar(80)
+  country_code String @db.Char(2)
+
+  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@unique([trip_id, position])
+  @@map("trip_destinations")
+}
+
+// MEMBER rows carry a user (name read at query time); GUEST rows carry a stored name. The CHECKs and the unique index
+// on the guest name (unaccented, lower case) live in the migration.
+model TripTraveler {
+  id            String           @id @default(uuid())
+  trip_id       String
+  kind          TripTravelerKind
+  user_id       String?
+  name          String?          @db.VarChar(60)
+  former_member Boolean          @default(false)
+  position      Int
+  created_at    DateTime         @default(now()) @db.Timestamptz(6)
+
+  trip Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([trip_id, position])
+  @@index([user_id])
+  @@map("trip_travelers")
 }

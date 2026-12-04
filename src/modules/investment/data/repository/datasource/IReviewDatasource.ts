@@ -57,11 +57,29 @@ export type IReviewUnitDatasource = {
   setScore(assetId: string, score: null | number): Promise<void>;
   settings(): Promise<InvestmentReviewSettings | null>;
 };
+export interface NewReviewAnswerRow {
+  answer: 'NO' | 'UNKNOWN' | 'YES' | null;
+  group_id: null | string;
+  group_kind: 'ELIMINATORY' | 'WEIGHTED';
+  group_name: string;
+  group_position: number;
+  group_weight: null | number;
+  question_hint: null | string;
+  question_id: null | string;
+  question_position: number;
+  question_text: string;
+}
 export interface NewReviewRow {
+  // Spec 142: written in the same statement block as the review.
+  answers?: NewReviewAnswerRow[];
   asset_id: string;
   cost_cents: number;
   currency: string;
   current_value_cents: number;
+  matrix_answered?: null | number;
+  matrix_failed?: boolean | null;
+  matrix_score?: null | number;
+  matrix_total?: null | number;
   note: null | string;
   portfolio_bp: null | number;
   quantity: null | string;

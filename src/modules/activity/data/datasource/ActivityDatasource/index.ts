@@ -44,6 +44,8 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   INCOME_SERIES: tx('investmentIncomeSeries'),
   INSTALLMENT_PLAN: tx('financialInstallmentPlan'),
   INSTALLMENT_PREPAYMENT: tx('financialInstallmentPrepayment'),
+  INVESTMENT_ANALYSIS_GROUP: tx('investmentAnalysisGroup'),
+  INVESTMENT_ASSET_ANALYSIS_GROUPS: null,
   INVESTMENT_REVIEW: tx('investmentAssetReview'),
   INVESTMENT_REVIEW_SETTINGS: null,
   INVOICE_PAYMENT: tx('financialInvoicePayment'),
@@ -55,6 +57,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRANSACTION: tx('financialTransaction'),
   TRANSACTION_IMPORT: null,
   TRANSFER: tx('financialTransfer'),
+  TRIP: tx('trip'),
   VALUATION: tx('investmentValuation'),
 };
 

@@ -21,6 +21,7 @@ import { SetReviewSettingsUseCase } from '@investment/application/use-case/SetRe
 import { UndoPostponeReviewUseCase } from '@investment/application/use-case/UndoPostponeReviewUseCase';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { ReviewEntity } from '@investment/domain/entity/ReviewEntity';
+import { AnalysisAnswer } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
@@ -28,6 +29,7 @@ function toReviewOutput(review: ReviewEntity): ReviewApiType {
   return {
     byName: review.byName,
     id: review.id,
+    matrix: review.matrix ? { failed: review.matrix.failed, score: review.matrix.score } : null,
     note: review.note,
     reviewedOn: review.reviewedOn,
     snapshot: { ...review.snapshot, quoteAsOf: review.snapshot.quoteAsOf?.toISOString() ?? null },
@@ -100,11 +102,17 @@ export class ReviewService {
   async markReviewed(
     userId: string,
     id: string,
-    body: { note?: null | string; score?: null | number; today?: string },
+    body: {
+      answers?: { answer: AnalysisAnswer | null; questionId: string }[];
+      note?: null | string;
+      score?: null | number;
+      today?: string;
+    },
   ): Promise<MarkReviewedOutputType> {
     const user = await this.findUserByIdUseCase.execute({ id: userId });
     const result = await this.markAssetReviewedUseCase.execute({
       accessibleOwners: await this.getAccessibleOwners(userId),
+      answers: body.answers,
       id,
       note: body.note,
       reviewerId: userId,
@@ -113,7 +121,19 @@ export class ReviewService {
       today: body.today ?? todayInSaoPaulo(),
     });
 
-    return { nextReviewOn: result.nextReviewOn, review: toReviewOutput(result.review) };
+    return {
+      matrix: result.matrix
+        ? {
+            answered: result.matrix.answered,
+            failed: result.matrix.failed,
+            perGroup: result.matrix.perGroup,
+            score: result.matrix.score,
+            total: result.matrix.total,
+          }
+        : null,
+      nextReviewOn: result.nextReviewOn,
+      review: toReviewOutput(result.review),
+    };
   }
 
   async postpone(userId: string, id: string, today?: string): Promise<PostponeOutputType> {

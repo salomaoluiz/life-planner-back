@@ -6,6 +6,7 @@ import { GetUserFamilyIdsUseCase } from '@family/application/use-case/GetUserFam
 import { RemoveUserFromFamiliesUseCase } from '@family/application/use-case/RemoveUserFromFamiliesUseCase';
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
+import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
 import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase';
 
@@ -16,6 +17,7 @@ import { AccountDeletionService } from './account-deletion.service';
 const userIdMock = 'user-id-123';
 const confirmUserEmailMock = { execute: jest.fn() };
 const deleteUserMock = { execute: jest.fn() };
+const convertTravelersMock = { execute: jest.fn() };
 const detachCategoryCreatorMock = { execute: jest.fn() };
 const detachTagCreatorMock = { execute: jest.fn() };
 const getOwnedFamilyIdsMock = { execute: jest.fn() };
@@ -35,6 +37,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   confirmUserEmailMock.execute.mockResolvedValue({ email: 'test@example.com' });
   deleteUserMock.execute.mockResolvedValue(undefined);
+  convertTravelersMock.execute.mockResolvedValue(0);
   detachCategoryCreatorMock.execute.mockResolvedValue(0);
   detachTagCreatorMock.execute.mockResolvedValue(0);
   getUserFamilyIdsMock.execute.mockResolvedValue(['family-1', 'family-3']);
@@ -48,6 +51,7 @@ beforeEach(async () => {
       AccountDeletionService,
       { provide: ConfirmUserEmailUseCase, useValue: confirmUserEmailMock },
       { provide: DeleteUserUseCase, useValue: deleteUserMock },
+      { provide: ConvertMemberTravelersToGuestsUseCase, useValue: convertTravelersMock },
       { provide: DetachCategoryCreatorFromFamilyUseCase, useValue: detachCategoryCreatorMock },
       { provide: DetachTagCreatorFromFamilyUseCase, useValue: detachTagCreatorMock },
       { provide: GetOwnedFamilyIdsUseCase, useValue: getOwnedFamilyIdsMock },
@@ -69,6 +73,7 @@ beforeEach(async () => {
 
 const mocks = {
   confirmUserEmail: confirmUserEmailMock,
+  convertTravelers: convertTravelersMock,
   deleteUser: deleteUserMock,
   detachCategoryCreator: detachCategoryCreatorMock,
   detachTagCreator: detachTagCreatorMock,

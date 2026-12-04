@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { analysisGroupSpies } from '@investment/application/service/AnalysisGroupSync/index.mocks';
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { valuationFixture } from '@investment/domain/entity/mocks/investment.fixture';
@@ -35,6 +36,17 @@ it('SHOULD enter the new asset in the review agenda of its owner (spec 141)', as
     { owner: OwnerType.USER, ownerId: 'user-1' },
     expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   );
+});
+
+it('SHOULD link the new asset to the default groups of its class (spec 142)', async () => {
+  await setup.execute(input);
+
+  expect(analysisGroupSpies.onCreated).toHaveBeenCalledWith({
+    assetClass: mocks.asset.assetClass,
+    id: mocks.asset.id,
+    owner: OwnerType.USER,
+    ownerId: mocks.asset.ownerId,
+  });
 });
 
 it('SHOULD store the ticker upper-cased with BRL as default currency', async () => {

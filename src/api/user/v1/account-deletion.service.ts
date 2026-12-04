@@ -9,6 +9,7 @@ import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
+import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
 import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase';
 
@@ -16,6 +17,7 @@ import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase'
 export class AccountDeletionService {
   constructor(
     private readonly confirmUserEmailUseCase: ConfirmUserEmailUseCase,
+    private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
     private readonly detachCategoryCreatorFromFamilyUseCase: DetachCategoryCreatorFromFamilyUseCase,
     private readonly detachTagCreatorFromFamilyUseCase: DetachTagCreatorFromFamilyUseCase,
@@ -43,6 +45,8 @@ export class AccountDeletionService {
       await this.detachCategoryCreatorFromFamilyUseCase.execute({ familyId, userId });
       // Spec 043 §4: same for their All tags.
       await this.detachTagCreatorFromFamilyUseCase.execute({ familyId, userId });
+      // Spec 143 section 4: their traveler rows in the family trips become guests (same ids, their name).
+      await this.convertMemberTravelersToGuestsUseCase.execute({ familyId, userId });
     }
 
     const purged: Record<string, number> = {};

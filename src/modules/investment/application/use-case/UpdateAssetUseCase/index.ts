@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 
 import { UpdateAssetInput, UpdateAssetSchema } from '@investment/application/dto/UpdateAsset';
+import { AnalysisGroupSync } from '@investment/application/service/AnalysisGroupSync';
 import { AssetView, detailToListRow, toAssetView } from '@investment/application/service/AssetView';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
@@ -36,6 +37,7 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
     private readonly agenda: ReviewAgendaSync,
+    private readonly groups: AnalysisGroupSync,
   ) {}
 
   async execute(params: UpdateAssetInput): Promise<AssetView> {
@@ -121,6 +123,15 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
       status: input.status,
       ticker: input.ticker,
     });
+    // Spec 142 FR 10: a class (or owner) change drops the groups that no longer fit and adds the new defaults.
+    if (classChanged || ownerChanged) {
+      await this.groups.onChanged({
+        assetClass,
+        id: asset.id,
+        owner: target.owner,
+        ownerId: target.ownerId,
+      });
+    }
     // Spec 141 FR 11-12: archiving, reactivating or moving an asset updates the agenda of the owners involved.
     if (input.status !== undefined || ownerChanged) {
       const day = todayInSaoPaulo();

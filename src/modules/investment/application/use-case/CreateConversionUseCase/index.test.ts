@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { analysisGroupSpies } from '@investment/application/service/AnalysisGroupSync/index.mocks';
 import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { assetFixture, operationFixture } from '@investment/domain/entity/mocks/investment.fixture';
 import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
@@ -91,6 +92,22 @@ describe('CreateConversionUseCase', () => {
           }),
         },
       }),
+    );
+  });
+
+  it('SHOULD link a new destination to the default groups of its class (spec 142)', async () => {
+    load();
+    spies.findAssetByTicker
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(assetFixture({ id: 'created', ticker: 'XPTO11' }));
+
+    await setup.execute({
+      ...base,
+      destination: { newAsset: { name: 'Fundo Exemplo', ticker: 'xpto11' } },
+    });
+
+    expect(analysisGroupSpies.onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'created' }),
     );
   });
 

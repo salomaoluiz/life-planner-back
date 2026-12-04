@@ -130,6 +130,7 @@ modules/{module-name}/
 @finance/*   → src/modules/finance/*
 @family/*    → src/modules/family/*
 @stock/*     → src/modules/stock/*
+@travel/*    → src/modules/travel/*
 @user/*      → src/modules/user/*
 @auth/*      → src/modules/auth/*
 @db/*        → generated/prisma/*

@@ -1,7 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-import { InvestmentAssetClass } from '@investment/domain/enum';
+import { PerGroupSchema } from '@api/investment/v1/dto/analysis.dto';
+import { AnalysisAnswer, InvestmentAssetClass } from '@investment/domain/enum';
 
 const AssetClassApiSchema = z.enum(InvestmentAssetClass);
 const DateApiSchema = z.iso.date();
@@ -31,6 +32,8 @@ const SnapshotApiSchema = z.strictObject({
 const ReviewApiSchema = z.strictObject({
   byName: z.string(),
   id: z.uuid(),
+  // Spec 142 FR 16: the matrix result stored on the review, null when the asset had no linked group.
+  matrix: z.strictObject({ failed: z.boolean(), score: z.number().int().nullable() }).nullable(),
   note: z.string().nullable(),
   reviewedOn: DateApiSchema,
   snapshot: SnapshotApiSchema,
@@ -57,6 +60,12 @@ export const SetReviewSettingsBodySchema = z.strictObject({
   windowMonths: z.number(),
 });
 export const MarkReviewedBodySchema = z.strictObject({
+  answers: z
+    .array(
+      z.strictObject({ answer: z.enum(AnalysisAnswer).nullable(), questionId: z.string().min(1) }),
+    )
+    .max(2000)
+    .optional(),
   note: z.string().nullish(),
   score: z.number().nullish(),
   today: DateApiSchema.optional(),
@@ -122,6 +131,15 @@ const ReviewSettingsApiSchema = z.strictObject({
   settings: SettingsApiSchema,
 });
 const MarkReviewedApiSchema = z.strictObject({
+  matrix: z
+    .strictObject({
+      answered: z.number().int(),
+      failed: z.boolean(),
+      perGroup: z.array(PerGroupSchema),
+      score: z.number().int().nullable(),
+      total: z.number().int(),
+    })
+    .nullable(),
   nextReviewOn: DateApiSchema,
   review: ReviewApiSchema,
 });

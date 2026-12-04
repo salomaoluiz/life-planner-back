@@ -19,6 +19,7 @@ import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-ca
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 // region Mocks
@@ -45,6 +46,7 @@ const addFamilyToCategoryScopesMock = { execute: jest.fn().mockResolvedValue(und
 const addFamilyToTagScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyAccountFavoritesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const purgeActivityMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteTripsMock = { execute: jest.fn().mockResolvedValue(0) };
 const removeFamilyNotificationsMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyFromTagScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyFromCategoryScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
@@ -92,6 +94,7 @@ beforeEach(async () => {
       },
       { provide: RemoveFamilyFromTagScopesUseCase, useValue: removeFamilyFromTagScopesMock },
       { provide: PurgeActivityByOwnerUseCase, useValue: purgeActivityMock },
+      { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
       { provide: RemoveFamilyNotificationsUseCase, useValue: removeFamilyNotificationsMock },
       {
         provide: RemoveFamilyFromCategoryScopesUseCase,
@@ -118,6 +121,7 @@ const mocks = {
   addFamilyToTagScopes: addFamilyToTagScopesMock,
   createFamilyUseCase: createFamilyUseCaseMock,
   deleteFamilyUseCase: deleteFamilyUseCaseMock,
+  deleteTrips: deleteTripsMock,
   ensureFamilyOwnerUseCase: ensureFamilyOwnerUseCaseMock,
   familyApi: familyApiMock,
   familyId: familyResultMock.id,

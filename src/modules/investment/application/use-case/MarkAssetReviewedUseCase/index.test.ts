@@ -1,4 +1,5 @@
 import { allocationRow } from '@investment/domain/entity/mocks/allocation.fixture';
+import { groupFixture } from '@investment/domain/entity/mocks/analysis.fixture';
 import {
   agendaFixture,
   reviewFixture,
@@ -6,7 +7,7 @@ import {
 } from '@investment/domain/entity/mocks/review.fixture';
 import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
 
-import { reviewSpies, setup, spies, unit } from './index.mocks';
+import { analysisSpies, reviewSpies, setup, spies, unit } from './index.mocks';
 
 const row = allocationRow('ITSA4', InvestmentAssetClass.BR_STOCK, {
   id: 'asset-1',
@@ -32,6 +33,61 @@ beforeEach(() => {
   unit.insertReview.mockImplementation(async (review) =>
     reviewFixture({ assetId: review.assetId, note: review.note, snapshot: review.snapshot }),
   );
+});
+
+describe('MarkAssetReviewedUseCase matrix (spec 142)', () => {
+  const group = groupFixture({ id: 'group-1', position: 2, weight: 3 });
+
+  it('SHOULD store one answer row per active question with its snapshot AND recompute the result', async () => {
+    analysisSpies.findAssetGroups.mockResolvedValue([group]);
+
+    const result = await setup.execute({
+      ...input,
+      answers: [{ answer: 'YES' as never, questionId: 'q-1' }],
+    });
+
+    expect(unit.insertReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        answers: [
+          expect.objectContaining({
+            answer: 'YES',
+            groupName: 'Fundamental',
+            groupPosition: 2,
+            groupWeight: 3,
+            questionId: 'q-1',
+            questionText: 'Question 1',
+          }),
+          expect.objectContaining({ answer: null, questionHint: 'hint', questionId: 'q-2' }),
+        ],
+        matrix: { answered: 1, failed: false, score: 100, total: 2 },
+      }),
+    );
+    expect(result.matrix).toMatchObject({ answered: 1, score: 100, total: 2 });
+  });
+
+  it('SHOULD allow every answer blank AND have no matrix for an asset without linked group', async () => {
+    analysisSpies.findAssetGroups.mockResolvedValueOnce([group]);
+
+    const blank = await setup.execute(input);
+
+    expect(blank.matrix).toMatchObject({ answered: 0, failed: false, score: null, total: 2 });
+
+    const none = await setup.execute(input);
+
+    expect(none.matrix).toBeNull();
+    expect(unit.insertReview).toHaveBeenLastCalledWith(
+      expect.objectContaining({ answers: [], matrix: null }),
+    );
+  });
+
+  it('SHOULD answer 422 MATRIX_QUESTION_NOT_LINKED AND write nothing', async () => {
+    analysisSpies.findAssetGroups.mockResolvedValue([group]);
+
+    await expect(
+      setup.execute({ ...input, answers: [{ answer: 'NO' as never, questionId: 'other' }] }),
+    ).rejects.toMatchObject({ response: { code: 'MATRIX_QUESTION_NOT_LINKED' }, status: 422 });
+    expect(unit.insertReview).not.toHaveBeenCalled();
+  });
 });
 
 describe('MarkAssetReviewedUseCase', () => {

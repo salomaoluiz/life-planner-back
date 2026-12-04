@@ -189,6 +189,15 @@ describe('delete', () => {
     });
   });
 
+  it('SHOULD turn the traveler rows of the removed user into guests in the family trips (spec 143)', async () => {
+    await setup.delete(mocks.userId, 'member-id');
+
+    expect(mocks.convertTravelers.execute).toHaveBeenCalledWith({
+      familyId: mocks.familyId,
+      userId: mocks.otherUserId,
+    });
+  });
+
   it('SHOULD skip the categories WHEN a pending invite (no user) is cancelled', async () => {
     mocks.deleteFamilyMemberUseCase.execute.mockResolvedValueOnce({ familyId: mocks.familyId });
 
@@ -198,6 +207,7 @@ describe('delete', () => {
     expect(mocks.detachTagCreator.execute).not.toHaveBeenCalled();
     expect(mocks.removeFamilyAccountFavorites.execute).not.toHaveBeenCalled();
     expect(mocks.removeFamilyNotifications.execute).not.toHaveBeenCalled();
+    expect(mocks.convertTravelers.execute).not.toHaveBeenCalled();
   });
 });
 

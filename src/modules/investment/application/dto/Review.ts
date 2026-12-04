@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ReviewAnswersSchema } from '@investment/application/dto/Analysis';
 import {
   AccessibleOwnersSchema,
   IdSchema,
@@ -34,6 +35,7 @@ export type SetReviewSettingsInput = z.input<typeof SetReviewSettingsSchema>;
 
 export const MarkAssetReviewedSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
+  answers: ReviewAnswersSchema.optional(),
   id: IdSchema,
   note: z.string().nullish(),
   reviewerId: z.string().min(1),

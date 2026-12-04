@@ -9,6 +9,7 @@ export const internalModules = [
   '@investment',
   '@notification',
   '@stock',
+  '@travel',
   '@user',
   '@version',
 ];

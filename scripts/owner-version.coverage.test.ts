@@ -30,7 +30,9 @@ const EXEMPT = new Set([
   'notification_items', // not finance: user-scoped notices, read by their user and never by a finance GET (spec 124)
   'investment_allocation_targets', // not finance: allocation reads carry no ETag (spec 139)
   'investment_contribution_settings', // not finance: allocation reads carry no ETag (spec 139)
+  'investment_analysis_groups', // not finance: matrix reads carry no ETag (spec 142)
   'investment_review_settings', // not finance: review reads carry no ETag (spec 141)
+  'trips', // not finance: travel reads carry no ETag (spec 143: no money data)
   'investment_assets', // not finance: investment reads carry no ETag; the finance rows an operation writes are bumped
 ]);
 

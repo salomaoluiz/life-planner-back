@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Inject } from '@nestjs/common';
 
 import { CreateAssetInput, CreateAssetSchema } from '@investment/application/dto/CreateAsset';
+import { AnalysisGroupSync } from '@investment/application/service/AnalysisGroupSync';
 import { AssetView, detailToListRow, toAssetView } from '@investment/application/service/AssetView';
 import { ensureOwnerWritable } from '@investment/application/service/OwnerWritable';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
@@ -21,6 +22,7 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
     private readonly quotes: QuoteContextLoader,
     private readonly tickers: TickerValidator,
     private readonly agenda: ReviewAgendaSync,
+    private readonly groups: AnalysisGroupSync,
   ) {}
 
   async execute(params: CreateAssetInput): Promise<AssetView> {
@@ -52,6 +54,13 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
       ownerId: input.ownerId,
       score: input.score,
       ticker,
+    });
+    // Spec 142 FR 9: a new asset is linked to the default groups of its class.
+    await this.groups.onCreated({
+      assetClass: asset.assetClass,
+      id: asset.id,
+      owner: asset.owner,
+      ownerId: asset.ownerId,
     });
     // Spec 141 FR 11: a new asset enters the review agenda of its owner when reviews are on.
     await this.agenda.reconcile(target, todayInSaoPaulo());

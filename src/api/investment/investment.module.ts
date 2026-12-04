@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { AllocationController } from '@api/investment/v1/allocation.controller';
 import { AllocationService } from '@api/investment/v1/allocation.service';
+import { AnalysisController } from '@api/investment/v1/analysis.controller';
+import { AnalysisService } from '@api/investment/v1/analysis.service';
 import { ConversionController } from '@api/investment/v1/conversion.controller';
 import { ConversionService } from '@api/investment/v1/conversion.service';
 import { CorporateEventController } from '@api/investment/v1/corporate-event.controller';
@@ -31,6 +33,7 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [
     AllocationController,
+    AnalysisController,
     ReviewController,
     InvestmentController,
     FixedIncomeController,
@@ -44,6 +47,7 @@ import { UserModule } from '@user/user.module';
   imports: [FamilyModule, InvestmentModule, UserModule],
   providers: [
     AllocationService,
+    AnalysisService,
     ReviewService,
     ConversionService,
     CorporateEventService,
