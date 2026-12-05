@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -30,17 +31,28 @@ const expenseService = {
   unlink: jest.fn(),
 };
 
+const budgetService = {
+  get: jest.fn(),
+  movePreview: jest.fn(),
+  remove: jest.fn(),
+  save: jest.fn(),
+  suggestions: jest.fn(),
+};
+
 let setup: TripController;
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  Object.values({ ...service, ...expenseService }).forEach((spy) => spy.mockResolvedValue(result));
+  Object.values({ ...service, ...expenseService, ...budgetService }).forEach((spy) =>
+    spy.mockResolvedValue(result),
+  );
 
   const module = await Test.createTestingModule({
     controllers: [TripController],
     providers: [
       { provide: TripService, useValue: service },
       { provide: TripExpenseService, useValue: expenseService },
+      { provide: TripBudgetService, useValue: budgetService },
     ],
   }).compile();
 
@@ -157,5 +169,33 @@ describe('TripController', () => {
     await expect(setup.setTravelMode(request, id, { enabled: true, x: 1 })).rejects.toThrow(
       ValidationError,
     );
+  });
+
+  it('SHOULD read, save, delete, suggest AND preview the move of a budget (spec 146)', async () => {
+    const body = { lines: [{ amount: 1000, categoryId: faker.string.uuid() }], otherAmount: null };
+    const familyId = faker.string.uuid();
+
+    expect(await setup.getBudget(request, id, { today: '2027-04-14' })).toBe(result);
+    expect(budgetService.get).toHaveBeenCalledWith(userId, id, '2027-04-14');
+    expect(await setup.saveBudget(request, id, body, {})).toBe(result);
+    expect(budgetService.save).toHaveBeenCalledWith(userId, id, body, undefined);
+    await setup.deleteBudget(request, id);
+    expect(budgetService.remove).toHaveBeenCalledWith(userId, id);
+    expect(await setup.budgetSuggestions(request, id)).toBe(result);
+    expect(await setup.budgetMovePreview(request, id, { familyId })).toBe(result);
+    expect(budgetService.movePreview).toHaveBeenCalledWith(userId, id, familyId);
+  });
+
+  it('SHOULD refuse a malformed budget body or move preview (spec 146)', async () => {
+    await expect(setup.saveBudget(request, id, { lines: [] }, {})).rejects.toThrow(ValidationError);
+    await expect(
+      setup.saveBudget(
+        request,
+        id,
+        { lines: [{ amount: 0, categoryId: id }], otherAmount: null },
+        {},
+      ),
+    ).rejects.toThrow(ValidationError);
+    await expect(setup.budgetMovePreview(request, id, {})).rejects.toThrow(ValidationError);
   });
 });

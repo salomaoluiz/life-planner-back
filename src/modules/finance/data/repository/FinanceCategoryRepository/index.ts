@@ -88,6 +88,16 @@ export class FinanceCategoryRepository implements IFinanceCategoryRepository {
     return result ? FinanceCategoryMapper.toDomain(result) : undefined;
   }
 
+  async findSystemCategoryIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const result = await this.categoryDatasource.findByIds(ids);
+
+    return result.filter((row) => row.owner === null).map((row) => row.id);
+  }
+
   async removeScope(owner: OwnerAccess): Promise<void> {
     await this.categoryDatasource.removeScope(toScopeRow(owner));
   }

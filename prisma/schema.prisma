@@ -245,6 +245,7 @@ model FinancialCategory {
   installment_plans FinancialInstallmentPlan[]
   recurrences       FinancialRecurrence[]
   recurrence_parts  FinancialRecurrencePart[]
+  trip_budget_lines TripBudgetLine[]
 
   @@index([owner, owner_id])
   @@index([parent_id])
@@ -1958,6 +1959,7 @@ enum ActivityEntityType {
   INVESTMENT_ANALYSIS_GROUP
   INVESTMENT_ASSET_ANALYSIS_GROUPS
   TRIP
+  TRIP_BUDGET
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2250,6 +2252,7 @@ model Trip {
   creator      User?                      @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   destinations TripDestination[]
   travelers    TripTraveler[]
+  budget       TripBudget?
   transactions FinancialTransaction[]
   plans        FinancialInstallmentPlan[]
   recurrences  FinancialRecurrence[]
@@ -2258,6 +2261,34 @@ model Trip {
 
   @@index([owner, owner_id, status, start_date, id])
   @@map("trips")
+}
+
+// Spec 146: BRL cents. One budget per trip; the lines follow the trip and the category (FK cascade).
+model TripBudget {
+  trip_id      String   @id
+  other_amount BigInt?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+
+  trip  Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  lines TripBudgetLine[]
+
+  @@map("trip_budgets")
+}
+
+model TripBudgetLine {
+  id          String @id @default(uuid())
+  trip_id     String
+  category_id String
+  amount      BigInt
+  position    Int
+
+  budget   TripBudget        @relation(fields: [trip_id], references: [trip_id], onDelete: Cascade)
+  category FinancialCategory @relation(fields: [category_id], references: [id], onDelete: Cascade)
+
+  @@unique([trip_id, category_id])
+  @@index([category_id])
+  @@map("trip_budget_lines")
 }
 
 model TripDestination {

@@ -46,8 +46,10 @@ import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsU
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import { GetAccountsUseCase } from '@finance/application/use-case/GetAccountsUseCase';
+import { GetAllowedBudgetCategoriesUseCase } from '@finance/application/use-case/GetAllowedBudgetCategoriesUseCase';
 import { GetBalanceSeriesUseCase } from '@finance/application/use-case/GetBalanceSeriesUseCase';
 import { GetCategoriesUseCase } from '@finance/application/use-case/GetCategoriesUseCase';
+import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
 import { GetCategoryArchiveBlockersUseCase } from '@finance/application/use-case/GetCategoryArchiveBlockersUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { GetCreditCardByIdUseCase } from '@finance/application/use-case/GetCreditCardByIdUseCase';
@@ -64,6 +66,7 @@ import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvo
 import { GetInvoiceUseCase } from '@finance/application/use-case/GetInvoiceUseCase';
 import { GetMonthSummaryUseCase } from '@finance/application/use-case/GetMonthSummaryUseCase';
 import { GetOwnerDataVersionsUseCase } from '@finance/application/use-case/GetOwnerDataVersionsUseCase';
+import { GetPopularTripCategoriesUseCase } from '@finance/application/use-case/GetPopularTripCategoriesUseCase';
 import { GetPrepaymentPreviewUseCase } from '@finance/application/use-case/GetPrepaymentPreviewUseCase';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import { GetRecurrencesUseCase } from '@finance/application/use-case/GetRecurrencesUseCase';
@@ -75,6 +78,7 @@ import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTran
 import { GetTransactionsUseCase } from '@finance/application/use-case/GetTransactionsUseCase';
 import { GetTransferLookupsUseCase } from '@finance/application/use-case/GetTransferLookupsUseCase';
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
+import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
 import { HasFinanceDataByOwnerUseCase } from '@finance/application/use-case/HasFinanceDataByOwnerUseCase';
 import { ImportTransactionsUseCase } from '@finance/application/use-case/ImportTransactionsUseCase';
@@ -249,6 +253,10 @@ const useCases = [
   FindTripLinkCandidatesUseCase,
   UnlinkUserRowsFromFamilyTripsUseCase,
   CountTripRowsUseCase,
+  GetAllowedBudgetCategoriesUseCase,
+  GetCategoryAncestorsUseCase,
+  GetPopularTripCategoriesUseCase,
+  GetTripBudgetRowsUseCase,
 ];
 
 @Module({

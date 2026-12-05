@@ -126,3 +126,7 @@ Use cases (`@notification/application/use-case/*`): center (`ListNotificationsUs
 ## Travel mode and local currency (spec 145)
 
 Finance: `ConfirmTransactionAmountUseCase` (a value edit through `updateTransaction`, so ledger and invoice totals follow), `local` validation in `CreateTransactionUseCase` (the API passes the trip's `currency` in the trip ref), the `USE_CONFIRM_AMOUNT`/`local` recompute in `UpdateTransactionUseCase`, `FindTripRowsUseCase` takes `resolveRates` (the API wires it to investment's `GetFxRatesOnOrBeforeUseCase`: ONE query, only when a foreign-currency row exists, 30 day window) and `estimatedOnly`. Investment: `GetFxRateForDateUseCase` (stored → AwesomeAPI → PTAX, stores the rate, 30 per user per minute in memory) and `GetFxRatesOnOrBeforeUseCase`. Travel: `GetActiveTravelModeTripsUseCase` (one query) and `SetTravelModeUseCase`.
+
+## Trip budget (spec 146)
+
+Travel: `GetTripBudgetUseCase` (budget + `readOnly`), `SetTripBudgetUseCase` (validates, takes the allowed categories the API read in finance, one `$transaction` through `ITripBudgetRepository.save`), `DeleteTripBudgetUseCase`; `UpdateTripUseCase` takes `keepBudgetCategoryIds` on a move. Finance: `GetTripBudgetRowsUseCase` (shares `findTripProjections` with `FindTripRowsUseCase`, which also filters by `categoryIds`/`excludeCategoryIds`), `GetCategoryAncestorsUseCase`, `GetAllowedBudgetCategoriesUseCase`, `GetPopularTripCategoriesUseCase`; `IFinanceCategoryRepository.findSystemCategoryIds`, `IFinanceTripRepository.findPopularCategoryIds`.

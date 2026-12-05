@@ -27,7 +27,12 @@ export interface ITripDatasource {
   // One row more than `limit` when another page follows.
   list(query: TripListQuery): Promise<TripRow[]>;
   setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
-  update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripRow>;
+  update(
+    id: string,
+    trip: TripWrite,
+    changedStatus: boolean,
+    keepBudgetCategoryIds?: string[],
+  ): Promise<TripRow>;
 }
 export interface TripCountRow {
   count: number;

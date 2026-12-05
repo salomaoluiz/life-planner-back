@@ -14,7 +14,10 @@ export interface FindTripLinkCandidatesInput extends TripLinkBaseInput {
 // Spec 145: one batched read of the exchange rates the rows in another currency need (the API wires it to the module
 // that owns the stored rates); only called when such rows exist.
 export interface FindTripRowsInput extends TripLinkBaseInput {
+  // Spec 146: only the rows of these categories, or every row but those of `excludeCategoryIds` (never both).
+  categoryIds?: string[];
   cursor?: string;
+  excludeCategoryIds?: string[];
   // Spec 145 rule 22: only the rows with an estimated amount (the totals still read every row).
   estimatedOnly?: boolean;
   resolveRates?: (needs: FxNeed[]) => Promise<FxRateEntry[]>;

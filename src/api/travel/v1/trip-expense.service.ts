@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { CandidatesApiType, ExpensesApiType, LinkedApiType } from '@api/travel/v1/dto/trip.dto';
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import {
@@ -55,6 +56,7 @@ export class TripExpenseService {
     private readonly unlinkRowsFromTripUseCase: UnlinkRowsFromTripUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
+    private readonly tripBudgetService: TripBudgetService,
   ) {}
 
   async candidates(
@@ -97,11 +99,16 @@ export class TripExpenseService {
   async expenses(
     userId: string,
     id: string,
-    query: { cursor?: string; estimated?: boolean; today?: string },
+    query: { budgetLineId?: string; cursor?: string; estimated?: boolean; today?: string },
   ): Promise<ExpensesApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
+    // Spec 146 FR 18: a budget line (or Others) shows its own rows only.
+    const categoryFilter = query.budgetLineId
+      ? await this.tripBudgetService.expenseFilter(userId, id, query.budgetLineId)
+      : {};
     const trip = await this.assertTripLinkableUseCase.execute({ accessibleOwners, id });
     const result = await this.findTripRowsUseCase.execute({
+      ...categoryFilter,
       accessibleOwners,
       actorUserId: userId,
       cursor: query.cursor,

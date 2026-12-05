@@ -5,11 +5,18 @@ export interface IFinanceTripDatasource {
   countRows(tripId: string): Promise<number>;
   findCandidates(params: FindTripCandidatesParams): Promise<TripCandidateRecord[]>;
   findGroups(refs: TripLinkRefs[]): Promise<TripGroupRecord[]>;
+  findPopularCategoryIds(params: PopularCategoriesParams): Promise<string[]>;
   findRowById(tripId: string, rowId: string): Promise<null | TripRowRecord>;
   findRows(tripId: string): Promise<TripRowRecord[]>;
   linkGroups(tripId: string, refs: TripLinkRefs[]): Promise<null | number>;
   unlinkRow(tripId: string, rowId: string, scope: string): Promise<boolean>;
   unlinkUserFromFamilyTrips(userId: string, familyId: string): Promise<number>;
+}
+export interface PopularCategoriesParams {
+  excludeTripId: string;
+  limit: number;
+  owner: OwnerType;
+  ownerId: string;
 }
 export interface TripCandidateRecord {
   currency: string;

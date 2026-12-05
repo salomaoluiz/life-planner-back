@@ -1,5 +1,6 @@
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { SystemCategoryKey } from '@finance/domain/enum';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { FinanceTripRepository } from './index';
 
@@ -7,6 +8,7 @@ const datasource = {
   countRows: jest.fn(),
   findCandidates: jest.fn(),
   findGroups: jest.fn(),
+  findPopularCategoryIds: jest.fn(),
   findRowById: jest.fn(),
   findRows: jest.fn(),
   linkGroups: jest.fn(),
@@ -206,5 +208,16 @@ describe('FinanceTripRepository', () => {
     ]);
     await expect(setup.unlinkRow('t1', 'r1', TripUnlinkScope.ALL)).resolves.toBe(true);
     await expect(setup.unlinkUserFromFamilyTrips('u1', 'f1')).resolves.toBe(1);
+  });
+});
+
+describe('findPopularCategoryIds', () => {
+  it('SHOULD pass the owner and the limit to the datasource', async () => {
+    datasource.findPopularCategoryIds.mockResolvedValue(['food']);
+
+    const params = { excludeTripId: 't1', limit: 8, owner: OwnerType.USER, ownerId: 'user-id' };
+
+    await expect(setup.findPopularCategoryIds(params)).resolves.toEqual(['food']);
+    expect(datasource.findPopularCategoryIds).toHaveBeenCalledWith(params);
   });
 });

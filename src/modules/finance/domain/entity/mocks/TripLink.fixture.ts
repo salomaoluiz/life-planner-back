@@ -34,6 +34,7 @@ export function tripRepositorySpies(): Record<keyof IFinanceTripRepository, jest
     countRows: jest.fn(),
     findCandidates: jest.fn(),
     findGroups: jest.fn(),
+    findPopularCategoryIds: jest.fn(),
     findRowById: jest.fn(),
     findRows: jest.fn(),
     linkGroups: jest.fn(),

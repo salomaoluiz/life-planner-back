@@ -39,3 +39,20 @@ export const TRIPS_PAGE_SIZE = 30;
 export const GUEST_SUGGESTIONS_LIMIT = 10;
 export const DEFAULT_TRIP_COLOR = '#4F5BD5';
 export const DEFAULT_TRIP_ICON = 'airplane';
+
+// Spec 146 FR 1, 2, 11: the budget limits and the progress states (the same names as the app).
+export enum BudgetCategoryRefusal {
+  ARCHIVED = 'ARCHIVED',
+  NOT_EXPENSE = 'NOT_EXPENSE',
+  NOT_READABLE = 'NOT_READABLE',
+  SYSTEM = 'SYSTEM',
+}
+export enum TripBudgetState {
+  NONE = 'NONE',
+  OK = 'OK',
+  OVER = 'OVER',
+  WARNING = 'WARNING',
+}
+export const MAX_BUDGET_LINES = 30;
+export const MAX_BUDGET_AMOUNT = 99_999_999_999;
+export const BUDGET_SUGGESTIONS_LIMIT = 8;

@@ -44,6 +44,36 @@ async function trip(client: PrismaClient, id: string): Promise<ActivitySnapshot 
   };
 }
 
+// Spec 146 FR 15: the lines (category name as the trip owner sees it, amount in BRL cents) and the Others amount.
+async function tripBudget(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripBudget.findUnique({
+    include: {
+      lines: { include: { category: { select: { name: true } } }, orderBy: { position: 'asc' } },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { trip_id: id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.trip_id,
+    entityType: ActivityEntityType.TRIP_BUDGET,
+    fields: {
+      lines: row.lines.map((line) => `${line.category.name}: ${line.amount}`),
+      otherAmount: row.other_amount === null ? null : Number(row.other_amount),
+    },
+    label: row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
+  [ActivityEntityType.TRIP_BUDGET]: tripBudget,
 };

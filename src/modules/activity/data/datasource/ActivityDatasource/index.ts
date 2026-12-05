@@ -17,7 +17,7 @@ interface Delegate {
   }): Promise<Record<string, string>[]>;
 }
 interface EntityLookup {
-  idField: 'asset_id' | 'id';
+  idField: 'asset_id' | 'id' | 'trip_id';
   model: string;
 }
 
@@ -58,6 +58,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRANSACTION_IMPORT: null,
   TRANSFER: tx('financialTransfer'),
   TRIP: tx('trip'),
+  TRIP_BUDGET: { idField: 'trip_id', model: 'tripBudget' },
   VALUATION: tx('investmentValuation'),
 };
 

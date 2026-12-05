@@ -20,6 +20,14 @@ import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import {
+  BudgetBodySchema,
+  BudgetOutput,
+  BudgetQuerySchema,
+  MovePreviewOutput,
+  MovePreviewQuerySchema,
+  SuggestionsOutput,
+} from '@api/travel/v1/dto/trip-budget.dto';
+import {
   CandidatesOutput,
   CandidatesQuerySchema,
   ExpensesOutput,
@@ -36,6 +44,7 @@ import {
   TripsOutput,
   UnlinkQuerySchema,
 } from '@api/travel/v1/dto/trip.dto';
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
@@ -54,6 +63,7 @@ export class TripController {
   constructor(
     private readonly tripService: TripService,
     private readonly tripExpenseService: TripExpenseService,
+    private readonly tripBudgetService: TripBudgetService,
   ) {}
 
   @Post('trips')
@@ -191,6 +201,71 @@ export class TripController {
       id,
       rowId,
       validate(UnlinkQuerySchema, query).scope,
+    );
+  }
+
+  // Spec 146: the budget of a trip (one per trip, replaced whole by `PUT`). Static `budget/*` paths never meet `:id`.
+  @Get('trips/:id/budget/move-preview')
+  @ZodResponse({ status: 200, type: MovePreviewOutput })
+  async budgetMovePreview(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Body,
+  ) {
+    return this.tripBudgetService.movePreview(
+      req.user.id,
+      id,
+      validate(MovePreviewQuerySchema, query).familyId,
+    );
+  }
+
+  @Get('trips/:id/budget/suggestions')
+  @ZodResponse({ status: 200, type: SuggestionsOutput })
+  async budgetSuggestions(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string) {
+    return this.tripBudgetService.suggestions(req.user.id, id);
+  }
+
+  @Delete('trips/:id/budget')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RecordsActivity({
+    action: ActivityAction.DELETE,
+    entityType: ActivityEntityType.TRIP_BUDGET,
+    idFrom: fromParam('id'),
+  })
+  async deleteBudget(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string) {
+    await this.tripBudgetService.remove(req.user.id, id);
+  }
+
+  @Get('trips/:id/budget')
+  @ZodResponse({ status: 200, type: BudgetOutput })
+  async getBudget(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Body,
+  ) {
+    return this.tripBudgetService.get(req.user.id, id, validate(BudgetQuerySchema, query).today);
+  }
+
+  @Put('trips/:id/budget')
+  @RecordsActivity({
+    action: ActivityAction.UPDATE,
+    entityType: ActivityEntityType.TRIP_BUDGET,
+    entryAction: (_context, snapshots) =>
+      snapshots.before ? ActivityAction.UPDATE : ActivityAction.CREATE,
+    idFrom: fromParam('id'),
+  })
+  @ZodResponse({ status: 200, type: BudgetOutput })
+  async saveBudget(
+    @Request() req: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Body,
+    @Query() query: Body,
+  ) {
+    return this.tripBudgetService.save(
+      req.user.id,
+      id,
+      validate(BudgetBodySchema, body),
+      validate(BudgetQuerySchema, query).today,
     );
   }
 }

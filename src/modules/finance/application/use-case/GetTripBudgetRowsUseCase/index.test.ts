@@ -1,0 +1,85 @@
+import { TransactionType } from '@finance/domain/enum';
+
+import { mocks, setup } from './index.mocks';
+
+describe('execute', () => {
+  it('SHOULD sum spent per category, subtracting incomes AND skipping transfer sides', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ value: 1000 }),
+      mocks.row({ type: TransactionType.INCOME, value: 300 }),
+      mocks.row({ systemKey: mocks.SystemCategoryKey.TRANSFER_OUT, value: 9999 }),
+    ]);
+
+    const result = await setup.execute(mocks.input);
+
+    expect(result).toEqual({
+      approxMissing: 0,
+      sums: [{ categoryId: 'cat-food', estimated: 0, planned: 0, spent: 700, system: false }],
+    });
+  });
+
+  it('SHOULD mark system rows AND keep estimated BRL rows in the estimated figure', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ amountEstimated: true, value: 500 }),
+      mocks.row({
+        categoryId: 'cat-fee',
+        systemKey: mocks.SystemCategoryKey.TRANSFER_FEE,
+        value: 40,
+      }),
+    ]);
+
+    const result = await setup.execute(mocks.input);
+
+    expect(result.sums).toEqual(
+      expect.arrayContaining([
+        { categoryId: 'cat-food', estimated: 500, planned: 0, spent: 500, system: false },
+        { categoryId: 'cat-fee', estimated: 0, planned: 0, spent: 40, system: true },
+      ]),
+    );
+  });
+
+  it('SHOULD convert a foreign row with its own rate OR the resolved one AND count the rest as missing', async () => {
+    const resolveRates = jest
+      .fn()
+      .mockResolvedValue([{ currency: 'USD', date: '2027-04-13', rate: '5.00' }]);
+
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ currency: 'USD', date: '2027-04-13', value: 1000 }),
+      mocks.row({ currency: 'EUR', date: '2027-04-13', value: 1000 }),
+    ]);
+
+    const result = await setup.execute({ ...mocks.input, resolveRates });
+
+    expect(result.sums[0].spent).toBe(5000);
+    expect(result.approxMissing).toBe(1);
+    expect(resolveRates).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD add projected card purchases and recurrence projections to planned', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([mocks.row({ projected: true, value: 700 })]);
+    mocks.projections.execute.mockResolvedValue([
+      {
+        category: { id: 'cat-food' },
+        currency: 'BRL',
+        date: '2027-04-20',
+        type: TransactionType.EXPENSE,
+        value: 200,
+      },
+    ]);
+
+    const result = await setup.execute(mocks.input);
+
+    expect(result.sums).toEqual([
+      { categoryId: 'cat-food', estimated: 0, planned: 900, spent: 0, system: false },
+    ]);
+  });
+
+  it('SHOULD not read rates when every row is BRL', async () => {
+    const resolveRates = jest.fn();
+
+    mocks.tripRepository.findRows.mockResolvedValue([mocks.row()]);
+    await setup.execute({ ...mocks.input, resolveRates });
+
+    expect(resolveRates).not.toHaveBeenCalled();
+  });
+});

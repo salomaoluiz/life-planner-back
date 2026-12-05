@@ -71,6 +71,31 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
     return this.db.client.financialTransaction.count({ where: { trip_id: tripId } });
   }
 
+  // Spec 146 FR 13: the categories most used by the rows of the owner's other trips (not cancelled), one grouped read.
+  async findPopularCategoryIds(params: {
+    excludeTripId: string;
+    limit: number;
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<string[]> {
+    const groups = await this.db.client.financialTransaction.groupBy({
+      _count: { _all: true },
+      by: ['category_id'],
+      orderBy: [{ _count: { category_id: 'desc' } }, { category_id: 'asc' }],
+      take: params.limit,
+      where: {
+        trip: {
+          id: { not: params.excludeTripId },
+          owner: params.owner,
+          owner_id: params.ownerId,
+          status: { not: 'CANCELLED' },
+        },
+      },
+    });
+
+    return groups.map((group) => group.category_id);
+  }
+
   // Spec 144 rule 12: one statement; a group appears once (plan, series, split, transfer), newest first.
   async findCandidates(params: FindTripCandidatesParams): Promise<TripCandidateRecord[]> {
     const owners = Prisma.join(

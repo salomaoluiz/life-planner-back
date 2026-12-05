@@ -17,6 +17,8 @@ export type IFinanceCategoryRepository = {
   // One query by id (no owner scan); empty ids read nothing.
   findCategoriesByIds(ids: string[]): Promise<CategoryEntity[]>;
   findCategoryById(id: string): Promise<CategoryEntity | undefined>;
+  // Spec 146: which of `ids` are system (owner-less) categories; the rest are user categories.
+  findSystemCategoryIds(ids: string[]): Promise<string[]>;
   removeScope(owner: OwnerAccess): Promise<void>;
   // Updates the category AND the depth of its subtree in ONE database transaction.
   updateCategory(params: UpdateCategoryRepositoryParams): Promise<CategoryEntity>;

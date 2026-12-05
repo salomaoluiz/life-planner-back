@@ -39,17 +39,18 @@ describe('UpdateTripUseCase', () => {
         ],
       }),
       false,
+      undefined,
     );
   });
 
   it('SHOULD flag a status change AND accept any transition, a cancel included', async () => {
     await setup.execute({ ...base, status: 'CANCELLED' as never });
 
-    expect(spies.update).toHaveBeenCalledWith('trip-1', expect.anything(), true);
+    expect(spies.update).toHaveBeenCalledWith('trip-1', expect.anything(), true, undefined);
 
     await setup.execute({ ...base, status: 'PLANNING' as never });
 
-    expect(spies.update).toHaveBeenLastCalledWith('trip-1', expect.anything(), false);
+    expect(spies.update).toHaveBeenLastCalledWith('trip-1', expect.anything(), false, undefined);
   });
 
   it('SHOULD replace the travelers keeping the id of the guest that stays', async () => {
@@ -70,6 +71,7 @@ describe('UpdateTripUseCase', () => {
         ],
       }),
       false,
+      undefined,
     );
   });
 
@@ -80,7 +82,19 @@ describe('UpdateTripUseCase', () => {
       'trip-1',
       expect.objectContaining({ owner: 'FAMILY', ownerId: 'fam-1' }),
       false,
+      [],
     );
+  });
+
+  it('SHOULD pass the budget categories the family can use WHEN the trip moves', async () => {
+    await setup.execute({
+      ...base,
+      keepBudgetCategoryIds: ['cat-1'],
+      ownerId: 'fam-1',
+      ownerType: OwnerType.FAMILY,
+    });
+
+    expect(spies.update).toHaveBeenLastCalledWith('trip-1', expect.anything(), false, ['cat-1']);
   });
 
   it('SHOULD accept the owner the trip already has AND refuse a move that is not personal to family', async () => {

@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import {
+  BudgetCategoryRefusal,
+  MAX_BUDGET_AMOUNT,
+  MAX_BUDGET_LINES,
   MAX_DESTINATIONS,
   MAX_TRAVELERS,
   TripGroup,
@@ -68,6 +71,8 @@ export const UpdateTripSchema = z
   .extend({
     accessibleOwners: AccessibleOwnersSchema,
     id: IdSchema,
+    // Spec 146 FR 6: the budget categories the target owner can use (set by the API on a move to a family).
+    keepBudgetCategoryIds: z.array(IdSchema).optional(),
     memberUserIds: FieldsShape.memberUserIds,
     ownerId: IdSchema.optional(),
     ownerType: z.enum(OwnerType).optional(),
@@ -147,3 +152,26 @@ export const SetTravelModeSchema = z.object({
   userId: IdSchema,
 });
 export type SetTravelModeInput = z.input<typeof SetTravelModeSchema>;
+
+// Spec 146: the budget of a trip. The API passes the categories the trip owner may use (`allowed`), read in finance.
+export const GetTripBudgetSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+});
+export type GetTripBudgetInput = z.input<typeof GetTripBudgetSchema>;
+
+export const SetTripBudgetSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  allowed: z.object({
+    allowed: z.array(IdSchema),
+    refused: z.array(z.object({ categoryId: IdSchema, reason: z.enum(BudgetCategoryRefusal) })),
+  }),
+  id: IdSchema,
+  lines: z
+    .array(
+      z.object({ amount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT), categoryId: IdSchema }),
+    )
+    .max(MAX_BUDGET_LINES),
+  otherAmount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT).nullable(),
+});
+export type SetTripBudgetInput = z.input<typeof SetTripBudgetSchema>;

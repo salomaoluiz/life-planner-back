@@ -96,6 +96,8 @@ export class TripsOutput extends createZodDto(TripsApiSchema) {}
 const GroupTypeSchema = z.enum(TripGroupType);
 
 export const ExpensesQuerySchema = z.object({
+  // Spec 146 FR 18: a budget line id, or `OTHER` for the rows in no line.
+  budgetLineId: z.union([z.uuid(), z.literal('OTHER')]).optional(),
   cursor: z.string().max(200).optional(),
   // Spec 145 rule 22: only the rows whose BRL amount is still an estimate.
   estimated: z
