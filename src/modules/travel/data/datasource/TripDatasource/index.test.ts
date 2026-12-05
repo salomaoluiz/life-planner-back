@@ -94,6 +94,21 @@ describe('TripDatasource', () => {
     });
   });
 
+  it('SHOULD drop the budget lines outside the kept categories AND an empty budget WHEN the trip moves', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+
+    await datasource.update('t-1', write, false, ['cat-1']);
+
+    expect(spies.budgetLineDeleteMany).toHaveBeenCalledWith({
+      where: { category_id: { notIn: ['cat-1'] }, trip_id: 't-1' },
+    });
+    expect(spies.budgetDeleteMany).toHaveBeenCalledWith({
+      where: { lines: { none: {} }, other_amount: null, trip_id: 't-1' },
+    });
+  });
+
   it('SHOULD keep status_changed_at when the status did not change', async () => {
     const datasource = await setup();
 

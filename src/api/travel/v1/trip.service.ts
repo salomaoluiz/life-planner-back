@@ -7,6 +7,7 @@ import {
   TripItemApiType,
   TripsApiType,
 } from '@api/travel/v1/dto/trip.dto';
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
@@ -73,6 +74,7 @@ export class TripService {
     private readonly countTripRowsUseCase: CountTripRowsUseCase,
     private readonly getActiveTravelModeTripsUseCase: GetActiveTravelModeTripsUseCase,
     private readonly setTravelModeUseCase: SetTravelModeUseCase,
+    private readonly tripBudgetService: TripBudgetService,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -165,11 +167,21 @@ export class TripService {
     const current = await this.getTripByIdUseCase.execute({ accessibleOwners, id, today });
     const target =
       body.ownerType === undefined ? { ownerId: current.ownerId, ownerType: current.owner } : body;
+    // Spec 146 FR 6: a move to a family keeps only the budget lines its categories can serve.
+    const keepBudgetCategoryIds =
+      body.ownerType === OwnerType.FAMILY && current.owner === OwnerType.USER
+        ? await this.tripBudgetService.keptCategoriesForMove(
+            accessibleOwners,
+            id,
+            body.ownerId as string,
+          )
+        : undefined;
     const trip = await this.updateTripUseCase.execute({
       ...body,
       accessibleOwners,
       iconCatalog: await this.iconCatalog(body.icon),
       id,
+      keepBudgetCategoryIds,
       memberUserIds: await this.memberUserIds(userId, accessibleOwners, target),
       today,
     } as never);

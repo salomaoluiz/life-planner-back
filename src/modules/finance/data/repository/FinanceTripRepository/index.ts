@@ -112,6 +112,15 @@ export class FinanceTripRepository implements IFinanceTripRepository {
     }));
   }
 
+  async findPopularCategoryIds(params: {
+    excludeTripId: string;
+    limit: number;
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<string[]> {
+    return this.tripDatasource.findPopularCategoryIds(params);
+  }
+
   async findRowById(tripId: string, rowId: string): Promise<null | TripRow> {
     const record = await this.tripDatasource.findRowById(tripId, rowId);
 

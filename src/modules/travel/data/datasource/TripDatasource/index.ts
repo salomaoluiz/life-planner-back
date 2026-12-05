@@ -245,7 +245,12 @@ export class TripDatasource implements ITripDatasource {
   }
   // FR 18: destinations replace in full; a traveler with an id of the trip keeps its row, the others are created and
   // the rows not sent are removed (deletes first, so a freed guest name can be reused).
-  async update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripRow> {
+  async update(
+    id: string,
+    trip: TripWrite,
+    changedStatus: boolean,
+    keepBudgetCategoryIds?: string[],
+  ): Promise<TripRow> {
     return this.db.client.$transaction(async (tx) => {
       await tx.trip.update({
         data: {
@@ -289,7 +294,26 @@ export class TripDatasource implements ITripDatasource {
           });
         }
       }
+      if (keepBudgetCategoryIds) {
+        await this.dropBudgetLines(tx, id, keepBudgetCategoryIds);
+      }
+
       return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
+    });
+  }
+
+  // Spec 146 FR 6: the lines of a category the new owner cannot use go with the move; a budget left with no line and no
+  // Others amount goes too (FR 1).
+  private async dropBudgetLines(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    keepCategoryIds: string[],
+  ): Promise<void> {
+    await tx.tripBudgetLine.deleteMany({
+      where: { category_id: { notIn: keepCategoryIds }, trip_id: tripId },
+    });
+    await tx.tripBudget.deleteMany({
+      where: { lines: { none: {} }, other_amount: null, trip_id: tripId },
     });
   }
 }

@@ -53,6 +53,35 @@ beforeEach(async () => {
   setup = module.get(FinanceTripDatasource);
 });
 
+describe('findPopularCategoryIds', () => {
+  it('SHOULD group the rows of the other trips of the owner by category, most used first', async () => {
+    db.financialTransaction.groupBy = jest.fn().mockResolvedValue([{ category_id: 'food' }]);
+
+    await expect(
+      setup.findPopularCategoryIds({
+        excludeTripId: 't1',
+        limit: 8,
+        owner: 'USER' as never,
+        ownerId: 'user-id',
+      }),
+    ).resolves.toEqual(['food']);
+    expect(db.financialTransaction.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ['category_id'],
+        take: 8,
+        where: {
+          trip: {
+            id: { not: 't1' },
+            owner: 'USER',
+            owner_id: 'user-id',
+            status: { not: 'CANCELLED' },
+          },
+        },
+      }),
+    );
+  });
+});
+
 describe('countRows / findRows / findRowById', () => {
   it('SHOULD count AND read the rows of the trip', async () => {
     db.financialTransaction.count.mockResolvedValue(3);

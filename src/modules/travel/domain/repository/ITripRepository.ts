@@ -54,7 +54,13 @@ export interface ITripRepository {
   list(params: TripListParams): Promise<TripPage>;
   // Spec 145 FR 2: the per-user flag of the MEMBER traveler row.
   setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
-  update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity>;
+  // Spec 146 FR 6: when set, budget lines of other categories are removed in the same transaction (a move to a family).
+  update(
+    id: string,
+    trip: TripWrite,
+    changedStatus: boolean,
+    keepBudgetCategoryIds?: string[],
+  ): Promise<TripEntity>;
 }
 export interface TripPage {
   hasMore: boolean;

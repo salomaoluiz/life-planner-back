@@ -113,7 +113,7 @@ describe('TripRepository', () => {
     await expect(setup.create({} as never, 'user-1')).resolves.toMatchObject({ id: 'b' });
     await expect(setup.update('c', {} as never, true)).resolves.toMatchObject({ id: 'c' });
     expect(datasource.create).toHaveBeenCalledWith({}, 'user-1');
-    expect(datasource.update).toHaveBeenCalledWith('c', {}, true);
+    expect(datasource.update).toHaveBeenCalledWith('c', {}, true, undefined);
   });
 
   it('SHOULD map the lookups of the trips (spec 144)', async () => {

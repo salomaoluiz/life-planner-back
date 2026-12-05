@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { FindTripRowsInput } from '@finance/application/dto/TripLink';
+import { findTripProjections } from '@finance/application/service/TripProjections';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import { ProjectedOccurrence } from '@finance/domain/entity/ProjectedOccurrence';
 import {
@@ -62,11 +63,14 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
 
   async execute(params: FindTripRowsInput): Promise<FindTripRowsResult> {
     const rows = await this.tripRepository.findRows(params.trip.id);
-    const projections = await this.findProjections(params);
+    const projections = await findTripProjections(this.getProjectionsUseCase, params);
     const everything = [...buildTripExpenseItems(rows), ...projections.map(toProjectedItem)].sort(
       (a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)),
     );
-    const all = params.estimatedOnly ? everything.filter((item) => item.estimated) : everything;
+    const estimated = params.estimatedOnly
+      ? everything.filter((item) => item.estimated)
+      : everything;
+    const all = estimated.filter((item) => matchesCategories(item, params));
     const page = pageTripExpenseItems(all, params.cursor);
     const actor = { userId: params.actorUserId };
     const archived = params.accessibleOwners.some(
@@ -122,30 +126,21 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
 
     return computeApproxTotals(rows, (currency, date) => rates.get(`${currency}|${date}`) ?? null);
   }
+}
 
-  // Rule 17: the occurrences of the linked series that are not rows yet (the months after the current one) up to the
-  // end of the trip, at most 12 months. Only series the caller reads are projected.
-  private async findProjections(params: FindTripRowsInput): Promise<ProjectedOccurrence[]> {
-    const from = params.today.slice(0, 7);
-    const last = params.trip.endDate.slice(0, 7);
-
-    if (last < from) {
-      return [];
-    }
-
-    const to = monthsAfter(from, 11) < last ? monthsAfter(from, 11) : last;
-    const found = await this.getProjectionsUseCase.execute({
-      accessibleOwners: params.accessibleOwners,
-      filter: { tripId: params.trip.id },
-      from,
-      to,
-      today: params.today,
-    });
-
-    return found.filter(
-      (item) => item.date <= params.trip.endDate && item.transferSide === undefined,
-    );
+// Spec 146 FR 18: a budget line shows its own categories; Others shows what is in no line (rows without category too).
+function matchesCategories(
+  item: TripExpenseItem,
+  filter: Pick<FindTripRowsInput, 'categoryIds' | 'excludeCategoryIds'>,
+): boolean {
+  if (filter.categoryIds) {
+    return filter.categoryIds.includes(item.categoryId);
   }
+  if (filter.excludeCategoryIds) {
+    return !item.categoryId || !filter.excludeCategoryIds.includes(item.categoryId);
+  }
+
+  return true;
 }
 
 // The categories of the items served (name, color and icon travel with the row, whoever owns the category).
@@ -180,12 +175,6 @@ function categoriesOf(
   }
 
   return [...found.values()];
-}
-function monthsAfter(month: string, count: number): string {
-  const [year, value] = month.split('-').map(Number);
-  const index = year * 12 + (value - 1) + count;
-
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 function toProjectedItem(item: ProjectedOccurrence): TripExpenseItem {
   return {

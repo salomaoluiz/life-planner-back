@@ -223,3 +223,7 @@ Notice center cap (perf): `GET /notifications` carries at most 50 `items` per no
 ## Travel mode and local currency (spec 145)
 
 Frontend contract: see `api.md`. Additive API (old clients ignore `estimated`/`local`/`travelMode`/`approx`); an old client that `PATCH`es `value` on an estimated row gets `422 USE_CONFIRM_AMOUNT`, so the frontend ships right after the backend. Money integers are in the minor units of their currency (JPY/CLP have no decimals). Rollback: drop the columns, the index and the flag; shrink the currency list only when no row uses a new code.
+
+## Trip budget (spec 146)
+
+New additive routes under `/travel/trips/:id/budget` (see `api.md`), `budgetLineId` on the trip expenses, enum `TripBudgetState` (`OK|WARNING|OVER|NONE`, identical in the app) and the activity entity `TRIP_BUDGET`. Money in BRL cents, shares in basis points. The app shows the budget above the trip expenses and edits it in a modal.

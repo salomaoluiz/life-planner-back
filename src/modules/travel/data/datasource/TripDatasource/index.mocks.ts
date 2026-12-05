@@ -5,6 +5,8 @@ import { Database } from '@shared/infra/db/Database';
 import { TripDatasource } from './index';
 
 const spies = {
+  budgetDeleteMany: jest.fn(),
+  budgetLineDeleteMany: jest.fn(),
   destinationCreateMany: jest.fn(),
   destinationDeleteMany: jest.fn(),
   queryRaw: jest.fn(),
@@ -35,6 +37,8 @@ const client = {
     groupBy: spies.tripGroupBy,
     update: spies.tripUpdate,
   },
+  tripBudget: { deleteMany: spies.budgetDeleteMany },
+  tripBudgetLine: { deleteMany: spies.budgetLineDeleteMany },
   tripDestination: {
     createMany: spies.destinationCreateMany,
     deleteMany: spies.destinationDeleteMany,

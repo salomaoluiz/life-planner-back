@@ -48,7 +48,10 @@ export interface ActivityDescriptor {
   // What the request does to the item (decides what is read); the entry records `entryAction` when it differs.
   action: ActivityAction;
   entityType: ActivityEntityType;
-  entryAction?: ActivityAction;
+  // A function when the same route creates or updates (spec 146: the first `PUT` of a budget is a CREATE).
+  entryAction?:
+    | ((context: ActivityContext, snapshots: ActivitySnapshots) => ActivityAction)
+    | ActivityAction;
   extra?: (context: ActivityContext, snapshots: ActivitySnapshots) => Record<string, unknown>;
   // Id handed to the reader (before and after). Default: `:id` of the route, else `response.id`.
   idFrom?: (context: ActivityContext, before: ActivitySnapshot | null) => string | undefined;
@@ -221,8 +224,12 @@ export class ActivityRecorderInterceptor implements NestInterceptor {
     const afterSnapshot = await this.readAfter(descriptor, after, before, idFrom);
     const items = diffItems(beforeItems, await this.readGroup(descriptor, after, before));
     const snapshots = { after: afterSnapshot, before };
+    const entryAction =
+      typeof descriptor.entryAction === 'function'
+        ? descriptor.entryAction(after, snapshots)
+        : descriptor.entryAction;
     await this.get(RecordActivityUseCase).execute({
-      action: descriptor.entryAction ?? descriptor.action,
+      action: entryAction ?? descriptor.action,
       actor,
       after: afterSnapshot,
       batch: descriptor.group?.(after, before) !== undefined && items.length > 0,

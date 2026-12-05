@@ -122,6 +122,22 @@ describe('findCategoriesByIds', () => {
   });
 });
 
+describe('findSystemCategoryIds', () => {
+  it('SHOULD return only the owner-less rows AND read nothing for no ids', async () => {
+    mocks.categoryDatasource.findByIds.mockClear();
+
+    expect(await setup.findSystemCategoryIds([])).toEqual([]);
+    expect(mocks.categoryDatasource.findByIds).not.toHaveBeenCalled();
+
+    mocks.categoryDatasource.findByIds.mockResolvedValueOnce([
+      { id: 'system-1', owner: null },
+      { id: 'cat-1', owner: 'USER' },
+    ]);
+
+    expect(await setup.findSystemCategoryIds(['system-1', 'cat-1'])).toEqual(['system-1']);
+  });
+});
+
 describe('findCategoryById', () => {
   it('SHOULD map the row, or return undefined WHEN not found', async () => {
     expect(await setup.findCategoryById('id-1')).toBe(mocks.categoryEntity);

@@ -1,6 +1,7 @@
 import { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -25,6 +26,7 @@ const spies = {
   get: jest.fn(),
   guests: jest.fn(),
   icons: jest.fn(),
+  keptCategories: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
   mode: jest.fn(),
@@ -68,6 +70,7 @@ beforeEach(async () => {
       provide(CountTripRowsUseCase, spies.count),
       provide(GetActiveTravelModeTripsUseCase, spies.mode),
       provide(SetTravelModeUseCase, spies.setMode),
+      { provide: TripBudgetService, useValue: { keptCategoriesForMove: spies.keptCategories } },
     ],
   }).compile();
 
@@ -199,6 +202,26 @@ describe('TripService', () => {
     spies.members.mockRejectedValue(new Error('404'));
     await setup.create('user-1', { ownerId: 'fam-1', ownerType: 'FAMILY' });
     expect(spies.create).toHaveBeenLastCalledWith(expect.objectContaining({ memberUserIds: [] }));
+  });
+
+  it('SHOULD hand the budget categories the family keeps to the update WHEN a personal trip moves (spec 146)', async () => {
+    spies.get.mockResolvedValue({ ...tripFixture(), readOnly: false });
+    spies.update.mockResolvedValue({ ...tripFixture(), readOnly: false });
+    spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
+    spies.members.mockResolvedValue([]);
+    spies.keptCategories.mockResolvedValue(['cat-1']);
+
+    await setup.update('user-1', 'trip-1', { ownerId: 'fam-1', ownerType: 'FAMILY' });
+
+    expect(spies.keptCategories).toHaveBeenCalledWith(expect.anything(), 'trip-1', 'fam-1');
+    expect(spies.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keepBudgetCategoryIds: ['cat-1'] }),
+    );
+
+    spies.keptCategories.mockClear();
+    await setup.update('user-1', 'trip-1', { name: 'Z' });
+
+    expect(spies.keptCategories).not.toHaveBeenCalled();
   });
 
   it('SHOULD update a trip taking the members from the owner it has, or from the family it moves to', async () => {

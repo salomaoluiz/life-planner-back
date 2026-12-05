@@ -6,6 +6,7 @@ import {
   TripRow,
   TripUnlinkScope,
 } from '@finance/domain/entity/TripLink';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface FindTripCandidatesParams {
   cursor?: string;
@@ -20,6 +21,13 @@ export type IFinanceTripRepository = {
   // Candidates of "Bring existing": groups with no trip, newest first, `limit + 1` read.
   findCandidates(params: FindTripCandidatesParams): Promise<TripLinkCandidate[]>;
   findGroups(refs: TripGroupRef[]): Promise<TripGroupInfo[]>;
+  // Spec 146 FR 13: category ids of the other trips of the owner, most used first.
+  findPopularCategoryIds(params: {
+    excludeTripId: string;
+    limit: number;
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<string[]>;
   findRowById(tripId: string, rowId: string): Promise<null | TripRow>;
   // Every row of the trip (scalars plus the names the list shows).
   findRows(tripId: string): Promise<TripRow[]>;

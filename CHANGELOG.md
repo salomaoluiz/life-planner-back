@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.8.0] - 2026-12-07
+
+### Added
+
+- Trip budget by category: each trip can have a BRL budget of category lines plus an "Others" amount, compared with what was spent (estimated rows included) and what is still planned, with OK, WARNING and OVER states (spec 146).
+- `GET|PUT|DELETE /travel/trips/:id/budget`, budget suggestions and a move preview; `GET /travel/trips/:id/expenses` accepts `budgetLineId` to show only the rows of a line or of "Others" (spec 146).
+- Moving a personal trip to a family removes the budget lines whose categories the family cannot use (spec 146).
+- The activity history records budget changes under Travel (spec 146).
+
 ## [9.7.0] - 2026-12-06
 
 ### Added

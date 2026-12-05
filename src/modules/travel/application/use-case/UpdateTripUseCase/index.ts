@@ -34,7 +34,13 @@ export class UpdateTripUseCase implements UseCaseWithParams<UpdateTripInput, Tri
       memberIds: input.memberUserIds,
       owner,
     });
-    const trip = await this.trips.update(input.id, write, statusChanged(current, write.status));
+    const moved = owner.owner !== current.owner || owner.ownerId !== current.ownerId;
+    const trip = await this.trips.update(
+      input.id,
+      write,
+      statusChanged(current, write.status),
+      moved ? (input.keepBudgetCategoryIds ?? []) : undefined,
+    );
 
     return toTripView(trip, input.accessibleOwners, input.today);
   }

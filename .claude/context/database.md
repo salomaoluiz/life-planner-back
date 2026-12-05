@@ -199,3 +199,7 @@ Nullable `trip_id` (FK `trips` ON DELETE SET NULL) on `financial_transactions`, 
 ## Travel mode and local currency (spec 145)
 
 Migration `20261206100000_travel_mode_and_local_currency` (not applied here: no database): `trip_travelers.travel_mode_off boolean NOT NULL DEFAULT false`; `financial_transactions.original_amount int`, `original_currency varchar(3)`, `fx_rate numeric(14,6)`, `fx_rate_source text`, `amount_estimated boolean NOT NULL DEFAULT false`; CHECKs: the four original/fx columns all null or all set, `amount_estimated = false OR original_amount IS NOT NULL`, `original_amount IS NULL OR projected = false`; partial index `financial_transactions_trip_estimated_idx (trip_id, date, id) WHERE amount_estimated`. `fx_rate_history` gets `<CUR>-BRL` rows on demand (no new table).
+
+## Trip budgets (spec 146)
+
+`trip_budgets` (`trip_id` PK/FK `trips` cascade, `other_amount` bigint CHECK > 0 or null) and `trip_budget_lines` (`id`, `trip_id` FK `trip_budgets` cascade, `category_id` FK `financial_categories` cascade, `amount` bigint CHECK > 0, `position`; unique `(trip_id, category_id)`, index `category_id`). `ActivityEntityType` gains `TRIP_BUDGET` in its own migration. Migrations `20261207100000_activity_trip_budget_enum` and `20261207100100_trip_budgets`.

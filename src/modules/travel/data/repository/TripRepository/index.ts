@@ -96,7 +96,14 @@ export class TripRepository implements ITripRepository {
     await this.datasource.setTravelModeOff(tripId, userId, off);
   }
 
-  async update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity> {
-    return toTripEntity(await this.datasource.update(id, trip, changedStatus));
+  async update(
+    id: string,
+    trip: TripWrite,
+    changedStatus: boolean,
+    keepBudgetCategoryIds?: string[],
+  ): Promise<TripEntity> {
+    return toTripEntity(
+      await this.datasource.update(id, trip, changedStatus, keepBudgetCategoryIds),
+    );
   }
 }

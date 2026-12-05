@@ -1,6 +1,7 @@
 import { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
@@ -15,6 +16,7 @@ import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 
 const spies = {
   assert: jest.fn(),
+  budgetFilter: jest.fn(),
   candidates: jest.fn(),
   families: jest.fn(),
   fxRates: jest.fn(),
@@ -79,10 +81,31 @@ beforeEach(async () => {
       provide(UnlinkRowsFromTripUseCase, spies.unlink),
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
+      { provide: TripBudgetService, useValue: { expenseFilter: spies.budgetFilter } },
     ],
   }).compile();
 
   setup = module.get(TripExpenseService);
+});
+
+describe('TripExpenseService (spec 146)', () => {
+  it('SHOULD filter the rows by the categories of a budget line', async () => {
+    spies.rows.mockResolvedValue({ approx: {}, categories: [], count: 0, items: [], totals: [] });
+    spies.budgetFilter.mockResolvedValue({ categoryIds: ['cat-1'] });
+
+    await setup.expenses('user-1', 'trip-1', { budgetLineId: 'line-1', today: '2027-03-05' });
+
+    expect(spies.budgetFilter).toHaveBeenCalledWith('user-1', 'trip-1', 'line-1');
+    expect(spies.rows).toHaveBeenCalledWith(expect.objectContaining({ categoryIds: ['cat-1'] }));
+  });
+
+  it('SHOULD not read the budget WHEN no line is asked for', async () => {
+    spies.rows.mockResolvedValue({ approx: {}, categories: [], count: 0, items: [], totals: [] });
+
+    await setup.expenses('user-1', 'trip-1', { today: '2027-03-05' });
+
+    expect(spies.budgetFilter).not.toHaveBeenCalled();
+  });
 });
 
 describe('TripExpenseService (spec 144)', () => {
