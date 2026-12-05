@@ -31,6 +31,8 @@ import {
   computeBudgetProgress,
   lineCategoryOf,
 } from '@travel/domain/service/TripBudgetProgress';
+import { perDayOf } from '@travel/domain/service/TripDailyAllowance';
+import { tripDaysOf } from '@travel/domain/service/TripDayWindow';
 
 type Access = FinanceOwnerAccess & OwnerAccess;
 
@@ -88,7 +90,11 @@ export class TripBudgetService {
   async save(
     userId: string,
     id: string,
-    body: { lines: { amount: number; categoryId: string }[]; otherAmount: null | number },
+    body: {
+      lines: { amount: number; categoryId: string; inDaily: boolean }[];
+      otherAmount: null | number;
+      otherInDaily: boolean;
+    },
     today = utcToday(),
   ): Promise<BudgetResponseApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
@@ -110,6 +116,7 @@ export class TripBudgetService {
       id,
       lines: body.lines,
       otherAmount: body.otherAmount,
+      otherInDaily: body.otherInDaily,
     });
 
     return this.build({
@@ -214,6 +221,7 @@ export class TripBudgetService {
         ...sums.flatMap((sum) => (sum.categoryId && !sum.system ? [sum.categoryId] : [])),
       ],
     });
+    const inDaily = new Map(budget.lines.map((line) => [line.id, line.inDaily]));
     const progress = computeBudgetProgress({
       lines: budget.lines,
       otherAmount: budget.otherAmount,
@@ -237,8 +245,17 @@ export class TripBudgetService {
         lines: progress.lines.map((line) => ({
           ...line,
           childHint: line.childHint.filter((categoryId) => readable.has(categoryId)),
+          inDaily: inDaily.get(line.id) ?? true,
         })),
         other: progress.other,
+        otherInDaily: budget.otherInDaily,
+        perDay: perDayOf({
+          days: tripDaysOf(trip.startDate, trip.endDate),
+          lines: budget.lines,
+          otherAmount: budget.otherAmount,
+          otherInDaily: budget.otherInDaily,
+          totalAmount: progress.total.amount,
+        }),
         total: {
           ...progress.total,
           approxMissing: rows.approxMissing,
@@ -311,7 +328,7 @@ export class TripBudgetService {
   }
 
   // FR 12: display only; a rate that cannot be fetched never breaks the response.
-  private async destinationRemaining(
+  async destinationRemaining(
     trip: TripEntity,
     remaining: number,
     today: string,
@@ -352,7 +369,7 @@ export class TripBudgetService {
   }
 
   // Categories the caller reads (names of other members' personal categories never leave the server).
-  private async lookups(
+  async lookups(
     accessibleOwners: Access[],
     categoryIds: string[],
   ): Promise<CategoryLookupApiType[]> {

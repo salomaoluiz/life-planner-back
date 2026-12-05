@@ -10,10 +10,11 @@ const input = {
   ...base,
   allowed,
   lines: [
-    { amount: 400000, categoryId: 'food' },
-    { amount: 800000, categoryId: 'lodging' },
+    { amount: 400000, categoryId: 'food', inDaily: true },
+    { amount: 800000, categoryId: 'lodging', inDaily: false },
   ],
   otherAmount: 150000,
+  otherInDaily: false,
 };
 
 async function refusal(promise: Promise<unknown>): Promise<Record<string, unknown>> {
@@ -38,8 +39,24 @@ describe('SetTripBudgetUseCase', () => {
     expect(budgetSpies.save).toHaveBeenCalledWith('trip-1', {
       lines: input.lines,
       otherAmount: 150000,
+      otherInDaily: false,
     });
     expect(result).toMatchObject({ created: true });
+  });
+
+  it('SHOULD default every flag to in daily WHEN an old client omits them', async () => {
+    await setup.execute({
+      ...base,
+      allowed,
+      lines: [{ amount: 400000, categoryId: 'food' }],
+      otherAmount: null,
+    });
+
+    expect(budgetSpies.save).toHaveBeenCalledWith('trip-1', {
+      lines: [{ amount: 400000, categoryId: 'food', inDaily: true }],
+      otherAmount: null,
+      otherInDaily: true,
+    });
   });
 
   it('SHOULD refuse an empty budget AND a duplicated category with their codes', async () => {

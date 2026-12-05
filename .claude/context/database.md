@@ -203,3 +203,7 @@ Migration `20261206100000_travel_mode_and_local_currency` (not applied here: no 
 ## Trip budgets (spec 146)
 
 `trip_budgets` (`trip_id` PK/FK `trips` cascade, `other_amount` bigint CHECK > 0 or null) and `trip_budget_lines` (`id`, `trip_id` FK `trip_budgets` cascade, `category_id` FK `financial_categories` cascade, `amount` bigint CHECK > 0, `position`; unique `(trip_id, category_id)`, index `category_id`). `ActivityEntityType` gains `TRIP_BUDGET` in its own migration. Migrations `20261207100000_activity_trip_budget_enum` and `20261207100100_trip_budgets`.
+
+## Trip budget in daily (spec 147)
+
+Migration `20261208100000_trip_budget_in_daily`: `trip_budget_lines.in_daily` and `trip_budgets.other_in_daily`, both `BOOLEAN NOT NULL DEFAULT true`. Rollback: drop the two columns.

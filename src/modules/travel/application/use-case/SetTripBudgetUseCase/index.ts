@@ -77,6 +77,7 @@ export class SetTripBudgetUseCase implements UseCaseWithParams<
     const saved = await this.budgets.save(trip.id, {
       lines: input.lines,
       otherAmount: input.otherAmount,
+      otherInDaily: input.otherInDaily,
     });
 
     return { ...saved, trip };

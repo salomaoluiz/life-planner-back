@@ -70,7 +70,9 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
     const estimated = params.estimatedOnly
       ? everything.filter((item) => item.estimated)
       : everything;
-    const all = estimated.filter((item) => matchesCategories(item, params));
+    const all = estimated.filter(
+      (item) => (!params.date || item.date === params.date) && matchesCategories(item, params),
+    );
     const page = pageTripExpenseItems(all, params.cursor);
     const actor = { userId: params.actorUserId };
     const archived = params.accessibleOwners.some(

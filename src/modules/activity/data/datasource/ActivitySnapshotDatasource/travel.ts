@@ -64,8 +64,12 @@ async function tripBudget(client: PrismaClient, id: string): Promise<ActivitySna
     entityId: row.trip_id,
     entityType: ActivityEntityType.TRIP_BUDGET,
     fields: {
-      lines: row.lines.map((line) => `${line.category.name}: ${line.amount}`),
+      // Spec 147: a line outside the daily allowance says so.
+      lines: row.lines.map(
+        (line) => `${line.category.name}: ${line.amount}${line.in_daily ? '' : ' · outside daily'}`,
+      ),
       otherAmount: row.other_amount === null ? null : Number(row.other_amount),
+      otherInDaily: row.other_in_daily,
     },
     label: row.trip.name,
     modules: TRAVEL,

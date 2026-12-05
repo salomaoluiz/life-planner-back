@@ -1,4 +1,5 @@
 import { Prisma } from '@db/client';
+import { TripBudgetInput } from '@travel/domain/entity/TripBudgetEntity';
 
 export const TRIP_BUDGET_INCLUDE = {
   lines: { orderBy: { position: 'asc' } },
@@ -7,9 +8,6 @@ export const TRIP_BUDGET_INCLUDE = {
 export interface ITripBudgetDatasource {
   delete(tripId: string): Promise<boolean>;
   findByTripId(tripId: string): Promise<null | TripBudgetRow>;
-  save(
-    tripId: string,
-    budget: { lines: { amount: number; categoryId: string }[]; otherAmount: null | number },
-  ): Promise<{ created: boolean; row: TripBudgetRow }>;
+  save(tripId: string, budget: TripBudgetInput): Promise<{ created: boolean; row: TripBudgetRow }>;
 }
 export type TripBudgetRow = Prisma.TripBudgetGetPayload<{ include: typeof TRIP_BUDGET_INCLUDE }>;

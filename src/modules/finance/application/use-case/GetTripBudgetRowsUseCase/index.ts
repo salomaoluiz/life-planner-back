@@ -3,7 +3,11 @@ import { Inject } from '@nestjs/common';
 import { FindTripRowsInput } from '@finance/application/dto/TripLink';
 import { findTripProjections } from '@finance/application/service/TripProjections';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
-import { TripBudgetRows, TripBudgetRowSum } from '@finance/domain/entity/TripLink';
+import {
+  TripBudgetDatedSum,
+  TripBudgetRows,
+  TripBudgetRowSum,
+} from '@finance/domain/entity/TripLink';
 import { TransactionType } from '@finance/domain/enum';
 import { IFinanceTripRepository } from '@finance/domain/repository';
 import { computeValue } from '@finance/domain/service/LocalAmount';
@@ -48,6 +52,7 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
       needs.size > 0 && params.resolveRates ? await params.resolveRates([...needs.values()]) : [];
     const rates = new Map(found.map((entry) => [`${entry.currency}|${entry.date}`, entry.rate]));
     const sums = new Map<string, TripBudgetRowSum>();
+    const dated = new Map<string, TripBudgetDatedSum>();
     let approxMissing = 0;
 
     function add(
@@ -88,6 +93,20 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
         planned: row.projected ? sign * brl : 0,
         spent: row.projected ? 0 : sign * brl,
       });
+
+      if (params.byDate && !row.projected) {
+        const system = row.systemKey !== null;
+        const key = `${row.categoryId}|${system}|${row.date}`;
+        const entry = dated.get(key) ?? {
+          categoryId: row.categoryId,
+          date: row.date,
+          spent: 0,
+          system,
+        };
+
+        entry.spent += sign * brl;
+        dated.set(key, entry);
+      }
     }
 
     for (const item of projections) {
@@ -106,6 +125,10 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
       add(item.category.id, false, { estimated: 0, planned: sign * brl, spent: 0 });
     }
 
-    return { approxMissing, sums: [...sums.values()] };
+    return {
+      approxMissing,
+      ...(params.byDate ? { dated: [...dated.values()] } : {}),
+      sums: [...sums.values()],
+    };
   }
 }

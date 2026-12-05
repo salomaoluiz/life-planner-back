@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -39,13 +40,15 @@ const budgetService = {
   suggestions: jest.fn(),
 };
 
+const dayService = { get: jest.fn() };
+
 let setup: TripController;
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  Object.values({ ...service, ...expenseService, ...budgetService }).forEach((spy) =>
-    spy.mockResolvedValue(result),
-  );
+  [service, expenseService, budgetService, dayService]
+    .flatMap((spies) => Object.values(spies))
+    .forEach((spy) => spy.mockResolvedValue(result));
 
   const module = await Test.createTestingModule({
     controllers: [TripController],
@@ -53,6 +56,7 @@ beforeEach(async () => {
       { provide: TripService, useValue: service },
       { provide: TripExpenseService, useValue: expenseService },
       { provide: TripBudgetService, useValue: budgetService },
+      { provide: TripDayService, useValue: dayService },
     ],
   }).compile();
 
@@ -178,12 +182,47 @@ describe('TripController', () => {
     expect(await setup.getBudget(request, id, { today: '2027-04-14' })).toBe(result);
     expect(budgetService.get).toHaveBeenCalledWith(userId, id, '2027-04-14');
     expect(await setup.saveBudget(request, id, body, {})).toBe(result);
-    expect(budgetService.save).toHaveBeenCalledWith(userId, id, body, undefined);
+    expect(budgetService.save).toHaveBeenCalledWith(
+      userId,
+      id,
+      {
+        lines: [{ ...body.lines[0], inDaily: true }],
+        otherAmount: null,
+        otherInDaily: true,
+      },
+      undefined,
+    );
     await setup.deleteBudget(request, id);
     expect(budgetService.remove).toHaveBeenCalledWith(userId, id);
     expect(await setup.budgetSuggestions(request, id)).toBe(result);
     expect(await setup.budgetMovePreview(request, id, { familyId })).toBe(result);
     expect(budgetService.movePreview).toHaveBeenCalledWith(userId, id, familyId);
+  });
+
+  it('SHOULD read the day panel with a required day AND the summary flag (spec 147)', async () => {
+    expect(await setup.day(request, id, { today: '2027-04-14' })).toBe(result);
+    expect(dayService.get).toHaveBeenCalledWith(userId, id, {
+      summary: false,
+      today: '2027-04-14',
+    });
+
+    await setup.day(request, id, { summary: 'true', today: '2027-04-14' });
+
+    expect(dayService.get).toHaveBeenLastCalledWith(userId, id, {
+      summary: true,
+      today: '2027-04-14',
+    });
+    await expect(setup.day(request, id, {})).rejects.toThrow(ValidationError);
+    await expect(setup.day(request, id, { today: 'yesterday' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD pass the date filter of the expenses (spec 147)', async () => {
+    await setup.expenses(request, id, { date: '2027-04-14' });
+
+    expect(expenseService.expenses).toHaveBeenLastCalledWith(userId, id, {
+      date: '2027-04-14',
+      estimated: false,
+    });
   });
 
   it('SHOULD refuse a malformed budget body or move preview (spec 146)', async () => {

@@ -169,9 +169,14 @@ export const SetTripBudgetSchema = z.object({
   id: IdSchema,
   lines: z
     .array(
-      z.object({ amount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT), categoryId: IdSchema }),
+      z.object({
+        amount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT),
+        categoryId: IdSchema,
+        inDaily: z.boolean().default(true),
+      }),
     )
     .max(MAX_BUDGET_LINES),
   otherAmount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT).nullable(),
+  otherInDaily: z.boolean().default(true),
 });
 export type SetTripBudgetInput = z.input<typeof SetTripBudgetSchema>;

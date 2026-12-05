@@ -130,3 +130,7 @@ Finance: `ConfirmTransactionAmountUseCase` (a value edit through `updateTransact
 ## Trip budget (spec 146)
 
 Travel: `GetTripBudgetUseCase` (budget + `readOnly`), `SetTripBudgetUseCase` (validates, takes the allowed categories the API read in finance, one `$transaction` through `ITripBudgetRepository.save`), `DeleteTripBudgetUseCase`; `UpdateTripUseCase` takes `keepBudgetCategoryIds` on a move. Finance: `GetTripBudgetRowsUseCase` (shares `findTripProjections` with `FindTripRowsUseCase`, which also filters by `categoryIds`/`excludeCategoryIds`), `GetCategoryAncestorsUseCase`, `GetAllowedBudgetCategoriesUseCase`, `GetPopularTripCategoriesUseCase`; `IFinanceCategoryRepository.findSystemCategoryIds`, `IFinanceTripRepository.findPopularCategoryIds`.
+
+## Trip day panel (spec 147)
+
+`GetTripBudgetRowsUseCase` takes `byDate` and returns `dated` (effective sums per category, system flag and day, no planned rows) in the SAME single read; `FindTripRowsUseCase` takes `date`. The API `TripDayService` aggregates the trip, the dated sums, ancestors and today's rows into `GET /day`; rules live in the domain services.

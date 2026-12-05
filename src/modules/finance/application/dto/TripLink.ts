@@ -14,6 +14,10 @@ export interface FindTripLinkCandidatesInput extends TripLinkBaseInput {
 // Spec 145: one batched read of the exchange rates the rows in another currency need (the API wires it to the module
 // that owns the stored rates); only called when such rows exist.
 export interface FindTripRowsInput extends TripLinkBaseInput {
+  // Spec 147: the budget read also returns the spent amounts per category and day.
+  byDate?: boolean;
+  // Spec 147 FR 18: only the items dated this day.
+  date?: string;
   // Spec 146: only the rows of these categories, or every row but those of `excludeCategoryIds` (never both).
   categoryIds?: string[];
   cursor?: string;

@@ -95,6 +95,24 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): suggestions <= 9 queries.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/day": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 147): GET day <= 8 queries without a rate fetch (trip, budget, ONE grouped finance read, projections, ancestors, today's rows, lookups).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/day #summary": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 147): GET day?summary=true <= 6 queries (no today's rows, no lookups).",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/expenses": {
     "indexes": null,
     "kind": "unmeasured",
@@ -111,6 +129,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): expenses with `budgetLineId` <= 8 queries (the line filter reads the rows and ancestors once more).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/expenses #date": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 147): expenses with `date` <= 5 queries per page, same as the plain list.",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/link-candidates": {

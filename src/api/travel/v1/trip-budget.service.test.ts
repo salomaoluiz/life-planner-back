@@ -33,10 +33,11 @@ const spies = {
 const trip = tripFixture({ currency: 'EUR', endDate: '2027-04-26', id: 'trip-1' });
 const budget = {
   lines: [
-    { amount: 1000000, categoryId: 'transport', id: 'line-1', position: 0 },
-    { amount: 400000, categoryId: 'food', id: 'line-2', position: 1 },
+    { amount: 1000000, categoryId: 'transport', id: 'line-1', inDaily: false, position: 0 },
+    { amount: 400000, categoryId: 'food', id: 'line-2', inDaily: true, position: 1 },
   ],
   otherAmount: 100000,
+  otherInDaily: true,
   tripId: 'trip-1',
   updatedAt: new Date('2027-04-14T12:00:00Z'),
 };
@@ -128,6 +129,15 @@ describe('get', () => {
     expect(result.lookups.categories.find((item) => item.id === 'food')?.archived).toBe(true);
   });
 
+  it('SHOULD carry the daily flags AND the amount per day of the trip (spec 147)', async () => {
+    const result = await setup.get('user-1', 'trip-1', '2027-04-14');
+
+    expect(result.budget?.lines.map((line) => line.inDaily)).toEqual([false, true]);
+    expect(result.budget?.otherInDaily).toBe(true);
+    // 15 trip days: (400000 + 100000) / 15 and 1500000 / 15, rounded down.
+    expect(result.budget?.perDay).toEqual({ daily: 33333, days: 15, total: 100000 });
+  });
+
   it('SHOULD never name a category the caller cannot read in a hint', async () => {
     spies.categories.mockResolvedValue([lookup('transport'), lookup('food')]);
 
@@ -167,10 +177,11 @@ describe('save / remove', () => {
 
     await setup.save('user-1', 'trip-1', {
       lines: [
-        { amount: 1, categoryId: 'food' },
-        { amount: 2, categoryId: 'old' },
+        { amount: 1, categoryId: 'food', inDaily: true },
+        { amount: 2, categoryId: 'old', inDaily: false },
       ],
       otherAmount: null,
+      otherInDaily: true,
     });
 
     expect(spies.allowed).toHaveBeenCalledWith({

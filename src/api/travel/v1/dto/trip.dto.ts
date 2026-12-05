@@ -99,6 +99,8 @@ export const ExpensesQuerySchema = z.object({
   // Spec 146 FR 18: a budget line id, or `OTHER` for the rows in no line.
   budgetLineId: z.union([z.uuid(), z.literal('OTHER')]).optional(),
   cursor: z.string().max(200).optional(),
+  // Spec 147 FR 18: only the items of this day.
+  date: DaySchema.optional(),
   // Spec 145 rule 22: only the rows whose BRL amount is still an estimate.
   estimated: z
     .enum(['true', 'false'])
@@ -123,7 +125,7 @@ export const UnlinkQuerySchema = z.object({
   scope: z.enum(TripUnlinkScope).optional(),
 });
 
-const ExpenseApiSchema = z.object({
+export const ExpenseApiSchema = z.object({
   canOpen: z.boolean(),
   canRemove: z.boolean(),
   categoryId: z.string(),

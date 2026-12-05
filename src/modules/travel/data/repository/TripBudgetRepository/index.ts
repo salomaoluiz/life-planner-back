@@ -4,7 +4,7 @@ import {
   ITripBudgetDatasource,
   TripBudgetRow,
 } from '@travel/data/repository/datasource/ITripBudgetDatasource';
-import { TripBudgetEntity } from '@travel/domain/entity/TripBudgetEntity';
+import { TripBudgetEntity, TripBudgetInput } from '@travel/domain/entity/TripBudgetEntity';
 import { ITripBudgetRepository } from '@travel/domain/repository';
 
 function toEntity(row: TripBudgetRow): TripBudgetEntity {
@@ -13,9 +13,11 @@ function toEntity(row: TripBudgetRow): TripBudgetEntity {
       amount: Number(line.amount),
       categoryId: line.category_id,
       id: line.id,
+      inDaily: line.in_daily,
       position: line.position,
     })),
     otherAmount: row.other_amount === null ? null : Number(row.other_amount),
+    otherInDaily: row.other_in_daily,
     tripId: row.trip_id,
     updatedAt: row.updated_at,
   };
@@ -39,7 +41,7 @@ export class TripBudgetRepository implements ITripBudgetRepository {
 
   async save(
     tripId: string,
-    budget: { lines: { amount: number; categoryId: string }[]; otherAmount: null | number },
+    budget: TripBudgetInput,
   ): Promise<{ budget: TripBudgetEntity; created: boolean }> {
     const { created, row } = await this.datasource.save(tripId, budget);
 

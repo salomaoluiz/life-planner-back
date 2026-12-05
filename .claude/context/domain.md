@@ -137,3 +137,7 @@ Pure finance services: `CurrencyMinorUnits` (`minorUnitDigits`/`minorUnitFactor`
 ## Trip budget (spec 146)
 
 `TripBudgetEntity { tripId, otherAmount, lines, updatedAt }`, `TripBudgetState`, `BudgetCategoryRefusal`, pure `TripBudgetRules.checkBudget` and `TripBudgetProgress.computeBudgetProgress` (`BudgetRowSum` in BRL cents + parent map in, `BudgetProgress` out; `lineCategoryOf` is the matching rule the API reuses for the expense filter). Finance adds `TripBudgetRowSum`/`TripBudgetRows` to `TripLink`.
+
+## Trip day panel (spec 147)
+
+Pure services in `travel/domain/service`: `TripDayWindow` (`dayWindowOf`, `tripDaysOf`: availability, day number, days left) and `TripDailyAllowance` (`computeDailyAllowance`, `perDayOf`: daily base = daily amounts − spent on days other than today − planned, allowance = floor(base ÷ days left), state from exact cents). Enums `TripDayState`, `TripDayReason`. `TripBudgetLineEntity.inDaily`, `TripBudgetEntity.otherInDaily`.
