@@ -26,6 +26,14 @@ export class QuoteDatasource implements IQuoteDatasource {
     });
   }
 
+  // Spec 145: the rows of several pairs in one query (the stored rates a trip's foreign-currency rows need).
+  async findFxHistoryOfPairs(pairs: string[], from: Date, to: Date): Promise<FxRateHistory[]> {
+    return this.db.client.fxRateHistory.findMany({
+      orderBy: [{ pair: 'asc' }, { date: 'asc' }],
+      where: { date: { gte: from, lte: to }, pair: { in: pairs } },
+    });
+  }
+
   async findFxOnOrBefore(pair: string, date: Date): Promise<FxRateHistory | null> {
     return this.db.client.fxRateHistory.findFirst({
       orderBy: { date: 'desc' },

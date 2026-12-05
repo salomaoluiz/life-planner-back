@@ -19,7 +19,18 @@ export enum TripGroup {
 
 // FR 12: the destination currencies. Mirrors the finance list without BRL (BRL is "no destination currency"); the
 // test pins it against finance so a new finance currency is a conscious change here.
-export const TRIP_CURRENCIES = ['USD', 'EUR'] as const;
+export const TRIP_CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'ARS',
+  'CLP',
+  'UYU',
+  'MXN',
+  'CAD',
+  'CHF',
+  'JPY',
+] as const;
 
 export const MAX_DESTINATIONS = 20;
 export const MAX_TRAVELERS = 50;

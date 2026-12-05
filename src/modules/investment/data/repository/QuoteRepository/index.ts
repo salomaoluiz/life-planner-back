@@ -36,6 +36,16 @@ export class QuoteRepository implements IQuoteRepository {
     return rows.map(toFxHistory);
   }
 
+  async findFxHistoryOfPairs(pairs: string[], from: string, to: string): Promise<FxHistoryRow[]> {
+    const rows = await this.datasource.findFxHistoryOfPairs(
+      pairs,
+      InvestmentMapper.fromCalendarDate(from),
+      InvestmentMapper.fromCalendarDate(to),
+    );
+
+    return rows.map(toFxHistory);
+  }
+
   async findFxOnOrBefore(pair: string, date: string): Promise<string | undefined> {
     const row = await this.datasource.findFxOnOrBefore(
       pair,

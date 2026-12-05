@@ -42,3 +42,39 @@ describe('PtaxRates.getUsdBrl', () => {
     await expect(new PtaxRates().getUsdBrl()).rejects.toThrow('503');
   });
 });
+
+describe('PtaxRates.getDailyRate (spec 145)', () => {
+  it('SHOULD ask the currency endpoint with the moeda AND map the closing quotation', async () => {
+    getSpy.mockResolvedValueOnce({
+      data: { value: [{ cotacaoCompra: 6.1, dataHoraCotacao: '2026-04-14 13:06:00.000' }] },
+    });
+
+    const quote = await new PtaxRates().getDailyRate('EUR', '2026-04-14');
+
+    expect(quote).toMatchObject({ rate: '6.100000', source: 'PTAX' });
+    expect(getSpy.mock.calls[0][0]).toContain('CotacaoMoedaDia');
+    expect(getSpy.mock.calls[0][1]).toMatchObject({
+      params: { '@dataCotacao': "'04-14-2026'", '@moeda': "'EUR'" },
+    });
+  });
+
+  it('SHOULD use the dollar endpoint for USD AND walk back from the requested date over weekends', async () => {
+    getSpy
+      .mockResolvedValueOnce({ data: { value: [] } })
+      .mockResolvedValueOnce({ data: { value: [{ cotacaoCompra: 5.5 }] } });
+
+    const quote = await new PtaxRates().getDailyRate('USD', '2026-04-12');
+
+    expect(quote.rate).toBe('5.500000');
+    expect(getSpy.mock.calls[0][0]).toContain('CotacaoDolarDia');
+    expect(getSpy.mock.calls[1][1]).toMatchObject({ params: { '@dataCotacao': "'04-11-2026'" } });
+  });
+
+  it('SHOULD throw no-data WHEN a week has no quotation', async () => {
+    getSpy.mockResolvedValue({ data: {} });
+
+    await expect(new PtaxRates().getDailyRate('EUR', '2026-04-14')).rejects.toBeInstanceOf(
+      QuoteSourceNoDataError,
+    );
+  });
+});

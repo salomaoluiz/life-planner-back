@@ -8,9 +8,11 @@ import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRow
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
+import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripGroup, TripStatus } from '@travel/domain/enum';
@@ -25,6 +27,8 @@ const spies = {
   icons: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
+  mode: jest.fn(),
+  setMode: jest.fn(),
   update: jest.fn(),
 };
 const owners = [
@@ -62,6 +66,8 @@ beforeEach(async () => {
       provide(GetFamilyMembersUseCase, spies.members),
       provide(GetCategoryIconsUseCase, spies.icons),
       provide(CountTripRowsUseCase, spies.count),
+      provide(GetActiveTravelModeTripsUseCase, spies.mode),
+      provide(SetTravelModeUseCase, spies.setMode),
     ],
   }).compile();
 
@@ -74,8 +80,22 @@ describe('TripService', () => {
       ...tripFixture({
         currency: 'EUR',
         travelers: [
-          { formerMember: true, id: 'a', kind: 'GUEST' as never, name: 'Old', userId: null },
-          { formerMember: false, id: 'b', kind: 'MEMBER' as never, name: 'Me', userId: 'user-1' },
+          {
+            formerMember: true,
+            id: 'a',
+            kind: 'GUEST' as never,
+            name: 'Old',
+            travelModeOff: false,
+            userId: null,
+          },
+          {
+            formerMember: false,
+            id: 'b',
+            kind: 'MEMBER' as never,
+            name: 'Me',
+            travelModeOff: false,
+            userId: 'user-1',
+          },
         ],
       }),
       readOnly: false,
@@ -217,6 +237,44 @@ describe('TripService', () => {
       accessibleOwners: owners,
       ownerId: 'user-1',
       q: 'Mar',
+    });
+  });
+
+  it('SHOULD answer the travel mode of the caller on every trip view (spec 145)', async () => {
+    spies.get.mockResolvedValue({
+      ...tripFixture({ status: TripStatus.IN_PROGRESS }),
+      readOnly: false,
+    });
+
+    expect((await setup.get('user-1', 'trip-1')).item.travelMode).toEqual({
+      available: true,
+      enabled: true,
+    });
+
+    spies.get.mockResolvedValue({
+      ...tripFixture({ status: TripStatus.IN_PROGRESS }),
+      readOnly: true,
+    });
+
+    expect((await setup.get('user-1', 'trip-1')).item.travelMode).toEqual({
+      available: false,
+      enabled: false,
+    });
+  });
+
+  it('SHOULD read the active trips of the caller AND forward the mode switch (spec 145)', async () => {
+    spies.mode.mockResolvedValue({ defaultTripId: null, trips: [] });
+
+    expect(await setup.getTravelMode('user-1')).toEqual({ defaultTripId: null, trips: [] });
+    expect(spies.mode).toHaveBeenCalledWith({ accessibleOwners: owners, userId: 'user-1' });
+
+    await setup.setTravelMode('user-1', 'trip-1', false);
+
+    expect(spies.setMode).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      enabled: false,
+      id: 'trip-1',
+      userId: 'user-1',
     });
   });
 });

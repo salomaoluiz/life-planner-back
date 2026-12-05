@@ -6,6 +6,7 @@ import {
   CurrencySchema,
   DescriptionSchema,
   InvoiceMonthSchema,
+  LocalAmountSchema,
   NotesSchema,
   OwnerIdSchema,
   OwnerTypeSchema,
@@ -26,6 +27,8 @@ export const CreateTransactionSchema = z
     description: DescriptionSchema,
     // Spec 095: card purchases only; previous, computed or next invoice of the date. Omitted → computed.
     invoiceMonth: InvoiceMonthSchema.optional(),
+    // Spec 145: amount typed in the trip currency on a BRL source; the row is stored estimated.
+    local: LocalAmountSchema.optional(),
     notes: NotesSchema.optional(),
     owner: OwnerTypeSchema,
     ownerId: OwnerIdSchema,

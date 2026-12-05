@@ -183,6 +183,7 @@ export function quoteRepositorySpies(): Record<keyof IQuoteRepository, jest.Mock
   return {
     findFx: jest.fn(),
     findFxHistory: jest.fn(),
+    findFxHistoryOfPairs: jest.fn(),
     findFxOnOrBefore: jest.fn(),
     findHistory: jest.fn(),
     findHistoryBatch: jest.fn(),

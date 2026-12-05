@@ -373,3 +373,78 @@ it('SHOULD turn whitespace-only notes into null (spec 059)', async () => {
     expect.objectContaining({ notes: null }),
   );
 });
+
+describe('local currency (spec 145)', () => {
+  const trip = { currency: 'EUR', id: 'trip-1', owner: OwnerType.USER, ownerId: 'owner-1' };
+  const local = {
+    fxRate: '6.123400',
+    fxRateSource: 'AWESOMEAPI' as const,
+    originalAmount: 3850,
+    originalCurrency: 'EUR' as const,
+  };
+  function input() {
+    return {
+      ...mocks.input,
+      accessibleOwners: [{ owner: OwnerType.USER, ownerId: 'owner-1' }],
+      local,
+      owner: OwnerType.USER,
+      ownerId: 'owner-1',
+      trip,
+      value: 23575,
+    };
+  }
+
+  async function codeOf(promise: Promise<unknown>): Promise<unknown> {
+    try {
+      await promise;
+    } catch (error) {
+      return (error as { getResponse: () => { code?: string } }).getResponse().code;
+    }
+
+    return undefined;
+  }
+
+  it('SHOULD store the row with the local data WHEN value = amount × rate (EUR 38.50 at 6.1234 = R$ 235.75)', async () => {
+    await setup.execute(input());
+
+    expect(mocks.transactionRepository.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ local, tripId: 'trip-1', value: 23575 }),
+    );
+  });
+
+  it('SHOULD answer 422 LOCAL_AMOUNT_MISMATCH WHEN the value is not amount × rate AND write nothing', async () => {
+    expect(await codeOf(setup.execute({ ...input(), value: 23576 }))).toBe('LOCAL_AMOUNT_MISMATCH');
+    expect(mocks.transactionRepository.createTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD answer 422 LOCAL_CURRENCY_REQUIRES_TRIP without a trip', async () => {
+    expect(await codeOf(setup.execute({ ...input(), trip: undefined }))).toBe(
+      'LOCAL_CURRENCY_REQUIRES_TRIP',
+    );
+  });
+
+  it('SHOULD answer 422 LOCAL_CURRENCY_NOT_TRIP_CURRENCY for another currency, BRL or a national trip', async () => {
+    const other = { ...local, originalCurrency: 'USD' as const };
+
+    expect(await codeOf(setup.execute({ ...input(), local: other }))).toBe(
+      'LOCAL_CURRENCY_NOT_TRIP_CURRENCY',
+    );
+    expect(await codeOf(setup.execute({ ...input(), trip: { ...trip, currency: null } }))).toBe(
+      'LOCAL_CURRENCY_NOT_TRIP_CURRENCY',
+    );
+  });
+
+  it('SHOULD answer 422 LOCAL_CURRENCY_SOURCE_NOT_BRL WHEN the source is in another currency', async () => {
+    mocks.ensureConsistency.execute.mockResolvedValue({
+      account: { ...mocks.account, currency: 'EUR' },
+    });
+
+    expect(await codeOf(setup.execute(input()))).toBe('LOCAL_CURRENCY_SOURCE_NOT_BRL');
+  });
+
+  it('SHOULD answer 400 for a rate over the limit', async () => {
+    await expect(
+      setup.execute({ ...input(), local: { ...local, fxRate: '100001' } }),
+    ).rejects.toThrow(BadRequestException);
+  });
+});

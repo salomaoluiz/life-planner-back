@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   GuestsApiType,
+  TravelModeApiType,
   TripApiType,
   TripItemApiType,
   TripsApiType,
@@ -14,17 +15,20 @@ import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCatego
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
+import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripView } from '@travel/domain/entity/TripEntity';
 import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
+import { travelModeOf } from '@travel/domain/service/TravelMode';
 
 type Body = Record<string, unknown>;
 
-function toTripOutput(trip: TripView): TripApiType {
+function toTripOutput(trip: TripView, userId: string): TripApiType {
   return {
     color: trip.color,
     ...(trip.currency ? { currency: trip.currency } : {}),
@@ -45,6 +49,7 @@ function toTripOutput(trip: TripView): TripApiType {
       name: traveler.name,
       ...(traveler.userId ? { userId: traveler.userId } : {}),
     })),
+    travelMode: travelModeOf(trip, userId, trip.readOnly),
   };
 }
 function utcToday(): string {
@@ -66,6 +71,8 @@ export class TripService {
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
     private readonly countTripRowsUseCase: CountTripRowsUseCase,
+    private readonly getActiveTravelModeTripsUseCase: GetActiveTravelModeTripsUseCase,
+    private readonly setTravelModeUseCase: SetTravelModeUseCase,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -79,7 +86,7 @@ export class TripService {
       userId,
     } as never);
 
-    return { item: toTripOutput(trip) };
+    return { item: toTripOutput(trip, userId) };
   }
 
   async delete(userId: string, id: string): Promise<void> {
@@ -97,9 +104,18 @@ export class TripService {
     });
     const linkedCount = await this.countTripRowsUseCase.execute({ tripId: trip.id });
 
-    return { item: { ...toTripOutput(trip), linkedCount } };
+    return { item: { ...toTripOutput(trip, userId), linkedCount } };
   }
 
+  // Spec 145 FR 4: the trips whose travel mode is on for the caller (the finance forms default to the first).
+  async getTravelMode(userId: string): Promise<TravelModeApiType> {
+    return this.getActiveTravelModeTripsUseCase.execute({
+      accessibleOwners: await this.getAccessibleOwners(userId),
+      userId,
+    });
+  }
+
+  // Spec 145 FR 2: turn the caller's mode on a trip off or on.
   async getGuestSuggestions(userId: string, ownerId: string, q?: string): Promise<GuestsApiType> {
     return {
       items: await this.getGuestSuggestionsUseCase.execute({
@@ -126,7 +142,16 @@ export class TripService {
       today: query.today ?? utcToday(),
     });
 
-    return { ...result, items: result.items.map(toTripOutput) };
+    return { ...result, items: result.items.map((trip) => toTripOutput(trip, userId)) };
+  }
+
+  async setTravelMode(userId: string, id: string, enabled: boolean): Promise<void> {
+    await this.setTravelModeUseCase.execute({
+      accessibleOwners: await this.getAccessibleOwners(userId),
+      enabled,
+      id,
+      userId,
+    });
   }
 
   async update(
@@ -149,7 +174,7 @@ export class TripService {
       today,
     } as never);
 
-    return { item: toTripOutput(trip) };
+    return { item: toTripOutput(trip, userId) };
   }
 
   // Resolved on every request: the caller plus every family they own or joined (archived ones included).

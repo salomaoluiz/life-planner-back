@@ -36,7 +36,7 @@ describe('TripLinkService (spec 144 rule 8)', () => {
     });
 
     await expect(setup.resolve(owners, 'trip-1')).resolves.toEqual({
-      trip: { id: 'trip-1', owner: OwnerType.FAMILY, ownerId: 'fam-1' },
+      trip: { currency: null, id: 'trip-1', owner: OwnerType.FAMILY, ownerId: 'fam-1' },
     });
     expect(assertSpy).toHaveBeenCalledWith({ accessibleOwners: owners, id: 'trip-1', write: true });
   });

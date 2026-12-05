@@ -15,6 +15,7 @@ export interface ITripDatasource {
   create(trip: TripWrite, creatorId: string): Promise<TripRow>;
   deleteById(id: string): Promise<void>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  findActiveTravelModeTrips(userId: string): Promise<TripRow[]>;
   findById(id: string): Promise<null | TripRow>;
   findGuestNames(
     owner: OwnerType,
@@ -25,6 +26,7 @@ export interface ITripDatasource {
   findLookups(ids: string[]): Promise<TripLookupRow[]>;
   // One row more than `limit` when another page follows.
   list(query: TripListQuery): Promise<TripRow[]>;
+  setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
   update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripRow>;
 }
 export interface TripCountRow {

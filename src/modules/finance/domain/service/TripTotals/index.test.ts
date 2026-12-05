@@ -2,11 +2,12 @@ import { TripRow } from '@finance/domain/entity/TripLink';
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { computeTripTotals, isOutsideTotal } from './index';
+import { computeApproxTotals, computeTripTotals, fxNeedsOf, isOutsideTotal } from './index';
 
 function row(overrides: Partial<TripRow>): TripRow {
   return {
     accountName: null,
+    amountEstimated: false,
     cardTitle: null,
     categoryIcon: 'cart',
     categoryIconColor: '#112233',
@@ -20,6 +21,7 @@ function row(overrides: Partial<TripRow>): TripRow {
     installmentCount: null,
     installmentNumber: null,
     installmentPlanId: null,
+    local: null,
     occurrenceNumber: null,
     owner: OwnerType.USER,
     ownerId: 'user-1',
@@ -97,5 +99,101 @@ describe('computeTripTotals (spec 144 rule 17)', () => {
 
   it('SHOULD return no tile for a trip without rows', () => {
     expect(computeTripTotals([], null)).toEqual([]);
+  });
+});
+
+describe('computeApproxTotals (spec 145 rule 21)', () => {
+  const rates: Record<string, string> = { 'EUR|2027-03-10': '6.1234', 'USD|2027-03-11': '5.5' };
+  function rateOf(currency: string, date: string): null | string {
+    return rates[`${currency}|${date}`] ?? null;
+  }
+
+  it('SHOULD add BRL rows by value and foreign rows by value × rate of their day', () => {
+    const totals = computeApproxTotals(
+      [
+        row({ value: 10000 }),
+        row({ currency: 'EUR', id: 'r2', value: 3850 }),
+        row({ currency: 'USD', date: '2027-03-11', id: 'r3', value: 1000 }),
+      ],
+      rateOf,
+    );
+
+    expect(totals).toEqual({
+      approxBrl: 10000 + 23575 + 5500,
+      approxMissing: 0,
+      estimatedBrl: 0,
+      estimatedCount: 0,
+    });
+  });
+
+  it('SHOULD leave out and count the foreign rows without a rate', () => {
+    const totals = computeApproxTotals(
+      [row({ value: 1000 }), row({ currency: 'GBP', id: 'r2', value: 500 })],
+      rateOf,
+    );
+
+    expect(totals).toMatchObject({ approxBrl: 1000, approxMissing: 1 });
+  });
+
+  it('SHOULD subtract incomes, skip projected rows and transfer sides', () => {
+    const totals = computeApproxTotals(
+      [
+        row({ value: 1000 }),
+        row({ id: 'r2', type: TransactionType.INCOME, value: 300 }),
+        row({ id: 'r3', projected: true, value: 999 }),
+        row({ id: 'r4', systemKey: SystemCategoryKey.TRANSFER_OUT, value: 888 }),
+      ],
+      rateOf,
+    );
+
+    expect(totals.approxBrl).toBe(700);
+  });
+
+  it('SHOULD sum the estimated rows and count them', () => {
+    const local = {
+      fxRate: '6.123400',
+      fxRateSource: 'AWESOMEAPI' as const,
+      originalAmount: 3850,
+      originalCurrency: 'EUR',
+    };
+    const totals = computeApproxTotals(
+      [
+        row({ amountEstimated: true, local, value: 23575 }),
+        row({ amountEstimated: true, id: 'r2', local, value: 1000 }),
+        row({ id: 'r3', value: 500 }),
+      ],
+      rateOf,
+    );
+
+    expect(totals).toMatchObject({ approxBrl: 25075, estimatedBrl: 24575, estimatedCount: 2 });
+  });
+
+  it('SHOULD prefer the own rate of a row over the stored history', () => {
+    const own = {
+      fxRate: '7.000000',
+      fxRateSource: 'MANUAL' as const,
+      originalAmount: 1,
+      originalCurrency: 'EUR',
+    };
+
+    expect(
+      computeApproxTotals([row({ currency: 'EUR', local: own, value: 1000 })], rateOf).approxBrl,
+    ).toBe(7000);
+  });
+
+  it('fxNeedsOf SHOULD list each foreign (currency, date) once and ignore BRL, projected and transfers', () => {
+    expect(
+      fxNeedsOf([
+        row({ currency: 'EUR', id: 'a', value: 1 }),
+        row({ currency: 'EUR', id: 'b', value: 2 }),
+        row({ currency: 'EUR', date: '2027-03-12', id: 'c', value: 3 }),
+        row({ id: 'd', value: 4 }),
+        row({ currency: 'EUR', id: 'e', projected: true, value: 5 }),
+        row({ currency: 'EUR', id: 'f', systemKey: SystemCategoryKey.TRANSFER_IN, value: 6 }),
+      ]),
+    ).toEqual([
+      { currency: 'EUR', date: '2027-03-10' },
+      { currency: 'EUR', date: '2027-03-12' },
+    ]);
   });
 });

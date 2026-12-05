@@ -27,6 +27,7 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
         id: 'tr-1',
         kind: TripTravelerKind.MEMBER,
         name: 'Test User',
+        travelModeOff: false,
         userId: 'user-1',
       },
       {
@@ -34,6 +35,7 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
         id: 'tr-2',
         kind: TripTravelerKind.GUEST,
         name: 'Guest One',
+        travelModeOff: false,
         userId: null,
       },
     ],
@@ -47,10 +49,12 @@ export function tripRepositorySpies(): Record<keyof ITripRepository, jest.Mock> 
     create: jest.fn(),
     deleteById: jest.fn(),
     deleteByOwner: jest.fn(),
+    findActiveTravelModeTrips: jest.fn(),
     findById: jest.fn(),
     findGuestNames: jest.fn(),
     findLookups: jest.fn(),
     list: jest.fn(),
+    setTravelModeOff: jest.fn(),
     update: jest.fn(),
   };
 }

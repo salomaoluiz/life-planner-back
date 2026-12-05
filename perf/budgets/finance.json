@@ -905,5 +905,24 @@
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
+  },
+  "POST /api/v1/finance/transactions/:id/confirm-amount": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "maxQueriesInTx": 15,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/fx-rates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 2,
+    "p50Ms": null,
+    "reason": "Calls the market-data providers when the day is not stored: not measured by the perf harness (spec 145: at most 2 queries when stored).",
+    "scenario": ""
   }
 }

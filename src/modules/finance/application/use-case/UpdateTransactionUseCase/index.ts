@@ -40,6 +40,7 @@ import {
   isPurchaseInvoiceAllowed,
   monthsBetween,
 } from '@finance/domain/service/InvoiceCalculator';
+import { computeValue, isValidFxRate } from '@finance/domain/service/LocalAmount';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -82,6 +83,39 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
         code: EXTERNALLY_LOCKED_CODE,
         message: EXTERNALLY_LOCKED_MESSAGE,
       });
+    }
+
+    // Spec 145 rule 19: an estimated row keeps `value` = amount × rate until it is confirmed.
+    if (transaction.amountEstimated && input.value !== undefined) {
+      throw new UnprocessableEntityException({
+        code: 'USE_CONFIRM_AMOUNT',
+        message: 'Confirm the real amount instead of editing the value',
+        statusCode: 422,
+      });
+    }
+
+    let recomputed:
+      | { local: { fxRate?: string; originalAmount?: number }; value: number }
+      | undefined;
+
+    if (input.local !== undefined) {
+      if (!transaction.amountEstimated || transaction.local === null) {
+        throw new UnprocessableEntityException({
+          code: 'NOT_ESTIMATED',
+          message: 'Only an estimated row has a local amount to edit',
+          statusCode: 422,
+        });
+      }
+      const fxRate = input.local.fxRate ?? transaction.local.fxRate;
+      const originalAmount = input.local.originalAmount ?? transaction.local.originalAmount;
+
+      if (!isValidFxRate(fxRate)) {
+        throw new BadRequestException('Invalid rate');
+      }
+      recomputed = {
+        local: input.local,
+        value: computeValue(originalAmount, fxRate, transaction.local.originalCurrency),
+      };
     }
 
     // Spec 120 FR 40: the posting of a stock purchase changes only through the purchase (`paid` stays allowed,
@@ -218,13 +252,14 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
       description: input.description,
       id: input.id,
       invoiceMonth,
+      local: recomputed?.local,
       notes: input.notes,
       owner: input.owner,
       ownerId: input.ownerId,
       paid: paidFor(input, transaction, card !== undefined),
       tags: input.tags,
       type: input.type,
-      value: input.value,
+      value: recomputed?.value ?? input.value,
     });
 
     if (!card) {

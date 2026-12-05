@@ -129,3 +129,7 @@ Spec 123 services (`domain/service`): `ConsumptionForecast` (`computeForecast`, 
 ## Trip links (spec 144)
 
 Pure services in `finance/domain/service`: `TripTotals` (`computeTripTotals`: per currency spent = expenses - incomes, transfer out/in outside, fee and split adjustment in, projected rows and extra amounts in `planned`, BRL then the trip currency first), `TripLinkRules` (`isOwnerLinkable`, `linkRefusal` in the order of rule 5, `canUnlinkRow`, `canReadRow`), `TripExpenseItems` (`buildTripExpenseItems`: a split and a transfer are one item, `pageTripExpenseItems` keyset `date|id`). Entity file `TripLink` (group types, refusals, scopes, `TripRow`). `TransactionEntity` and `RecurrenceEntity` carry `tripId`; `TransactionEntity.tripName` only on the export read.
+
+## Local currency (spec 145)
+
+Pure finance services: `CurrencyMinorUnits` (`minorUnitDigits`/`minorUnitFactor`/`toMinorUnits`/`fromMinorUnits`, JPY and CLP have 0 digits), `LocalAmount` (`computeValue` = round half up of amount × rate on scaled BigInt, `isValidFxRate` (0, 100000] with up to 6 decimals, `effectiveRate`, `difference`, `FX_RATE_SOURCES`), `TripTotals` gains `computeApproxTotals`/`fxNeedsOf` (BRL rows by value, other currencies by the row's own rate or the stored rate of their day, rows without rate counted in `approxMissing`, estimated rows in `estimatedBrl`/`estimatedCount`). `TransactionEntity` carries `amountEstimated` and `local`; travel's pure `TravelMode` (`travelModeOf`, `isMemberTraveler`) computes `{ available, enabled }`.

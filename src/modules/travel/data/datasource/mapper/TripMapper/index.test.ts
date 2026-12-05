@@ -25,6 +25,7 @@ const row = {
       kind: 'MEMBER',
       name: null,
       position: 0,
+      travel_mode_off: true,
       trip_id: 't1',
       user: { name: 'Test User' },
       user_id: 'user-1',
@@ -36,6 +37,7 @@ const row = {
       kind: 'GUEST',
       name: 'Former',
       position: 1,
+      travel_mode_off: false,
       trip_id: 't1',
       user: null,
       user_id: null,
@@ -61,8 +63,22 @@ describe('toTripEntity', () => {
       status: 'PLANNING',
       statusChangedAt: row.status_changed_at,
       travelers: [
-        { formerMember: false, id: 'a1', kind: 'MEMBER', name: 'Test User', userId: 'user-1' },
-        { formerMember: true, id: 'a2', kind: 'GUEST', name: 'Former', userId: null },
+        {
+          formerMember: false,
+          id: 'a1',
+          kind: 'MEMBER',
+          name: 'Test User',
+          travelModeOff: true,
+          userId: 'user-1',
+        },
+        {
+          formerMember: true,
+          id: 'a2',
+          kind: 'GUEST',
+          name: 'Former',
+          travelModeOff: false,
+          userId: null,
+        },
       ],
     });
   });

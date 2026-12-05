@@ -86,6 +86,7 @@ class TransactionEntityFixture {
     this.value = {
       account: { icon: 'bank', id: accountId, name: faker.finance.accountName() },
       accountId,
+      amountEstimated: false,
       category: {
         excludeFromTotals: false,
         icon: 'cart',
@@ -109,6 +110,7 @@ class TransactionEntityFixture {
       installmentNumber: null,
       installmentPlanId: null,
       invoiceMonth: null,
+      local: null,
       notes: null,
       occurrenceCount: null,
       occurrenceNumber: null,

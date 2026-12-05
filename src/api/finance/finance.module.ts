@@ -15,6 +15,8 @@ import { DashboardService } from '@api/finance/v1/dashboard.service';
 import { DescriptionDictionaryController } from '@api/finance/v1/description-dictionary.controller';
 import { DescriptionDictionaryService } from '@api/finance/v1/description-dictionary.service';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { FxRateController } from '@api/finance/v1/fx-rate.controller';
+import { FxRateService } from '@api/finance/v1/fx-rate.service';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
@@ -54,6 +56,7 @@ import { TravelModule } from '@travel/travel.module';
     CategoryController,
     CategoryIconController,
     InvoiceController,
+    FxRateController,
     MonthController,
     CreditCardController,
     DashboardController,
@@ -76,6 +79,7 @@ import { TravelModule } from '@travel/travel.module';
     TripLookupsService,
     CardCreditService,
     CategoryIconService,
+    FxRateService,
     CategoryService,
     CreditCardService,
     DashboardService,

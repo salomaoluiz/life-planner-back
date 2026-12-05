@@ -178,6 +178,17 @@ export class TripDatasource implements ITripDatasource {
     return result.count;
   }
 
+  async findActiveTravelModeTrips(userId: string): Promise<TripRow[]> {
+    return this.db.client.trip.findMany({
+      include: TRIP_INCLUDE,
+      orderBy: [{ start_date: 'desc' }, { id: 'asc' }],
+      where: {
+        status: 'IN_PROGRESS',
+        travelers: { some: { kind: 'MEMBER', travel_mode_off: false, user_id: userId } },
+      },
+    });
+  }
+
   async findById(id: string): Promise<null | TripRow> {
     return this.db.client.trip.findUnique({
       include: TRIP_INCLUDE,
@@ -194,6 +205,13 @@ export class TripDatasource implements ITripDatasource {
     return this.db.client.trip.findMany({
       select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
       where: { id: { in: ids } },
+    });
+  }
+
+  async setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void> {
+    await this.db.client.tripTraveler.updateMany({
+      data: { travel_mode_off: off },
+      where: { kind: 'MEMBER', trip_id: tripId, user_id: userId },
     });
   }
   // FR 17: distinct names (accent and case insensitive) by prefix, the most recently added first.

@@ -5,6 +5,8 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 
 export interface TripLinkRef {
+  // Spec 145: destination currency (null on a national trip), for the local-currency checks.
+  currency: null | string;
   id: string;
   owner: OwnerType;
   ownerId: string;
@@ -30,6 +32,13 @@ export class TripLinkService {
       write: true,
     });
 
-    return { trip: { id: trip.id, owner: trip.owner, ownerId: trip.ownerId } };
+    return {
+      trip: {
+        currency: trip.currency ?? null,
+        id: trip.id,
+        owner: trip.owner,
+        ownerId: trip.ownerId,
+      },
+    };
   }
 }

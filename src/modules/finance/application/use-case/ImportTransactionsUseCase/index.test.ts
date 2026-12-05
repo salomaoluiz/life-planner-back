@@ -27,7 +27,7 @@ describe('dry run', () => {
     ['TOO_MANY_TAGS', { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
     ['TAG_TOO_LONG', { tags: ['x'.repeat(31)] }],
     ['NOTES_TOO_LONG', { notes: 'x'.repeat(1001) }],
-    ['UNSUPPORTED_CURRENCY', { currency: 'JPY' }],
+    ['UNSUPPORTED_CURRENCY', { currency: 'XXX' }],
     ['ACCOUNT_AND_CARD', { creditCardId: 'card-1' }],
     [
       'CARD_INCOME_CATEGORY',

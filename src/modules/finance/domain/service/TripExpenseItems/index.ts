@@ -43,6 +43,16 @@ export function buildTripExpenseItems(rows: TripRow[]): TripExpenseItem[] {
       ownerId: row.ownerId,
       ...(sourceOf(row) ? { sourceName: sourceOf(row) } : {}),
       ...(row.projected ? { projected: true as const } : {}),
+      ...(row.amountEstimated ? { estimated: true as const } : {}),
+      ...(row.local
+        ? {
+            original: {
+              amount: row.local.originalAmount,
+              currency: row.local.originalCurrency,
+              fxRate: row.local.fxRate,
+            },
+          }
+        : {}),
     };
 
     if (groupType === TripGroupType.TRANSFER) {

@@ -8,6 +8,7 @@ describe('FinanceTransactionMapper.toDomain', () => {
     expect(FinanceTransactionMapper.toDomain(mocks.raw)).toEqual({
       account: { icon: 'bank', id: mocks.raw.account?.id, name: 'Checking' },
       accountId: mocks.raw.account_id,
+      amountEstimated: false,
       category: {
         excludeFromTotals: false,
         icon: 'cart',
@@ -31,6 +32,7 @@ describe('FinanceTransactionMapper.toDomain', () => {
       installmentNumber: null,
       installmentPlanId: null,
       invoiceMonth: null,
+      local: null,
       notes: null,
       occurrenceCount: null,
       occurrenceNumber: null,

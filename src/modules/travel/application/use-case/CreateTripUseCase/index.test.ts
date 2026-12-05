@@ -100,7 +100,7 @@ describe('CreateTripUseCase', () => {
     ['TRIP_STATUS_NOT_ALLOWED', { status: 'IDEA' }],
     ['TRIP_STATUS_NOT_ALLOWED', { status: 'CANCELLED' }],
     ['CURRENCY_NOT_SUPPORTED', { currency: 'BRL' }],
-    ['CURRENCY_NOT_SUPPORTED', { currency: 'ARS' }],
+    ['CURRENCY_NOT_SUPPORTED', { currency: 'XXX' }],
     ['COUNTRY_INVALID', { destinations: [{ countryCode: 'ZZ', name: 'Nowhere' }] }],
     ['ICON_NOT_FOUND', { icon: 'nope', iconCatalog: ['airplane'] }],
     ['TRAVELERS_REQUIRED', { travelers: [] }],

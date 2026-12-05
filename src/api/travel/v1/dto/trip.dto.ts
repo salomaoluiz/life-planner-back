@@ -48,7 +48,9 @@ const TripApiSchema = z.strictObject({
   startDate: DaySchema,
   status: z.enum(TripStatus),
   suggestedStatus: z.enum(TripStatus).optional(),
+  // Spec 145 section 7: the requester's travel mode on this trip.
   travelers: z.array(TravelerApiSchema),
+  travelMode: z.strictObject({ available: z.boolean(), enabled: z.boolean() }),
 });
 const TripItemApiSchema = z.strictObject({ item: TripApiSchema });
 const TripsApiSchema = z.strictObject({
@@ -62,13 +64,31 @@ const TripsApiSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 const GuestsApiSchema = z.strictObject({ items: z.array(z.string()) });
+// Spec 145 FR 4: the active travel mode trips of the requester.
+const TravelModeApiSchema = z.strictObject({
+  defaultTripId: z.uuid().nullable(),
+  trips: z.array(
+    z.strictObject({
+      color: z.string(),
+      currency: z.string().nullable(),
+      endDate: DaySchema,
+      icon: z.string(),
+      id: z.uuid(),
+      name: z.string(),
+      startDate: DaySchema,
+    }),
+  ),
+});
+export const TravelModeBodySchema = z.strictObject({ enabled: z.boolean() });
 
 export type GuestsApiType = z.infer<typeof GuestsApiSchema>;
+export type TravelModeApiType = z.infer<typeof TravelModeApiSchema>;
 export type TripApiType = z.infer<typeof TripApiSchema>;
 export type TripItemApiType = z.infer<typeof TripItemApiSchema>;
 export type TripsApiType = z.infer<typeof TripsApiSchema>;
 
 export class GuestsOutput extends createZodDto(GuestsApiSchema) {}
+export class TravelModeOutput extends createZodDto(TravelModeApiSchema) {}
 export class TripItemOutput extends createZodDto(TripItemApiSchema) {}
 export class TripsOutput extends createZodDto(TripsApiSchema) {}
 
@@ -77,6 +97,11 @@ const GroupTypeSchema = z.enum(TripGroupType);
 
 export const ExpensesQuerySchema = z.object({
   cursor: z.string().max(200).optional(),
+  // Spec 145 rule 22: only the rows whose BRL amount is still an estimate.
+  estimated: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
   today: DaySchema.optional(),
 });
 export const CandidatesQuerySchema = z.object({
@@ -103,12 +128,16 @@ const ExpenseApiSchema = z.object({
   currency: z.string(),
   date: DaySchema,
   description: z.string(),
+  estimated: z.literal(true).optional(),
   groupId: z.string(),
   groupType: GroupTypeSchema,
   id: z.string(),
   installment: z.object({ count: z.number().int(), number: z.number().int() }).optional(),
   kind: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
   occurrence: z.object({ number: z.number().int() }).optional(),
+  original: z
+    .object({ amount: z.number().int(), currency: z.string(), fxRate: z.string() })
+    .optional(),
   outsideTotal: z.literal(true).optional(),
   payer: z.object({ id: z.string(), name: z.string() }).optional(),
   personal: z.literal(true).optional(),
@@ -117,6 +146,13 @@ const ExpenseApiSchema = z.object({
   value: z.number().int(),
 });
 const ExpensesApiSchema = z.object({
+  // Spec 145 rule 22: the BRL totals beside the per-currency tiles (`totals`).
+  approx: z.object({
+    approxBrl: z.number().int(),
+    approxMissing: z.number().int(),
+    estimatedBrl: z.number().int(),
+    estimatedCount: z.number().int(),
+  }),
   count: z.number().int(),
   items: z.array(ExpenseApiSchema),
   lookups: z.object({

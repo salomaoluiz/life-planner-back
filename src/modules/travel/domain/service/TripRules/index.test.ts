@@ -21,6 +21,7 @@ function row(overrides: Partial<TripTravelerEntity>): TripTravelerEntity {
     id: 'r1',
     kind: TripTravelerKind.GUEST,
     name: 'João',
+    travelModeOff: false,
     userId: null,
     ...overrides,
   };

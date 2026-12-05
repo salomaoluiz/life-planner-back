@@ -44,6 +44,7 @@ export function tripRepositorySpies(): Record<keyof IFinanceTripRepository, jest
 export function tripRow(overrides: Partial<TripRow> = {}): TripRow {
   return {
     accountName: null,
+    amountEstimated: false,
     cardTitle: null,
     categoryIcon: 'cart',
     categoryIconColor: '#112233',
@@ -57,6 +58,7 @@ export function tripRow(overrides: Partial<TripRow> = {}): TripRow {
     installmentCount: null,
     installmentNumber: null,
     installmentPlanId: null,
+    local: null,
     occurrenceNumber: null,
     owner: OwnerType.FAMILY,
     ownerId: 'fam-1',

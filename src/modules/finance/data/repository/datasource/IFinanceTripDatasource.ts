@@ -42,6 +42,7 @@ export interface TripLinkRefs {
 }
 export interface TripRowRecord {
   account: { name: string } | null;
+  amount_estimated: boolean;
   category: { icon: string; icon_color: string; name: string; system_key: null | string };
   category_id: string;
   created_at: Date;
@@ -49,11 +50,15 @@ export interface TripRowRecord {
   currency: string;
   date: Date;
   description: string;
+  fx_rate: { toFixed(digits: number): string } | null;
+  fx_rate_source: null | string;
   id: string;
   installment_number: null | number;
   installment_plan: { installment_count: number } | null;
   installment_plan_id: null | string;
   occurrence_number: null | number;
+  original_amount: null | number;
+  original_currency: null | string;
   owner: OwnerType;
   owner_id: string;
   projected: boolean;

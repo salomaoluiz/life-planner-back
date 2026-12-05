@@ -1,5 +1,6 @@
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TripGroupRef, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { FxNeed } from '@finance/domain/service/TripTotals';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // The trip the caller already authorized (readable, owner checks done by travel's AssertTripLinkableUseCase).
@@ -10,9 +11,17 @@ export interface FindTripLinkCandidatesInput extends TripLinkBaseInput {
   source: 'ALL' | 'FAMILY' | 'PERSONAL';
   to?: string;
 }
+// Spec 145: one batched read of the exchange rates the rows in another currency need (the API wires it to the module
+// that owns the stored rates); only called when such rows exist.
 export interface FindTripRowsInput extends TripLinkBaseInput {
   cursor?: string;
+  // Spec 145 rule 22: only the rows with an estimated amount (the totals still read every row).
+  estimatedOnly?: boolean;
+  resolveRates?: (needs: FxNeed[]) => Promise<FxRateEntry[]>;
   today: string;
+}
+export interface FxRateEntry extends FxNeed {
+  rate: string;
 }
 export interface LinkRowsToTripInput extends TripLinkBaseInput {
   items: TripGroupRef[];

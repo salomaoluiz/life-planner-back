@@ -21,6 +21,8 @@ import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromResponse, seriesGroup } from '@api/activity/descriptors';
 import { CalendarDateApiSchema, CurrencyApiSchema } from '@api/finance/v1/dto/finance-fields';
 import {
+  ConfirmAmountApiSchema,
+  ConfirmAmountBody,
   ConfirmTransactionApiSchema,
   ConfirmTransactionBody,
   CreateTransactionApiSchema,
@@ -107,6 +109,22 @@ export class TransactionController {
     const { today } = validate(TodayQuerySchema, query);
 
     return this.transactionService.confirm(req.user.id, id, input, today);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/confirm-amount')
+  @RecordsActivity({ action: ActivityAction.UPDATE, entityType: ActivityEntityType.TRANSACTION })
+  @ZodResponse({ status: 200, type: TransactionWithLookupsOutput })
+  async confirmAmount(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ConfirmAmountBody,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const input = validate(ConfirmAmountApiSchema, body);
+    const { today } = validate(TodayQuerySchema, query);
+
+    return this.transactionService.confirmAmount(req.user.id, id, input, today);
   }
 
   @Post()

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  ConfirmAmountApiInput,
   ConfirmTransactionApiInput,
   CreateTransactionApiInput,
   TransactionItem,
@@ -15,6 +16,7 @@ import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
+import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
@@ -30,6 +32,7 @@ import {
   TransactionExternalLock,
   TransactionSource,
 } from '@finance/domain/enum';
+import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 
@@ -102,12 +105,20 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     date: transaction.date,
     description: transaction.description,
     earlyPayment: transaction.earlyPayment ?? undefined,
+    estimated: transaction.amountEstimated ? true : undefined,
     externalLock: transaction.externalLock ?? undefined,
     id: transaction.id,
     installmentCount: transaction.installmentCount ?? undefined,
     installmentNumber: transaction.installmentNumber ?? undefined,
     installmentPlanId: transaction.installmentPlanId ?? undefined,
     invoiceMonth: transaction.invoiceMonth ?? undefined,
+    local: transaction.local
+      ? {
+          fxRate: transaction.local.fxRate,
+          originalAmount: transaction.local.originalAmount,
+          originalCurrency: transaction.local.originalCurrency as CurrencyCode,
+        }
+      : undefined,
     notes: transaction.notes ?? undefined,
     occurrenceCount: transaction.occurrenceCount ?? undefined,
     occurrenceNumber: transaction.occurrenceNumber ?? undefined,
@@ -187,6 +198,7 @@ export class TransactionService {
   constructor(
     private readonly tripLinkService: TripLinkService,
     private readonly confirmProjectedTransactionUseCase: ConfirmProjectedTransactionUseCase,
+    private readonly confirmTransactionAmountUseCase: ConfirmTransactionAmountUseCase,
     private readonly createTransactionUseCase: CreateTransactionUseCase,
     private readonly deleteTransactionUseCase: DeleteTransactionUseCase,
     private readonly financeAccessService: FinanceAccessService,
@@ -202,6 +214,7 @@ export class TransactionService {
     private readonly updateTransactionUseCase: UpdateTransactionUseCase,
   ) {}
 
+  // Spec 145 rule 17: the real BRL amount of an estimated row.
   async confirm(
     userId: string,
     id: string,
@@ -216,6 +229,35 @@ export class TransactionService {
         accessibleOwners,
         id,
         today: resolveToday(today),
+      });
+    const [resolved] = await this.resolveCardRowsPaidUseCase.execute({
+      invoiceData,
+      today: resolveToday(today),
+      transactions: [transaction],
+    });
+
+    const created = toWithLookups(resolved, transaction.creditCardId ? overLimit : undefined);
+
+    return {
+      ...created,
+      lookups: await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+    };
+  }
+
+  async confirmAmount(
+    userId: string,
+    id: string,
+    input: ConfirmAmountApiInput,
+    today?: string,
+  ): Promise<TransactionWithLookups> {
+    const accessibleOwners = await this.financeAccessService.resolve(userId);
+
+    const { invoiceData, overLimit, transaction } =
+      await this.confirmTransactionAmountUseCase.execute({
+        accessibleOwners,
+        id,
+        today: resolveToday(today),
+        value: input.value,
       });
     const [resolved] = await this.resolveCardRowsPaidUseCase.execute({
       invoiceData,

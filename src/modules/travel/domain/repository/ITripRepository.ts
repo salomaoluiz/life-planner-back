@@ -39,6 +39,9 @@ export interface ITripRepository {
   create(trip: TripWrite, creatorId: string): Promise<TripEntity>;
   deleteById(id: string): Promise<void>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  // Spec 145 FR 4: IN_PROGRESS trips where `userId` is a MEMBER traveler who did not turn the mode off, ONE query,
+  // `startDate` descending then `id`.
+  findActiveTravelModeTrips(userId: string): Promise<TripEntity[]>;
   findById(id: string): Promise<null | TripEntity>;
   // Spec 144: name, color and icon of the trips, one query.
   findGuestNames(
@@ -49,6 +52,8 @@ export interface ITripRepository {
   ): Promise<string[]>;
   findLookups(ids: string[]): Promise<TripLookup[]>;
   list(params: TripListParams): Promise<TripPage>;
+  // Spec 145 FR 2: the per-user flag of the MEMBER traveler row.
+  setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
   update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity>;
 }
 export interface TripPage {

@@ -4,6 +4,7 @@ import { FindTripRowsInput } from '@finance/application/dto/TripLink';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import { ProjectedOccurrence } from '@finance/domain/entity/ProjectedOccurrence';
 import {
+  TripApproxTotals,
   TripCurrencyTotal,
   TripExpenseItem,
   TripGroupType,
@@ -16,12 +17,17 @@ import {
   pageTripExpenseItems,
 } from '@finance/domain/service/TripExpenseItems';
 import { canReadRow, canUnlinkRow } from '@finance/domain/service/TripLinkRules';
-import { computeTripTotals } from '@finance/domain/service/TripTotals';
+import {
+  computeApproxTotals,
+  computeTripTotals,
+  fxNeedsOf,
+} from '@finance/domain/service/TripTotals';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // An item as the trip shows it. Another member's personal row never carries its account or card (section 4).
 export interface FindTripRowsResult {
+  approx: TripApproxTotals;
   categories: TripCategoryLookup[];
   count: number;
   items: TripExpenseView[];
@@ -57,9 +63,10 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
   async execute(params: FindTripRowsInput): Promise<FindTripRowsResult> {
     const rows = await this.tripRepository.findRows(params.trip.id);
     const projections = await this.findProjections(params);
-    const all = [...buildTripExpenseItems(rows), ...projections.map(toProjectedItem)].sort(
+    const everything = [...buildTripExpenseItems(rows), ...projections.map(toProjectedItem)].sort(
       (a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)),
     );
+    const all = params.estimatedOnly ? everything.filter((item) => item.estimated) : everything;
     const page = pageTripExpenseItems(all, params.cursor);
     const actor = { userId: params.actorUserId };
     const archived = params.accessibleOwners.some(
@@ -88,7 +95,10 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
       };
     });
 
+    const approx = await this.approxOf(rows, params);
+
     return {
+      approx,
       categories: categoriesOf(rows, projections, items),
       count: all.length,
       items,
@@ -102,6 +112,15 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
         })),
       ),
     };
+  }
+
+  // Spec 145 rule 21: the stored rate of each foreign (currency, date) comes from ONE batched read, only when needed.
+  private async approxOf(rows: TripRow[], params: FindTripRowsInput): Promise<TripApproxTotals> {
+    const needs = fxNeedsOf(rows);
+    const found = needs.length > 0 && params.resolveRates ? await params.resolveRates(needs) : [];
+    const rates = new Map(found.map((entry) => [`${entry.currency}|${entry.date}`, entry.rate]));
+
+    return computeApproxTotals(rows, (currency, date) => rates.get(`${currency}|${date}`) ?? null);
   }
 
   // Rule 17: the occurrences of the linked series that are not rows yet (the months after the current one) up to the

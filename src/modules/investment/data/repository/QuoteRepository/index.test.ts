@@ -46,6 +46,14 @@ describe('QuoteRepository reads', () => {
         ticker: 'ITSA4',
       },
     ]);
+    spies.findFxHistoryOfPairs.mockResolvedValue([
+      {
+        date: new Date('2026-11-04T00:00:00Z'),
+        pair: 'USD-BRL',
+        rate: mocks.decimal('5.5'),
+        source: 'BRAPI',
+      },
+    ]);
     spies.findFxHistory.mockResolvedValue([
       {
         date: new Date('2026-11-04T00:00:00Z'),
@@ -63,6 +71,9 @@ describe('QuoteRepository reads', () => {
     expect((await setup.findFxHistory('USD-BRL', '2026-01-01', '2026-11-04'))[0].rate).toBe(
       '5.500000',
     );
+    expect(
+      (await setup.findFxHistoryOfPairs(['USD-BRL'], '2026-01-01', '2026-11-04'))[0].pair,
+    ).toBe('USD-BRL');
     expect(await setup.findFxOnOrBefore('USD-BRL', '2026-11-04')).toBe('5.500000');
     expect(await setup.findFxOnOrBefore('USD-BRL', '2020-01-01')).toBeUndefined();
   });

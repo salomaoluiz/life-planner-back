@@ -42,3 +42,38 @@ describe('FxRates.getUsdBrl', () => {
     await expect(new FxRates().getUsdBrl()).rejects.toThrow('503');
   });
 });
+
+describe('FxRates.getDailyRate (spec 145)', () => {
+  it('SHOULD read the live quote of the pair for today or a future day', async () => {
+    getSpy.mockResolvedValueOnce({ data: { EURBRL: { bid: '6.1234', timestamp: '1762272000' } } });
+
+    const quote = await new FxRates().getDailyRate('EUR', '2999-01-01');
+
+    expect(quote).toEqual({
+      quotedAt: new Date(1762272000 * 1000),
+      rate: '6.123400',
+      source: 'AWESOMEAPI',
+    });
+    expect(getSpy.mock.calls[0][0]).toContain('/last/EUR-BRL');
+  });
+
+  it('SHOULD read the daily history of that day for a past date', async () => {
+    getSpy.mockResolvedValueOnce({ data: [{ bid: '6.2', timestamp: '1762272000' }] });
+
+    const quote = await new FxRates().getDailyRate('EUR', '2026-04-14');
+
+    expect(quote.rate).toBe('6.200000');
+    expect(getSpy.mock.calls[0][0]).toContain('/daily/EUR-BRL/1');
+    expect(getSpy.mock.calls[0][1]).toMatchObject({
+      params: { end_date: '20260414', start_date: '20260414' },
+    });
+  });
+
+  it('SHOULD throw WHEN the day has no rate or the call fails', async () => {
+    getSpy.mockResolvedValueOnce({ data: [] });
+    await expect(new FxRates().getDailyRate('EUR', '2026-04-14')).rejects.toThrow();
+
+    getSpy.mockRejectedValueOnce({ response: { status: 503 } });
+    await expect(new FxRates().getDailyRate('EUR', '2026-04-14')).rejects.toThrow('503');
+  });
+});

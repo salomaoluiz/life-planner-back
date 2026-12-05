@@ -8,6 +8,7 @@ import TransactionEntity from './index';
 const paramsMock: TransactionEntity = {
   account: { icon: 'bank', id: 'account-uuid-1', name: 'Checking' },
   accountId: 'account-uuid-1',
+  amountEstimated: false,
   category: {
     excludeFromTotals: false,
     icon: 'cart',
@@ -31,6 +32,7 @@ const paramsMock: TransactionEntity = {
   installmentNumber: null,
   installmentPlanId: null,
   invoiceMonth: null,
+  local: null,
   notes: null,
   occurrenceCount: null,
   occurrenceNumber: null,

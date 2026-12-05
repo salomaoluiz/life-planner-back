@@ -18,6 +18,7 @@ const GROUP_SYSTEM_KEYS = ['TRANSFER_OUT', 'TRANSFER_IN', 'TRANSFER_FEE', 'SPLIT
 
 const ROW_SELECT = {
   account: { select: { name: true } },
+  amount_estimated: true,
   category: { select: { icon: true, icon_color: true, name: true, system_key: true } },
   category_id: true,
   created_at: true,
@@ -25,11 +26,15 @@ const ROW_SELECT = {
   currency: true,
   date: true,
   description: true,
+  fx_rate: true,
+  fx_rate_source: true,
   id: true,
   installment_number: true,
   installment_plan: { select: { installment_count: true } },
   installment_plan_id: true,
   occurrence_number: true,
+  original_amount: true,
+  original_currency: true,
   owner: true,
   owner_id: true,
   projected: true,

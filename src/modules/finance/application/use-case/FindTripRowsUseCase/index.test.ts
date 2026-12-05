@@ -150,3 +150,65 @@ describe('FindTripRowsUseCase (spec 144 rules 16 to 19)', () => {
     );
   });
 });
+
+describe('FindTripRowsUseCase approximate totals and estimated rows (spec 145 rules 21, 22)', () => {
+  const local = {
+    fxRate: '6.123400',
+    fxRateSource: 'AWESOMEAPI' as const,
+    originalAmount: 3850,
+    originalCurrency: 'EUR',
+  };
+
+  it('SHOULD read the rates ONCE for the foreign rows AND convert them at the rate of each day', async () => {
+    const resolveRates = jest
+      .fn()
+      .mockResolvedValue([{ currency: 'EUR', date: '2027-03-10', rate: '6' }]);
+    repository.findRows.mockResolvedValue([
+      tripRow({ value: 1000 }),
+      tripRow({ currency: 'EUR', id: 'r2', value: 500 }),
+      tripRow({ currency: 'EUR', id: 'r3', value: 700 }),
+    ]);
+
+    const result = await setup.execute({ ...base, resolveRates });
+
+    expect(resolveRates).toHaveBeenCalledTimes(1);
+    expect(resolveRates).toHaveBeenCalledWith([{ currency: 'EUR', date: '2027-03-10' }]);
+    expect(result.approx).toEqual({
+      approxBrl: 1000 + 3000 + 4200,
+      approxMissing: 0,
+      estimatedBrl: 0,
+      estimatedCount: 0,
+    });
+  });
+
+  it('SHOULD NOT read any rate WHEN every row is BRL AND count the foreign rows as missing without a resolver', async () => {
+    const resolveRates = jest.fn();
+    repository.findRows.mockResolvedValue([tripRow()]);
+
+    expect((await setup.execute({ ...base, resolveRates })).approx.approxBrl).toBe(1000);
+    expect(resolveRates).not.toHaveBeenCalled();
+
+    repository.findRows.mockResolvedValue([tripRow({ currency: 'EUR' })]);
+
+    expect((await setup.execute(base)).approx.approxMissing).toBe(1);
+  });
+
+  it('SHOULD carry the estimated flag and the original amount on the item AND filter with estimatedOnly', async () => {
+    repository.findRows.mockResolvedValue([
+      tripRow({ amountEstimated: true, id: 'est', local, value: 23575 }),
+      tripRow({ id: 'plain', value: 1000 }),
+    ]);
+
+    const all = await setup.execute(base);
+    const only = await setup.execute({ ...base, estimatedOnly: true });
+
+    expect(all.items.find((item) => item.id === 'est')).toMatchObject({
+      estimated: true,
+      original: { amount: 3850, currency: 'EUR', fxRate: '6.123400' },
+    });
+    expect(only.items.map((item) => item.id)).toEqual(['est']);
+    expect(only.count).toBe(1);
+    expect(only.totals).toEqual(all.totals);
+    expect(only.approx.estimatedCount).toBe(1);
+  });
+});

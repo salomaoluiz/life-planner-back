@@ -15,6 +15,7 @@ const datasource = {
 };
 const record = {
   account: { name: 'Wallet' },
+  amount_estimated: false,
   category: { icon: 'cart', icon_color: '#112233', name: 'Food', system_key: 'TRANSFER_OUT' },
   category_id: 'cat-1',
   created_at: new Date('2027-01-01T00:00:00Z'),
@@ -22,11 +23,15 @@ const record = {
   currency: 'BRL',
   date: new Date('2027-03-10T00:00:00Z'),
   description: 'Dinner',
+  fx_rate: null,
+  fx_rate_source: null,
   id: 'row-1',
   installment_number: 3,
   installment_plan: { installment_count: 10 },
   installment_plan_id: 'plan-1',
   occurrence_number: null,
+  original_amount: null,
+  original_currency: null,
   owner: 'FAMILY',
   owner_id: 'fam-1',
   projected: false,
@@ -62,8 +67,34 @@ describe('FinanceTripRepository', () => {
       transferDescription: 'Buy euros',
       type: 'EXPENSE',
     });
+    expect(row).toMatchObject({ amountEstimated: false, local: null });
     expect(await setup.findRowById('t1', 'row-1')).toMatchObject({ id: 'row-1' });
     expect(await setup.findRowById('t1', 'none')).toBeNull();
+  });
+
+  it('SHOULD map the local-currency columns of an estimated row (spec 145)', async () => {
+    datasource.findRows.mockResolvedValue([
+      {
+        ...record,
+        amount_estimated: true,
+        fx_rate: { toFixed: () => '6.123400' },
+        fx_rate_source: 'AWESOMEAPI',
+        original_amount: 3850,
+        original_currency: 'EUR',
+      },
+    ]);
+
+    const [row] = await setup.findRows('t1');
+
+    expect(row).toMatchObject({
+      amountEstimated: true,
+      local: {
+        fxRate: '6.123400',
+        fxRateSource: 'AWESOMEAPI',
+        originalAmount: 3850,
+        originalCurrency: 'EUR',
+      },
+    });
   });
 
   it('SHOULD map a row without a system category AND without relations', async () => {

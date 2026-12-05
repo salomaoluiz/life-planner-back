@@ -43,6 +43,12 @@ export class TripRepository implements ITripRepository {
     return this.datasource.deleteByOwner(owner, ownerId);
   }
 
+  async findActiveTravelModeTrips(userId: string): Promise<TripEntity[]> {
+    const rows = await this.datasource.findActiveTravelModeTrips(userId);
+
+    return rows.map((row) => toTripEntity(row));
+  }
+
   async findById(id: string): Promise<null | TripEntity> {
     const row = await this.datasource.findById(id);
 
@@ -84,6 +90,10 @@ export class TripRepository implements ITripRepository {
       hasMore: rows.length > params.limit,
       items: rows.slice(0, params.limit).map(toTripEntity),
     };
+  }
+
+  async setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void> {
+    await this.datasource.setTravelModeOff(tripId, userId, off);
   }
 
   async update(id: string, trip: TripWrite, changedStatus: boolean): Promise<TripEntity> {

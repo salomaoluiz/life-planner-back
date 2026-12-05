@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.7.0] - 2026-12-06
+
+### Added
+
+- Travel mode: each traveler can turn the mode on or off per trip, and the app learns which trips are active for the user (spec 145).
+- Local-currency expenses on a trip: the amount typed in the trip currency, the day's exchange rate and the BRL estimate are stored together, and the real BRL amount is confirmed later (spec 145).
+- `GET /finance/fx-rates` answers the day's rate for a currency; the currencies grew to GBP, ARS, CLP, UYU, MXN, CAD, CHF and JPY (spec 145).
+- The trip expenses answer an approximate BRL total, the estimated amounts and a filter for estimated rows; the CSV export gains the original amount, currency, rate and estimated columns (spec 145).
+
 ## [9.6.0] - 2026-12-05
 
 ### Added

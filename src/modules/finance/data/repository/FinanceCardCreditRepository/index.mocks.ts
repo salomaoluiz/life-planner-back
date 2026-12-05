@@ -9,6 +9,7 @@ import { FinanceCardCreditRepository } from './index';
 const rawMock: FinancialTransactionWithRelations = {
   account: null,
   account_id: null,
+  amount_estimated: false,
   category: {
     exclude_from_totals: false,
     icon: 'cash',
@@ -27,6 +28,8 @@ const rawMock: FinancialTransactionWithRelations = {
   description_inherited: false,
   early_payment: null,
   external_lock: null,
+  fx_rate: null,
+  fx_rate_source: null,
   id: 'refund-1',
   installment_number: null,
   installment_plan: null,
@@ -34,6 +37,8 @@ const rawMock: FinancialTransactionWithRelations = {
   invoice_month: '2026-10',
   notes: null,
   occurrence_number: null,
+  original_amount: null,
+  original_currency: null,
   owner: 'USER',
   owner_id: 'owner-1',
   paid: true,

@@ -112,6 +112,7 @@ const RECORDED: [Controller, [string, string, string][]][] = [
     TransactionController,
     [
       ['confirm', 'UPDATE', 'TRANSACTION'],
+      ['confirmAmount', 'UPDATE', 'TRANSACTION'],
       ['create', 'CREATE', 'TRANSACTION'],
       ['delete', 'DELETE', 'TRANSACTION'],
       ['update', 'UPDATE', 'TRANSACTION'],

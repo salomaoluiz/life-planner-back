@@ -131,3 +131,19 @@ export const AssertTripLinkableSchema = z.object({
   write: z.boolean().default(false),
 });
 export type AssertTripLinkableInput = z.input<typeof AssertTripLinkableSchema>;
+
+// Spec 145 FR 4: the trips whose travel mode is active for the requester.
+export const ActiveTravelModeSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  userId: IdSchema,
+});
+export type ActiveTravelModeInput = z.input<typeof ActiveTravelModeSchema>;
+
+// Spec 145 FR 2: turn the mode off or on for the requester on one trip.
+export const SetTravelModeSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  enabled: z.boolean(),
+  id: IdSchema,
+  userId: IdSchema,
+});
+export type SetTravelModeInput = z.input<typeof SetTravelModeSchema>;

@@ -133,7 +133,17 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     const id = await this.db.client.$transaction(async (tx) => {
       await lockCards(tx, params.credit_card_id ? [params.credit_card_id] : []);
       await assertInvoiceNotPaid(tx, params.credit_card_id, params.invoice_month);
-      const { tag_names: tagNames, ...data } = params;
+      const { local, tag_names: tagNames, ...rest } = params;
+      const data = local
+        ? {
+            ...rest,
+            amount_estimated: true,
+            fx_rate: local.fxRate,
+            fx_rate_source: local.fxRateSource,
+            original_amount: local.originalAmount,
+            original_currency: local.originalCurrency,
+          }
+        : rest;
       const created = await tx.financialTransaction.create({ data, select: WRITE_SELECT });
       await applyLedgerDeltas(tx, ledgerDeltas(undefined, toLedgerEntry(created)));
       await refreshCardInvoiceTotals(tx, invoiceTotalsKeysOf([created]));
@@ -272,17 +282,22 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
       relationLoadStrategy: 'join',
       select: {
         account_id: true,
+        amount_estimated: true,
         category: { select: { system_key: true } },
         category_id: true,
         credit_card_id: true,
         currency: true,
         date: true,
         external_lock: true,
+        fx_rate: true,
+        fx_rate_source: true,
         id: true,
         installment_number: true,
         installment_plan_id: true,
         invoice_month: true,
         occurrence_number: true,
+        original_amount: true,
+        original_currency: true,
         owner: true,
         owner_id: true,
         paid: true,
@@ -615,12 +630,16 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
       const updated = await tx.financialTransaction.update({
         data: {
           account_id: params.account_id,
+          amount_estimated: params.amount_estimated,
           category_id: params.category_id,
           credit_card_id: params.credit_card_id,
           date: params.date,
           description: params.description,
+          fx_rate: params.fx_rate,
+          fx_rate_source: params.fx_rate_source,
           invoice_month: params.invoice_month,
           notes: params.notes,
+          original_amount: params.original_amount,
           owner: params.owner,
           owner_id: params.owner_id,
           paid: params.paid,
@@ -949,7 +968,9 @@ function isTextOnly(params: UpdateTransactionDatasourceParams): boolean {
     params.owner_id === undefined &&
     params.projected === undefined &&
     params.type === undefined &&
-    params.value === undefined
+    params.value === undefined &&
+    params.original_amount === undefined &&
+    params.amount_estimated === undefined
   );
 }
 // Resolves every tag name once in the owner and links them to the new rows (position = index in the row).
