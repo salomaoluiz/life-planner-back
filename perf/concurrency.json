@@ -6,8 +6,8 @@
       "GET /api/v1/finance/credit-cards/invoices",
       "GET /api/v1/finance/accounts/daily-balances"
     ],
-    "maxPoolWaiting": null,
+    "maxPoolWaiting": 2,
     "repeat": 3,
-    "wallMs": 452
+    "wallMs": 259
   }
 }

@@ -53,6 +53,19 @@ export enum TripBudgetState {
   OVER = 'OVER',
   WARNING = 'WARNING',
 }
+// Spec 147: the day panel. Same names as the app.
+export enum TripDayReason {
+  AFTER_END = 'AFTER_END',
+  BEFORE_START = 'BEFORE_START',
+  NOT_IN_PROGRESS = 'NOT_IN_PROGRESS',
+}
+export enum TripDayState {
+  EXHAUSTED = 'EXHAUSTED',
+  NO_DAILY = 'NO_DAILY',
+  OK = 'OK',
+  OVER = 'OVER',
+  WARNING = 'WARNING',
+}
 export const MAX_BUDGET_LINES = 30;
 export const MAX_BUDGET_AMOUNT = 99_999_999_999;
 export const BUDGET_SUGGESTIONS_LIMIT = 8;

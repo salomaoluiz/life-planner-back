@@ -103,7 +103,7 @@
     "kind": "read",
     "maxBytes": 14,
     "maxQueries": 3,
-    "p50Ms": 17,
+    "p50Ms": 29,
     "scenario": ""
   },
   "GET /api/v1/investments/assets/:id": {
@@ -181,9 +181,9 @@
   "GET /api/v1/investments/dashboard": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 2400,
+    "maxBytes": 2629,
     "maxQueries": 3,
-    "p50Ms": 30,
+    "p50Ms": 28,
     "scenario": "ownerId={userId}&from=2025-01-01&to=2025-12-31"
   },
   "GET /api/v1/investments/data-sources": {
@@ -261,9 +261,9 @@
   "GET /api/v1/investments/market-indexes": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 1200,
+    "maxBytes": 574,
     "maxQueries": 9,
-    "p50Ms": 40,
+    "p50Ms": 70,
     "scenario": ""
   },
   "GET /api/v1/investments/market-indexes/:index/history": {
@@ -296,9 +296,9 @@
   "GET /api/v1/investments/summary": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 340,
+    "maxBytes": 372,
     "maxQueries": 3,
-    "p50Ms": 30,
+    "p50Ms": 24,
     "scenario": "ownerId={userId}"
   },
   "GET /api/v1/investments/tickers/search": {

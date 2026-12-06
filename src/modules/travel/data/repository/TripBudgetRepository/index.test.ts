@@ -2,14 +2,16 @@ import { TripBudgetRepository } from './index';
 
 const datasource = { delete: jest.fn(), findByTripId: jest.fn(), save: jest.fn() };
 const row = {
-  lines: [{ amount: BigInt(1200), category_id: 'cat-1', id: 'l1', position: 0 }],
+  lines: [{ amount: BigInt(1200), category_id: 'cat-1', id: 'l1', in_daily: false, position: 0 }],
   other_amount: BigInt(300),
+  other_in_daily: false,
   trip_id: 't1',
   updated_at: new Date('2027-04-14T12:00:00Z'),
 };
 const entity = {
-  lines: [{ amount: 1200, categoryId: 'cat-1', id: 'l1', position: 0 }],
+  lines: [{ amount: 1200, categoryId: 'cat-1', id: 'l1', inDaily: false, position: 0 }],
   otherAmount: 300,
+  otherInDaily: false,
   tripId: 't1',
   updatedAt: new Date('2027-04-14T12:00:00Z'),
 };
@@ -28,7 +30,7 @@ describe('TripBudgetRepository', () => {
   it('SHOULD map the saved budget AND keep a null Others amount', async () => {
     datasource.save.mockResolvedValue({ created: true, row: { ...row, other_amount: null } });
 
-    const result = await setup.save('t1', { lines: [], otherAmount: null });
+    const result = await setup.save('t1', { lines: [], otherAmount: null, otherInDaily: true });
 
     expect(result).toEqual({ budget: { ...entity, otherAmount: null }, created: true });
   });

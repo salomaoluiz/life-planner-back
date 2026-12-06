@@ -18,7 +18,7 @@ import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTr
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 
-function toExpenseOutput(
+export function toExpenseOutput(
   item: TripExpenseView,
   names: Map<string, string>,
 ): ExpensesApiType['items'][number] {
@@ -31,6 +31,7 @@ function toExpenseOutput(
     ...(payerUserId ? { payer: { id: payerUserId, name: names.get(payerUserId) ?? '' } } : {}),
   };
 }
+
 function tripRef(trip: TripEntity) {
   return {
     endDate: trip.endDate,
@@ -99,7 +100,13 @@ export class TripExpenseService {
   async expenses(
     userId: string,
     id: string,
-    query: { budgetLineId?: string; cursor?: string; estimated?: boolean; today?: string },
+    query: {
+      budgetLineId?: string;
+      cursor?: string;
+      date?: string;
+      estimated?: boolean;
+      today?: string;
+    },
   ): Promise<ExpensesApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
     // Spec 146 FR 18: a budget line (or Others) shows its own rows only.
@@ -112,6 +119,7 @@ export class TripExpenseService {
       accessibleOwners,
       actorUserId: userId,
       cursor: query.cursor,
+      date: query.date,
       estimatedOnly: query.estimated === true,
       // Spec 145 rule 21: the rates live in investment; ONE batched read, only when a row is in another currency.
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),

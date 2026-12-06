@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.9.0] - 2026-12-08
+
+### Added
+
+- Day panel for a trip in progress: `GET /travel/trips/:id/day` answers how much can still be spent today from the budget lines marked "in daily", what was spent today, the rows of today and the pace of each day (spec 147).
+- Budget lines and "Others" carry `inDaily`/`otherInDaily` (default on); the budget read adds `perDay` for the planning view (spec 147).
+- `GET /travel/trips/:id/expenses` accepts `date=YYYY-MM-DD` (spec 147).
+
 ## [9.8.0] - 2026-12-07
 
 ### Added

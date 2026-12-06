@@ -21,6 +21,7 @@ const LineApiSchema = z.strictObject({
   categoryId: z.uuid(),
   childHint: z.array(z.uuid()),
   id: z.uuid(),
+  inDaily: z.boolean(),
   position: z.number().int(),
   restOfSubtree: z.boolean(),
   state: StateSchema,
@@ -35,11 +36,18 @@ const CategoryLookupSchema = z.strictObject({
 });
 const BudgetApiSchema = z.strictObject({
   lines: z.array(LineApiSchema),
+  otherInDaily: z.boolean(),
+  // FR 19: what the budget gives per trip day (the client shows it while planning).
   other: z.strictObject({
     ...FiguresShape,
     amount: z.number().int().nullable(),
     state: StateSchema,
     usedBp: z.number().int().nullable(),
+  }),
+  perDay: z.strictObject({
+    daily: z.number().int(),
+    days: z.number().int(),
+    total: z.number().int(),
   }),
   total: z.strictObject({
     ...FiguresShape,
@@ -79,10 +87,12 @@ export const BudgetBodySchema = z.strictObject({
       z.strictObject({
         amount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT),
         categoryId: z.uuid(),
+        inDaily: z.boolean().default(true),
       }),
     )
     .max(MAX_BUDGET_LINES),
   otherAmount: z.number().int().min(1).max(MAX_BUDGET_AMOUNT).nullable(),
+  otherInDaily: z.boolean().default(true),
 });
 export const MovePreviewQuerySchema = z.object({ familyId: z.uuid() });
 

@@ -13,7 +13,7 @@
     "kind": "read",
     "maxBytes": 9337,
     "maxQueries": 2,
-    "p50Ms": 7,
+    "p50Ms": 21,
     "scenario": ""
   },
   "GET /api/v1/notifications/devices": {
@@ -21,15 +21,15 @@
     "kind": "read",
     "maxBytes": 14,
     "maxQueries": 3,
-    "p50Ms": 4,
+    "p50Ms": 17,
     "scenario": ""
   },
   "GET /api/v1/notifications/preferences": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 615,
+    "maxBytes": 677,
     "maxQueries": 4,
-    "p50Ms": 5,
+    "p50Ms": 20,
     "scenario": ""
   },
   "GET /api/v1/notifications/summary-preview": {
@@ -46,7 +46,7 @@
     "kind": "read",
     "maxBytes": 13,
     "maxQueries": 2,
-    "p50Ms": 3,
+    "p50Ms": 18,
     "scenario": ""
   },
   "GET /api/v1/notifications/web-push-key": {

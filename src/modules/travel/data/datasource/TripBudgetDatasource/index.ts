@@ -6,6 +6,7 @@ import {
   TRIP_BUDGET_INCLUDE,
   TripBudgetRow,
 } from '@travel/data/repository/datasource/ITripBudgetDatasource';
+import { TripBudgetInput } from '@travel/domain/entity/TripBudgetEntity';
 
 @Injectable()
 export class TripBudgetDatasource implements ITripBudgetDatasource {
@@ -27,7 +28,7 @@ export class TripBudgetDatasource implements ITripBudgetDatasource {
   // Spec 146 FR 14: saving replaces the whole budget (the lines in the order sent) in one transaction.
   async save(
     tripId: string,
-    budget: { lines: { amount: number; categoryId: string }[]; otherAmount: null | number },
+    budget: TripBudgetInput,
   ): Promise<{ created: boolean; row: TripBudgetRow }> {
     return this.db.client.$transaction(async (tx) => {
       const existing = await tx.tripBudget.findUnique({
@@ -36,8 +37,12 @@ export class TripBudgetDatasource implements ITripBudgetDatasource {
       });
 
       await tx.tripBudget.upsert({
-        create: { other_amount: budget.otherAmount, trip_id: tripId },
-        update: { other_amount: budget.otherAmount },
+        create: {
+          other_amount: budget.otherAmount,
+          other_in_daily: budget.otherInDaily,
+          trip_id: tripId,
+        },
+        update: { other_amount: budget.otherAmount, other_in_daily: budget.otherInDaily },
         where: { trip_id: tripId },
       });
       await tx.tripBudgetLine.deleteMany({ where: { trip_id: tripId } });
@@ -45,6 +50,7 @@ export class TripBudgetDatasource implements ITripBudgetDatasource {
         data: budget.lines.map((line, position) => ({
           amount: line.amount,
           category_id: line.categoryId,
+          in_daily: line.inDaily,
           position,
           trip_id: tripId,
         })),

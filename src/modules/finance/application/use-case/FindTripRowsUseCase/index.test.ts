@@ -211,4 +211,17 @@ describe('FindTripRowsUseCase approximate totals and estimated rows (spec 145 ru
     expect(only.totals).toEqual(all.totals);
     expect(only.approx.estimatedCount).toBe(1);
   });
+
+  it('SHOULD list only the items of the date AND keep the totals over every row', async () => {
+    repository.findRows.mockResolvedValue([
+      tripRow({ date: '2027-04-13', id: 'row-1', value: 1000 }),
+      tripRow({ date: '2027-04-14', id: 'row-2', value: 500 }),
+    ]);
+
+    const result = await setup.execute({ ...base, date: '2027-04-14' });
+
+    expect(result.items.map((item) => item.id)).toEqual(['row-2']);
+    expect(result.count).toBe(1);
+    expect(result.totals[0]).toMatchObject({ spent: 1500 });
+  });
 });

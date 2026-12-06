@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -13,6 +14,6 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [TripController],
   imports: [FamilyModule, FinanceModule, InvestmentModule, TravelModule, UserModule],
-  providers: [TripBudgetService, TripExpenseService, TripService],
+  providers: [TripBudgetService, TripDayService, TripExpenseService, TripService],
 })
 export class TravelAPIModule {}

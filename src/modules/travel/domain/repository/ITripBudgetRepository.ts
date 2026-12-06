@@ -1,4 +1,4 @@
-import { TripBudgetEntity } from '@travel/domain/entity/TripBudgetEntity';
+import { TripBudgetEntity, TripBudgetInput } from '@travel/domain/entity/TripBudgetEntity';
 
 export interface ITripBudgetRepository {
   delete(tripId: string): Promise<boolean>;
@@ -6,6 +6,6 @@ export interface ITripBudgetRepository {
   // Replaces the whole budget in ONE transaction; `created` is true on the first save.
   save(
     tripId: string,
-    budget: { lines: { amount: number; categoryId: string }[]; otherAmount: null | number },
+    budget: TripBudgetInput,
   ): Promise<{ budget: TripBudgetEntity; created: boolean }>;
 }

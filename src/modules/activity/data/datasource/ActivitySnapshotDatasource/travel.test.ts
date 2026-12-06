@@ -53,8 +53,12 @@ describe('travel snapshots', () => {
 
   it('SHOULD describe a trip budget with its lines AND the Others amount, or answer null', async () => {
     const snapshot = await reader(null, {
-      lines: [{ amount: BigInt(800000), category: { name: 'Lodging' } }],
+      lines: [
+        { amount: BigInt(800000), category: { name: 'Lodging' }, in_daily: false },
+        { amount: BigInt(300000), category: { name: 'Food' }, in_daily: true },
+      ],
       other_amount: BigInt(150000),
+      other_in_daily: true,
       trip: {
         name: 'Portugal',
         owner: 'FAMILY',
@@ -66,7 +70,11 @@ describe('travel snapshots', () => {
 
     expect(snapshot).toMatchObject({
       entityId: 't-1',
-      fields: { lines: ['Lodging: 800000'], otherAmount: 150000 },
+      fields: {
+        lines: ['Lodging: 800000 · outside daily', 'Food: 300000'],
+        otherAmount: 150000,
+        otherInDaily: true,
+      },
       label: 'Portugal',
       modules: [ActivityModule.TRAVEL],
     });

@@ -227,3 +227,7 @@ Frontend contract: see `api.md`. Additive API (old clients ignore `estimated`/`l
 ## Trip budget (spec 146)
 
 New additive routes under `/travel/trips/:id/budget` (see `api.md`), `budgetLineId` on the trip expenses, enum `TripBudgetState` (`OK|WARNING|OVER|NONE`, identical in the app) and the activity entity `TRIP_BUDGET`. Money in BRL cents, shares in basis points. The app shows the budget above the trip expenses and edits it in a modal.
+
+## Trip day panel (spec 147)
+
+New route `GET /travel/trips/:id/day`, `inDaily`/`otherInDaily`/`perDay` on the budget, `date` on the expenses; enums `TripDayState` and `TripDayReason` are identical in the app. An old app saving a budget without the flags resets them to `true`.

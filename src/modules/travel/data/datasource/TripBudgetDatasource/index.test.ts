@@ -60,23 +60,24 @@ describe('save', () => {
 
     const result = await setup.save('t1', {
       lines: [
-        { amount: 100, categoryId: 'a' },
-        { amount: 200, categoryId: 'b' },
+        { amount: 100, categoryId: 'a', inDaily: true },
+        { amount: 200, categoryId: 'b', inDaily: false },
       ],
       otherAmount: 50,
+      otherInDaily: false,
     });
 
     expect(result).toEqual({ created: true, row: { trip_id: 't1' } });
     expect(spies.budgetUpsert).toHaveBeenCalledWith({
-      create: { other_amount: 50, trip_id: 't1' },
-      update: { other_amount: 50 },
+      create: { other_amount: 50, other_in_daily: false, trip_id: 't1' },
+      update: { other_amount: 50, other_in_daily: false },
       where: { trip_id: 't1' },
     });
     expect(spies.lineDeleteMany).toHaveBeenCalledWith({ where: { trip_id: 't1' } });
     expect(spies.lineCreateMany).toHaveBeenCalledWith({
       data: [
-        { amount: 100, category_id: 'a', position: 0, trip_id: 't1' },
-        { amount: 200, category_id: 'b', position: 1, trip_id: 't1' },
+        { amount: 100, category_id: 'a', in_daily: true, position: 0, trip_id: 't1' },
+        { amount: 200, category_id: 'b', in_daily: false, position: 1, trip_id: 't1' },
       ],
     });
   });
@@ -85,7 +86,7 @@ describe('save', () => {
     spies.budgetFindUnique.mockResolvedValue({ trip_id: 't1' });
     spies.budgetFindUniqueOrThrow.mockResolvedValue({ trip_id: 't1' });
 
-    const result = await setup.save('t1', { lines: [], otherAmount: 10 });
+    const result = await setup.save('t1', { lines: [], otherAmount: 10, otherInDaily: true });
 
     expect(result.created).toBe(false);
   });

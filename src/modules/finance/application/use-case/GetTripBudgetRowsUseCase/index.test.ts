@@ -82,4 +82,23 @@ describe('execute', () => {
 
     expect(resolveRates).not.toHaveBeenCalled();
   });
+
+  it('SHOULD return the effective sums per category and day only WHEN byDate is asked', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ date: '2027-04-13', value: 1000 }),
+      mocks.row({ date: '2027-04-13', value: 200 }),
+      mocks.row({ date: '2027-04-14', type: TransactionType.INCOME, value: 100 }),
+      mocks.row({ date: '2027-04-15', projected: true, value: 700 }),
+    ]);
+
+    const plain = await setup.execute(mocks.input);
+    const result = await setup.execute({ ...mocks.input, byDate: true });
+
+    expect(plain.dated).toBeUndefined();
+    expect(result.dated).toEqual([
+      { categoryId: 'cat-food', date: '2027-04-13', spent: 1200, system: false },
+      { categoryId: 'cat-food', date: '2027-04-14', spent: -100, system: false },
+    ]);
+    expect(mocks.tripRepository.findRows).toHaveBeenCalledTimes(2);
+  });
 });

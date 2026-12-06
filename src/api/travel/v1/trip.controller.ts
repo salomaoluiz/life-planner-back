@@ -27,6 +27,7 @@ import {
   MovePreviewQuerySchema,
   SuggestionsOutput,
 } from '@api/travel/v1/dto/trip-budget.dto';
+import { DayOutput, DayQuerySchema } from '@api/travel/v1/dto/trip-day.dto';
 import {
   CandidatesOutput,
   CandidatesQuerySchema,
@@ -45,6 +46,7 @@ import {
   UnlinkQuerySchema,
 } from '@api/travel/v1/dto/trip.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
@@ -64,6 +66,7 @@ export class TripController {
     private readonly tripService: TripService,
     private readonly tripExpenseService: TripExpenseService,
     private readonly tripBudgetService: TripBudgetService,
+    private readonly tripDayService: TripDayService,
   ) {}
 
   @Post('trips')
@@ -144,6 +147,13 @@ export class TripController {
     @Query() query: Body,
   ) {
     return this.tripService.update(req.user.id, id, body, validate(TodayQuerySchema, query).today);
+  }
+
+  // Spec 147: the day panel (`summary=true` keeps only the numbers the Finances banner needs).
+  @Get('trips/:id/day')
+  @ZodResponse({ status: 200, type: DayOutput })
+  async day(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Query() query: Body) {
+    return this.tripDayService.get(req.user.id, id, validate(DayQuerySchema, query));
   }
 
   // Spec 144: the trip's expenses (one page of 30, the totals per currency) and the link writes.

@@ -118,8 +118,16 @@ export interface TripRow {
 
 // Spec 146: what the budget reads of a trip, summed per category in BRL cents (estimated rows included). `system` rows
 // (transfer fee, split adjustment...) belong to no budget line.
+export interface TripBudgetDatedSum {
+  categoryId: null | string;
+  date: string;
+  spent: number;
+  system: boolean;
+}
 export interface TripBudgetRows {
   approxMissing: number;
+  // Spec 147: effective (not planned) amounts per category and day, only when asked for.
+  dated?: TripBudgetDatedSum[];
   sums: TripBudgetRowSum[];
 }
 export interface TripBudgetRowSum {
