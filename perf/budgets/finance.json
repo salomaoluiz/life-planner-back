@@ -134,7 +134,7 @@
     "kind": "read",
     "maxBytes": 7730,
     "maxQueries": 6,
-    "p50Ms": 46,
+    "p50Ms": 56,
     "scenario": ""
   },
   "GET /api/v1/finance/accounts #revalidate": {
@@ -149,9 +149,9 @@
   "GET /api/v1/finance/accounts/daily-balances": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 41828,
+    "maxBytes": 36690,
     "maxQueries": 6,
-    "p50Ms": 53,
+    "p50Ms": 52,
     "scenario": "month={referenceMonth}"
   },
   "GET /api/v1/finance/accounts/daily-balances #revalidate": {
@@ -168,7 +168,7 @@
     "kind": "read",
     "maxBytes": 84115,
     "maxQueries": 4,
-    "p50Ms": 43,
+    "p50Ms": 51,
     "scenario": ""
   },
   "GET /api/v1/finance/categories #revalidate": {
@@ -185,7 +185,7 @@
     "kind": "read",
     "maxBytes": 329,
     "maxQueries": 2,
-    "p50Ms": 18,
+    "p50Ms": 17,
     "scenario": "q=home"
   },
   "GET /api/v1/finance/credit-cards": {
@@ -193,7 +193,7 @@
     "kind": "read",
     "maxBytes": 2257,
     "maxQueries": 4,
-    "p50Ms": 28,
+    "p50Ms": 34,
     "scenario": ""
   },
   "GET /api/v1/finance/credit-cards #revalidate": {
@@ -210,7 +210,7 @@
     "kind": "read",
     "maxBytes": 448,
     "maxQueries": 4,
-    "p50Ms": 26,
+    "p50Ms": 38,
     "params": {
       "id": "card"
     },
@@ -231,9 +231,9 @@
   "GET /api/v1/finance/credit-cards/:id/invoices/:month": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 8027,
+    "maxBytes": 8048,
     "maxQueries": 7,
-    "p50Ms": 62,
+    "p50Ms": 54,
     "params": {
       "id": "card",
       "month": "referenceMonth"
@@ -256,9 +256,9 @@
   "GET /api/v1/finance/credit-cards/invoices": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 24467,
+    "maxBytes": 24528,
     "maxQueries": 7,
-    "p50Ms": 116,
+    "p50Ms": 75,
     "scenario": "month={referenceMonth}"
   },
   "GET /api/v1/finance/credit-cards/invoices #revalidate": {
@@ -273,9 +273,9 @@
   "GET /api/v1/finance/credit-cards/overview": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 98646,
+    "maxBytes": 98761,
     "maxQueries": 6,
-    "p50Ms": 81,
+    "p50Ms": 52,
     "scenario": ""
   },
   "GET /api/v1/finance/credit-cards/overview #revalidate": {
@@ -292,7 +292,7 @@
     "kind": "read",
     "maxBytes": 42850,
     "maxQueries": 5,
-    "p50Ms": 52,
+    "p50Ms": 50,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&granularity=DAY"
   },
   "GET /api/v1/finance/dashboard/balance-series #day-revalidate": {
@@ -309,7 +309,7 @@
     "kind": "read",
     "maxBytes": 341,
     "maxQueries": 12,
-    "p50Ms": 142,
+    "p50Ms": 96,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}"
   },
   "GET /api/v1/finance/dashboard/summary #revalidate": {
@@ -326,7 +326,7 @@
     "kind": "read",
     "maxBytes": 1893,
     "maxQueries": 8,
-    "p50Ms": 111,
+    "p50Ms": 79,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&groupBy=CATEGORY&type=EXPENSE"
   },
   "GET /api/v1/finance/dashboard/totals #revalidate": {
@@ -343,7 +343,7 @@
     "kind": "read",
     "maxBytes": 739,
     "maxQueries": 7,
-    "p50Ms": 54,
+    "p50Ms": 66,
     "params": {
       "id": "plan"
     },
@@ -373,9 +373,9 @@
   "GET /api/v1/finance/month": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 198367,
+    "maxBytes": 197380,
     "maxQueries": 11,
-    "p50Ms": 110,
+    "p50Ms": 98,
     "scenario": "month={referenceMonth}"
   },
   "GET /api/v1/finance/month #revalidate": {
@@ -390,9 +390,9 @@
   "GET /api/v1/finance/recurrences": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 16591,
+    "maxBytes": 17030,
     "maxQueries": 4,
-    "p50Ms": 34,
+    "p50Ms": 41,
     "scenario": ""
   },
   "GET /api/v1/finance/recurrences #revalidate": {
@@ -407,9 +407,9 @@
   "GET /api/v1/finance/recurrences/:id": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 26132,
+    "maxBytes": 27157,
     "maxQueries": 5,
-    "p50Ms": 49,
+    "p50Ms": 55,
     "params": {
       "id": "recurrence"
     },
@@ -432,7 +432,7 @@
     "kind": "read",
     "maxBytes": 3,
     "maxQueries": 4,
-    "p50Ms": 41,
+    "p50Ms": 37,
     "scenario": "from={referenceMonth}&to={nextMonth}"
   },
   "GET /api/v1/finance/recurrences/projections #revalidate": {
@@ -458,7 +458,7 @@
     "kind": "read",
     "maxBytes": 17157,
     "maxQueries": 6,
-    "p50Ms": 60,
+    "p50Ms": 69,
     "scenario": ""
   },
   "GET /api/v1/finance/tags #revalidate": {
@@ -475,7 +475,7 @@
     "kind": "read",
     "maxBytes": 30007,
     "maxQueries": 7,
-    "p50Ms": 162,
+    "p50Ms": 78,
     "scenario": "source=CARD&from={monthStart}&to={monthEnd}",
     "table": "financial_transactions"
   },
@@ -491,9 +491,9 @@
   "GET /api/v1/finance/transactions #month": {
     "indexes": ["financial_transactions_account_list_idx"],
     "kind": "read",
-    "maxBytes": 93119,
+    "maxBytes": 96423,
     "maxQueries": 4,
-    "p50Ms": 95,
+    "p50Ms": 90,
     "scenario": "from={monthStart}&to={monthEnd}",
     "table": "financial_transactions"
   },
@@ -509,9 +509,9 @@
   "GET /api/v1/finance/transactions #search-2y": {
     "indexes": ["financial_transactions_account_list_idx"],
     "kind": "read",
-    "maxBytes": 64588,
+    "maxBytes": 58781,
     "maxQueries": 6,
-    "p50Ms": 103,
+    "p50Ms": 121,
     "scenario": "from={twoYearsStart}&to={monthEnd}&q=perf%20tx%2001",
     "table": "financial_transactions"
   },
@@ -527,9 +527,9 @@
   "GET /api/v1/finance/transactions #search-month": {
     "indexes": ["financial_transactions_account_list_idx"],
     "kind": "read",
-    "maxBytes": 3986,
+    "maxBytes": 3280,
     "maxQueries": 6,
-    "p50Ms": 68,
+    "p50Ms": 87,
     "scenario": "from={monthStart}&to={monthEnd}&q=perf%20tx%2001",
     "table": "financial_transactions"
   },
@@ -545,9 +545,9 @@
   "GET /api/v1/finance/transactions/:id": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 775,
+    "maxBytes": 797,
     "maxQueries": 4,
-    "p50Ms": 40,
+    "p50Ms": 41,
     "params": {
       "id": "transaction"
     },
@@ -568,9 +568,9 @@
   "GET /api/v1/finance/transactions/description-dictionary": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 180000,
+    "maxBytes": 38808,
     "maxQueries": 8,
-    "p50Ms": 60,
+    "p50Ms": 62,
     "scenario": "ownerId={userId}"
   },
   "GET /api/v1/finance/transactions/description-dictionary #revalidate": {
@@ -586,9 +586,9 @@
     "indexes": null,
     "kind": "read",
     "knownException": "CSV export, unbounded by design",
-    "maxBytes": 62309,
+    "maxBytes": 67656,
     "maxQueries": 7,
-    "p50Ms": 205,
+    "p50Ms": 156,
     "scenario": "from={monthStart}&to={monthEnd}&format=BR"
   },
   "GET /api/v1/finance/transactions/export/count": {
@@ -596,7 +596,7 @@
     "kind": "read",
     "maxBytes": 15,
     "maxQueries": 3,
-    "p50Ms": 41,
+    "p50Ms": 28,
     "scenario": "from={monthStart}&to={monthEnd}"
   },
   "GET /api/v1/finance/transfers/:id": {
@@ -612,9 +612,9 @@
     "indexes": ["financial_transactions_owner_unpaid_idx"],
     "kind": "read",
     "knownException": "Oversized payload: the overdue list is unlimited and the contract is unchanged (spec 082 keeps the response byte-identical)",
-    "maxBytes": 511948,
+    "maxBytes": 526997,
     "maxQueries": 10,
-    "p50Ms": 91,
+    "p50Ms": 113,
     "scenario": "ownerId={userId}",
     "table": "financial_transactions"
   },

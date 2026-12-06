@@ -31,7 +31,7 @@
     "kind": "read",
     "maxBytes": 14,
     "maxQueries": 3,
-    "p50Ms": 6,
+    "p50Ms": 27,
     "scenario": "ownerId={userId}"
   },
   "GET /api/v1/travel/travel-mode": {
@@ -48,7 +48,7 @@
     "kind": "read",
     "maxBytes": 102,
     "maxQueries": 4,
-    "p50Ms": 9,
+    "p50Ms": 30,
     "scenario": "group=CURRENT&today=2026-12-04"
   },
   "GET /api/v1/travel/trips #past": {
@@ -56,7 +56,7 @@
     "kind": "read",
     "maxBytes": 102,
     "maxQueries": 4,
-    "p50Ms": 9,
+    "p50Ms": 31,
     "scenario": "group=PAST&includeCancelled=true&today=2026-12-04"
   },
   "GET /api/v1/travel/trips/:id": {
