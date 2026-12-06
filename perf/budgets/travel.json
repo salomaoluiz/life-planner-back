@@ -26,6 +26,24 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "GET /api/v1/travel/compare": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET compare with 4 ids <= 8 queries, none per trip (trips, budgets, ONE batched rows read, ancestors, categories, family access).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/compare/candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET candidates <= 4 queries.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/guest-suggestions": {
     "indexes": null,
     "kind": "read",
@@ -140,6 +158,15 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 147): expenses with `date` <= 5 queries per page, same as the plain list.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/expenses #phase": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): expenses with `phase` <= 5 queries, same as the plain list.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/link-candidates": {
     "indexes": null,
     "kind": "unmeasured",
@@ -147,6 +174,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/report": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
     "scenario": ""
   },
   "PATCH /api/v1/travel/trips/:id": {

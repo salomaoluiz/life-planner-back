@@ -469,3 +469,12 @@ Notice center (`GET /notifications`): each notice has `itemCount` (all its items
 - `GET /travel/trips/:id/day?today=YYYY-MM-DD[&summary=true]` (`today` required, 400 otherwise). `{ available: false, reason: NOT_IN_PROGRESS|BEFORE_START|AFTER_END }` outside the window; otherwise `state` (`TripDayState`: `OK|WARNING|OVER|EXHAUSTED|NO_DAILY`), `allowance { amount, spentToday, leftToday, usedBp, destination? }` (null for `EXHAUSTED`/`NO_DAILY`), `exhaustedBy`, `fallback { spentToday, averagePerDay? }`, `outsideDaily`, `today { count, rows }` (5 rows max), `days` (start..today), `approxMissing`, `lookups`. `summary=true` omits `today.rows`, `days`, `outsideDaily`, `lookups` (Finances banner).
 - `PUT /travel/trips/:id/budget`: `lines[].inDaily` and `otherInDaily` (default `true`); GET returns both plus `perDay { daily, total, days }`.
 - `GET /travel/trips/:id/expenses` takes `date=YYYY-MM-DD` (combinable with `budgetLineId`; `totals` unchanged).
+
+## Travel: trip report and comparison (spec 148)
+
+Read only, computed on read, BRL cents (`approxBrl` rules of 145), no schema change, no ETag. `TripReportController` routes live in `TripController`:
+
+- `GET /api/v1/travel/trips/:id/report?today=` → `{ trip, partial, summary { total, days, perDay, perPerson, perPersonPerDay, averageSoFar, estimated, plannedStillToCome, approxMissing }, budget | null { total, usedBp, lines[{ lineId, categoryId, budgeted, actual, difference, state }], other }, categories[{ categoryId|null, amount, bp, children }], days, phases { before, during, after, duringPerDay }, currencies[{ currency, original, brl, rate }], payers[{ kind FAMILY|USER, userId, amount, bp }], lookups { categories, users } }`. `404` not readable, `400` bad `today`, `422 TRIP_WITHOUT_DATES` for an `IDEA` trip.
+- `GET /api/v1/travel/compare?ids=a,b[,c,d][&today=]` → `{ trips[{ id, name, status, partial, days, travelers, total, perDay, perPerson, perPersonPerDay, budgetUsedBp }], categories[{ key, name, amounts, perDay, marks }], marks }`. `400` for fewer than 2 or more than 4 ids, `404` when any id is not readable. A root category the caller cannot read has no name and joins "No category".
+- `GET /api/v1/travel/compare/candidates[?cursor=]` → `{ items[{ id, name, status, startDate, endDate }], nextCursor, defaultIds }` (every readable trip but `IDEA`, newest start first, pages of 30; `defaultIds` only on the first page).
+- `GET /trips/:id/expenses` gains `phase=BEFORE|DURING|AFTER` (combinable with the other filters, `totals` unchanged).

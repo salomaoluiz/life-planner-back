@@ -293,6 +293,15 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
     }) as Promise<TripRowRecord[]>;
   }
 
+  // Spec 148: the rows of several trips in ONE read.
+  async findRowsByTrips(tripIds: string[]): Promise<({ trip_id: string } & TripRowRecord)[]> {
+    return this.db.client.financialTransaction.findMany({
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      select: { ...ROW_SELECT, trip_id: true },
+      where: { trip_id: { in: tripIds } },
+    }) as Promise<({ trip_id: string } & TripRowRecord)[]>;
+  }
+
   // Spec 144 rules 2 and 13: the header and every row of each group in ONE transaction; a group that got a trip
   // meanwhile rolls everything back.
   async linkGroups(tripId: string, refs: TripLinkRefs[]): Promise<null | number> {

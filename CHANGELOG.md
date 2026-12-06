@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.10.0] - 2026-12-08
+
+### Added
+
+- Trip report: `GET /travel/trips/:id/report` returns the total, cost per day and per person, planned × actual per budget line, spending by category, by day, before/during/after, by currency and who paid, all in BRL and computed on read (spec 148).
+- Comparison of 2 to 4 trips: `GET /travel/compare?ids=` and `GET /travel/compare/candidates` (spec 148).
+- `GET /travel/trips/:id/expenses` accepts `phase=BEFORE|DURING|AFTER` (spec 148).
+
 ## [9.9.0] - 2026-12-08
 
 ### Added

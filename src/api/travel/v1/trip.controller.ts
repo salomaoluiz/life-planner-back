@@ -29,6 +29,14 @@ import {
 } from '@api/travel/v1/dto/trip-budget.dto';
 import { DayOutput, DayQuerySchema } from '@api/travel/v1/dto/trip-day.dto';
 import {
+  CompareCandidatesOutput,
+  CompareCandidatesQuerySchema,
+  CompareOutput,
+  CompareQuerySchema,
+  ReportOutput,
+  ReportQuerySchema,
+} from '@api/travel/v1/dto/trip-report.dto';
+import {
   CandidatesOutput,
   CandidatesQuerySchema,
   ExpensesOutput,
@@ -48,6 +56,7 @@ import {
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
+import { TripReportService } from '@api/travel/v1/trip-report.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -67,6 +76,7 @@ export class TripController {
     private readonly tripExpenseService: TripExpenseService,
     private readonly tripBudgetService: TripBudgetService,
     private readonly tripDayService: TripDayService,
+    private readonly tripReportService: TripReportService,
   ) {}
 
   @Post('trips')
@@ -147,6 +157,28 @@ export class TripController {
     @Query() query: Body,
   ) {
     return this.tripService.update(req.user.id, id, body, validate(TodayQuerySchema, query).today);
+  }
+
+  // Spec 148: the trip report and the comparison of 2 to 4 trips (read only, computed on read).
+  @Get('compare')
+  @ZodResponse({ status: 200, type: CompareOutput })
+  async compare(@Request() req: Req, @Query() query: Body) {
+    return this.tripReportService.compare(req.user.id, validate(CompareQuerySchema, query));
+  }
+
+  @Get('compare/candidates')
+  @ZodResponse({ status: 200, type: CompareCandidatesOutput })
+  async compareCandidates(@Request() req: Req, @Query() query: Body) {
+    return this.tripReportService.candidates(
+      req.user.id,
+      validate(CompareCandidatesQuerySchema, query),
+    );
+  }
+
+  @Get('trips/:id/report')
+  @ZodResponse({ status: 200, type: ReportOutput })
+  async report(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Query() query: Body) {
+    return this.tripReportService.report(req.user.id, id, validate(ReportQuerySchema, query));
   }
 
   // Spec 147: the day panel (`summary=true` keeps only the numbers the Finances banner needs).

@@ -11,6 +11,7 @@ const datasource = {
   findPopularCategoryIds: jest.fn(),
   findRowById: jest.fn(),
   findRows: jest.fn(),
+  findRowsByTrips: jest.fn(),
   linkGroups: jest.fn(),
   unlinkRow: jest.fn(),
   unlinkUserFromFamilyTrips: jest.fn(),
@@ -53,6 +54,15 @@ beforeEach(() => {
 });
 
 describe('FinanceTripRepository', () => {
+  it('SHOULD map the rows of several trips AND keep the trip id (spec 148)', async () => {
+    datasource.findRowsByTrips.mockResolvedValue([{ ...record, trip_id: 't1' }]);
+
+    const [entry] = await setup.findRowsByTrips(['t1']);
+
+    expect(entry.tripId).toBe('t1');
+    expect(entry.row).toMatchObject({ date: '2027-03-10', owner: 'FAMILY' });
+  });
+
   it('SHOULD map a stored row to the domain row', async () => {
     datasource.findRows.mockResolvedValue([record]);
     datasource.findRowById.mockResolvedValueOnce(record).mockResolvedValueOnce(null);

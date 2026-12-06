@@ -98,6 +98,19 @@ describe('countRows / findRows / findRowById', () => {
   });
 });
 
+describe('findRowsByTrips (spec 148)', () => {
+  it('SHOULD read the rows of every trip in ONE query', async () => {
+    db.financialTransaction.findMany.mockResolvedValue([{ id: 'r', trip_id: 't1' }]);
+
+    await expect(setup.findRowsByTrips(['t1', 't2'])).resolves.toEqual([
+      { id: 'r', trip_id: 't1' },
+    ]);
+    expect(db.financialTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { trip_id: { in: ['t1', 't2'] } } }),
+    );
+  });
+});
+
 describe('findCandidates (spec 144 rules 11 and 12)', () => {
   const params = {
     from: '2027-01-01',

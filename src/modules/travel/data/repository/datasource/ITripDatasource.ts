@@ -17,6 +17,7 @@ export interface ITripDatasource {
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   findActiveTravelModeTrips(userId: string): Promise<TripRow[]>;
   findById(id: string): Promise<null | TripRow>;
+  findByIds(ids: string[]): Promise<TripRow[]>;
   findGuestNames(
     owner: OwnerType,
     ownerId: string,
@@ -26,6 +27,7 @@ export interface ITripDatasource {
   findLookups(ids: string[]): Promise<TripLookupRow[]>;
   // One row more than `limit` when another page follows.
   list(query: TripListQuery): Promise<TripRow[]>;
+  listCandidates(query: TripCandidatesQuery): Promise<TripRow[]>;
   setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
   update(
     id: string,
@@ -33,6 +35,11 @@ export interface ITripDatasource {
     changedStatus: boolean,
     keepBudgetCategoryIds?: string[],
   ): Promise<TripRow>;
+}
+export interface TripCandidatesQuery {
+  cursor?: { date: string; id: string };
+  limit: number;
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
 }
 export interface TripCountRow {
   count: number;

@@ -141,3 +141,7 @@ Pure finance services: `CurrencyMinorUnits` (`minorUnitDigits`/`minorUnitFactor`
 ## Trip day panel (spec 147)
 
 Pure services in `travel/domain/service`: `TripDayWindow` (`dayWindowOf`, `tripDaysOf`: availability, day number, days left) and `TripDailyAllowance` (`computeDailyAllowance`, `perDayOf`: daily base = daily amounts − spent on days other than today − planned, allowance = floor(base ÷ days left), state from exact cents). Enums `TripDayState`, `TripDayReason`. `TripBudgetLineEntity.inDaily`, `TripBudgetEntity.otherInDaily`.
+
+## Trip report and comparison (spec 148)
+
+Travel pure services: `TripReport` (`buildTripReport`: summary, phases, by-day, currencies with the average rate, payers, root categories; `phaseOf`, `addDays`, `daysBetween`), `TripComparison` (`categoryKey` = lower(unaccent(trim)), `defaultSelection`, `markExtremes`, `buildCategoryRows`) and the enum `TripPhase`. Finance: `TripDetailRow` (effective row in BRL with original amount and payer), `FindTripRowsInput.phase`.

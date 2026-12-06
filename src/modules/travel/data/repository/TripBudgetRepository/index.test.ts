@@ -1,6 +1,11 @@
 import { TripBudgetRepository } from './index';
 
-const datasource = { delete: jest.fn(), findByTripId: jest.fn(), save: jest.fn() };
+const datasource = {
+  delete: jest.fn(),
+  findByTripId: jest.fn(),
+  findByTripIds: jest.fn(),
+  save: jest.fn(),
+};
 const row = {
   lines: [{ amount: BigInt(1200), category_id: 'cat-1', id: 'l1', in_daily: false, position: 0 }],
   other_amount: BigInt(300),
@@ -33,6 +38,12 @@ describe('TripBudgetRepository', () => {
     const result = await setup.save('t1', { lines: [], otherAmount: null, otherInDaily: true });
 
     expect(result).toEqual({ budget: { ...entity, otherAmount: null }, created: true });
+  });
+
+  it('SHOULD map the budgets of several trips (spec 148)', async () => {
+    datasource.findByTripIds.mockResolvedValue([row]);
+
+    await expect(setup.findByTripIds(['t1'])).resolves.toEqual([entity]);
   });
 
   it('SHOULD delete through the datasource', async () => {

@@ -39,6 +39,10 @@ export class TripBudgetRepository implements ITripBudgetRepository {
     return row ? toEntity(row) : null;
   }
 
+  async findByTripIds(tripIds: string[]): Promise<TripBudgetEntity[]> {
+    return (await this.datasource.findByTripIds(tripIds)).map(toEntity);
+  }
+
   async save(
     tripId: string,
     budget: TripBudgetInput,

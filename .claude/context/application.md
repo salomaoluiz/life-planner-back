@@ -134,3 +134,7 @@ Travel: `GetTripBudgetUseCase` (budget + `readOnly`), `SetTripBudgetUseCase` (va
 ## Trip day panel (spec 147)
 
 `GetTripBudgetRowsUseCase` takes `byDate` and returns `dated` (effective sums per category, system flag and day, no planned rows) in the SAME single read; `FindTripRowsUseCase` takes `date`. The API `TripDayService` aggregates the trip, the dated sums, ancestors and today's rows into `GET /day`; rules live in the domain services.
+
+## Trip report and comparison (spec 148)
+
+`GetTripBudgetRowsUseCase` takes `detail: true` and returns every effective row (`TripDetailRow`) beside the 146 sums; `GetTripsDetailRowsUseCase` reads the rows of several trips in ONE `findRowsByTrips` and ONE rate read; travel `CompareTripsUseCase` (404 on any unreadable id, 2 to 4 distinct ids) and `ListCompareCandidatesUseCase`; `ITripRepository.findByIds/listCandidates` and `ITripBudgetRepository.findByTripIds` read in batch. The API aggregates in `TripReportService`.

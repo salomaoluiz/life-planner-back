@@ -71,7 +71,10 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
       ? everything.filter((item) => item.estimated)
       : everything;
     const all = estimated.filter(
-      (item) => (!params.date || item.date === params.date) && matchesCategories(item, params),
+      (item) =>
+        (!params.date || item.date === params.date) &&
+        matchesPhase(item, params) &&
+        matchesCategories(item, params),
     );
     const page = pageTripExpenseItems(all, params.cursor);
     const actor = { userId: params.actorUserId };
@@ -143,6 +146,23 @@ function matchesCategories(
   }
 
   return true;
+}
+
+// Spec 148 FR 20: before the start, inside the dates or after the end.
+function matchesPhase(
+  item: TripExpenseItem,
+  params: Pick<FindTripRowsInput, 'phase' | 'trip'>,
+): boolean {
+  switch (params.phase) {
+    case 'AFTER':
+      return item.date > params.trip.endDate;
+    case 'BEFORE':
+      return item.date < params.trip.startDate;
+    case 'DURING':
+      return item.date >= params.trip.startDate && item.date <= params.trip.endDate;
+    default:
+      return true;
+  }
 }
 
 // The categories of the items served (name, color and icon travel with the row, whoever owns the category).

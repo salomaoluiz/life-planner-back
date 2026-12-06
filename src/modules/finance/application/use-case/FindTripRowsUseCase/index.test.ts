@@ -224,4 +224,20 @@ describe('FindTripRowsUseCase approximate totals and estimated rows (spec 145 ru
     expect(result.count).toBe(1);
     expect(result.totals[0]).toMatchObject({ spent: 1500 });
   });
+
+  it('SHOULD list only the items before, inside or after the trip dates (spec 148)', async () => {
+    repository.findRows.mockResolvedValue([
+      tripRow({ date: '2027-02-27', id: 'before' }),
+      tripRow({ date: '2027-03-10', id: 'during' }),
+      tripRow({ date: '2027-03-25', id: 'after' }),
+    ]);
+
+    async function ids(phase: 'AFTER' | 'BEFORE' | 'DURING') {
+      return (await setup.execute({ ...base, phase })).items.map((item) => item.id);
+    }
+
+    await expect(ids('BEFORE')).resolves.toEqual(['before']);
+    await expect(ids('DURING')).resolves.toEqual(['during']);
+    await expect(ids('AFTER')).resolves.toEqual(['after']);
+  });
 });

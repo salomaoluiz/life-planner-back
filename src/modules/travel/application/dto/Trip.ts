@@ -180,3 +180,19 @@ export const SetTripBudgetSchema = z.object({
   otherInDaily: z.boolean().default(true),
 });
 export type SetTripBudgetInput = z.input<typeof SetTripBudgetSchema>;
+
+// Spec 148 FR 16 to 18: 2 to 4 different trips, every one readable (404 otherwise, never saying which exist).
+export const CompareTripsSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  ids: z
+    .array(IdSchema)
+    .transform((ids) => [...new Set(ids)])
+    .pipe(z.array(IdSchema).min(2).max(4)),
+});
+export type CompareTripsInput = z.input<typeof CompareTripsSchema>;
+
+export const ListCompareCandidatesSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  cursor: z.string().max(200).optional(),
+});
+export type ListCompareCandidatesInput = z.input<typeof ListCompareCandidatesSchema>;

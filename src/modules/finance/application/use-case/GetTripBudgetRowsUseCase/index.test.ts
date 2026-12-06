@@ -101,4 +101,19 @@ describe('execute', () => {
     ]);
     expect(mocks.tripRepository.findRows).toHaveBeenCalledTimes(2);
   });
+
+  it('SHOULD return every effective row in BRL with its payer when asked for the detail', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ value: 1000 }),
+      mocks.row({ type: TransactionType.INCOME, value: 300 }),
+      mocks.row({ projected: true, value: 777 }),
+    ]);
+
+    const result = await setup.execute({ ...mocks.input, detail: true });
+
+    expect(result.detail).toEqual([
+      expect.objectContaining({ brl: 1000, original: 1000, ownerId: 'user-id', system: false }),
+      expect.objectContaining({ brl: -300, original: -300 }),
+    ]);
+  });
 });
