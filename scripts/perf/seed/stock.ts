@@ -12,7 +12,8 @@ export interface StockRefs {
 }
 
 export interface StockPayload {
-  brand: string;
+  // Spec 133 FR 3: the first brand is an object (the API refuses a bare name).
+  brand: { name: string };
   description: string;
   expirationDate: null | string;
   notes: null | string;
@@ -48,7 +49,7 @@ export function buildStockItems(
     const base = 1 + (index % 20);
 
     return {
-      brand: rng.faker.company.name().slice(0, 100),
+      brand: { name: rng.faker.company.name().slice(0, 100) },
       description: `Perf item ${String(index).padStart(4, '0')}`,
       expirationDate: expirationFor(index, today),
       notes: index % 10 === 0 ? rng.faker.lorem.sentence() : null,
