@@ -31,6 +31,8 @@ export type IFinanceTripRepository = {
   findRowById(tripId: string, rowId: string): Promise<null | TripRow>;
   // Every row of the trip (scalars plus the names the list shows).
   findRows(tripId: string): Promise<TripRow[]>;
+  // Spec 148: the rows of several trips in ONE read.
+  findRowsByTrips(tripIds: string[]): Promise<{ row: TripRow; tripId: string }[]>;
   // Links every group (header and rows) to the trip in ONE transaction; returns the rows linked. `null` when a group
   // got a trip meanwhile (nothing written).
   linkGroups(tripId: string, refs: TripGroupRef[]): Promise<null | number>;

@@ -10,6 +10,12 @@ export interface NewTripTraveler {
   name?: string;
   userId?: string;
 }
+// Spec 148 FR 16: the trips a comparison can pick (never IDEA), newest start first; same cursor as the past list.
+export interface TripCandidatesParams {
+  cursor?: string;
+  limit: number;
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+}
 export interface TripListParams {
   cursor?: string;
   group: TripGroup;
@@ -43,6 +49,8 @@ export interface ITripRepository {
   // `startDate` descending then `id`.
   findActiveTravelModeTrips(userId: string): Promise<TripEntity[]>;
   findById(id: string): Promise<null | TripEntity>;
+  // Spec 148: the trips of a comparison in ONE query (no access check: the use case filters).
+  findByIds(ids: string[]): Promise<TripEntity[]>;
   // Spec 144: name, color and icon of the trips, one query.
   findGuestNames(
     owner: OwnerType,
@@ -52,6 +60,7 @@ export interface ITripRepository {
   ): Promise<string[]>;
   findLookups(ids: string[]): Promise<TripLookup[]>;
   list(params: TripListParams): Promise<TripPage>;
+  listCandidates(params: TripCandidatesParams): Promise<TripPage>;
   // Spec 145 FR 2: the per-user flag of the MEMBER traveler row.
   setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void>;
   // Spec 146 FR 6: when set, budget lines of other categories are removed in the same transaction (a move to a family).

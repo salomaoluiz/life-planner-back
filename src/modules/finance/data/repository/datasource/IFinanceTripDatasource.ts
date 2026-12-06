@@ -8,6 +8,7 @@ export interface IFinanceTripDatasource {
   findPopularCategoryIds(params: PopularCategoriesParams): Promise<string[]>;
   findRowById(tripId: string, rowId: string): Promise<null | TripRowRecord>;
   findRows(tripId: string): Promise<TripRowRecord[]>;
+  findRowsByTrips(tripIds: string[]): Promise<({ trip_id: string } & TripRowRecord)[]>;
   linkGroups(tripId: string, refs: TripLinkRefs[]): Promise<null | number>;
   unlinkRow(tripId: string, rowId: string, scope: string): Promise<boolean>;
   unlinkUserFromFamilyTrips(userId: string, familyId: string): Promise<number>;

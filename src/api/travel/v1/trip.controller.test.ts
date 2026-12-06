@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
+import { TripReportService } from '@api/travel/v1/trip-report.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
 import { ValidationError } from '@shared/domain/error/ValidationError';
@@ -41,12 +42,13 @@ const budgetService = {
 };
 
 const dayService = { get: jest.fn() };
+const reportService = { candidates: jest.fn(), compare: jest.fn(), report: jest.fn() };
 
 let setup: TripController;
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  [service, expenseService, budgetService, dayService]
+  [service, expenseService, budgetService, dayService, reportService]
     .flatMap((spies) => Object.values(spies))
     .forEach((spy) => spy.mockResolvedValue(result));
 
@@ -57,6 +59,7 @@ beforeEach(async () => {
       { provide: TripExpenseService, useValue: expenseService },
       { provide: TripBudgetService, useValue: budgetService },
       { provide: TripDayService, useValue: dayService },
+      { provide: TripReportService, useValue: reportService },
     ],
   }).compile();
 
@@ -236,5 +239,18 @@ describe('TripController', () => {
       ),
     ).rejects.toThrow(ValidationError);
     await expect(setup.budgetMovePreview(request, id, {})).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD serve the report, the comparison AND its candidates (spec 148)', async () => {
+    expect(await setup.report(request, id, { today: '2027-05-01' })).toBe(result);
+    expect(reportService.report).toHaveBeenCalledWith(userId, id, { today: '2027-05-01' });
+
+    const ids = [faker.string.uuid(), faker.string.uuid()];
+
+    expect(await setup.compare(request, { ids: ids.join(',') })).toBe(result);
+    expect(reportService.compare).toHaveBeenCalledWith(userId, { ids });
+    expect(await setup.compareCandidates(request, { cursor: 'c' })).toBe(result);
+    await expect(setup.compare(request, { ids: ids[0] })).rejects.toThrow(ValidationError);
+    await expect(setup.report(request, id, {})).rejects.toThrow(ValidationError);
   });
 });

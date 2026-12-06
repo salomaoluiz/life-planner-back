@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
-import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import { TripGroup, TripPhase, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 
 const DaySchema = z.iso.date();
 const BooleanQuery = z
@@ -106,6 +106,8 @@ export const ExpensesQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => value === 'true'),
+  // Spec 148 FR 20: only the items before, inside or after the trip dates.
+  phase: z.enum(TripPhase).optional(),
   today: DaySchema.optional(),
 });
 export const CandidatesQuerySchema = z.object({

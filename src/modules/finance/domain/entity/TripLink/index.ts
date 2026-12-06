@@ -124,10 +124,13 @@ export interface TripBudgetDatedSum {
   spent: number;
   system: boolean;
 }
+// Spec 148: one effective row in BRL cents (expense positive, income negative) with its original amount and payer.
 export interface TripBudgetRows {
   approxMissing: number;
   // Spec 147: effective (not planned) amounts per category and day, only when asked for.
   dated?: TripBudgetDatedSum[];
+  // Spec 148: every effective row, only when asked for.
+  detail?: TripDetailRow[];
   sums: TripBudgetRowSum[];
 }
 export interface TripBudgetRowSum {
@@ -135,5 +138,15 @@ export interface TripBudgetRowSum {
   estimated: number;
   planned: number;
   spent: number;
+  system: boolean;
+}
+export interface TripDetailRow {
+  brl: number;
+  categoryId: null | string;
+  currency: string;
+  date: string;
+  original: number;
+  owner: OwnerType;
+  ownerId: string;
   system: boolean;
 }

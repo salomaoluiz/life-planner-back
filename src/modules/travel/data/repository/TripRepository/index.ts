@@ -5,7 +5,14 @@ import { toTripEntity } from '@travel/data/datasource/mapper/TripMapper';
 import { ITripDatasource } from '@travel/data/repository/datasource/ITripDatasource';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripCounts, TripEntity, TripLookup } from '@travel/domain/entity/TripEntity';
-import { ITripRepository, TripListParams, TripPage, TripWrite } from '@travel/domain/repository';
+import { TripGroup } from '@travel/domain/enum';
+import {
+  ITripRepository,
+  TripCandidatesParams,
+  TripListParams,
+  TripPage,
+  TripWrite,
+} from '@travel/domain/repository';
 import { parseCursor } from '@travel/domain/service/TripRules';
 
 @Injectable()
@@ -55,6 +62,10 @@ export class TripRepository implements ITripRepository {
     return row ? toTripEntity(row) : null;
   }
 
+  async findByIds(ids: string[]): Promise<TripEntity[]> {
+    return (await this.datasource.findByIds(ids)).map(toTripEntity);
+  }
+
   async findGuestNames(
     owner: OwnerType,
     ownerId: string,
@@ -82,6 +93,20 @@ export class TripRepository implements ITripRepository {
       cursor: params.cursor ? (parseCursor(params.group, params.cursor) ?? undefined) : undefined,
       group: params.group,
       includeCancelled: params.includeCancelled,
+      limit: params.limit,
+      owners: params.owners,
+    });
+
+    return {
+      hasMore: rows.length > params.limit,
+      items: rows.slice(0, params.limit).map(toTripEntity),
+    };
+  }
+
+  async listCandidates(params: TripCandidatesParams): Promise<TripPage> {
+    const parsed = params.cursor ? parseCursor(TripGroup.PAST, params.cursor) : null;
+    const rows = await this.datasource.listCandidates({
+      cursor: parsed ? { date: parsed.date, id: parsed.id } : undefined,
       limit: params.limit,
       owners: params.owners,
     });

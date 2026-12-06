@@ -260,6 +260,35 @@ describe('TripDatasource', () => {
     expect(spies.travelerUpdate).not.toHaveBeenCalled();
   });
 
+  it('SHOULD read the trips of a comparison with ONE query AND page the candidates (spec 148)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([{ id: 't1' }]);
+
+    await expect(datasource.findByIds(['t1', 't2'])).resolves.toEqual([{ id: 't1' }]);
+    expect(spies.tripFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['t1', 't2'] } } }),
+    );
+
+    await datasource.listCandidates({ limit: 30, owners });
+
+    expect(spies.tripFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        orderBy: [{ start_date: 'desc' }, { id: 'asc' }],
+        take: 31,
+        where: { AND: [ownerWhere, { status: { not: 'IDEA' } }] },
+      }),
+    );
+
+    await datasource.listCandidates({
+      cursor: { date: '2027-04-01', id: 't0' },
+      limit: 30,
+      owners,
+    });
+
+    expect(spies.tripFindMany.mock.calls[2][0].where.AND).toHaveLength(3);
+  });
+
   it('SHOULD read the lookups of the ids with ONE query AND none for no ids (spec 144)', async () => {
     const datasource = await setup();
 

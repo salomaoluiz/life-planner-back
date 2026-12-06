@@ -131,6 +131,13 @@ export class FinanceTripRepository implements IFinanceTripRepository {
     return (await this.tripDatasource.findRows(tripId)).map(toRow);
   }
 
+  async findRowsByTrips(tripIds: string[]): Promise<{ row: TripRow; tripId: string }[]> {
+    return (await this.tripDatasource.findRowsByTrips(tripIds)).map((record) => ({
+      row: toRow(record),
+      tripId: record.trip_id,
+    }));
+  }
+
   async linkGroups(tripId: string, refs: TripGroupRef[]): Promise<null | number> {
     return this.tripDatasource.linkGroups(
       tripId,

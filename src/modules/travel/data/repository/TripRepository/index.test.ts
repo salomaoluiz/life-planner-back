@@ -14,9 +14,11 @@ const datasource = {
   deleteByOwner: jest.fn(),
   findActiveTravelModeTrips: jest.fn(),
   findById: jest.fn(),
+  findByIds: jest.fn(),
   findGuestNames: jest.fn(),
   findLookups: jest.fn(),
   list: jest.fn(),
+  listCandidates: jest.fn(),
   setTravelModeOff: jest.fn(),
   update: jest.fn(),
 };
@@ -165,5 +167,30 @@ describe('TripRepository', () => {
     await setup.setTravelModeOff('t1', 'user-1', true);
 
     expect(datasource.setTravelModeOff).toHaveBeenCalledWith('t1', 'user-1', true);
+  });
+
+  it('SHOULD read trips by ids AND page the compare candidates with the past cursor (spec 148)', async () => {
+    datasource.findByIds.mockResolvedValue([row('t1')]);
+    datasource.listCandidates.mockResolvedValue([row('t1'), row('t2')]);
+
+    expect((await setup.findByIds(['t1'])).map((trip) => trip.id)).toEqual(['t1']);
+
+    const page = await setup.listCandidates({ cursor: '2027-04-01|t0', limit: 1, owners });
+
+    expect(page.hasMore).toBe(true);
+    expect(page.items).toHaveLength(1);
+    expect(datasource.listCandidates).toHaveBeenCalledWith({
+      cursor: { date: '2027-04-01', id: 't0' },
+      limit: 1,
+      owners,
+    });
+
+    await setup.listCandidates({ cursor: 'bad', limit: 1, owners });
+
+    expect(datasource.listCandidates).toHaveBeenLastCalledWith({
+      cursor: undefined,
+      limit: 1,
+      owners,
+    });
   });
 });

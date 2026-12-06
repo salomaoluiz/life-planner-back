@@ -231,3 +231,7 @@ New additive routes under `/travel/trips/:id/budget` (see `api.md`), `budgetLine
 ## Trip day panel (spec 147)
 
 New route `GET /travel/trips/:id/day`, `inDaily`/`otherInDaily`/`perDay` on the budget, `date` on the expenses; enums `TripDayState` and `TripDayReason` are identical in the app. An old app saving a budget without the flags resets them to `true`.
+
+## Trip report and comparison (spec 148)
+
+Additive: new routes `GET /travel/trips/:id/report`, `GET /travel/compare`, `GET /travel/compare/candidates` and the `phase` filter of `GET /travel/trips/:id/expenses`; the frontend adds the report and compare screens (`/travel/[id]/report`, `/travel/compare`), `TripPhase` is identical in both repos.

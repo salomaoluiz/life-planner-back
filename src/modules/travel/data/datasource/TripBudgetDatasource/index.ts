@@ -25,6 +25,14 @@ export class TripBudgetDatasource implements ITripBudgetDatasource {
     });
   }
 
+  // Spec 148: the budgets of a comparison in ONE query.
+  async findByTripIds(tripIds: string[]): Promise<TripBudgetRow[]> {
+    return this.db.client.tripBudget.findMany({
+      include: TRIP_BUDGET_INCLUDE,
+      where: { trip_id: { in: tripIds } },
+    });
+  }
+
   // Spec 146 FR 14: saving replaces the whole budget (the lines in the order sent) in one transaction.
   async save(
     tripId: string,

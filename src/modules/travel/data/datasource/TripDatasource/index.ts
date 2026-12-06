@@ -5,6 +5,7 @@ import { Database } from '@shared/infra/db/Database';
 import {
   ITripDatasource,
   TRIP_INCLUDE,
+  TripCandidatesQuery,
   TripCountRow,
   TripListQuery,
   TripLookupRow,
@@ -197,6 +198,16 @@ export class TripDatasource implements ITripDatasource {
     });
   }
 
+  // Spec 148: the trips of a comparison in ONE query.
+  async findByIds(ids: string[]): Promise<TripRow[]> {
+    return this.db.client.trip.findMany({
+      include: TRIP_INCLUDE,
+      relationLoadStrategy: 'join',
+      where: { id: { in: ids } },
+    }) as Promise<TripRow[]>;
+  }
+
+  // Spec 148 FR 16: every trip of the owners but IDEA, newest start first (id ascending breaks ties like the past list).
   async findLookups(ids: string[]): Promise<TripLookupRow[]> {
     if (ids.length === 0) {
       return [];
@@ -206,6 +217,33 @@ export class TripDatasource implements ITripDatasource {
       select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
       where: { id: { in: ids } },
     });
+  }
+
+  async listCandidates(query: TripCandidatesQuery): Promise<TripRow[]> {
+    const { cursor } = query;
+
+    return this.db.client.trip.findMany({
+      include: TRIP_INCLUDE,
+      orderBy: [{ start_date: 'desc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      take: query.limit + 1,
+      where: {
+        AND: [
+          ownersWhere(query.owners),
+          { status: { not: 'IDEA' } },
+          ...(cursor
+            ? [
+                {
+                  OR: [
+                    { start_date: { lt: toDate(cursor.date) } },
+                    { id: { gt: cursor.id }, start_date: toDate(cursor.date) },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+    }) as Promise<TripRow[]>;
   }
 
   async setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void> {

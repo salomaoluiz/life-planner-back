@@ -69,3 +69,10 @@ export enum TripDayState {
 export const MAX_BUDGET_LINES = 30;
 export const MAX_BUDGET_AMOUNT = 99_999_999_999;
 export const BUDGET_SUGGESTIONS_LIMIT = 8;
+
+// Spec 148 FR 12: where a row's date falls relative to the trip dates.
+export enum TripPhase {
+  AFTER = 'AFTER',
+  BEFORE = 'BEFORE',
+  DURING = 'DURING',
+}

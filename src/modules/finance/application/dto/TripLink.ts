@@ -18,6 +18,10 @@ export interface FindTripRowsInput extends TripLinkBaseInput {
   byDate?: boolean;
   // Spec 147 FR 18: only the items dated this day.
   date?: string;
+  // Spec 148: the budget read also returns every effective row in BRL (report).
+  detail?: boolean;
+  // Spec 148 FR 20: only the items dated before, inside or after the trip dates.
+  phase?: 'AFTER' | 'BEFORE' | 'DURING';
   // Spec 146: only the rows of these categories, or every row but those of `excludeCategoryIds` (never both).
   categoryIds?: string[];
   cursor?: string;

@@ -6,6 +6,7 @@ import { TripBudgetDatasource } from './index';
 
 const spies = {
   budgetDeleteMany: jest.fn(),
+  budgetFindMany: jest.fn(),
   budgetFindUnique: jest.fn(),
   budgetFindUniqueOrThrow: jest.fn(),
   budgetUpsert: jest.fn(),
@@ -16,6 +17,7 @@ const client = {
   $transaction: jest.fn(),
   tripBudget: {
     deleteMany: spies.budgetDeleteMany,
+    findMany: spies.budgetFindMany,
     findUnique: spies.budgetFindUnique,
     findUniqueOrThrow: spies.budgetFindUniqueOrThrow,
     upsert: spies.budgetUpsert,
@@ -89,5 +91,14 @@ describe('save', () => {
     const result = await setup.save('t1', { lines: [], otherAmount: 10, otherInDaily: true });
 
     expect(result.created).toBe(false);
+  });
+
+  it('SHOULD read the budgets of several trips with ONE query (spec 148)', async () => {
+    spies.budgetFindMany.mockResolvedValue([{ trip_id: 't1' }]);
+
+    await expect(setup.findByTripIds(['t1', 't2'])).resolves.toEqual([{ trip_id: 't1' }]);
+    expect(spies.budgetFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { trip_id: { in: ['t1', 't2'] } } }),
+    );
   });
 });

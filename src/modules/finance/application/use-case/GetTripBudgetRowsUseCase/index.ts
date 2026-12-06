@@ -1,16 +1,17 @@
 import { Inject } from '@nestjs/common';
 
 import { FindTripRowsInput } from '@finance/application/dto/TripLink';
+import { toBrl, toDetailRow } from '@finance/application/service/TripDetailRow';
 import { findTripProjections } from '@finance/application/service/TripProjections';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import {
   TripBudgetDatedSum,
   TripBudgetRows,
   TripBudgetRowSum,
+  TripDetailRow,
 } from '@finance/domain/entity/TripLink';
 import { TransactionType } from '@finance/domain/enum';
 import { IFinanceTripRepository } from '@finance/domain/repository';
-import { computeValue } from '@finance/domain/service/LocalAmount';
 import { FxNeed, fxNeedsOf, isOutsideTotal } from '@finance/domain/service/TripTotals';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
@@ -53,6 +54,7 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
     const rates = new Map(found.map((entry) => [`${entry.currency}|${entry.date}`, entry.rate]));
     const sums = new Map<string, TripBudgetRowSum>();
     const dated = new Map<string, TripBudgetDatedSum>();
+    const detail: TripDetailRow[] = [];
     let approxMissing = 0;
 
     function add(
@@ -67,13 +69,6 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
       sum.planned += figures.planned;
       sum.spent += figures.spent;
       sums.set(key, sum);
-    }
-    function toBrl(value: number, currency: string, rate: null | string): null | number {
-      if (currency === 'BRL') {
-        return value;
-      }
-
-      return rate === null ? null : computeValue(value, rate, currency);
     }
 
     for (const row of rows) {
@@ -93,6 +88,10 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
         planned: row.projected ? sign * brl : 0,
         spent: row.projected ? 0 : sign * brl,
       });
+
+      if (params.detail && !row.projected) {
+        detail.push(toDetailRow(row, brl));
+      }
 
       if (params.byDate && !row.projected) {
         const system = row.systemKey !== null;
@@ -128,6 +127,7 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
     return {
       approxMissing,
       ...(params.byDate ? { dated: [...dated.values()] } : {}),
+      ...(params.detail ? { detail } : {}),
       sums: [...sums.values()],
     };
   }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { CompareTripsUseCase } from '@travel/application/use-case/CompareTripsUseCase';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
@@ -11,6 +12,7 @@ import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGues
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
+import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListCompareCandidatesUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
@@ -22,6 +24,7 @@ import { TripRepository } from '@travel/data/repository/TripRepository';
 
 const useCases = [
   AssertTripLinkableUseCase,
+  CompareTripsUseCase,
   ConvertMemberTravelersToGuestsUseCase,
   CreateTripUseCase,
   DeleteTripBudgetUseCase,
@@ -32,6 +35,7 @@ const useCases = [
   GetTripBudgetUseCase,
   GetTripByIdUseCase,
   GetTripLookupsUseCase,
+  ListCompareCandidatesUseCase,
   ListTripsUseCase,
   SetTravelModeUseCase,
   SetTripBudgetUseCase,

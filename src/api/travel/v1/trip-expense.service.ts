@@ -17,6 +17,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripPhase } from '@travel/domain/enum';
 
 export function toExpenseOutput(
   item: TripExpenseView,
@@ -105,6 +106,7 @@ export class TripExpenseService {
       cursor?: string;
       date?: string;
       estimated?: boolean;
+      phase?: TripPhase;
       today?: string;
     },
   ): Promise<ExpensesApiType> {
@@ -121,6 +123,7 @@ export class TripExpenseService {
       cursor: query.cursor,
       date: query.date,
       estimatedOnly: query.estimated === true,
+      phase: query.phase,
       // Spec 145 rule 21: the rates live in investment; ONE batched read, only when a row is in another currency.
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today: query.today ?? utcToday(),
