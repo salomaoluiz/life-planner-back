@@ -75,6 +75,7 @@ const VisitedApiSchema = z.strictObject({
       id: z.uuid(),
       mapsUrl: z.string().optional(),
       name: z.string(),
+      notes: z.string().optional(),
       tripId: z.uuid(),
       tripName: z.string(),
       visit: VisitSchema,

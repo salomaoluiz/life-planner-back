@@ -192,7 +192,11 @@ describe('PlaceService', () => {
     spies.listVisited.mockResolvedValue({
       categories: [],
       items: [
-        visitedFixture({ categoryId: 'cat-1', mapsUrl: 'https://maps.app.goo.gl/x' }),
+        visitedFixture({
+          categoryId: 'cat-1',
+          mapsUrl: 'https://maps.app.goo.gl/x',
+          notes: 'Worth the queue',
+        }),
         visitedFixture({
           id: 'p2',
           visit: { rating: null, recommend: false, visitedOn: '2027-04-01' },
@@ -209,6 +213,7 @@ describe('PlaceService', () => {
       countryCode: 'PT',
       destinationName: 'Porto',
       mapsUrl: 'https://maps.app.goo.gl/x',
+      notes: 'Worth the queue',
       tripName: 'Portugal trip',
       visit: { rating: 5, recommend: true, visitedOn: '2027-04-20' },
     });

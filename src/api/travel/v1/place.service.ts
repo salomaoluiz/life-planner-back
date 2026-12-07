@@ -235,6 +235,7 @@ export class PlaceService {
         id: place.id,
         ...(place.mapsUrl ? { mapsUrl: place.mapsUrl } : {}),
         name: place.name,
+        ...(place.notes ? { notes: place.notes } : {}),
         tripId: place.tripId,
         tripName: place.tripName,
         visit: toVisitOutput(place.visit as NonNullable<typeof place.visit>),
