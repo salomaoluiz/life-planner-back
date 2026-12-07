@@ -133,6 +133,64 @@ describe('TripDatasource', () => {
     });
   });
 
+  describe('moving a personal trip to a family (spec 149)', () => {
+    const personal = {
+      color: '#111111',
+      icon: 'food',
+      id: 'c-1',
+      name: 'Comida',
+      name_key: 'comida',
+      owner: 'USER',
+      suggestion_key: 'FOOD',
+    };
+    const move = { ...write, owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+
+    it('SHOULD point the places at the family category with the same normalized name', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      spies.placeFindMany.mockResolvedValue([{ category: personal }, { category: null }]);
+      spies.placeCategoryFindFirst.mockResolvedValue({ id: 'fc-1' });
+
+      await datasource.update('t-1', move, false);
+
+      expect(spies.placeCategoryCreate).not.toHaveBeenCalled();
+      expect(spies.placeUpdateMany).toHaveBeenCalledWith({
+        data: { category_id: 'fc-1' },
+        where: { category_id: 'c-1', trip_id: 't-1' },
+      });
+    });
+
+    it('SHOULD copy the category into the family WHEN it has none, dropping a suggestion key the family already holds', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      spies.placeFindMany.mockResolvedValue([{ category: personal }]);
+      spies.placeCategoryFindFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'taken' });
+      spies.placeCategoryCreate.mockResolvedValue({ id: 'fc-2' });
+
+      await datasource.update('t-1', move, false);
+
+      expect(spies.placeCategoryCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ owner: 'FAMILY', owner_id: 'fam-1', suggestion_key: null }),
+      });
+      expect(spies.placeUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { category_id: 'fc-2' } }),
+      );
+    });
+
+    it('SHOULD leave the categories alone WHEN the trip does not move to a family', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      await datasource.update('t-1', write, false);
+
+      expect(spies.placeFindMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('SHOULD drop the budget lines outside the kept categories AND an empty budget WHEN the trip moves', async () => {
     const datasource = await setup();
 

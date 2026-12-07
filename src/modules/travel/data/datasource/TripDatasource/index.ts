@@ -291,6 +291,8 @@ export class TripDatasource implements ITripDatasource {
     keepBudgetCategoryIds?: string[],
   ): Promise<TripRow> {
     return this.db.client.$transaction(async (tx) => {
+      const before = await tx.trip.findUniqueOrThrow({ select: { owner: true }, where: { id } });
+
       await tx.trip.update({
         data: {
           color: trip.color,
@@ -328,9 +330,71 @@ export class TripDatasource implements ITripDatasource {
       if (keepBudgetCategoryIds) {
         await this.dropBudgetLines(tx, id, keepBudgetCategoryIds);
       }
+      if (before?.owner === 'USER' && trip.owner === 'FAMILY') {
+        await this.remapPlaceCategories(tx, id, trip.ownerId);
+      }
 
       return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
     });
+  }
+
+  // Spec 149 section 4: on a move to a family, each personal category the places use becomes the family category with
+  // the same normalized name, or a copy of it; the personal categories stay with the user.
+  private async remapPlaceCategories(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    familyId: string,
+  ): Promise<void> {
+    const used = await tx.tripPlace.findMany({
+      distinct: ['category_id'],
+      select: { category: true },
+      where: { category_id: { not: null }, trip_id: tripId },
+    });
+
+    for (const { category } of used) {
+      if (!category || category.owner !== 'USER') {
+        continue;
+      }
+
+      let target = await tx.tripPlaceCategory.findFirst({
+        where: {
+          archived_at: null,
+          name_key: category.name_key,
+          owner: 'FAMILY',
+          owner_id: familyId,
+        },
+      });
+
+      if (!target) {
+        const suggestionTaken = category.suggestion_key
+          ? await tx.tripPlaceCategory.findFirst({
+              select: { id: true },
+              where: {
+                owner: 'FAMILY',
+                owner_id: familyId,
+                suggestion_key: category.suggestion_key,
+              },
+            })
+          : null;
+
+        target = await tx.tripPlaceCategory.create({
+          data: {
+            color: category.color,
+            icon: category.icon,
+            name: category.name,
+            name_key: category.name_key,
+            owner: 'FAMILY',
+            owner_id: familyId,
+            suggestion_key: suggestionTaken ? null : category.suggestion_key,
+          },
+        });
+      }
+
+      await tx.tripPlace.updateMany({
+        data: { category_id: target.id },
+        where: { category_id: category.id, trip_id: tripId },
+      });
+    }
   }
 
   // Spec 149: destinations that carry an id of the trip keep their row (so places keep pointing at them); the others
