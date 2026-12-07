@@ -85,6 +85,10 @@ function toVisitOutput(visit: {
     visitedOn: visit.visitedOn,
   };
 }
+// The app has no `Accept-Language` of its own on native, so it may send the language it shows in the body.
+function bodyLanguage(body: Body): string | undefined {
+  return typeof body.language === 'string' ? body.language : undefined;
+}
 function utcToday(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -138,7 +142,7 @@ export class PlaceService {
     const { category, place } = await this.createTripPlaceUseCase.execute({
       ...body,
       accessibleOwners: await this.getAccessibleOwners(userId),
-      language: presetLanguage(languageHeader),
+      language: presetLanguage(bodyLanguage(body) ?? languageHeader),
       tripId,
       userId,
     } as never);
@@ -271,7 +275,7 @@ export class PlaceService {
       ...body,
       accessibleOwners: await this.getAccessibleOwners(userId),
       id,
-      language: presetLanguage(languageHeader),
+      language: presetLanguage(bodyLanguage(body) ?? languageHeader),
     } as never);
 
     return { item: toPlaceOutput(place), lookups: toLookups(category ? [category] : []) };

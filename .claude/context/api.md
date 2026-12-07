@@ -478,3 +478,12 @@ Read only, computed on read, BRL cents (`approxBrl` rules of 145), no schema cha
 - `GET /api/v1/travel/compare?ids=a,b[,c,d][&today=]` → `{ trips[{ id, name, status, partial, days, travelers, total, perDay, perPerson, perPersonPerDay, budgetUsedBp }], categories[{ key, name, amounts, perDay, marks }], marks }`. `400` for fewer than 2 or more than 4 ids, `404` when any id is not readable. A root category the caller cannot read has no name and joins "No category".
 - `GET /api/v1/travel/compare/candidates[?cursor=]` → `{ items[{ id, name, status, startDate, endDate }], nextCursor, defaultIds }` (every readable trip but `IDEA`, newest start first, pages of 30; `defaultIds` only on the first page).
 - `GET /trips/:id/expenses` gains `phase=BEFORE|DURING|AFTER` (combinable with the other filters, `totals` unchanged).
+
+## Travel: places, visited places and place categories (spec 149)
+
+`PlaceController` + `PlaceService` (`src/api/travel/v1`), base `/api/v1/travel`, static paths so they never meet `trips/:id`:
+
+- `GET /trips/:id/places[?summary=true&today=]` → `{ items, counts, estimate?, lookups: { categories }, canWrite }` (items in display order: not visited, priority, name; `summary` = first 5 + counts, no estimate). `POST /trips/:id/places` (`categoryId` xor `categorySuggestionKey`, `Accept-Language` names a materialized suggestion), `PATCH|DELETE /places/:placeId`, `PUT|DELETE /places/:placeId/visit` (`{ visitedOn, rating?, recommend? }`).
+- `GET /visited-places?categoryKey&minRating&recommended&q&cursor` (keyset pages of 50, every readable owner, archived families included), `GET|POST /place-categories`, `PATCH|DELETE /place-categories/:categoryId` (409 `PLACE_CATEGORY_IN_USE { placeCount }`).
+- The estimate reads stored rates only (`GetFxRatesOnOrBeforeUseCase`); a currency without a rate goes to `estimate.missing`. Place costs never reach `TripTotals`, budget, day panel or report.
+- Writes carry `@RecordsActivity` (`TRIP_PLACE`, `TRIP_PLACE_CATEGORY`). Trip `destinations` now carry `id` and `PATCH /trips/:id` accepts them (an id keeps the destination and the places that point at it; no ids = the 143 replace).

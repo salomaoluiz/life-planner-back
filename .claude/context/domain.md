@@ -145,3 +145,7 @@ Pure services in `travel/domain/service`: `TripDayWindow` (`dayWindowOf`, `tripD
 ## Trip report and comparison (spec 148)
 
 Travel pure services: `TripReport` (`buildTripReport`: summary, phases, by-day, currencies with the average rate, payers, root categories; `phaseOf`, `addDays`, `daysBetween`), `TripComparison` (`categoryKey` = lower(unaccent(trim)), `defaultSelection`, `markExtremes`, `buildCategoryRows`) and the enum `TripPhase`. Finance: `TripDetailRow` (effective row in BRL with original amount and payer), `FindTripRowsInput.phase`.
+
+## Trip places (spec 149)
+
+Entities `TripPlaceEntity` (`cost`/`visit` null when absent), `VisitedPlaceEntity`, `TripPlaceCategoryEntity`; `TripDestinationEntity` gains `id`. Pure services: `PlaceCategoryPresets` (7 suggested categories, 058 icons `food art flower shopping tour glass-cocktail beach`, `presetLanguage`), `PlaceNameKey` (trim, lower, no accents), `PlaceRules` (`isMapsUrlValid`, `isCostCurrencyAllowed`, `visitRefused`), `PlaceOrder`, `PlaceEstimate` (Must + Want, not visited once any is, half-up conversion, `missing` per currency), `VisitedPlaceCursor`.

@@ -167,6 +167,14 @@ describe('PlaceService', () => {
     expect(updated.lookups.categories).toEqual([]);
   });
 
+  it('SHOULD prefer the language the app sends in the body over the header', async () => {
+    spies.createPlace.mockResolvedValue({ category: null, place: placeFixture() });
+
+    await setup.createPlace('user-1', 'trip-1', { language: 'pt-BR', name: 'x' }, 'en-US');
+
+    expect(spies.createPlace).toHaveBeenCalledWith(expect.objectContaining({ language: 'pt-BR' }));
+  });
+
   it('SHOULD delete a place AND set or clear its visit', async () => {
     spies.setVisited.mockResolvedValue(full);
     spies.clear.mockResolvedValue(placeFixture());

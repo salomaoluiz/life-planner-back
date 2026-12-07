@@ -33,6 +33,7 @@ const EXEMPT = new Set([
   'investment_analysis_groups', // not finance: matrix reads carry no ETag (spec 142)
   'investment_review_settings', // not finance: review reads carry no ETag (spec 141)
   'trips', // not finance: travel reads carry no ETag (spec 143: no money data)
+  'trip_place_categories', // not finance: travel reads carry no ETag, and a category holds no money data (spec 149)
   'investment_assets', // not finance: investment reads carry no ETag; the finance rows an operation writes are bumped
 ]);
 

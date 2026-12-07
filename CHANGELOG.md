@@ -3,6 +3,18 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.11.0] - 2026-12-08
+
+### Added
+
+- Places of a trip: `GET|POST /travel/trips/:id/places`, `PATCH|DELETE /travel/places/:placeId`, visit with date, stars and recommend (`PUT|DELETE /travel/places/:placeId/visit`) (spec 149).
+- Places visited across trips: `GET /travel/visited-places` (spec 149).
+- Place categories per user or family with suggested ones: `/travel/place-categories` (spec 149).
+
+### Changed
+
+- Trip destinations carry an `id`; `PATCH /travel/trips/:id` keeps a destination (and its places) when the id is sent (spec 149).
+
 ## [9.10.0] - 2026-12-08
 
 ### Added
