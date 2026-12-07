@@ -19,7 +19,7 @@ import {
 export interface TripFields {
   color?: string;
   currency?: null | string;
-  destinations?: { countryCode: string; name: string }[];
+  destinations?: { countryCode: string; id?: string; name: string }[];
   endDate?: string;
   icon?: string;
   iconCatalog?: string[];
@@ -61,13 +61,14 @@ function assertIcon(icon: string | undefined, iconCatalog: string[] | undefined)
     throw tripRefusal('ICON_NOT_FOUND', 'Icon not found');
   }
 }
-function toDestinations(destinations: { countryCode: string; name: string }[]) {
+function toDestinations(destinations: { countryCode: string; id?: string; name: string }[]) {
   if (destinations.some((destination) => !isCountryCode(destination.countryCode))) {
     throw tripRefusal('COUNTRY_INVALID', 'Country not found');
   }
 
   return destinations.map((destination) => ({
     countryCode: destination.countryCode,
+    ...(destination.id ? { id: destination.id } : {}),
     name: normalizeText(destination.name),
   }));
 }
@@ -94,7 +95,8 @@ export function buildTripWrite(params: {
   }
 
   const destinations = toDestinations(
-    fields.destinations ?? (base?.destinations as { countryCode: string; name: string }[]),
+    fields.destinations ??
+      (base?.destinations as { countryCode: string; id?: string; name: string }[]),
   );
   let travelers: NewTripTraveler[];
 

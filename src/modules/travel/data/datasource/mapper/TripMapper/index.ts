@@ -10,6 +10,7 @@ export function toTripEntity(row: TripRow): TripEntity {
     currency: row.currency,
     destinations: row.destinations.map((destination) => ({
       countryCode: destination.country_code,
+      id: destination.id,
       name: destination.name,
     })),
     endDate: day(row.end_date),

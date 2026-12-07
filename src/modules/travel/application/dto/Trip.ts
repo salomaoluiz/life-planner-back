@@ -26,6 +26,8 @@ const IdSchema = z.string().min(1);
 
 const DestinationSchema = z.object({
   countryCode: z.string().length(2),
+  // Spec 149: a known id keeps the destination (and the places that point at it) on edit.
+  id: IdSchema.optional(),
   name: NameSchema,
 });
 const TravelerSchema = z.discriminatedUnion('kind', [

@@ -26,7 +26,7 @@ export interface TripListParams {
 export interface TripWrite {
   color: string;
   currency: null | string;
-  destinations: { countryCode: string; name: string }[];
+  destinations: { countryCode: string; id?: string; name: string }[];
   endDate: string;
   icon: string;
   name: string;

@@ -138,3 +138,7 @@ Travel: `GetTripBudgetUseCase` (budget + `readOnly`), `SetTripBudgetUseCase` (va
 ## Trip report and comparison (spec 148)
 
 `GetTripBudgetRowsUseCase` takes `detail: true` and returns every effective row (`TripDetailRow`) beside the 146 sums; `GetTripsDetailRowsUseCase` reads the rows of several trips in ONE `findRowsByTrips` and ONE rate read; travel `CompareTripsUseCase` (404 on any unreadable id, 2 to 4 distinct ids) and `ListCompareCandidatesUseCase`; `ITripRepository.findByIds/listCandidates` and `ITripBudgetRepository.findByTripIds` read in batch. The API aggregates in `TripReportService`.
+
+## Trip places (spec 149)
+
+Use cases in `travel`: `ListTripPlaces` (takes `resolveRates`/`minorFactor` from the API), `CreateTripPlace`, `UpdateTripPlace` (`null` clears; an archived category already on the place is kept), `DeleteTripPlace`, `SetPlaceVisited`, `ClearPlaceVisited`, `ListVisitedPlaces` (filters, orders and pages in memory over ONE read), `ListPlaceCategories`, `Create|Update|DeletePlaceCategory`, `DeletePlaceCategoriesByOwner` (family delete and account purge, after the trips). Shared services `PlaceAccess`, `PlaceCategoryAccess`, `PlaceWrite` (`buildPlaceWrite`, `resolvePlaceCategory`: a suggestion key creates or reuses the trip owner's category).

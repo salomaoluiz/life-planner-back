@@ -78,9 +78,11 @@ describe('TripDatasource', () => {
         where: { id: 't-1' },
       }),
     );
-    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({ where: { trip_id: 't-1' } });
-    expect(spies.destinationCreateMany).toHaveBeenCalledWith({
-      data: [{ country_code: 'PT', name: 'Lisbon', position: 0, trip_id: 't-1' }],
+    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({
+      where: { id: { notIn: [] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationCreate).toHaveBeenCalledWith({
+      data: { country_code: 'PT', name: 'Lisbon', position: 0, trip_id: 't-1' },
     });
     expect(spies.travelerDeleteMany).toHaveBeenCalledWith({
       where: { id: { notIn: ['tr-1'] }, trip_id: 't-1' },
@@ -91,6 +93,101 @@ describe('TripDatasource', () => {
     });
     expect(spies.travelerCreate).toHaveBeenCalledWith({
       data: { kind: 'GUEST', name: 'Maria', position: 1, trip_id: 't-1', user_id: null },
+    });
+  });
+
+  it('SHOULD keep the destinations that come with an id (parking positions first), create the new and remove the rest', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+    spies.destinationFindMany.mockResolvedValue([{ id: 'd-1' }, { id: 'd-2' }]);
+
+    await datasource.update(
+      't-1',
+      {
+        ...write,
+        destinations: [
+          { countryCode: 'PT', id: 'd-2', name: 'Porto' },
+          { countryCode: 'PT', id: 'd-1', name: 'Lisbon' },
+          { countryCode: 'ES', id: 'not-of-this-trip', name: 'Madrid' },
+        ],
+      },
+      false,
+    );
+
+    expect(spies.destinationFindMany).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { id: { in: ['d-2', 'd-1', 'not-of-this-trip'] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({
+      where: { id: { notIn: ['d-1', 'd-2'] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationUpdate.mock.calls.map((call) => call[0])).toEqual([
+      { data: { position: 1000 }, where: { id: 'd-2' } },
+      { data: { position: 1001 }, where: { id: 'd-1' } },
+      { data: { country_code: 'PT', name: 'Porto', position: 0 }, where: { id: 'd-2' } },
+      { data: { country_code: 'PT', name: 'Lisbon', position: 1 }, where: { id: 'd-1' } },
+    ]);
+    expect(spies.destinationCreate).toHaveBeenCalledWith({
+      data: { country_code: 'ES', name: 'Madrid', position: 2, trip_id: 't-1' },
+    });
+  });
+
+  describe('moving a personal trip to a family (spec 149)', () => {
+    const personal = {
+      color: '#111111',
+      icon: 'food',
+      id: 'c-1',
+      name: 'Comida',
+      name_key: 'comida',
+      owner: 'USER',
+      suggestion_key: 'FOOD',
+    };
+    const move = { ...write, owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+
+    it('SHOULD point the places at the family category with the same normalized name', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      spies.placeFindMany.mockResolvedValue([{ category: personal }, { category: null }]);
+      spies.placeCategoryFindFirst.mockResolvedValue({ id: 'fc-1' });
+
+      await datasource.update('t-1', move, false);
+
+      expect(spies.placeCategoryCreate).not.toHaveBeenCalled();
+      expect(spies.placeUpdateMany).toHaveBeenCalledWith({
+        data: { category_id: 'fc-1' },
+        where: { category_id: 'c-1', trip_id: 't-1' },
+      });
+    });
+
+    it('SHOULD copy the category into the family WHEN it has none, dropping a suggestion key the family already holds', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      spies.placeFindMany.mockResolvedValue([{ category: personal }]);
+      spies.placeCategoryFindFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'taken' });
+      spies.placeCategoryCreate.mockResolvedValue({ id: 'fc-2' });
+
+      await datasource.update('t-1', move, false);
+
+      expect(spies.placeCategoryCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ owner: 'FAMILY', owner_id: 'fam-1', suggestion_key: null }),
+      });
+      expect(spies.placeUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { category_id: 'fc-2' } }),
+      );
+    });
+
+    it('SHOULD leave the categories alone WHEN the trip does not move to a family', async () => {
+      const datasource = await setup();
+
+      spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+      await datasource.update('t-1', write, false);
+
+      expect(spies.placeFindMany).not.toHaveBeenCalled();
     });
   });
 

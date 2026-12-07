@@ -235,3 +235,7 @@ New route `GET /travel/trips/:id/day`, `inDaily`/`otherInDaily`/`perDay` on the 
 ## Trip report and comparison (spec 148)
 
 Additive: new routes `GET /travel/trips/:id/report`, `GET /travel/compare`, `GET /travel/compare/candidates` and the `phase` filter of `GET /travel/trips/:id/expenses`; the frontend adds the report and compare screens (`/travel/[id]/report`, `/travel/compare`), `TripPhase` is identical in both repos.
+
+## Trip places (spec 149)
+
+New routes under `/api/v1/travel` (see `api.md`); `destinations[].id` is new on every trip read, and the trip edit form must send it back so the places keep their destination. Costs are informative (per person) and never enter the trip totals.

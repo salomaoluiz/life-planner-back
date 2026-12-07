@@ -52,7 +52,7 @@ describe('toTripEntity', () => {
       color: '#4F5BD5',
       creatorId: 'user-1',
       currency: 'EUR',
-      destinations: [{ countryCode: 'PT', name: 'Lisbon' }],
+      destinations: [{ countryCode: 'PT', id: 'd1', name: 'Lisbon' }],
       endDate: '2027-04-26',
       icon: 'airplane',
       id: 't1',

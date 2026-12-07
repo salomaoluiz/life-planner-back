@@ -9,8 +9,8 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
     creatorId: 'user-1',
     currency: null,
     destinations: [
-      { countryCode: 'PT', name: 'Lisbon' },
-      { countryCode: 'PT', name: 'Porto' },
+      { countryCode: 'PT', id: 'dest-1', name: 'Lisbon' },
+      { countryCode: 'PT', id: 'dest-2', name: 'Porto' },
     ],
     endDate: '2027-04-26',
     icon: 'airplane',

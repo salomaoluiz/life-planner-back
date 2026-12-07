@@ -1,10 +1,16 @@
 import { Module } from '@nestjs/common';
 
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { ClearPlaceVisitedUseCase } from '@travel/application/use-case/ClearPlaceVisitedUseCase';
 import { CompareTripsUseCase } from '@travel/application/use-case/CompareTripsUseCase';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
+import { CreatePlaceCategoryUseCase } from '@travel/application/use-case/CreatePlaceCategoryUseCase';
+import { CreateTripPlaceUseCase } from '@travel/application/use-case/CreateTripPlaceUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
+import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
+import { DeletePlaceCategoryUseCase } from '@travel/application/use-case/DeletePlaceCategoryUseCase';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
+import { DeleteTripPlaceUseCase } from '@travel/application/use-case/DeleteTripPlaceUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
 import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
@@ -13,16 +19,38 @@ import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudget
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
 import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListCompareCandidatesUseCase';
+import { ListPlaceCategoriesUseCase } from '@travel/application/use-case/ListPlaceCategoriesUseCase';
+import { ListTripPlacesUseCase } from '@travel/application/use-case/ListTripPlacesUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { ListVisitedPlacesUseCase } from '@travel/application/use-case/ListVisitedPlacesUseCase';
+import { SetPlaceVisitedUseCase } from '@travel/application/use-case/SetPlaceVisitedUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
+import { UpdatePlaceCategoryUseCase } from '@travel/application/use-case/UpdatePlaceCategoryUseCase';
+import { UpdateTripPlaceUseCase } from '@travel/application/use-case/UpdateTripPlaceUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { TripBudgetDatasource } from '@travel/data/datasource/TripBudgetDatasource';
 import { TripDatasource } from '@travel/data/datasource/TripDatasource';
+import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
+import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource';
 import { TripBudgetRepository } from '@travel/data/repository/TripBudgetRepository';
+import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
+import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository';
 import { TripRepository } from '@travel/data/repository/TripRepository';
 
 const useCases = [
+  ClearPlaceVisitedUseCase,
+  CreatePlaceCategoryUseCase,
+  CreateTripPlaceUseCase,
+  DeletePlaceCategoriesByOwnerUseCase,
+  DeletePlaceCategoryUseCase,
+  DeleteTripPlaceUseCase,
+  ListPlaceCategoriesUseCase,
+  ListTripPlacesUseCase,
+  ListVisitedPlacesUseCase,
+  SetPlaceVisitedUseCase,
+  UpdatePlaceCategoryUseCase,
+  UpdateTripPlaceUseCase,
   AssertTripLinkableUseCase,
   CompareTripsUseCase,
   ConvertMemberTravelersToGuestsUseCase,
@@ -50,6 +78,10 @@ const useCases = [
     { provide: 'ITripDatasource', useClass: TripDatasource },
     { provide: 'ITripBudgetRepository', useClass: TripBudgetRepository },
     { provide: 'ITripBudgetDatasource', useClass: TripBudgetDatasource },
+    { provide: 'ITripPlaceRepository', useClass: TripPlaceRepository },
+    { provide: 'ITripPlaceDatasource', useClass: TripPlaceDatasource },
+    { provide: 'ITripPlaceCategoryRepository', useClass: TripPlaceCategoryRepository },
+    { provide: 'ITripPlaceCategoryDatasource', useClass: TripPlaceCategoryDatasource },
   ],
 })
 export class TravelModule {}

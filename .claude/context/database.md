@@ -207,3 +207,7 @@ Migration `20261206100000_travel_mode_and_local_currency` (not applied here: no 
 ## Trip budget in daily (spec 147)
 
 Migration `20261208100000_trip_budget_in_daily`: `trip_budget_lines.in_daily` and `trip_budgets.other_in_daily`, both `BOOLEAN NOT NULL DEFAULT true`. Rollback: drop the two columns.
+
+## Trip places (spec 149)
+
+Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_place_categories` with partial unique indexes on `(owner, owner_id, name_key)` where active and on `(owner, owner_id, suggestion_key)`, `trip_places` with CHECKs for cost pair, notes length, rating 1-5 and visit columns, FK `category` RESTRICT, `destination` SET NULL, `trip` CASCADE) and `20261209100100_activity_trip_place_types`. A move of a personal trip to a family remaps the places' categories inside `TripDatasource.update`. Not applied in the dev database yet (no database access in the session).

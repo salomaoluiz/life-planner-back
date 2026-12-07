@@ -79,6 +79,21 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD delete the place categories of the deleted family AFTER its trips (spec 149)', async () => {
+    const order: string[] = [];
+
+    mocks.deleteTrips.execute.mockImplementation(async () => order.push('trips'));
+    mocks.deletePlaceCategories.execute.mockImplementation(async () => order.push('categories'));
+
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deletePlaceCategories.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+    expect(order).toEqual(['trips', 'categories']);
+  });
+
   it('SHOULD delete the trips of the deleted family (spec 143)', async () => {
     await setup.delete(mocks.userId, mocks.familyId);
 

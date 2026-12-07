@@ -77,7 +77,73 @@ async function tripBudget(client: PrismaClient, id: string): Promise<ActivitySna
   };
 }
 
+// Spec 149 FR 21: name, trip, category, destination, priority, cost and the visit.
+async function tripPlace(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripPlace.findUnique({
+    include: {
+      category: { select: { name: true } },
+      destination: { select: { name: true } },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_PLACE,
+    fields: {
+      category: row.category?.name ?? null,
+      cost: row.cost_amount === null ? null : `${row.cost_amount} ${row.cost_currency}`,
+      destination: row.destination?.name ?? null,
+      name: row.name,
+      priority: row.priority,
+      rating: row.rating,
+      recommend: row.recommend,
+      trip: row.trip.name,
+      visitedOn: row.visited_on ? day(row.visited_on) : null,
+    },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 149 FR 21: name, color, icon and whether it is archived.
+async function tripPlaceCategory(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripPlaceCategory.findUnique({ where: { id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.created_at),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_PLACE_CATEGORY,
+    fields: {
+      archived: row.archived_at !== null,
+      color: row.color,
+      icon: row.icon,
+      name: row.name,
+    },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
+  [ActivityEntityType.TRIP_PLACE]: tripPlace,
+  [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
 };
