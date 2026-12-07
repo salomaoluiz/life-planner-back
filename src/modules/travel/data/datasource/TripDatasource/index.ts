@@ -17,6 +17,7 @@ import { NewTripTraveler, TripWrite } from '@travel/domain/repository';
 import { guestNameKey } from '@travel/domain/service/TripRules';
 
 const GUEST_NAME_LIMIT = 60;
+const DESTINATION_PARK = 1000;
 
 function ownersWhere(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.TripWhereInput {
   return { OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })) };
@@ -305,15 +306,7 @@ export class TripDatasource implements ITripDatasource {
         },
         where: { id },
       });
-      await tx.tripDestination.deleteMany({ where: { trip_id: id } });
-      await tx.tripDestination.createMany({
-        data: trip.destinations.map((destination, position) => ({
-          country_code: destination.countryCode,
-          name: destination.name,
-          position,
-          trip_id: id,
-        })),
-      });
+      await this.replaceDestinations(tx, id, trip.destinations);
       await tx.tripTraveler.deleteMany({
         where: {
           id: { notIn: trip.travelers.flatMap((traveler) => traveler.id ?? []) },
@@ -338,6 +331,50 @@ export class TripDatasource implements ITripDatasource {
 
       return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
     });
+  }
+
+  // Spec 149: destinations that carry an id of the trip keep their row (so places keep pointing at them); the others
+  // are created and the rows not sent are removed. A write that sends no ids keeps the 143 behavior (replace all).
+  // The `(trip_id, position)` unique is dodged by moving the kept rows out of the way first.
+  private async replaceDestinations(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    destinations: { countryCode: string; id?: string; name: string }[],
+  ): Promise<void> {
+    const keptIds = destinations.flatMap((destination) => destination.id ?? []);
+    const known = keptIds.length
+      ? await tx.tripDestination.findMany({
+          select: { id: true },
+          where: { id: { in: keptIds }, trip_id: tripId },
+        })
+      : [];
+    const knownIds = new Set(known.map((row) => row.id));
+
+    await tx.tripDestination.deleteMany({
+      where: { id: { notIn: [...knownIds] }, trip_id: tripId },
+    });
+
+    for (const [index, destination] of destinations.entries()) {
+      if (destination.id && knownIds.has(destination.id)) {
+        await tx.tripDestination.update({
+          data: { position: DESTINATION_PARK + index },
+          where: { id: destination.id },
+        });
+      }
+    }
+    for (const [position, destination] of destinations.entries()) {
+      const data = {
+        country_code: destination.countryCode,
+        name: destination.name,
+        position,
+      };
+
+      if (destination.id && knownIds.has(destination.id)) {
+        await tx.tripDestination.update({ data, where: { id: destination.id } });
+      } else {
+        await tx.tripDestination.create({ data: { ...data, trip_id: tripId } });
+      }
+    }
   }
 
   // Spec 146 FR 6: the lines of a category the new owner cannot use go with the move; a budget left with no line and no

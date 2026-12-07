@@ -4,6 +4,8 @@ import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
 // Dates are ISO days (`YYYY-MM-DD`): a trip has no time of day.
 export interface TripDestinationEntity {
   countryCode: string;
+  // Spec 149: stable id, so a trip edit keeps the places that point at the destination.
+  id: string;
   name: string;
 }
 export interface TripEntity {

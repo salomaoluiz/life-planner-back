@@ -81,3 +81,95 @@ describe('travel snapshots', () => {
     await expect(reader(null).read(ActivityEntityType.TRIP_BUDGET, 't-1')).resolves.toBeNull();
   });
 });
+
+describe('trip place snapshots (spec 149)', () => {
+  function placeReader(place: unknown, category: unknown = null) {
+    const client = {
+      family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+      tripPlace: { findUnique: jest.fn().mockResolvedValue(place) },
+      tripPlaceCategory: { findUnique: jest.fn().mockResolvedValue(category) },
+      user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
+    };
+
+    return new ActivitySnapshotDatasource({ client } as unknown as Database);
+  }
+
+  it('SHOULD describe a place with its trip, category, destination, cost and visit', async () => {
+    const snapshot = await placeReader({
+      category: { name: 'Food' },
+      cost_amount: BigInt(1500),
+      cost_currency: 'EUR',
+      destination: { name: 'Porto' },
+      id: 'p-1',
+      name: 'Lello',
+      priority: 'MUST',
+      rating: 5,
+      recommend: true,
+      trip: {
+        name: 'Portugal',
+        owner: 'USER',
+        owner_id: 'u-1',
+        start_date: new Date('2027-04-12T00:00:00.000Z'),
+      },
+      visited_on: new Date('2027-04-20T00:00:00.000Z'),
+    }).read(ActivityEntityType.TRIP_PLACE, 'p-1');
+
+    expect(snapshot).toMatchObject({
+      entityId: 'p-1',
+      fields: {
+        category: 'Food',
+        cost: '1500 EUR',
+        destination: 'Porto',
+        priority: 'MUST',
+        trip: 'Portugal',
+        visitedOn: '2027-04-20',
+      },
+      label: 'Lello',
+      modules: [ActivityModule.TRAVEL],
+    });
+  });
+
+  it('SHOULD describe a place without optional data, or answer null', async () => {
+    const snapshot = await placeReader({
+      category: null,
+      cost_amount: null,
+      destination: null,
+      id: 'p-1',
+      name: 'Lello',
+      priority: 'WANT',
+      rating: null,
+      recommend: null,
+      trip: {
+        name: 'Portugal',
+        owner: 'USER',
+        owner_id: 'u-1',
+        start_date: new Date('2027-04-12T00:00:00.000Z'),
+      },
+      visited_on: null,
+    }).read(ActivityEntityType.TRIP_PLACE, 'p-1');
+
+    expect(snapshot?.fields).toMatchObject({ category: null, cost: null, visitedOn: null });
+    await expect(placeReader(null).read(ActivityEntityType.TRIP_PLACE, 'p-1')).resolves.toBeNull();
+  });
+
+  it('SHOULD describe a place category, or answer null', async () => {
+    const snapshot = await placeReader(null, {
+      archived_at: null,
+      color: '#E8590C',
+      created_at: new Date('2026-12-09T10:00:00.000Z'),
+      icon: 'food',
+      id: 'c-1',
+      name: 'Food',
+      owner: 'FAMILY',
+      owner_id: 'f-1',
+    }).read(ActivityEntityType.TRIP_PLACE_CATEGORY, 'c-1');
+
+    expect(snapshot).toMatchObject({
+      fields: { archived: false, color: '#E8590C', icon: 'food', name: 'Food' },
+      owners: [{ ownerId: 'f-1', ownerType: 'FAMILY' }],
+    });
+    await expect(
+      placeReader(null).read(ActivityEntityType.TRIP_PLACE_CATEGORY, 'c-1'),
+    ).resolves.toBeNull();
+  });
+});

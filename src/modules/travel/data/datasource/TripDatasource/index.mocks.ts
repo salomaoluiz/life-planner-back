@@ -7,8 +7,10 @@ import { TripDatasource } from './index';
 const spies = {
   budgetDeleteMany: jest.fn(),
   budgetLineDeleteMany: jest.fn(),
-  destinationCreateMany: jest.fn(),
+  destinationCreate: jest.fn(),
   destinationDeleteMany: jest.fn(),
+  destinationFindMany: jest.fn(),
+  destinationUpdate: jest.fn(),
   queryRaw: jest.fn(),
   travelerCreate: jest.fn(),
   travelerDeleteMany: jest.fn(),
@@ -40,8 +42,10 @@ const client = {
   tripBudget: { deleteMany: spies.budgetDeleteMany },
   tripBudgetLine: { deleteMany: spies.budgetLineDeleteMany },
   tripDestination: {
-    createMany: spies.destinationCreateMany,
+    create: spies.destinationCreate,
     deleteMany: spies.destinationDeleteMany,
+    findMany: spies.destinationFindMany,
+    update: spies.destinationUpdate,
   },
   tripTraveler: {
     create: spies.travelerCreate,

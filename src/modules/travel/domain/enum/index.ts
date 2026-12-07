@@ -76,3 +76,14 @@ export enum TripPhase {
   BEFORE = 'BEFORE',
   DURING = 'DURING',
 }
+
+// Spec 149: places of a trip.
+export enum TripPlacePriority {
+  MAYBE = 'MAYBE',
+  MUST = 'MUST',
+  WANT = 'WANT',
+}
+export const MAX_PLACES_PER_TRIP = 300;
+export const MAX_PLACE_CATEGORIES = 100;
+export const VISITED_PLACES_PAGE_SIZE = 50;
+export const PLACE_SUMMARY_LIMIT = 5;

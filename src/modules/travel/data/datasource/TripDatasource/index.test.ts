@@ -78,9 +78,11 @@ describe('TripDatasource', () => {
         where: { id: 't-1' },
       }),
     );
-    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({ where: { trip_id: 't-1' } });
-    expect(spies.destinationCreateMany).toHaveBeenCalledWith({
-      data: [{ country_code: 'PT', name: 'Lisbon', position: 0, trip_id: 't-1' }],
+    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({
+      where: { id: { notIn: [] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationCreate).toHaveBeenCalledWith({
+      data: { country_code: 'PT', name: 'Lisbon', position: 0, trip_id: 't-1' },
     });
     expect(spies.travelerDeleteMany).toHaveBeenCalledWith({
       where: { id: { notIn: ['tr-1'] }, trip_id: 't-1' },
@@ -91,6 +93,43 @@ describe('TripDatasource', () => {
     });
     expect(spies.travelerCreate).toHaveBeenCalledWith({
       data: { kind: 'GUEST', name: 'Maria', position: 1, trip_id: 't-1', user_id: null },
+    });
+  });
+
+  it('SHOULD keep the destinations that come with an id (parking positions first), create the new and remove the rest', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+    spies.destinationFindMany.mockResolvedValue([{ id: 'd-1' }, { id: 'd-2' }]);
+
+    await datasource.update(
+      't-1',
+      {
+        ...write,
+        destinations: [
+          { countryCode: 'PT', id: 'd-2', name: 'Porto' },
+          { countryCode: 'PT', id: 'd-1', name: 'Lisbon' },
+          { countryCode: 'ES', id: 'not-of-this-trip', name: 'Madrid' },
+        ],
+      },
+      false,
+    );
+
+    expect(spies.destinationFindMany).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { id: { in: ['d-2', 'd-1', 'not-of-this-trip'] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationDeleteMany).toHaveBeenCalledWith({
+      where: { id: { notIn: ['d-1', 'd-2'] }, trip_id: 't-1' },
+    });
+    expect(spies.destinationUpdate.mock.calls.map((call) => call[0])).toEqual([
+      { data: { position: 1000 }, where: { id: 'd-2' } },
+      { data: { position: 1001 }, where: { id: 'd-1' } },
+      { data: { country_code: 'PT', name: 'Porto', position: 0 }, where: { id: 'd-2' } },
+      { data: { country_code: 'PT', name: 'Lisbon', position: 1 }, where: { id: 'd-1' } },
+    ]);
+    expect(spies.destinationCreate).toHaveBeenCalledWith({
+      data: { country_code: 'ES', name: 'Madrid', position: 2, trip_id: 't-1' },
     });
   });
 

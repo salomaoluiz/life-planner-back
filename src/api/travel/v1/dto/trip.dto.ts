@@ -36,7 +36,9 @@ const TravelerApiSchema = z.strictObject({
 const TripApiSchema = z.strictObject({
   color: z.string(),
   currency: z.string().optional(),
-  destinations: z.array(z.strictObject({ countryCode: z.string(), name: z.string() })),
+  destinations: z.array(
+    z.strictObject({ countryCode: z.string(), id: z.uuid(), name: z.string() }),
+  ),
   endDate: DaySchema,
   icon: z.string(),
   id: z.uuid(),

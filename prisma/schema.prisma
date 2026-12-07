@@ -45,6 +45,7 @@ model User {
   notification_items              NotificationItem[]
   trips_created                   Trip[]
   trip_travelers                  TripTraveler[]
+  tripPlaces                      TripPlace[]
 }
 
 model Family {
@@ -1960,6 +1961,8 @@ enum ActivityEntityType {
   INVESTMENT_ASSET_ANALYSIS_GROUPS
   TRIP
   TRIP_BUDGET
+  TRIP_PLACE
+  TRIP_PLACE_CATEGORY
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2253,6 +2256,7 @@ model Trip {
   destinations TripDestination[]
   travelers    TripTraveler[]
   budget       TripBudget?
+  places       TripPlace[]
   transactions FinancialTransaction[]
   plans        FinancialInstallmentPlan[]
   recurrences  FinancialRecurrence[]
@@ -2265,12 +2269,12 @@ model Trip {
 
 // Spec 146: BRL cents. One budget per trip; the lines follow the trip and the category (FK cascade).
 model TripBudget {
-  trip_id      String   @id
-  other_amount BigInt?
+  trip_id        String   @id
+  other_amount   BigInt?
   // Spec 147: Others counts in the daily allowance.
-  other_in_daily Boolean @default(true)
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
-  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  other_in_daily Boolean  @default(true)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
 
   trip  Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   lines TripBudgetLine[]
@@ -2279,7 +2283,7 @@ model TripBudget {
 }
 
 model TripBudgetLine {
-  id          String @id @default(uuid())
+  id          String  @id @default(uuid())
   trip_id     String
   category_id String
   amount      BigInt
@@ -2302,7 +2306,8 @@ model TripDestination {
   name         String @db.VarChar(80)
   country_code String @db.Char(2)
 
-  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  trip   Trip        @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  places TripPlace[]
 
   @@unique([trip_id, position])
   @@map("trip_destinations")
@@ -2328,4 +2333,64 @@ model TripTraveler {
   @@index([trip_id, position])
   @@index([user_id])
   @@map("trip_travelers")
+}
+
+// Spec 149: where to go and where went. Priority of a place of a trip.
+enum TripPlacePriority {
+  MUST
+  WANT
+  MAYBE
+}
+
+// Spec 149: place categories of a user or a family (no FK on the owner, purged by use cases). `name_key` is the
+// normalized name written by the use case; the partial unique indexes live in the migration.
+model TripPlaceCategory {
+  id             String    @id @default(uuid())
+  owner          OwnerType
+  owner_id       String
+  name           String    @db.VarChar(40)
+  name_key       String    @db.VarChar(40)
+  color          String    @db.Char(7)
+  icon           String    @db.VarChar(64)
+  suggestion_key String?   @db.VarChar(20)
+  archived_at    DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @updatedAt @db.Timestamptz(6)
+
+  places TripPlace[]
+
+  @@index([owner, owner_id])
+  @@map("trip_place_categories")
+}
+
+// Spec 149: a place of a trip. Cost is informative (per person, minor units); visit columns are all null or
+// `visited_on` is set (CHECKs in the migration).
+model TripPlace {
+  id             String            @id @default(uuid())
+  trip_id        String
+  name           String            @db.VarChar(80)
+  category_id    String?
+  destination_id String?
+  maps_url       String?           @db.VarChar(2048)
+  address        String?           @db.VarChar(200)
+  priority       TripPlacePriority @default(WANT)
+  cost_amount    BigInt?
+  cost_currency  String?           @db.Char(3)
+  opening_hours  String?           @db.VarChar(120)
+  notes          String?
+  visited_on     DateTime?         @db.Date
+  rating         Int?              @db.SmallInt
+  recommend      Boolean?
+  created_by     String?
+  created_at     DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime          @updatedAt @db.Timestamptz(6)
+
+  trip        Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  category    TripPlaceCategory? @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  destination TripDestination?   @relation(fields: [destination_id], references: [id], onDelete: SetNull)
+  creator     User?              @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id])
+  @@index([category_id])
+  @@map("trip_places")
 }
