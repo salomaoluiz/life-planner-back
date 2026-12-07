@@ -6,6 +6,7 @@ import { UpdateTripPlaceInput, UpdateTripPlaceSchema } from '@travel/application
 import { loadPlaceOfTrip } from '@travel/application/service/PlaceAccess';
 import { buildPlaceWrite, resolvePlaceCategory } from '@travel/application/service/PlaceWrite';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripPlaceCategoryEntity } from '@travel/domain/entity/TripPlaceCategoryEntity';
 import { TripPlaceEntity } from '@travel/domain/entity/TripPlaceEntity';
 import {
   ITripPlaceCategoryRepository,
@@ -16,7 +17,7 @@ import {
 // Spec 149 FR 1: any subset; `null` clears an optional field. The place keeps an archived category it already has.
 export class UpdateTripPlaceUseCase implements UseCaseWithParams<
   UpdateTripPlaceInput,
-  { place: TripPlaceEntity; trip: TripEntity }
+  { category: null | TripPlaceCategoryEntity; place: TripPlaceEntity; trip: TripEntity }
 > {
   constructor(
     @Inject('ITripRepository') private readonly trips: ITripRepository,
@@ -40,6 +41,12 @@ export class UpdateTripPlaceUseCase implements UseCaseWithParams<
     });
     const write = buildPlaceWrite({ base: place, categoryId, fields: input, trip });
 
-    return { place: await this.places.update(place.id, write), trip };
+    const updated = await this.places.update(place.id, write);
+
+    return {
+      category: updated.categoryId ? await this.categories.findById(updated.categoryId) : null,
+      place: updated,
+      trip,
+    };
   }
 }

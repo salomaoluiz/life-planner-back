@@ -156,8 +156,13 @@ describe('CreateTripPlaceUseCase', () => {
     categorySpies.findByNameKey.mockResolvedValue(null);
     categorySpies.countByOwner.mockResolvedValue(0);
     categorySpies.create.mockResolvedValue(categoryFixture({ id: 'cat-new' }));
+    categorySpies.findById.mockResolvedValue(categoryFixture({ id: 'cat-new' }));
 
-    await setup.execute({ ...base, categorySuggestionKey: 'FOOD', language: 'pt-BR' });
+    const result = await setup.execute({
+      ...base,
+      categorySuggestionKey: 'FOOD',
+      language: 'pt-BR',
+    });
 
     expect(categorySpies.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -170,6 +175,7 @@ describe('CreateTripPlaceUseCase', () => {
       }),
     );
     expect(placeSpies.create.mock.calls[0][1].categoryId).toBe('cat-new');
+    expect(result.category?.id).toBe('cat-new');
   });
 
   it('SHOULD reuse the category that already carries the suggestion key OR the same name', async () => {

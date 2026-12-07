@@ -1,4 +1,31 @@
 {
+  "DELETE /api/v1/travel/place-categories/:categoryId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "DELETE /api/v1/travel/places/:placeId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "DELETE /api/v1/travel/places/:placeId/visit": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/trips/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -51,6 +78,15 @@
     "maxQueries": 3,
     "p50Ms": 27,
     "scenario": "ownerId={userId}"
+  },
+  "GET /api/v1/travel/place-categories": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 149): <= 3 queries (categories, grouped place counts, family access).",
+    "scenario": ""
   },
   "GET /api/v1/travel/travel-mode": {
     "indexes": null,
@@ -176,6 +212,15 @@
     "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 149): GET places <= 4 queries (trip, places, categories, one batched rate read); `summary=true` <= 3.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/report": {
     "indexes": null,
     "kind": "unmeasured",
@@ -185,7 +230,43 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
     "scenario": ""
   },
+  "GET /api/v1/travel/visited-places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 149): <= 4 queries per page (visited places with trip and destination in ONE read, categories, family access).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/place-categories/:categoryId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/places/:placeId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PATCH /api/v1/travel/trips/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/place-categories": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -204,6 +285,24 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips/:id/links": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/places/:placeId/visit": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

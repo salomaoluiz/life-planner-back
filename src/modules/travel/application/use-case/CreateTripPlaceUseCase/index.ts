@@ -10,6 +10,7 @@ import {
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { TripPlaceCategoryEntity } from '@travel/domain/entity/TripPlaceCategoryEntity';
 import { TripPlaceEntity } from '@travel/domain/entity/TripPlaceEntity';
 import { MAX_PLACES_PER_TRIP } from '@travel/domain/enum';
 import {
@@ -19,6 +20,7 @@ import {
 } from '@travel/domain/repository';
 
 export interface CreatedPlace {
+  category: null | TripPlaceCategoryEntity;
   place: TripPlaceEntity;
   trip: TripEntity;
 }
@@ -48,6 +50,12 @@ export class CreateTripPlaceUseCase implements UseCaseWithParams<
     const categoryId = await resolvePlaceCategory(this.categories, trip, input);
     const write = buildPlaceWrite({ categoryId, fields: input, trip });
 
-    return { place: await this.places.create(trip.id, write, input.userId), trip };
+    const place = await this.places.create(trip.id, write, input.userId);
+
+    return {
+      category: place.categoryId ? await this.categories.findById(place.categoryId) : null,
+      place,
+      trip,
+    };
   }
 }

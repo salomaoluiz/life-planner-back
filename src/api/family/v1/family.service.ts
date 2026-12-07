@@ -24,6 +24,7 @@ import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
@@ -46,6 +47,7 @@ export class FamilyService {
     private readonly createFamilyUseCase: CreateFamilyUseCase,
     private readonly deleteFamilyUseCase: DeleteFamilyUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
+    private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
     private readonly ensureFamilyOwnerUseCase: EnsureFamilyOwnerUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly getFamilyArchiveBlockersUseCase: GetFamilyArchiveBlockersUseCase,
@@ -131,6 +133,11 @@ export class FamilyService {
     await this.purgeActivityByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
     // Spec 143 section 4: the trips of the deleted family go with it (they never block the delete).
     await this.deleteTripsByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
+    // Spec 149 section 4: its place categories go after the trips (and their places).
+    await this.deletePlaceCategoriesByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
   }
 
   async findAll(userId: string): Promise<FamilyOutput[]> {
