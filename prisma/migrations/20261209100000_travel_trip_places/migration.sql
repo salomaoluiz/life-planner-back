@@ -54,4 +54,4 @@ CREATE INDEX "trip_places_category_id_idx" ON "trip_places"("category_id");
 ALTER TABLE "trip_places" ADD CONSTRAINT "trip_places_trip_id_fkey" FOREIGN KEY ("trip_id") REFERENCES "trips"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "trip_places" ADD CONSTRAINT "trip_places_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "trip_place_categories"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "trip_places" ADD CONSTRAINT "trip_places_destination_id_fkey" FOREIGN KEY ("destination_id") REFERENCES "trip_destinations"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "trip_places" ADD CONSTRAINT "trip_places_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "trip_places" ADD CONSTRAINT "trip_places_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
