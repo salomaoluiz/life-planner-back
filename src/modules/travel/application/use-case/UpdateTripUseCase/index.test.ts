@@ -2,7 +2,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripTravelerKind } from '@travel/domain/enum';
 
-import { setup, spies } from './index.mocks';
+import { bookingSpies, itinerarySpies, setup, spies } from './index.mocks';
 
 const owners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -154,6 +154,17 @@ describe('UpdateTripUseCase', () => {
       false,
       undefined,
     );
+  });
+
+  it('SHOULD sync the booking items in the same lock WHEN the dates change AND not otherwise (spec 151 FR 17)', async () => {
+    await setup.execute({ ...base, name: 'Renamed' });
+
+    expect(bookingSpies.listByTrip).not.toHaveBeenCalled();
+
+    await setup.execute({ ...base, endDate: '2027-04-28', startDate: '2027-04-14' });
+
+    expect(itinerarySpies.withTripLock).toHaveBeenCalledTimes(1);
+    expect(bookingSpies.listByTrip).toHaveBeenCalledWith('trip-1');
   });
 
   it('SHOULD refuse the shift when the length changed AND not shift without the flag', async () => {

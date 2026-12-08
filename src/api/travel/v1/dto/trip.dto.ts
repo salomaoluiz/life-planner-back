@@ -98,6 +98,8 @@ export class TripsOutput extends createZodDto(TripsApiSchema) {}
 const GroupTypeSchema = z.enum(TripGroupType);
 
 export const ExpensesQuerySchema = z.object({
+  // Spec 151: only the items of a booking, or `NONE` for the ones without booking.
+  bookingId: z.union([z.uuid(), z.literal('NONE')]).optional(),
   // Spec 146 FR 18: a budget line id, or `OTHER` for the rows in no line.
   budgetLineId: z.union([z.uuid(), z.literal('OTHER')]).optional(),
   cursor: z.string().max(200).optional(),
@@ -130,6 +132,7 @@ export const UnlinkQuerySchema = z.object({
 });
 
 export const ExpenseApiSchema = z.object({
+  bookingId: z.string().optional(),
   canOpen: z.boolean(),
   canRemove: z.boolean(),
   categoryId: z.string(),
@@ -164,6 +167,7 @@ const ExpensesApiSchema = z.object({
   count: z.number().int(),
   items: z.array(ExpenseApiSchema),
   lookups: z.object({
+    bookings: z.array(z.object({ id: z.string(), kind: z.string(), title: z.string() })),
     categories: z.array(
       z.object({ color: z.string(), icon: z.string(), id: z.string(), name: z.string() }),
     ),

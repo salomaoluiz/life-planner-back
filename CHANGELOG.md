@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.13.0] - 2026-12-11
+
+### Added
+
+- Bookings of a trip (flight, lodging, car, transport, ticket, insurance, other) with code, local times, address, link, phone, covered travelers and total: `/travel/trips/:id/bookings`, `/travel/bookings/:bookingId` (spec 151).
+- Payments link to a booking (`/travel/bookings/:bookingId/links`, `link-candidates`) and show Paid, Scheduled and Left to pay; the finance creates accept `tripBookingId` (spec 151).
+- Bookings enter the itinerary by themselves as `BOOKING` items; the trip expenses carry `bookingId` and filter by it (spec 151).
+
 ## [9.12.0] - 2026-12-10
 
 ### Added

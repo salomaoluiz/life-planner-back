@@ -22,12 +22,14 @@ function toRow(record: TripRowRecord): TripRow {
   return {
     accountName: record.account?.name ?? null,
     amountEstimated: record.amount_estimated,
+    bookingId: record.trip_booking_id,
     cardTitle: record.credit_card?.title ?? null,
     categoryIcon: record.category.icon,
     categoryIconColor: record.category.icon_color,
     categoryId: record.category_id,
     categoryName: record.category.name,
     createdAt: record.created_at,
+    creditCardId: record.credit_card_id,
     currency: record.currency,
     date: toCalendarDate(record.date),
     description: record.description,
@@ -50,6 +52,7 @@ function toRow(record: TripRowRecord): TripRow {
     occurrenceNumber: record.occurrence_number,
     owner: OwnerType[record.owner],
     ownerId: record.owner_id,
+    paid: record.paid,
     projected: record.projected,
     recurrenceId: record.recurrence_id,
     splitDescription: record.split?.description ?? null,
@@ -101,6 +104,7 @@ export class FinanceTripRepository implements IFinanceTripRepository {
     );
 
     return records.map((record) => ({
+      bookingId: record.trip_booking_id,
       externallyLocked: record.external_lock,
       groupId: record.group_id,
       groupType: TripGroupType[record.group_type as keyof typeof TripGroupType],
@@ -138,11 +142,23 @@ export class FinanceTripRepository implements IFinanceTripRepository {
     }));
   }
 
-  async linkGroups(tripId: string, refs: TripGroupRef[]): Promise<null | number> {
+  async linkGroups(
+    tripId: string,
+    refs: TripGroupRef[],
+    bookingId?: string,
+  ): Promise<null | number> {
     return this.tripDatasource.linkGroups(
       tripId,
       refs.map((ref) => ({ group_id: ref.groupId, group_type: ref.groupType })),
+      bookingId,
     );
+  }
+
+  async unlinkBookingGroup(bookingId: string, ref: TripGroupRef): Promise<void> {
+    await this.tripDatasource.unlinkBookingGroup(bookingId, {
+      group_id: ref.groupId,
+      group_type: ref.groupType,
+    });
   }
 
   async unlinkRow(tripId: string, rowId: string, scope: TripUnlinkScope): Promise<boolean> {

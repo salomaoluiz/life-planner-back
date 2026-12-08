@@ -123,6 +123,7 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       // Account rows start paid when dated up to today (ISO dates compare as strings).
       paid: input.accountId === undefined ? undefined : (input.paid ?? input.date <= input.today),
       tags: input.tags,
+      tripBookingId: input.trip?.bookingId,
       tripId: resolveTripLink(input.trip, input.accessibleOwners, [
         { owner: input.owner, ownerId: input.ownerId },
       ]),

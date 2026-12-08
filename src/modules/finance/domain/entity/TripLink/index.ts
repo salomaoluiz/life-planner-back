@@ -13,9 +13,11 @@ export enum TripGroupType {
 export enum TripLinkRefusal {
   ALREADY_IN_TRIP = 'ALREADY_IN_TRIP',
   EXTERNALLY_LOCKED = 'EXTERNALLY_LOCKED',
+  OTHER_BOOKING = 'OTHER_BOOKING',
   OWNER_NOT_ALLOWED = 'OWNER_NOT_ALLOWED',
   STOCK_PURCHASE = 'STOCK_PURCHASE',
   SYSTEM_ROW = 'SYSTEM_ROW',
+  TRANSFER = 'TRANSFER',
 }
 export enum TripUnlinkScope {
   ALL = 'ALL',
@@ -29,6 +31,8 @@ export interface TripGroupRef {
 }
 // What the link rules need to know about one group (read before writing).
 export interface TripGroupInfo extends TripGroupRef {
+  // Spec 151: the booking the group already pays.
+  bookingId: null | string;
   externallyLocked: boolean;
   owner: OwnerType;
   ownerId: string;
@@ -51,6 +55,8 @@ export interface TripApproxTotals {
   estimatedCount: number;
 }
 export interface TripExpenseItem {
+  // Spec 151: the booking the item pays.
+  bookingId?: string;
   categoryId: string;
   currency: string;
   date: string;
@@ -88,12 +94,15 @@ export interface TripLinkCandidate {
 export interface TripRow {
   accountName: null | string;
   amountEstimated: boolean;
+  // Spec 151: the booking the row pays, and what the paid / scheduled rule needs.
+  bookingId: null | string;
   cardTitle: null | string;
   categoryIcon: string;
   categoryIconColor: string;
   categoryId: string;
   categoryName: string;
   createdAt: Date;
+  creditCardId: null | string;
   currency: string;
   date: string;
   description: string;
@@ -105,6 +114,7 @@ export interface TripRow {
   occurrenceNumber: null | number;
   owner: OwnerType;
   ownerId: string;
+  paid: boolean | null;
   projected: boolean;
   recurrenceId: null | string;
   splitDescription: null | string;

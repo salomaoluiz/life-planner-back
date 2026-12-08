@@ -45,9 +45,10 @@ export const CreateItineraryItemSchema = z
   })
   .refine(
     (input) =>
-      input.kind === TripItineraryItemKind.PLACE
+      input.kind !== TripItineraryItemKind.BOOKING &&
+      (input.kind === TripItineraryItemKind.PLACE
         ? input.placeId !== undefined && input.title === undefined
-        : input.title !== undefined && input.placeId === undefined,
+        : input.title !== undefined && input.placeId === undefined),
     { message: 'A PLACE item needs placeId and a NOTE item needs title', path: ['kind'] },
   );
 export type CreateItineraryItemInput = z.input<typeof CreateItineraryItemSchema>;

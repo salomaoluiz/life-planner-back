@@ -9,6 +9,7 @@ const familyTrip = { owner: OwnerType.FAMILY, ownerId: 'fam-1' };
 
 function group(overrides: Partial<TripGroupInfo> = {}): TripGroupInfo {
   return {
+    bookingId: null,
     externallyLocked: false,
     groupId: 'g1',
     groupType: TripGroupType.SINGLE,

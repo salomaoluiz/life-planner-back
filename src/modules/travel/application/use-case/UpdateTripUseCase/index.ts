@@ -4,6 +4,7 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 import { UpdateTripInput, UpdateTripSchema } from '@travel/application/dto/Trip';
+import { syncBookingItinerary } from '@travel/application/service/BookingItinerarySync';
 import {
   ensureOwnerWritable,
   loadReadableTrip,
@@ -12,15 +13,23 @@ import {
 } from '@travel/application/service/TripAccess';
 import { buildTripWrite } from '@travel/application/service/TripWrite';
 import { hasOwnerAccess, OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripView } from '@travel/domain/entity/TripEntity';
-import { ITripRepository } from '@travel/domain/repository';
+import { TripEntity, TripView } from '@travel/domain/entity/TripEntity';
+import {
+  ITripBookingRepository,
+  ITripItineraryRepository,
+  ITripRepository,
+} from '@travel/domain/repository';
 import { shiftDelta } from '@travel/domain/service/ItineraryDays';
 import { statusChanged } from '@travel/domain/service/TripRules';
 
 // Spec 143 FR 4-6, 9, 18 and section 4: any subset of the trip fields; the destinations and travelers replace in full;
 // a personal trip may move to a family the caller belongs to, a family trip never moves.
 export class UpdateTripUseCase implements UseCaseWithParams<UpdateTripInput, TripView> {
-  constructor(@Inject('ITripRepository') private readonly trips: ITripRepository) {}
+  constructor(
+    @Inject('ITripRepository') private readonly trips: ITripRepository,
+    @Inject('ITripBookingRepository') private readonly bookings: ITripBookingRepository,
+    @Inject('ITripItineraryRepository') private readonly itinerary: ITripItineraryRepository,
+  ) {}
 
   async execute(params: UpdateTripInput): Promise<TripView> {
     const input = validate(UpdateTripSchema, params);
@@ -45,12 +54,28 @@ export class UpdateTripUseCase implements UseCaseWithParams<UpdateTripInput, Tri
     }
 
     const moved = owner.owner !== current.owner || owner.ownerId !== current.ownerId;
-    const trip = await this.trips.update(
-      input.id,
-      shift ? { ...write, shiftItineraryDays: shift } : write,
-      statusChanged(current, write.status),
-      moved ? (input.keepBudgetCategoryIds ?? []) : undefined,
-    );
+    const update = async (): Promise<TripEntity> =>
+      this.trips.update(
+        input.id,
+        shift ? { ...write, shiftItineraryDays: shift } : write,
+        statusChanged(current, write.status),
+        moved ? (input.keepBudgetCategoryIds ?? []) : undefined,
+      );
+    const datesChanged = write.startDate !== current.startDate || write.endDate !== current.endDate;
+    // Spec 151 FR 17: booking items follow the booking dates, so a date change runs the sync in the same transaction.
+    const trip = datesChanged
+      ? await this.itinerary.withTripLock(current.id, async () => {
+          const updated = await update();
+
+          await syncBookingItinerary(
+            { bookings: this.bookings, itinerary: this.itinerary },
+            updated,
+            null,
+          );
+
+          return updated;
+        })
+      : await update();
 
     return toTripView(trip, input.accessibleOwners, input.today);
   }

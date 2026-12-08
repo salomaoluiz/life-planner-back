@@ -45,7 +45,11 @@ describe('create', () => {
 
     await setup.create(mocks.userId, body, '2026-10-15');
 
-    expect(spies.tripLinkService.resolve).toHaveBeenCalledWith(mocks.accessibleOwners, 'trip-1');
+    expect(spies.tripLinkService.resolve).toHaveBeenCalledWith(
+      mocks.accessibleOwners,
+      'trip-1',
+      undefined,
+    );
 
     const sent = mocks.createTransactionUseCase.execute.mock.lastCall?.[0];
 

@@ -9,6 +9,7 @@ import {
 import { dayItems, loadItemOfTrip } from '@travel/application/service/ItineraryAccess';
 import { tripRefusal } from '@travel/application/service/TripAccess';
 import { TripItineraryItemEntity } from '@travel/domain/entity/TripItineraryItemEntity';
+import { TripItineraryItemKind } from '@travel/domain/enum';
 import {
   ITripItineraryRepository,
   ITripPlaceRepository,
@@ -41,12 +42,16 @@ export class UpdateItineraryItemUseCase implements UseCaseWithParams<
 
   async execute(params: UpdateItineraryItemInput): Promise<UpdatedItineraryItem> {
     const input = validate(UpdateItineraryItemSchema, params);
-    const { trip } = await loadItemOfTrip(
+    const { item: stored, trip } = await loadItemOfTrip(
       this.itinerary,
       this.trips,
       input.accessibleOwners,
       input.id,
     );
+
+    if (stored.kind === TripItineraryItemKind.BOOKING) {
+      throw tripRefusal('ITINERARY_BOOKING_ITEM', 'A booking item is changed in its booking');
+    }
 
     return this.itinerary.withTripLock(trip.id, async () => {
       const item = await this.itinerary.findItem(input.id);
@@ -92,7 +97,12 @@ export class UpdateItineraryItemUseCase implements UseCaseWithParams<
       const source = dayItems(all, item.day).map((entry) => entry.id);
       const targetItems = moved ? dayItems(all, next.day) : dayItems(all, item.day);
 
-      if (moved && isDayFull(targetItems.length)) {
+      if (
+        moved &&
+        isDayFull(
+          targetItems.filter((entry) => entry.kind !== TripItineraryItemKind.BOOKING).length,
+        )
+      ) {
         throw tripRefusal('ITINERARY_DAY_LIMIT', 'A day holds up to 40 items');
       }
 

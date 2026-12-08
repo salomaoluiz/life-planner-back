@@ -8,10 +8,11 @@ import {
 } from '@travel/data/repository/datasource/ITripItineraryDatasource';
 import { TripItineraryDayEntity } from '@travel/domain/entity/TripItineraryDayEntity';
 import {
+  BookingItemWrite,
   TripItineraryItemEntity,
   TripItineraryItemWrite,
 } from '@travel/domain/entity/TripItineraryItemEntity';
-import { TripItineraryItemKind } from '@travel/domain/enum';
+import { TripBookingEvent, TripItineraryItemKind } from '@travel/domain/enum';
 import { ITripItineraryRepository } from '@travel/domain/repository';
 
 function fromTime(value: Date | null): null | string {
@@ -44,6 +45,8 @@ function toDayEntity(row: TripItineraryDayRow): TripItineraryDayEntity {
 }
 function toEntity(row: TripItineraryItemRow): TripItineraryItemEntity {
   return {
+    bookingEvent: row.booking_event as null | TripBookingEvent,
+    bookingId: row.booking_id,
     day: toDay(row.day),
     endTime: fromTime(row.end_time),
     id: row.id,
@@ -75,12 +78,33 @@ export class TripItineraryRepository implements ITripItineraryRepository {
     return this.datasource.countByTrip(tripId);
   }
 
+  async createBookingItem(
+    tripId: string,
+    item: BookingItemWrite,
+    creatorId: null | string,
+  ): Promise<TripItineraryItemEntity> {
+    const day = toDate(item.day);
+
+    return toEntity(
+      await this.datasource.createItem({
+        booking_event: item.bookingEvent,
+        booking_id: item.bookingId,
+        created_by: creatorId,
+        day,
+        kind: TripItineraryItemKind.BOOKING,
+        position: await this.datasource.countAllByDay(tripId, day),
+        start_time: toTime(item.startTime),
+        trip_id: tripId,
+      }),
+    );
+  }
+
   async createItem(
     tripId: string,
     item: TripItineraryItemWrite,
     creatorId: string,
   ): Promise<TripItineraryItemEntity> {
-    const position = await this.datasource.countByDay(tripId, toDate(item.day));
+    const position = await this.datasource.countAllByDay(tripId, toDate(item.day));
 
     return toEntity(
       await this.datasource.createItem({
@@ -101,6 +125,12 @@ export class TripItineraryRepository implements ITripItineraryRepository {
     await this.datasource.deleteItem(id);
   }
 
+  async deleteItems(ids: string[]): Promise<void> {
+    if (ids.length > 0) {
+      await this.datasource.deleteItems(ids);
+    }
+  }
+
   async findItem(id: string): Promise<null | TripItineraryItemEntity> {
     const row = await this.datasource.findItem(id);
 
@@ -115,11 +145,30 @@ export class TripItineraryRepository implements ITripItineraryRepository {
     return (await this.datasource.listItems(tripId)).map(toEntity);
   }
 
+  async moveBookingItem(
+    id: string,
+    day: string,
+    startTime: null | string,
+  ): Promise<TripItineraryItemEntity> {
+    const current = await this.datasource.findItem(id);
+    const position = current
+      ? await this.datasource.countAllByDay(current.trip_id, toDate(day))
+      : 0;
+
+    return toEntity(
+      await this.datasource.updateItem(id, {
+        day: toDate(day),
+        position,
+        start_time: toTime(startTime),
+      }),
+    );
+  }
+
   async saveItem(id: string, item: TripItineraryItemWrite): Promise<TripItineraryItemEntity> {
     const current = await this.datasource.findItem(id);
     const moved = current !== null && toDay(current.day) !== item.day;
     const position = moved
-      ? await this.datasource.countByDay(current.trip_id, toDate(item.day))
+      ? await this.datasource.countAllByDay(current.trip_id, toDate(item.day))
       : undefined;
 
     return toEntity(

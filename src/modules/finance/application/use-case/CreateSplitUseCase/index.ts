@@ -130,6 +130,7 @@ export class CreateSplitUseCase implements UseCaseWithParams<CreateSplitInput, S
       })),
       recurrenceId: sourceRow?.recurrenceId ?? null,
       sourceTransactionId: sourceRow?.id,
+      tripBookingId: input.trip?.bookingId,
       tripId: resolveTripLink(input.trip, input.accessibleOwners, [source.owner]),
     });
   }

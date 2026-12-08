@@ -33,6 +33,7 @@ export class FinanceInstallmentPlanRepository implements IFinanceInstallmentPlan
       owner_id: params.ownerId,
       rows: toRows(params.months, params.values),
       tag_names: params.tags,
+      trip_booking_id: params.tripBookingId,
       trip_id: params.tripId,
     });
   }

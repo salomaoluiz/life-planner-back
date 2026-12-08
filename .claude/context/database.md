@@ -215,3 +215,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Trip itinerary (spec 150)
 
 `trip_itinerary_days` (unique `(trip_id, date)`, city FK `SET NULL`, title <= 60) and `trip_itinerary_items` (kind enum `TripItineraryItemKind`, dense `position` per day, `time` columns, kind/time CHECKs, place FK `CASCADE`, index `(trip_id, day, position)` not unique). Migrations `20261210100000_travel_trip_itinerary` and `20261210100100_activity_trip_itinerary_types`, not applied here: no database.
+
+## Trip bookings (spec 151)
+
+`trip_bookings` (CHECKs: end after start, end required for LODGING/CAR_RENTAL/INSURANCE, `flight_number` only FLIGHT, places only FLIGHT/TRANSPORT/CAR_RENTAL, ACTIVITY has no end, INSURANCE has no times, total ≥ 0 with its currency), `trip_booking_travelers` (a trigger turns an emptied subset back into `all_travelers`), `trip_booking_id` on `financial_transactions|installment_plans|recurrences|splits` (FK `ON DELETE SET NULL`, CHECK `trip_booking_id IS NULL OR trip_id IS NOT NULL`, partial indexes, the BEFORE INSERT inheritance triggers copy it) and `booking_id`/`booking_event` on `trip_itinerary_items` (CHECK `kind = 'BOOKING'` ⇔ booking set, unique `(booking_id, booking_event)`). The new enum values live in their own migration (`20261211100000_travel_trip_bookings_enums`).

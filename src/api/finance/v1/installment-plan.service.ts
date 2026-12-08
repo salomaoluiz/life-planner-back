@@ -74,10 +74,10 @@ export class InstallmentPlanService {
     today?: string,
   ): Promise<InstallmentPlanOutputShape> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
-    const { tripId, ...fields } = input;
+    const { tripBookingId, tripId, ...fields } = input;
     const details = await this.createInstallmentPlanUseCase.execute({
       ...fields,
-      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(input.today ?? today),
     });

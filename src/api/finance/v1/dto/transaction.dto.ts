@@ -68,6 +68,7 @@ export const CreateTransactionApiSchema = TransactionFieldsSchema.partial({
     currency: CurrencyApiSchema.optional(),
     local: LocalAmountApiSchema.optional(),
     projected: z.boolean().optional(),
+    tripBookingId: z.uuid().optional(),
     tripId: z.uuid().optional(),
   })
   .refine((value) => (value.accountId === undefined) !== (value.creditCardId === undefined), {

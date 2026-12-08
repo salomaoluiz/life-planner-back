@@ -20,6 +20,7 @@ export const tripSpies = tripRepositorySpies();
 export const itinerarySpies = itineraryRepositorySpies();
 export const placeSpies = placeRepositorySpies();
 export const categorySpies = categoryRepositorySpies();
+export const bookingSpies = { listByTrip: jest.fn() };
 export const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
 export const archivedFamily = [{ archived: true, owner: OwnerType.FAMILY, ownerId: 'fam-1' }];
 export { categoryFixture, dayFixture, itemFixture, placeFixture, tripFixture };
@@ -32,6 +33,7 @@ beforeEach(async () => {
   itinerarySpies.listDays.mockResolvedValue([]);
   itinerarySpies.listItems.mockResolvedValue([]);
   placeSpies.listByTrip.mockResolvedValue([]);
+  bookingSpies.listByTrip.mockResolvedValue([]);
   categorySpies.findByIds.mockResolvedValue([]);
 
   const module = await Test.createTestingModule({
@@ -40,6 +42,7 @@ beforeEach(async () => {
       { provide: 'ITripRepository', useValue: tripSpies },
       { provide: 'ITripItineraryRepository', useValue: itinerarySpies },
       { provide: 'ITripPlaceRepository', useValue: placeSpies },
+      { provide: 'ITripBookingRepository', useValue: bookingSpies },
       { provide: 'ITripPlaceCategoryRepository', useValue: categorySpies },
     ],
   }).compile();

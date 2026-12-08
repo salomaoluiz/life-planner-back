@@ -62,10 +62,10 @@ export class SplitService {
     today?: string,
   ): Promise<SplitWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
-    const { tripId, ...fields } = input;
+    const { tripBookingId, tripId, ...fields } = input;
     const split = await this.createSplitUseCase.execute({
       ...fields,
-      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       requesterId: userId,
       today: resolveToday(today),

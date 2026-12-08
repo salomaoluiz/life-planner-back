@@ -9,7 +9,9 @@ export interface IFinanceTripDatasource {
   findRowById(tripId: string, rowId: string): Promise<null | TripRowRecord>;
   findRows(tripId: string): Promise<TripRowRecord[]>;
   findRowsByTrips(tripIds: string[]): Promise<({ trip_id: string } & TripRowRecord)[]>;
-  linkGroups(tripId: string, refs: TripLinkRefs[]): Promise<null | number>;
+  linkGroups(tripId: string, refs: TripLinkRefs[], bookingId?: string): Promise<null | number>;
+  // Spec 151: clears the booking of a group (and its rows); the trip link stays.
+  unlinkBookingGroup(bookingId: string, ref: TripLinkRefs): Promise<void>;
   unlinkRow(tripId: string, rowId: string, scope: string): Promise<boolean>;
   unlinkUserFromFamilyTrips(userId: string, familyId: string): Promise<number>;
 }
@@ -42,6 +44,7 @@ export interface TripGroupRecord {
   owner_id: string;
   stock_purchase: boolean;
   system_row: boolean;
+  trip_booking_id: null | string;
   trip_id: null | string;
 }
 export interface TripLinkRefs {
@@ -55,6 +58,7 @@ export interface TripRowRecord {
   category_id: string;
   created_at: Date;
   credit_card: { title: string } | null;
+  credit_card_id: null | string;
   currency: string;
   date: Date;
   description: string;
@@ -69,12 +73,14 @@ export interface TripRowRecord {
   original_currency: null | string;
   owner: OwnerType;
   owner_id: string;
+  paid: boolean | null;
   projected: boolean;
   recurrence_id: null | string;
   split: { description: string } | null;
   split_id: null | string;
   transfer: { description: string } | null;
   transfer_id: null | string;
+  trip_booking_id: null | string;
   type: 'EXPENSE' | 'INCOME';
   value: number;
 }

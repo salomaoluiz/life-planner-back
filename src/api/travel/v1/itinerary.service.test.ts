@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { CreateItineraryItemUseCase } from '@travel/application/use-case/CreateItineraryItemUseCase';
@@ -14,6 +15,7 @@ import { categoryFixture, placeFixture } from '@travel/domain/entity/mocks/place
 import { TripItineraryItemKind } from '@travel/domain/enum';
 
 const spies = {
+  compute: jest.fn(),
   create: jest.fn(),
   delete: jest.fn(),
   families: jest.fn(),
@@ -41,11 +43,16 @@ let setup: ItineraryService;
 beforeEach(async () => {
   jest.resetAllMocks();
   spies.families.mockResolvedValue([{ archived: true, familyId: 'fam-1' }]);
+  spies.compute.mockResolvedValue({ money: new Map(), payments: new Map() });
 
   const module = await Test.createTestingModule({
     providers: [
       ItineraryService,
       { provide: GetUserFamilyAccessUseCase, useValue: { execute: spies.families } },
+      {
+        provide: BookingPaymentsService,
+        useValue: { compute: spies.compute, leftToPayOf: jest.fn() },
+      },
       { provide: GetTripItineraryUseCase, useValue: { execute: spies.get } },
       { provide: CreateItineraryItemUseCase, useValue: { execute: spies.create } },
       { provide: UpdateItineraryItemUseCase, useValue: { execute: spies.update } },
@@ -60,6 +67,7 @@ beforeEach(async () => {
 
 describe('ItineraryService', () => {
   const base = {
+    bookings: [],
     canWrite: true,
     categories: [categoryFixture()],
     counts: { days: 2, items: 1, outside: 0, planned: 1, toSchedule: 0 },
@@ -74,6 +82,7 @@ describe('ItineraryService', () => {
       },
       { date: '2027-04-15', destinationId: null, items: [], number: 2, title: null },
     ],
+    nextBooking: null,
     outside: [{ date: '2027-05-01', items: [itemFixture({ id: 'i-3' })] }],
     places: [
       placeFixture({
@@ -85,6 +94,7 @@ describe('ItineraryService', () => {
     summary: false,
     tomorrowFirst: null,
     toSchedule: ['place-2'],
+    trip: { id: 'trip-1' },
   };
 
   it('SHOULD read the whole itinerary with omitted optional fields AND the lookups', async () => {
@@ -116,6 +126,7 @@ describe('ItineraryService', () => {
         { date: '2027-04-15', items: [], number: 2 },
       ],
       lookups: {
+        bookings: [],
         categories: [{ color: '#E8590C', icon: 'food', id: 'cat-1', name: 'Food' }],
         places: [
           {

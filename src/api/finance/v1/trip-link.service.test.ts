@@ -2,9 +2,11 @@ import { Test } from '@nestjs/testing';
 
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { AssertBookingLinkableUseCase } from '@travel/application/use-case/AssertBookingLinkableUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 
 const assertSpy = jest.fn();
+const bookingSpy = jest.fn();
 const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
 let setup: TripLinkService;
 
@@ -15,6 +17,7 @@ beforeEach(async () => {
     providers: [
       TripLinkService,
       { provide: AssertTripLinkableUseCase, useValue: { execute: assertSpy } },
+      { provide: AssertBookingLinkableUseCase, useValue: { execute: bookingSpy } },
     ],
   }).compile();
 
@@ -39,6 +42,29 @@ describe('TripLinkService (spec 144 rule 8)', () => {
       trip: { currency: null, id: 'trip-1', owner: OwnerType.FAMILY, ownerId: 'fam-1' },
     });
     expect(assertSpy).toHaveBeenCalledWith({ accessibleOwners: owners, id: 'trip-1', write: true });
+  });
+
+  it('SHOULD check the booking AND hand its id on (spec 151 rule 15)', async () => {
+    assertSpy.mockResolvedValue({ id: 'trip-1', owner: OwnerType.USER, ownerId: 'user-1' });
+    bookingSpy.mockResolvedValue({ id: 'book-1' });
+
+    await expect(setup.resolve(owners, 'trip-1', 'book-1')).resolves.toEqual({
+      trip: {
+        bookingId: 'book-1',
+        currency: null,
+        id: 'trip-1',
+        owner: OwnerType.USER,
+        ownerId: 'user-1',
+      },
+    });
+    expect(bookingSpy).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      id: 'book-1',
+      tripId: 'trip-1',
+    });
+    await expect(setup.resolve(owners, undefined, 'book-1')).rejects.toThrow(
+      'A booking needs the trip it belongs to',
+    );
   });
 
   it('SHOULD let the refusal of travel through', async () => {

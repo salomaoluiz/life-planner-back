@@ -39,6 +39,7 @@ const rawRecurrenceMock: FinancialRecurrenceWithRelations = {
   status: 'ACTIVE',
   to_account: null,
   to_account_id: null,
+  trip_booking_id: null,
   trip_id: null,
   type: 'EXPENSE',
   updated_at: faker.date.recent(),

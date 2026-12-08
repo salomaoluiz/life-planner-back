@@ -1,7 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-import { TripItineraryItemKind, TripPlacePriority } from '@travel/domain/enum';
+import { BookingLookupSchema, NextBookingSchema } from '@api/travel/v1/dto/booking.dto';
+import { TripBookingEvent, TripItineraryItemKind, TripPlacePriority } from '@travel/domain/enum';
 
 // Spec 150 section 7. Absent optional fields are omitted (spec 079 style). Write bodies are validated by the use
 // cases.
@@ -13,7 +14,9 @@ export const ItineraryQuerySchema = z.object({
 });
 
 const ItemSchema = z.strictObject({
+  bookingId: z.uuid().optional(),
   endTime: z.string().optional(),
+  event: z.enum(TripBookingEvent).optional(),
   id: z.uuid(),
   kind: z.enum(TripItineraryItemKind),
   notes: z.string().optional(),
@@ -54,6 +57,7 @@ const LookupCategorySchema = z.strictObject({
   name: z.string(),
 });
 const LookupsSchema = z.strictObject({
+  bookings: z.array(BookingLookupSchema),
   categories: z.array(LookupCategorySchema),
   places: z.array(LookupPlaceSchema),
 });
@@ -63,6 +67,7 @@ const ItineraryApiSchema = z.strictObject({
   dayCounts: z.record(z.string(), z.number().int()).optional(),
   days: z.array(DaySchema).optional(),
   lookups: LookupsSchema,
+  nextBooking: NextBookingSchema.optional(),
   outside: z.array(z.strictObject({ date: z.iso.date(), items: z.array(ItemSchema) })).optional(),
   preview: z.array(DaySchema).optional(),
   tomorrowFirst: z.strictObject({ name: z.string(), startTime: z.string().optional() }).optional(),

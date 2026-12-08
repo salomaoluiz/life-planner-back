@@ -74,7 +74,7 @@ export class CreateItineraryItemUseCase implements UseCaseWithParams<
 
       const current = dayItems(await this.itinerary.listItems(trip.id), input.day);
 
-      if (isDayFull(current.length)) {
+      if (isDayFull(current.filter((item) => item.kind !== TripItineraryItemKind.BOOKING).length)) {
         throw tripRefusal('ITINERARY_DAY_LIMIT', 'A day holds up to 40 items');
       }
 

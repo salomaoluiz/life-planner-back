@@ -5,6 +5,21 @@ import { itemFixture, itinerarySpies, owners, setup } from './index.mocks';
 const base = { accessibleOwners: owners, id: 'b' };
 
 describe('UpdateItineraryItemUseCase', () => {
+  it('SHOULD refuse to edit a booking item (spec 151 FR 17)', async () => {
+    itinerarySpies.findItem.mockResolvedValue(
+      itemFixture({
+        bookingEvent: 'START' as never,
+        bookingId: 'book-1',
+        id: 'b',
+        kind: 'BOOKING' as never,
+      }),
+    );
+
+    await expect(setup.execute({ ...base, notes: 'x' })).rejects.toMatchObject({
+      response: { code: 'ITINERARY_BOOKING_ITEM' },
+    });
+  });
+
   it('SHOULD keep the order when only the note changes', async () => {
     const result = await setup.execute({ ...base, notes: 'x' });
 

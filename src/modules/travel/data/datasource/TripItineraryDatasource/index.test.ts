@@ -57,9 +57,13 @@ describe('TripItineraryDatasource', () => {
     spies.itemFindMany.mockResolvedValue([{ id: 'i-1' }]);
 
     await expect(setup.countByTrip('t-1')).resolves.toBe(3);
-    expect(spies.itemCount).toHaveBeenCalledWith({ where: { trip_id: 't-1' } });
+    expect(spies.itemCount).toHaveBeenCalledWith({
+      where: { kind: { not: 'BOOKING' }, trip_id: 't-1' },
+    });
     await expect(setup.countByDay('t-1', day)).resolves.toBe(3);
-    expect(spies.itemCount).toHaveBeenLastCalledWith({ where: { day, trip_id: 't-1' } });
+    expect(spies.itemCount).toHaveBeenLastCalledWith({
+      where: { day, kind: { not: 'BOOKING' }, trip_id: 't-1' },
+    });
     await expect(setup.createItem({ kind: 'NOTE' } as never)).resolves.toEqual({ id: 'i-1' });
     await expect(setup.findItem('i-1')).resolves.toEqual({ id: 'i-1' });
     await expect(setup.updateItem('i-1', { notes: 'x' })).resolves.toEqual({ id: 'i-1' });

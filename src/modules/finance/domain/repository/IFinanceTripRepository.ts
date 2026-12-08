@@ -35,7 +35,9 @@ export type IFinanceTripRepository = {
   findRowsByTrips(tripIds: string[]): Promise<{ row: TripRow; tripId: string }[]>;
   // Links every group (header and rows) to the trip in ONE transaction; returns the rows linked. `null` when a group
   // got a trip meanwhile (nothing written).
-  linkGroups(tripId: string, refs: TripGroupRef[]): Promise<null | number>;
+  linkGroups(tripId: string, refs: TripGroupRef[], bookingId?: string): Promise<null | number>;
+  // Spec 151 FR 13: clears the booking of a group; the trip link stays.
+  unlinkBookingGroup(bookingId: string, ref: TripGroupRef): Promise<void>;
   // Section 4 (P10): clears the links of the user's own rows to the trips of the family.
   unlinkUserFromFamilyTrips(userId: string, familyId: string): Promise<number>;
   // Rule 14: clears the row (or its group) from the trip; false when the row is not linked to it.

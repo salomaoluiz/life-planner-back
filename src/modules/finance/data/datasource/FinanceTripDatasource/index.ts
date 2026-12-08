@@ -23,6 +23,7 @@ const ROW_SELECT = {
   category_id: true,
   created_at: true,
   credit_card: { select: { title: true } },
+  credit_card_id: true,
   currency: true,
   date: true,
   description: true,
@@ -37,12 +38,14 @@ const ROW_SELECT = {
   original_currency: true,
   owner: true,
   owner_id: true,
+  paid: true,
   projected: true,
   recurrence_id: true,
   split: { select: { description: true } },
   split_id: true,
   transfer: { select: { description: true } },
   transfer_id: true,
+  trip_booking_id: true,
   type: true,
   value: true,
 } satisfies Prisma.FinancialTransactionSelect;
@@ -51,6 +54,7 @@ interface HeaderRow {
   id: string;
   owner: OwnerType;
   owner_id: string;
+  trip_booking_id: null | string;
   trip_id: null | string;
 }
 
@@ -185,10 +189,17 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
         owner_id: row.owner_id,
         stock_purchase: false,
         system_row: false,
+        trip_booking_id: row.trip_booking_id,
         trip_id: row.trip_id,
       };
     }
-    const headerSelect = { id: true, owner: true, owner_id: true, trip_id: true } as const;
+    const headerSelect = {
+      id: true,
+      owner: true,
+      owner_id: true,
+      trip_booking_id: true,
+      trip_id: true,
+    } as const;
     const singles = idsOf(refs, 'SINGLE');
     const plans = idsOf(refs, 'INSTALLMENT_PLAN');
     const series = idsOf(refs, 'RECURRENCE');
@@ -252,6 +263,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
           system_row:
             row.category.system_key !== null &&
             !GROUP_SYSTEM_KEYS.includes(row.category.system_key),
+          trip_booking_id: row.trip_booking_id,
           trip_id: row.trip_id,
         }),
       ),
@@ -272,6 +284,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
           owner_id: row.owner_id,
           stock_purchase: false,
           system_row: false,
+          trip_booking_id: null,
           trip_id: tripOfTransfer.get(row.transfer_id as string) ?? null,
         }),
       ),
@@ -304,13 +317,22 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
 
   // Spec 144 rules 2 and 13: the header and every row of each group in ONE transaction; a group that got a trip
   // meanwhile rolls everything back.
-  async linkGroups(tripId: string, refs: TripLinkRefs[]): Promise<null | number> {
+  async linkGroups(
+    tripId: string,
+    refs: TripLinkRefs[],
+    bookingId?: string,
+  ): Promise<null | number> {
     const plans = idsOf(refs, 'INSTALLMENT_PLAN');
     const series = idsOf(refs, 'RECURRENCE');
     const splits = idsOf(refs, 'SPLIT');
     const transfers = idsOf(refs, 'TRANSFER');
     const singles = idsOf(refs, 'SINGLE');
-    const data = { trip_id: tripId };
+    // Spec 151: a booking link also takes a group already in this trip that has no booking.
+    const data = bookingId ? { trip_booking_id: bookingId, trip_id: tripId } : { trip_id: tripId };
+    const tripData = { trip_id: tripId };
+    const eligible = bookingId
+      ? { OR: [{ trip_id: null }, { trip_booking_id: null, trip_id: tripId }] }
+      : { trip_id: null };
 
     try {
       return await this.db.client.$transaction(async (tx) => {
@@ -322,7 +344,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
             (
               await tx.financialInstallmentPlan.updateMany({
                 data,
-                where: { id: { in: plans }, trip_id: null },
+                where: { id: { in: plans }, ...eligible },
               })
             ).count,
           ]);
@@ -333,16 +355,16 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
             (
               await tx.financialRecurrence.updateMany({
                 data,
-                where: { id: { in: series }, trip_id: null },
+                where: { id: { in: series }, ...eligible },
               })
             ).count,
           ]);
           await tx.financialSplit.updateMany({
             data,
-            where: { recurrence_id: { in: series }, trip_id: null },
+            where: { recurrence_id: { in: series }, ...eligible },
           });
           await tx.financialTransfer.updateMany({
-            data,
+            data: tripData,
             where: { recurrence_id: { in: series }, trip_id: null },
           });
         }
@@ -352,7 +374,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
             (
               await tx.financialSplit.updateMany({
                 data,
-                where: { id: { in: splits }, trip_id: null },
+                where: { id: { in: splits }, ...eligible },
               })
             ).count,
           ]);
@@ -362,7 +384,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
             transfers.length,
             (
               await tx.financialTransfer.updateMany({
-                data,
+                data: tripData,
                 where: { id: { in: transfers }, trip_id: null },
               })
             ).count,
@@ -376,7 +398,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
         if (singles.length) {
           const done = await tx.financialTransaction.updateMany({
             data,
-            where: { id: { in: singles }, trip_id: null },
+            where: { id: { in: singles }, ...eligible },
           });
 
           if (done.count !== singles.length) {
@@ -400,7 +422,9 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
           ? (
               await tx.financialTransaction.updateMany({
                 data,
-                where: { OR: grouped, trip_id: null },
+                where: bookingId
+                  ? { AND: [{ OR: grouped }, eligible] }
+                  : { OR: grouped, trip_id: null },
               })
             ).count
           : 0;
@@ -414,6 +438,47 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
 
       throw error;
     }
+  }
+
+  // Spec 151 FR 13: clears the booking of the group (header and rows); the trip link stays.
+  async unlinkBookingGroup(bookingId: string, ref: TripLinkRefs): Promise<void> {
+    const data = { trip_booking_id: null };
+    const where = { trip_booking_id: bookingId };
+
+    await this.db.client.$transaction(async (tx) => {
+      switch (ref.group_type) {
+        case 'INSTALLMENT_PLAN':
+          await tx.financialInstallmentPlan.updateMany({
+            data,
+            where: { ...where, id: ref.group_id },
+          });
+          await tx.financialTransaction.updateMany({
+            data,
+            where: { ...where, installment_plan_id: ref.group_id },
+          });
+          break;
+        case 'RECURRENCE':
+          await tx.financialRecurrence.updateMany({ data, where: { ...where, id: ref.group_id } });
+          await tx.financialSplit.updateMany({
+            data,
+            where: { ...where, recurrence_id: ref.group_id },
+          });
+          await tx.financialTransaction.updateMany({
+            data,
+            where: { ...where, recurrence_id: ref.group_id },
+          });
+          break;
+        case 'SPLIT':
+          await tx.financialSplit.updateMany({ data, where: { ...where, id: ref.group_id } });
+          await tx.financialTransaction.updateMany({
+            data,
+            where: { ...where, split_id: ref.group_id },
+          });
+          break;
+        default:
+          await tx.financialTransaction.updateMany({ data, where: { ...where, id: ref.group_id } });
+      }
+    });
   }
 
   // Rule 14. The group's header follows the scope: ONLY_THIS clears the row; THIS_AND_NEXT clears this row and the
@@ -437,7 +502,9 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
       return false;
     }
 
-    const data = { trip_id: null };
+    const data = { trip_booking_id: null, trip_id: null };
+    // Transfers have no booking.
+    const tripOnly = { trip_id: null };
 
     await this.db.client.$transaction(async (tx) => {
       if (row.split_id) {
@@ -451,7 +518,7 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
       }
       if (row.transfer_id) {
         await tx.financialTransfer.updateMany({
-          data,
+          data: tripOnly,
           where: { id: row.transfer_id, trip_id: tripId },
         });
         await tx.financialTransaction.updateMany({
@@ -539,14 +606,16 @@ export class FinanceTripDatasource implements IFinanceTripDatasource {
     }
 
     const mine = { owner: OwnerType.USER, owner_id: userId, trip_id: { in: tripIds } };
-    const data = { trip_id: null };
+    const data = { trip_booking_id: null, trip_id: null };
+    // Transfers have no booking.
+    const tripOnly = { trip_id: null };
 
     return this.db.client.$transaction(async (tx) => {
       await tx.financialInstallmentPlan.updateMany({ data, where: mine });
       await tx.financialRecurrence.updateMany({ data, where: mine });
       await tx.financialSplit.updateMany({ data, where: mine });
       await tx.financialTransfer.updateMany({
-        data,
+        data: tripOnly,
         where: {
           transactions: { some: { owner: OwnerType.USER, owner_id: userId } },
           trip_id: { in: tripIds },

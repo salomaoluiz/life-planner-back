@@ -74,6 +74,7 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
       (item) =>
         (!params.date || item.date === params.date) &&
         matchesPhase(item, params) &&
+        matchesBooking(item, params) &&
         matchesCategories(item, params),
     );
     const page = pageTripExpenseItems(all, params.cursor);
@@ -134,6 +135,19 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
 }
 
 // Spec 146 FR 18: a budget line shows its own categories; Others shows what is in no line (rows without category too).
+function matchesBooking(
+  item: Pick<TripExpenseItem, 'bookingId'>,
+  filter: Pick<FindTripRowsInput, 'bookingId'>,
+): boolean {
+  if (!filter.bookingId) {
+    return true;
+  }
+  if (filter.bookingId === 'NONE') {
+    return !item.bookingId;
+  }
+
+  return item.bookingId === filter.bookingId;
+}
 function matchesCategories(
   item: TripExpenseItem,
   filter: Pick<FindTripRowsInput, 'categoryIds' | 'excludeCategoryIds'>,

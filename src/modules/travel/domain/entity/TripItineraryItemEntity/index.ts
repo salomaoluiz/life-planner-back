@@ -1,7 +1,10 @@
-import { TripItineraryItemKind } from '@travel/domain/enum';
+import { TripBookingEvent, TripItineraryItemKind } from '@travel/domain/enum';
 
 // Spec 150. `day` is an ISO date, times are `HH:mm`; `position` is dense per (trip, day).
 export interface TripItineraryItemEntity {
+  // Spec 151: set on BOOKING items only.
+  bookingEvent: null | TripBookingEvent;
+  bookingId: null | string;
   day: string;
   endTime: null | string;
   id: string;
@@ -22,4 +25,11 @@ export interface TripItineraryItemWrite {
   placeId: null | string;
   startTime: null | string;
   title: null | string;
+}
+// Spec 151 FR 17: what the sync writes for a booking item (the booking holds the end time and the notes).
+export interface BookingItemWrite {
+  bookingEvent: TripBookingEvent;
+  bookingId: string;
+  day: string;
+  startTime: null | string;
 }

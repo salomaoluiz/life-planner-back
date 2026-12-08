@@ -496,3 +496,13 @@ Read only, computed on read, BRL cents (`approxBrl` rules of 145), no schema cha
 - `POST /trips/:id/itinerary/items` (201 `{ item, day: { date, items } }`), `PATCH /itinerary-items/:itemId` (`{ item, days }`, `kind` cannot change: 400), `DELETE /itinerary-items/:itemId` (204), `PUT /trips/:id/itinerary/days/:date/order` (409 `ITINERARY_ORDER_STALE`), `PUT /trips/:id/itinerary/days/:date` (city + title; clearing both answers `{}` with 200 and records no history).
 - `PATCH /trips/:id` accepts `shiftItinerary` (422 `ITINERARY_SHIFT_INVALID` when the length changed); `GET /trips/:id/places` items carry `scheduledOn` (full list only).
 - Errors 422: `ITINERARY_PLACE_INVALID`, `ITINERARY_DESTINATION_INVALID`, `ITINERARY_DAY_OUT_OF_RANGE`, `ITINERARY_DAY_LIMIT`, `ITINERARY_TRIP_LIMIT`, `ITINERARY_TIME_INVALID`.
+
+## Travel: trip bookings (spec 151)
+
+`TripBookingController`/`TripBookingService` at `/api/v1/travel` (the use cases validate with Zod; absent optional fields are omitted):
+
+- `GET /trips/:id/bookings[?kind&status&summary=true&today=]` → `{ items | preview, totals { count, toBook, totalBrl, paidBrl, leftToPayBrl, approx, payAtProperty }, canWrite }` (every booking of the trip, sorted by FR 21; filters cut `items` only; `summary` gives the FR 20 cards).
+- `POST /trips/:id/bookings` (201 `{ item }`), `GET|PATCH|DELETE /bookings/:bookingId` (`GET` returns `{ item, payments[], canWrite }` with one entry per linked group; `kind` cannot change: 400; fields the type does not use: 400).
+- `GET /bookings/:bookingId/link-candidates`, `POST /bookings/:bookingId/links` (`{ items: [{ groupType, groupId }] }` → `{ linked, addedToTrip }`), `DELETE /bookings/:bookingId/links/:groupType/:groupId`.
+- `tripBookingId` (with `tripId`) on `POST /finance/transactions|installment-plans|recurrences|splits`; `GET /trips/:id/expenses` items carry `bookingId`, `lookups.bookings` and the filter `bookingId=<id>|NONE`; the itinerary carries `BOOKING` items (`bookingId`, `event`), `lookups.bookings` (with `leftToPay`) and `nextBooking` on `summary=true`.
+- Errors 422: `BOOKING_DATES_INVALID`, `BOOKING_DESTINATION_INVALID`, `BOOKING_URL_INVALID`, `BOOKING_CURRENCY_INVALID`, `BOOKING_TRAVELERS_INVALID`, `BOOKING_TRIP_LIMIT`, `BOOKING_LINK_LIMIT`, `BOOKING_LINK_NOT_ALLOWED { items }`, `BOOKING_TRIP_MISMATCH`, `ITINERARY_BOOKING_ITEM`; `404 BOOKING_NOT_FOUND`; `409 BOOKING_LINK_CONFLICT`. Writes carry `@RecordsActivity` (`TRIP_BOOKING`).

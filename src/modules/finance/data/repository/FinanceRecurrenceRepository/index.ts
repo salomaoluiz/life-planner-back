@@ -89,6 +89,7 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
       start_date: fromCalendarDate(params.startDate),
       status: params.status,
       tag_names: params.tags,
+      trip_booking_id: params.tripBookingId,
       trip_id: params.tripId,
       type: params.type,
       value: params.value,
