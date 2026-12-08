@@ -1,4 +1,8 @@
 /* eslint-disable no-undef */
+// Heavy steps run one at a time on the machine (scripts/hooks/run-heavy.mjs), so Jest stays small too.
+const requestedWorkers = Number.parseInt(process.env.JEST_MAX_WORKERS ?? '', 10);
+const maxWorkers = requestedWorkers > 0 ? requestedWorkers : 2;
+
 module.exports = {
   collectCoverageFrom: [
     'src/**/*.ts',
@@ -20,6 +24,7 @@ module.exports = {
       statements: 90,
     },
   },
+  maxWorkers,
   moduleDirectories: ['node_modules', 'src'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
@@ -41,6 +46,7 @@ module.exports = {
   testEnvironment: 'node',
   testPathIgnorePatterns: ['/node_modules/', '/tests/', '\\.perf\\.test\\.ts$'],
   testRegex: '.*\\.test\\.ts$',
+  workerIdleMemoryLimit: '1GB',
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
