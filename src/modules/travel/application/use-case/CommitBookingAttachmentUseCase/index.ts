@@ -4,7 +4,6 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { EnvService } from '@shared/infra/env/env.service';
 import { validate } from '@shared/infra/validation';
 import { CommitAttachmentInput, CommitAttachmentSchema } from '@travel/application/dto/Attachment';
-import { tripRefusal } from '@travel/application/service/TripAccess';
 import { TripBookingAttachmentEntity } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { ITripBookingAttachmentRepository } from '@travel/domain/repository';
 import { exceedsBookingLimit, wouldExceedQuota } from '@travel/domain/service/AttachmentRules';
@@ -38,10 +37,12 @@ export class CommitBookingAttachmentUseCase implements UseCaseWithParams<
         const max = this.env.tripBookingMaxAttachments;
 
         if (exceedsBookingLimit(await this.attachments.countByBooking(prepared.bookingId), max)) {
-          throw tripRefusal(
-            'ATTACHMENT_BOOKING_LIMIT',
-            `This booking already has ${max} attachments`,
-          );
+          throw new UnprocessableEntityException({
+            code: 'ATTACHMENT_BOOKING_LIMIT',
+            max,
+            message: `This booking already has ${max} attachments`,
+            statusCode: 422,
+          });
         }
 
         const used = await this.attachments.bytesByOwner(prepared.owner, prepared.ownerId);

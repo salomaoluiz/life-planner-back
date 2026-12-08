@@ -7,7 +7,7 @@ import { CacheControlInterceptor } from './index';
 // region Mocks
 
 const reflectorMock = { getAllAndOverride: jest.fn() } as unknown as Reflector;
-const responseMock = { setHeader: jest.fn() };
+const responseMock = { getHeader: jest.fn(), setHeader: jest.fn() };
 const requestMock = { method: 'GET' };
 
 const contextMock = {
@@ -22,6 +22,7 @@ const contextMock = {
 
 const isPublicSpy = jest.mocked(reflectorMock.getAllAndOverride);
 const setHeaderSpy = responseMock.setHeader;
+const getHeaderSpy = responseMock.getHeader;
 
 // endregion Spies
 
@@ -29,6 +30,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   requestMock.method = 'GET';
   isPublicSpy.mockReturnValue(false);
+  responseMock.getHeader.mockReturnValue(undefined);
 });
 
 function run(handler: CallHandler = { handle: () => of('body') }): Observable<unknown> {
@@ -38,6 +40,6 @@ function run(handler: CallHandler = { handle: () => of('body') }): Observable<un
 const failingHandler: CallHandler = { handle: () => throwError(() => new Error('boom')) };
 
 const mocks = { failingHandler, request: requestMock };
-const spies = { isPublic: isPublicSpy, setHeader: setHeaderSpy };
+const spies = { getHeader: getHeaderSpy, isPublic: isPublicSpy, setHeader: setHeaderSpy };
 
 export { mocks, run, spies };

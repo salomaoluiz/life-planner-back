@@ -38,6 +38,7 @@ import { ListTripPlacesUseCase } from '@travel/application/use-case/ListTripPlac
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
 import { ListVisitedPlacesUseCase } from '@travel/application/use-case/ListVisitedPlacesUseCase';
 import { PrepareBookingAttachmentUseCase } from '@travel/application/use-case/PrepareBookingAttachmentUseCase';
+import { RemoveOrphanFilesUseCase } from '@travel/application/use-case/RemoveOrphanFilesUseCase';
 import { RenameBookingAttachmentUseCase } from '@travel/application/use-case/RenameBookingAttachmentUseCase';
 import { ReorderBookingAttachmentsUseCase } from '@travel/application/use-case/ReorderBookingAttachmentsUseCase';
 import { ReorderItineraryDayUseCase } from '@travel/application/use-case/ReorderItineraryDayUseCase';
@@ -47,6 +48,7 @@ import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelMode
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
 import { SignAttachmentLinkUseCase } from '@travel/application/use-case/SignAttachmentLinkUseCase';
 import { SweepTripAttachmentFilesUseCase } from '@travel/application/use-case/SweepTripAttachmentFilesUseCase';
+import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { UpdateItineraryItemUseCase } from '@travel/application/use-case/UpdateItineraryItemUseCase';
 import { UpdatePlaceCategoryUseCase } from '@travel/application/use-case/UpdatePlaceCategoryUseCase';
 import { UpdateTripBookingUseCase } from '@travel/application/use-case/UpdateTripBookingUseCase';
@@ -68,6 +70,8 @@ import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository
 import { TripRepository } from '@travel/data/repository/TripRepository';
 
 const useCases = [
+  TriggerTripAttachmentSweepUseCase,
+  RemoveOrphanFilesUseCase,
   CommitBookingAttachmentUseCase,
   CountBookingAttachmentsUseCase,
   DeleteBookingAttachmentUseCase,

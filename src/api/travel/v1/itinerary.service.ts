@@ -11,6 +11,7 @@ import {
 } from '@api/travel/v1/dto/itinerary.dto';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { CountBookingAttachmentsUseCase } from '@travel/application/use-case/CountBookingAttachmentsUseCase';
 import { CreateItineraryItemUseCase } from '@travel/application/use-case/CreateItineraryItemUseCase';
 import { DeleteItineraryItemUseCase } from '@travel/application/use-case/DeleteItineraryItemUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
@@ -94,6 +95,7 @@ export class ItineraryService {
     private readonly setItineraryDayUseCase: SetItineraryDayUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly bookingPaymentsService: BookingPaymentsService,
+    private readonly countBookingAttachmentsUseCase: CountBookingAttachmentsUseCase,
   ) {}
 
   async createItem(userId: string, tripId: string, body: Body): Promise<ItemWriteApiType> {
@@ -156,6 +158,9 @@ export class ItineraryService {
       result.bookings.filter((booking) => referenced.has(booking.id)),
       today,
     );
+    const counts = await this.countBookingAttachmentsUseCase.execute({
+      bookingIds: [...referenced],
+    });
     const lookups = toLookups(
       result.places,
       result.categories,
@@ -168,6 +173,7 @@ export class ItineraryService {
             : undefined;
 
           return {
+            ...(counts[booking.id] ? { attachmentCount: counts[booking.id] } : {}),
             ...(booking.confirmationCode ? { confirmationCode: booking.confirmationCode } : {}),
             ...(booking.flightNumber ? { flightNumber: booking.flightNumber } : {}),
             ...(booking.fromPlace ? { from: booking.fromPlace } : {}),

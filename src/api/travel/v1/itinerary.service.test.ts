@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { CountBookingAttachmentsUseCase } from '@travel/application/use-case/CountBookingAttachmentsUseCase';
 import { CreateItineraryItemUseCase } from '@travel/application/use-case/CreateItineraryItemUseCase';
 import { DeleteItineraryItemUseCase } from '@travel/application/use-case/DeleteItineraryItemUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
@@ -16,6 +17,7 @@ import { TripItineraryItemKind } from '@travel/domain/enum';
 
 const spies = {
   compute: jest.fn(),
+  counts: jest.fn().mockResolvedValue({}),
   create: jest.fn(),
   delete: jest.fn(),
   families: jest.fn(),
@@ -53,6 +55,7 @@ beforeEach(async () => {
         provide: BookingPaymentsService,
         useValue: { compute: spies.compute, leftToPayOf: jest.fn() },
       },
+      { provide: CountBookingAttachmentsUseCase, useValue: { execute: spies.counts } },
       { provide: GetTripItineraryUseCase, useValue: { execute: spies.get } },
       { provide: CreateItineraryItemUseCase, useValue: { execute: spies.create } },
       { provide: UpdateItineraryItemUseCase, useValue: { execute: spies.update } },

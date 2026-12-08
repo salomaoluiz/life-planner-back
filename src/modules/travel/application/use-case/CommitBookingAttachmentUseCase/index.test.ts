@@ -58,7 +58,10 @@ describe('CommitBookingAttachmentUseCase', () => {
 
     await expect(
       setup.execute({ accessibleOwners: [], prepared, userId: 'user-1' }),
-    ).rejects.toMatchObject({ response: { code: 'ATTACHMENT_BOOKING_LIMIT' }, status: 422 });
+    ).rejects.toMatchObject({
+      response: { code: 'ATTACHMENT_BOOKING_LIMIT', max: 10 },
+      status: 422,
+    });
     expect(attachments.insert).not.toHaveBeenCalled();
   });
 

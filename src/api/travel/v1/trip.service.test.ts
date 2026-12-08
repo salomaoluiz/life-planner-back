@@ -1,6 +1,7 @@
 import { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
@@ -30,6 +31,7 @@ const spies = {
   list: jest.fn(),
   members: jest.fn(),
   mode: jest.fn(),
+  removeFiles: jest.fn(),
   setMode: jest.fn(),
   update: jest.fn(),
 };
@@ -71,6 +73,7 @@ beforeEach(async () => {
       provide(GetActiveTravelModeTripsUseCase, spies.mode),
       provide(SetTravelModeUseCase, spies.setMode),
       { provide: TripBudgetService, useValue: { keptCategoriesForMove: spies.keptCategories } },
+      { provide: AttachmentFilesService, useValue: { removeAfterCommit: spies.removeFiles } },
     ],
   }).compile();
 
@@ -250,8 +253,10 @@ describe('TripService', () => {
 
   it('SHOULD delete AND read the guest suggestions for the caller', async () => {
     spies.guests.mockResolvedValue(['Marta']);
+    spies.delete.mockResolvedValue({ storageKeys: ['k1'] });
 
     await setup.delete('user-1', 'trip-1');
+    expect(spies.removeFiles).toHaveBeenCalledWith(['k1']);
     await expect(setup.getGuestSuggestions('user-1', 'user-1', 'Mar')).resolves.toEqual({
       items: ['Marta'],
     });

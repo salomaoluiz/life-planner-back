@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
+import { MulterModule } from '@nestjs/platform-express';
 
+import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
 import { ItineraryController } from '@api/travel/v1/itinerary.controller';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
+import { TripAttachmentSweepJob } from '@api/travel/v1/job/TripAttachmentSweepJob';
 import { PlaceController } from '@api/travel/v1/place.controller';
 import { PlaceService } from '@api/travel/v1/place.service';
+import { TripAttachmentController } from '@api/travel/v1/trip-attachment.controller';
+import { TripAttachmentService } from '@api/travel/v1/trip-attachment.service';
 import { TripBookingController } from '@api/travel/v1/trip-booking.controller';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
@@ -16,16 +21,39 @@ import { TripService } from '@api/travel/v1/trip.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
+import { EnvService } from '@shared/infra/env/env.service';
 import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
-  controllers: [TripController, PlaceController, ItineraryController, TripBookingController],
-  imports: [FamilyModule, FinanceModule, InvestmentModule, TravelModule, UserModule],
+  controllers: [
+    TripController,
+    PlaceController,
+    ItineraryController,
+    TripBookingController,
+    TripAttachmentController,
+  ],
+  imports: [
+    FamilyModule,
+    FinanceModule,
+    InvestmentModule,
+    // Spec 152: the upload route keeps ONE file in memory, never larger than FILE_MAX_BYTES.
+    MulterModule.registerAsync({
+      inject: [EnvService],
+      useFactory: (env: EnvService) => ({
+        limits: { fields: 2, files: 1, fileSize: env.fileMaxBytes },
+      }),
+    }),
+    TravelModule,
+    UserModule,
+  ],
   providers: [
+    AttachmentFilesService,
     BookingPaymentsService,
     ItineraryService,
     PlaceService,
+    TripAttachmentService,
+    TripAttachmentSweepJob,
     TripBookingService,
     TripBudgetService,
     TripDayService,

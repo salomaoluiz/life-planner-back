@@ -31,4 +31,12 @@ describe('GIVEN CacheControlInterceptor', () => {
 
     expect(spies.setHeader).not.toHaveBeenCalled();
   });
+
+  it('SHOULD keep a Cache-Control the handler already chose (spec 152)', async () => {
+    spies.getHeader.mockReturnValue('private, max-age=120');
+
+    await lastValueFrom(run());
+
+    expect(spies.setHeader).not.toHaveBeenCalled();
+  });
 });

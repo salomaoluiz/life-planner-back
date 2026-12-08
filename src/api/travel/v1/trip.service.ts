@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import {
   GuestsApiType,
   TravelModeApiType,
@@ -75,6 +76,7 @@ export class TripService {
     private readonly getActiveTravelModeTripsUseCase: GetActiveTravelModeTripsUseCase,
     private readonly setTravelModeUseCase: SetTravelModeUseCase,
     private readonly tripBudgetService: TripBudgetService,
+    private readonly attachmentFilesService: AttachmentFilesService,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -92,10 +94,13 @@ export class TripService {
   }
 
   async delete(userId: string, id: string): Promise<void> {
-    await this.deleteTripUseCase.execute({
+    const { storageKeys } = await this.deleteTripUseCase.execute({
       accessibleOwners: await this.getAccessibleOwners(userId),
       id,
     });
+
+    // Spec 152 FR 18: the attachment files of its bookings go after the commit.
+    this.attachmentFilesService.removeAfterCommit(storageKeys);
   }
 
   async get(userId: string, id: string, today = utcToday()): Promise<TripItemApiType> {

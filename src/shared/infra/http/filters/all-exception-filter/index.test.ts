@@ -350,3 +350,35 @@ describe('GIVEN the Sentry capture (spec 106)', () => {
     jest.mocked(captureException).mockReset();
   });
 });
+
+describe('GIVEN an attachment refusal (spec 152)', () => {
+  it.each([
+    [
+      422,
+      { code: 'ATTACHMENT_QUOTA_EXCEEDED', limitBytes: 10, usedBytes: 9 },
+      { code: 'ATTACHMENT_QUOTA_EXCEEDED', limitBytes: 10, usedBytes: 9 },
+    ],
+    [
+      422,
+      { code: 'ATTACHMENT_BOOKING_LIMIT', max: 10 },
+      { code: 'ATTACHMENT_BOOKING_LIMIT', max: 10 },
+    ],
+    [
+      413,
+      { code: 'ATTACHMENT_TOO_LARGE', maxBytes: 5 },
+      { code: 'ATTACHMENT_TOO_LARGE', maxBytes: 5 },
+    ],
+    [403, { code: 'ATTACHMENT_LINK_INVALID', other: 'x' }, { code: 'ATTACHMENT_LINK_INVALID' }],
+  ])('SHOULD reply %i with its code and numbers', (status, body, expected) => {
+    setup.catch(
+      new HttpException({ ...body, message: 'm', statusCode: status }, status),
+      mocks.argumentsHost,
+    );
+
+    expect(mocks.httpAdapterHost.httpAdapter.reply).toHaveBeenLastCalledWith(
+      mocks.getResponse,
+      expect.objectContaining(expected),
+      status,
+    );
+  });
+});
