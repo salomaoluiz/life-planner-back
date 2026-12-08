@@ -25,8 +25,10 @@ const planDeleteManySpy = jest.fn();
 const recurrenceDeleteManySpy = jest.fn();
 const prepaymentDeleteManySpy = jest.fn();
 const prepaymentUpdateManySpy = jest.fn();
+const splitDeleteManySpy = jest.fn();
 const tagDeleteManySpy = jest.fn();
 const transactionDeleteManySpy = jest.fn();
+const transferDeleteManySpy = jest.fn();
 const transactionSpy = jest.fn();
 
 // endregion Spies
@@ -43,8 +45,10 @@ const clientMock = {
   },
   financialInvoicePayment: { deleteMany: paymentDeleteManySpy },
   financialRecurrence: { deleteMany: recurrenceDeleteManySpy },
+  financialSplit: { deleteMany: splitDeleteManySpy },
   financialTag: { deleteMany: tagDeleteManySpy },
   financialTransaction: { deleteMany: transactionDeleteManySpy },
+  financialTransfer: { deleteMany: transferDeleteManySpy },
 };
 const databaseMock = { client: clientMock } as unknown as Database;
 
@@ -64,8 +68,10 @@ beforeEach(async () => {
     prepaymentDeleteManySpy,
     prepaymentUpdateManySpy,
     recurrenceDeleteManySpy,
+    splitDeleteManySpy,
     tagDeleteManySpy,
     transactionDeleteManySpy,
+    transferDeleteManySpy,
   ].forEach((spy) => {
     spy.mockReset();
     spy.mockResolvedValue({ count: 0 });
@@ -90,9 +96,11 @@ const spies = {
   prepaymentUpdateMany: prepaymentUpdateManySpy,
   recurrenceDeleteMany: recurrenceDeleteManySpy,
   refreshInvoiceTotals: jest.mocked(refreshCardInvoiceTotals),
+  splitDeleteMany: splitDeleteManySpy,
   tagDeleteMany: tagDeleteManySpy,
   transaction: transactionSpy,
   transactionDeleteMany: transactionDeleteManySpy,
+  transferDeleteMany: transferDeleteManySpy,
 };
 
 export { mocks, setup, spies };

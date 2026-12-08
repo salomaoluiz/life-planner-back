@@ -12,3 +12,48 @@ export interface OwnedRecordsPurgeEntry {
   module: string;
   purge: IOwnedRecordsPurge;
 }
+
+// Fix-11: the models each purge deletes directly (`deleteMany`/`delete` in its datasource). A new owned module adds its
+// purge in UserAPIModule AND its models here; a new owned model of an existing module is added to its list. The
+// coverage test (`scripts/owned-records-purges.coverage.test.ts`) fails for an owned model that is in none of: this map, a database cascade from a
+// model that is (or from the user row), or `OWNED_MODELS_NOT_PURGED`.
+export const PURGED_MODELS: Record<string, string[]> = {
+  activity: ['ActivityEntry'],
+  finance: [
+    'FinanceOwnerVersion',
+    'FinancialAccount',
+    'FinancialCategory',
+    'FinancialCreditCard',
+    'FinancialInstallmentPlan',
+    'FinancialInstallmentPrepayment',
+    'FinancialInvoicePayment',
+    'FinancialRecurrence',
+    'FinancialSplit',
+    'FinancialTag',
+    'FinancialTransaction',
+    'FinancialTransfer',
+  ],
+  investment: [
+    'InvestmentAllocationTarget',
+    'InvestmentAnalysisGroup',
+    'InvestmentAsset',
+    'InvestmentContributionSettings',
+    'InvestmentReviewSettings',
+  ],
+  notification: ['NotificationItem'],
+  stock: [
+    'StockBrandBarcode',
+    'StockCategory',
+    'StockGroupDismissal',
+    'StockItem',
+    'StockLocation',
+    'StockMarket',
+    'StockPurchase',
+    'StockShoppingList',
+  ],
+  travel: ['Trip'],
+  'travel-places': ['TripPlaceCategory'],
+};
+
+// An owned model that no purge deletes, with the reason (empty today: add an entry only with a documented reason).
+export const OWNED_MODELS_NOT_PURGED: Record<string, string> = {};

@@ -19,7 +19,7 @@ export class FinanceOwnerDataDatasource implements IFinanceOwnerDataDatasource {
   // Rows that point at others go first: early payments owed to this owner's debit rows (they may belong to a card
   // of another owner), refunds and early payments, the prepayments (the record and its discount row point at each
   // other), the payments (they point at transactions, cards and accounts), then transactions, installment plans,
-  // cards; a category's children cascade, and deleting by owner removes them anyway.
+  // split headers, cards; a category's children cascade, and deleting by owner removes them anyway.
   async deleteAllByOwner(params: DeleteAllByOwnerDatasourceParams): Promise<number> {
     const where = { owner: params.owner, owner_id: params.owner_id };
 
@@ -56,6 +56,22 @@ export class FinanceOwnerDataDatasource implements IFinanceOwnerDataDatasource {
         await tx.financialInvoicePayment.deleteMany({ where }),
         await tx.financialTransaction.deleteMany({ where }),
         await refreshCardInvoiceTotals(tx, foreignKeys).then(() => ({ count: 0 })),
+        // Spec 119 / fix-11: the split headers point (Restrict) at accounts, cards and recurrences, and their part
+        // rows are ordinary transactions already deleted above, so the headers go before all three.
+        await tx.financialSplit.deleteMany({ where }),
+        // fix-11: a transfer has no owner column and its transactions are gone by now; the ones left empty on an
+        // account or recurrence of this owner go before the recurrence (Restrict). A transfer whose other side still
+        // holds a transaction (another owner) stays, its account link is SetNull.
+        await tx.financialTransfer.deleteMany({
+          where: {
+            OR: [
+              { from_account: { is: where } },
+              { to_account: { is: where } },
+              { recurrence: { is: where } },
+            ],
+            transactions: { none: {} },
+          },
+        }),
         await tx.financialRecurrence.deleteMany({ where }),
         await tx.financialInstallmentPlan.deleteMany({ where }),
         await tx.financialCreditCard.deleteMany({ where }),
