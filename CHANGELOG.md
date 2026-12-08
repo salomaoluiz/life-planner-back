@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.12.0] - 2026-12-10
+
+### Added
+
+- Day-by-day itinerary of a trip: items (places or free items) with order and optional time, day city and title, "to schedule" places: `/travel/trips/:id/itinerary`, `/travel/itinerary-items/:itemId` (spec 150).
+- `PATCH /travel/trips/:id` can move the itinerary together with the trip dates (`shiftItinerary`) (spec 150).
+- Places of a trip list the days they are scheduled on (`scheduledOn`) (spec 150).
+
 ## [9.11.0] - 2026-12-08
 
 ### Added

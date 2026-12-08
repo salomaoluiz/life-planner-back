@@ -141,9 +141,80 @@ async function tripPlaceCategory(
   };
 }
 
+// Spec 150 FR 24: kind, place or title, day, times and trip name.
+async function tripItineraryItem(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripItineraryItem.findUnique({
+    include: {
+      place: { select: { name: true } },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.day),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_ITINERARY_ITEM,
+    fields: {
+      day: day(row.day),
+      endTime: row.end_time ? row.end_time.toISOString().slice(11, 16) : null,
+      kind: row.kind,
+      startTime: row.start_time ? row.start_time.toISOString().slice(11, 16) : null,
+      trip: row.trip.name,
+    },
+    label: row.place?.name ?? row.title ?? '',
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 150 FR 24: date, city name, title and trip name.
+async function tripItineraryDay(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripItineraryDay.findUnique({
+    include: {
+      destination: { select: { name: true } },
+      trip: { select: { name: true, owner: true, owner_id: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_ITINERARY_DAY,
+    fields: {
+      city: row.destination?.name ?? null,
+      date: day(row.date),
+      title: row.title,
+      trip: row.trip.name,
+    },
+    label: row.title ?? row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
+  [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
+  [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,
   [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
 };

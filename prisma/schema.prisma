@@ -46,6 +46,7 @@ model User {
   trips_created                   Trip[]
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
+  tripItineraryItems              TripItineraryItem[]
 }
 
 model Family {
@@ -1963,6 +1964,8 @@ enum ActivityEntityType {
   TRIP_BUDGET
   TRIP_PLACE
   TRIP_PLACE_CATEGORY
+  TRIP_ITINERARY_ITEM
+  TRIP_ITINERARY_DAY
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2252,16 +2255,18 @@ model Trip {
   created_at        DateTime   @default(now()) @db.Timestamptz(6)
   updated_at        DateTime   @updatedAt @db.Timestamptz(6)
 
-  creator      User?                      @relation(fields: [creator_id], references: [id], onDelete: SetNull)
-  destinations TripDestination[]
-  travelers    TripTraveler[]
-  budget       TripBudget?
-  places       TripPlace[]
-  transactions FinancialTransaction[]
-  plans        FinancialInstallmentPlan[]
-  recurrences  FinancialRecurrence[]
-  splits       FinancialSplit[]
-  transfers    FinancialTransfer[]
+  creator        User?                      @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  destinations   TripDestination[]
+  travelers      TripTraveler[]
+  budget         TripBudget?
+  places         TripPlace[]
+  itineraryDays  TripItineraryDay[]
+  itineraryItems TripItineraryItem[]
+  transactions   FinancialTransaction[]
+  plans          FinancialInstallmentPlan[]
+  recurrences    FinancialRecurrence[]
+  splits         FinancialSplit[]
+  transfers      FinancialTransfer[]
 
   @@index([owner, owner_id, status, start_date, id])
   @@map("trips")
@@ -2306,8 +2311,9 @@ model TripDestination {
   name         String @db.VarChar(80)
   country_code String @db.Char(2)
 
-  trip   Trip        @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  places TripPlace[]
+  trip          Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  places        TripPlace[]
+  itineraryDays TripItineraryDay[]
 
   @@unique([trip_id, position])
   @@map("trip_destinations")
@@ -2385,12 +2391,62 @@ model TripPlace {
   created_at     DateTime          @default(now()) @db.Timestamptz(6)
   updated_at     DateTime          @updatedAt @db.Timestamptz(6)
 
-  trip        Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  category    TripPlaceCategory? @relation(fields: [category_id], references: [id], onDelete: Restrict)
-  destination TripDestination?   @relation(fields: [destination_id], references: [id], onDelete: SetNull)
-  creator     User?              @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  trip           Trip                @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  category       TripPlaceCategory?  @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  destination    TripDestination?    @relation(fields: [destination_id], references: [id], onDelete: SetNull)
+  creator        User?               @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  itineraryItems TripItineraryItem[]
 
   @@index([trip_id])
   @@index([category_id])
   @@map("trip_places")
+}
+
+// Spec 150: kind of an itinerary item (V4a adds BOOKING).
+enum TripItineraryItemKind {
+  PLACE
+  NOTE
+}
+
+// Spec 150: settings of one day of a trip, stored only when set (the CHECK needs a city or a title).
+model TripItineraryDay {
+  id             String   @id @default(uuid())
+  trip_id        String
+  date           DateTime @db.Date
+  destination_id String?
+  title          String?  @db.VarChar(60)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+
+  trip        Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  destination TripDestination? @relation(fields: [destination_id], references: [id], onDelete: SetNull)
+
+  @@unique([trip_id, date])
+  @@map("trip_itinerary_days")
+}
+
+// Spec 150: an item of a day. PLACE has place_id and no title; NOTE has a title and no place (CHECKs in the
+// migration). `position` is dense per (trip_id, day) and rewritten under a lock of the trip row.
+model TripItineraryItem {
+  id         String                @id @default(uuid())
+  trip_id    String
+  day        DateTime              @db.Date
+  position   Int
+  kind       TripItineraryItemKind
+  place_id   String?
+  title      String?               @db.VarChar(80)
+  start_time DateTime?             @db.Time(0)
+  end_time   DateTime?             @db.Time(0)
+  notes      String?               @db.VarChar(500)
+  created_by String?
+  created_at DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at DateTime              @updatedAt @db.Timestamptz(6)
+
+  trip    Trip       @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  place   TripPlace? @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  creator User?      @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id, day, position])
+  @@index([place_id])
+  @@map("trip_itinerary_items")
 }

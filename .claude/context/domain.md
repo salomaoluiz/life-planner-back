@@ -149,3 +149,7 @@ Travel pure services: `TripReport` (`buildTripReport`: summary, phases, by-day, 
 ## Trip places (spec 149)
 
 Entities `TripPlaceEntity` (`cost`/`visit` null when absent), `VisitedPlaceEntity`, `TripPlaceCategoryEntity`; `TripDestinationEntity` gains `id`. Pure services: `PlaceCategoryPresets` (7 suggested categories, 058 icons `food art flower shopping tour glass-cocktail beach`, `presetLanguage`), `PlaceNameKey` (trim, lower, no accents), `PlaceRules` (`isMapsUrlValid`, `isCostCurrencyAllowed`, `visitRefused`), `PlaceOrder`, `PlaceEstimate` (Must + Want, not visited once any is, half-up conversion, `missing` per currency), `VisitedPlaceCursor`.
+
+## Trip itinerary (spec 150)
+
+Entities `TripItineraryItemEntity` (+ `TripItineraryItemWrite`) and `TripItineraryDayEntity`; repository `ITripItineraryRepository` (`withTripLock`, `setOrder`, `saveItem`, `upsertDay`...). Pure services in `travel/domain/service`: `ItineraryOrder` (`placeByTime`, `insertAt`, `reorder`, `moveTo`), `ItineraryRules` (times, kinds, day in range, limits 40/600), `ItineraryDays` (dates of the trip, `shiftDelta`, `outsideGroups`), `ItinerarySchedule` (`toSchedulePlaceIds`, `scheduledOn`).

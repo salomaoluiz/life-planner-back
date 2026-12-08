@@ -45,6 +45,8 @@ const PlaceApiSchema = z.strictObject({
   notes: z.string().optional(),
   openingHours: z.string().optional(),
   priority: z.enum(TripPlacePriority),
+  // Spec 150 FR 15: dates inside the trip where the place has an itinerary item (the full list only).
+  scheduledOn: z.array(z.iso.date()).optional(),
   visit: VisitSchema.optional(),
 });
 const PlacesApiSchema = z.strictObject({

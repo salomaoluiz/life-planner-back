@@ -139,4 +139,32 @@ describe('UpdateTripUseCase', () => {
     });
     await expect(setup.execute({ ...base, currency: null })).resolves.toBeDefined();
   });
+
+  it('SHOULD shift the itinerary by the delta when the length is kept (spec 150 FR 22)', async () => {
+    await setup.execute({
+      ...base,
+      endDate: '2027-04-28',
+      shiftItinerary: true,
+      startDate: '2027-04-14',
+    });
+
+    expect(spies.update).toHaveBeenCalledWith(
+      'trip-1',
+      expect.objectContaining({ shiftItineraryDays: 2 }),
+      false,
+      undefined,
+    );
+  });
+
+  it('SHOULD refuse the shift when the length changed AND not shift without the flag', async () => {
+    await expect(
+      setup.execute({ ...base, endDate: '2027-04-20', shiftItinerary: true }),
+    ).rejects.toMatchObject({ response: { code: 'ITINERARY_SHIFT_INVALID' } });
+
+    await setup.execute({ ...base, endDate: '2027-04-28', startDate: '2027-04-14' });
+
+    expect(spies.update.mock.calls[spies.update.mock.calls.length - 1][1]).not.toHaveProperty(
+      'shiftItineraryDays',
+    );
+  });
 });

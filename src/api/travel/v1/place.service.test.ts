@@ -89,6 +89,7 @@ describe('PlaceService', () => {
       counts: { must: 1, total: 2, visited: 1 },
       estimate: { brl: 13180, missing: [], stillToVisit: true },
       items: [full, placeFixture({ id: 'p2' })],
+      scheduledOn: { p2: [], 'place-1': ['2027-04-14'] },
     });
     spies.fxRates.mockResolvedValue([{ currency: 'EUR', date: '2027-04-12', rate: '6.12' }]);
 
@@ -110,9 +111,10 @@ describe('PlaceService', () => {
           notes: 'note',
           openingHours: '9-19',
           priority: 'WANT',
+          scheduledOn: ['2027-04-14'],
           visit: { rating: 4, visitedOn: '2027-04-14' },
         },
-        { id: 'p2', name: 'Livraria Lello', priority: 'WANT' },
+        { id: 'p2', name: 'Livraria Lello', priority: 'WANT', scheduledOn: [] },
       ],
       lookups: {
         categories: [

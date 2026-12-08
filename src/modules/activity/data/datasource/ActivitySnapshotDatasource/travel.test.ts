@@ -172,4 +172,69 @@ describe('trip place snapshots (spec 149)', () => {
       placeReader(null).read(ActivityEntityType.TRIP_PLACE_CATEGORY, 'c-1'),
     ).resolves.toBeNull();
   });
+
+  describe('itinerary', () => {
+    function reader(item: unknown, dayRow: unknown) {
+      const client = {
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+        tripItineraryDay: { findUnique: jest.fn().mockResolvedValue(dayRow) },
+        tripItineraryItem: { findUnique: jest.fn().mockResolvedValue(item) },
+        user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
+      };
+
+      return new ActivitySnapshotDatasource({ client } as unknown as Database);
+    }
+    const trip = {
+      name: 'Portugal',
+      owner: 'USER',
+      owner_id: 'u-1',
+      start_date: new Date('2027-04-12'),
+    };
+
+    it('SHOULD describe an item by its place or title, with day and times', async () => {
+      const snapshot = await reader(
+        {
+          day: new Date('2027-04-15T00:00:00.000Z'),
+          end_time: new Date('1970-01-01T12:00:00.000Z'),
+          id: 'i-1',
+          kind: 'PLACE',
+          place: { name: 'Lello' },
+          start_time: new Date('1970-01-01T11:00:00.000Z'),
+          title: null,
+          trip,
+        },
+        null,
+      ).read(ActivityEntityType.TRIP_ITINERARY_ITEM, 'i-1');
+
+      expect(snapshot).toMatchObject({
+        fields: {
+          day: '2027-04-15',
+          endTime: '12:00',
+          kind: 'PLACE',
+          startTime: '11:00',
+          trip: 'Portugal',
+        },
+        label: 'Lello',
+        modules: [ActivityModule.TRAVEL],
+      });
+    });
+
+    it('SHOULD describe a day with city and title, or answer null', async () => {
+      const snapshot = await reader(null, {
+        date: new Date('2027-04-15T00:00:00.000Z'),
+        destination: { name: 'Porto' },
+        id: 'd-1',
+        title: 'Chegada',
+        trip,
+      }).read(ActivityEntityType.TRIP_ITINERARY_DAY, 'd-1');
+
+      expect(snapshot).toMatchObject({
+        fields: { city: 'Porto', date: '2027-04-15', title: 'Chegada', trip: 'Portugal' },
+        label: 'Chegada',
+      });
+      await expect(
+        reader(null, null).read(ActivityEntityType.TRIP_ITINERARY_ITEM, 'x'),
+      ).resolves.toBeNull();
+    });
+  });
 });

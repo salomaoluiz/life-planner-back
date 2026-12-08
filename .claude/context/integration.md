@@ -239,3 +239,7 @@ Additive: new routes `GET /travel/trips/:id/report`, `GET /travel/compare`, `GET
 ## Trip places (spec 149)
 
 New routes under `/api/v1/travel` (see `api.md`); `destinations[].id` is new on every trip read, and the trip edit form must send it back so the places keep their destination. Costs are informative (per person) and never enter the trip totals.
+
+## Trip itinerary (spec 150)
+
+New routes listed in `api.md`. Contract points for the app: `scheduledOn` on place items, `shiftItinerary` on the trip PATCH, `PUT .../days/:date` answers `{}` when both fields were cleared, history entity types `TRIP_ITINERARY_ITEM` and `TRIP_ITINERARY_DAY`.

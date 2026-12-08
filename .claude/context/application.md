@@ -142,3 +142,7 @@ Travel: `GetTripBudgetUseCase` (budget + `readOnly`), `SetTripBudgetUseCase` (va
 ## Trip places (spec 149)
 
 Use cases in `travel`: `ListTripPlaces` (takes `resolveRates`/`minorFactor` from the API), `CreateTripPlace`, `UpdateTripPlace` (`null` clears; an archived category already on the place is kept), `DeleteTripPlace`, `SetPlaceVisited`, `ClearPlaceVisited`, `ListVisitedPlaces` (filters, orders and pages in memory over ONE read), `ListPlaceCategories`, `Create|Update|DeletePlaceCategory`, `DeletePlaceCategoriesByOwner` (family delete and account purge, after the trips). Shared services `PlaceAccess`, `PlaceCategoryAccess`, `PlaceWrite` (`buildPlaceWrite`, `resolvePlaceCategory`: a suggestion key creates or reuses the trip owner's category).
+
+## Trip itinerary (spec 150)
+
+Use cases `GetTripItineraryUseCase` (full and `summary`), `CreateItineraryItemUseCase`, `UpdateItineraryItemUseCase` (edit and move), `DeleteItineraryItemUseCase`, `ReorderItineraryDayUseCase`, `SetItineraryDayUseCase`; every write runs inside `ITripItineraryRepository.withTripLock` (one transaction holding `SELECT ... FOR UPDATE` of the trip row) and rewrites the positions of the touched day(s) with one statement (`setOrder`). `UpdateTripUseCase` takes `shiftItinerary` and hands `shiftItineraryDays` to `ITripRepository.update`, which shifts items and day settings inside its transaction (two passes through a far offset). `ListTripPlacesUseCase` adds `scheduledOn`.

@@ -487,3 +487,12 @@ Read only, computed on read, BRL cents (`approxBrl` rules of 145), no schema cha
 - `GET /visited-places?categoryKey&minRating&recommended&q&cursor` (items carry the place `notes`; keyset pages of 50, every readable owner, archived families included), `GET|POST /place-categories`, `PATCH|DELETE /place-categories/:categoryId` (409 `PLACE_CATEGORY_IN_USE { placeCount }`).
 - The estimate reads stored rates only (`GetFxRatesOnOrBeforeUseCase`); a currency without a rate goes to `estimate.missing`. Place costs never reach `TripTotals`, budget, day panel or report.
 - Writes carry `@RecordsActivity` (`TRIP_PLACE`, `TRIP_PLACE_CATEGORY`). Trip `destinations` now carry `id` and `PATCH /trips/:id` accepts them (an id keeps the destination and the places that point at it; no ids = the 143 replace).
+
+## Travel: itinerary (spec 150)
+
+`ItineraryController`/`ItineraryService` at `/api/v1/travel` (all protected, the use cases validate with Zod):
+
+- `GET /trips/:id/itinerary[?summary=true&today=]`: `days` (every date of the trip, empty ones included, `number`, optional `destinationId`/`title`, `items` in order), `outside`, `toSchedule` (place ids), `counts`, `lookups.places|categories`, `canWrite`; the summary variant returns `counts`, `preview` (FR 20 by status and `today`), `tomorrowFirst`, `dayCounts` and only the lookups it uses.
+- `POST /trips/:id/itinerary/items` (201 `{ item, day: { date, items } }`), `PATCH /itinerary-items/:itemId` (`{ item, days }`, `kind` cannot change: 400), `DELETE /itinerary-items/:itemId` (204), `PUT /trips/:id/itinerary/days/:date/order` (409 `ITINERARY_ORDER_STALE`), `PUT /trips/:id/itinerary/days/:date` (city + title; clearing both answers `{}` with 200 and records no history).
+- `PATCH /trips/:id` accepts `shiftItinerary` (422 `ITINERARY_SHIFT_INVALID` when the length changed); `GET /trips/:id/places` items carry `scheduledOn` (full list only).
+- Errors 422: `ITINERARY_PLACE_INVALID`, `ITINERARY_DESTINATION_INVALID`, `ITINERARY_DAY_OUT_OF_RANGE`, `ITINERARY_DAY_LIMIT`, `ITINERARY_TRIP_LIMIT`, `ITINERARY_TIME_INVALID`.

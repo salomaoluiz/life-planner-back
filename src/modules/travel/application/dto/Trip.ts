@@ -78,6 +78,8 @@ export const UpdateTripSchema = z
     memberUserIds: FieldsShape.memberUserIds,
     ownerId: IdSchema.optional(),
     ownerType: z.enum(OwnerType).optional(),
+    // Spec 150 FR 22: move the itinerary together with the dates.
+    shiftItinerary: z.boolean().optional(),
     today: FieldsShape.today,
   });
 export type UpdateTripInput = z.input<typeof UpdateTripSchema>;
