@@ -15,6 +15,7 @@ import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink'
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripPhase } from '@travel/domain/enum';
@@ -59,6 +60,7 @@ export class TripExpenseService {
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly tripBudgetService: TripBudgetService,
+    private readonly getTripBookingsUseCase: GetTripBookingsUseCase,
   ) {}
 
   async candidates(
@@ -102,6 +104,7 @@ export class TripExpenseService {
     userId: string,
     id: string,
     query: {
+      bookingId?: string;
       budgetLineId?: string;
       cursor?: string;
       date?: string;
@@ -120,6 +123,7 @@ export class TripExpenseService {
       ...categoryFilter,
       accessibleOwners,
       actorUserId: userId,
+      bookingId: query.bookingId,
       cursor: query.cursor,
       date: query.date,
       estimatedOnly: query.estimated === true,
@@ -137,11 +141,31 @@ export class TripExpenseService {
       }
     }
 
+    const referenced = new Set(result.items.flatMap((item) => item.bookingId ?? []));
+    // Spec 151: one more read, only when an item pays a booking.
+    const bookings =
+      referenced.size > 0
+        ? (
+            await this.getTripBookingsUseCase.execute({
+              accessibleOwners,
+              id,
+              today: query.today ?? utcToday(),
+            })
+          ).all.filter((booking) => referenced.has(booking.id))
+        : [];
+
     return {
       approx: result.approx,
       count: result.count,
       items: result.items.map((item) => toExpenseOutput(item, names)),
-      lookups: { categories: result.categories },
+      lookups: {
+        bookings: bookings.map(({ id: bookingId, kind, title }) => ({
+          id: bookingId,
+          kind,
+          title,
+        })),
+        categories: result.categories,
+      },
       nextCursor: result.nextCursor,
       totals: result.totals,
     };

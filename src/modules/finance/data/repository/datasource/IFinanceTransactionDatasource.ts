@@ -45,6 +45,8 @@ export interface CreateTransactionDatasourceParams {
   paid?: boolean | null;
   projected?: boolean;
   tag_names?: string[];
+  // Spec 151: the booking of the trip this row pays.
+  trip_booking_id?: null | string;
   trip_id?: null | string;
   type: TransactionType;
   value: number;

@@ -47,6 +47,7 @@ model User {
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
+  tripBookings                    TripBooking[]
 }
 
 model Family {
@@ -312,6 +313,8 @@ model FinancialTransaction {
   owner_id                 String
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id                  String?
+  // Spec 151: the booking of the trip this row (or group) pays; same-trip CHECK and inheritance live in the migration.
+  trip_booking_id          String?
   // Spec 145: local-currency entry on a BRL source; `value` stays the BRL amount (estimated until confirmed).
   original_amount          Int?
   original_currency        String?                  @db.VarChar(3)
@@ -342,7 +345,8 @@ model FinancialTransaction {
   discount_of           FinancialInstallmentPrepayment? @relation("PrepaymentDiscount")
   tags                  FinancialTransactionTag[]
 
-  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
 
   @@unique([installment_plan_id, installment_number])
   @@unique([recurrence_id, occurrence_number])
@@ -736,6 +740,8 @@ model FinancialRecurrence {
   owner_id              String
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id               String?
+  // Spec 151: the booking of the trip this row (or group) pays; same-trip CHECK and inheritance live in the migration.
+  trip_booking_id       String?
   created_at            DateTime         @default(now()) @db.Timestamptz(6)
   updated_at            DateTime         @updatedAt @db.Timestamptz(6)
 
@@ -749,7 +755,8 @@ model FinancialRecurrence {
   parts        FinancialRecurrencePart[]
   tags         FinancialRecurrenceTag[]
 
-  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
 
   @@index([owner, owner_id, status, next_occurrence_date])
   @@index([account_id])
@@ -774,6 +781,8 @@ model FinancialInstallmentPlan {
   owner_id          String
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id           String?
+  // Spec 151: the booking of the trip this row (or group) pays; same-trip CHECK and inheritance live in the migration.
+  trip_booking_id   String?
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   updated_at        DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -783,7 +792,8 @@ model FinancialInstallmentPlan {
   refunds      FinancialTransaction[]          @relation("RefundedPlan")
   prepayment   FinancialInstallmentPrepayment?
 
-  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
 
   @@index([credit_card_id])
   @@index([category_id])
@@ -1475,6 +1485,8 @@ model FinancialSplit {
   stock_purchase_id String?   @unique @db.Uuid
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id           String?
+  // Spec 151: the booking of the trip this row (or group) pays; same-trip CHECK and inheritance live in the migration.
+  trip_booking_id   String?
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   updated_at        DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -1484,7 +1496,8 @@ model FinancialSplit {
   transactions   FinancialTransaction[]
   stock_purchase StockPurchase?         @relation("PurchaseSplit", fields: [stock_purchase_id], references: [id], onDelete: SetNull)
 
-  trip Trip? @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
 
   @@unique([recurrence_id, occurrence_number])
   @@index([owner, owner_id, date])
@@ -1966,6 +1979,7 @@ enum ActivityEntityType {
   TRIP_PLACE_CATEGORY
   TRIP_ITINERARY_ITEM
   TRIP_ITINERARY_DAY
+  TRIP_BOOKING
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2262,6 +2276,7 @@ model Trip {
   places         TripPlace[]
   itineraryDays  TripItineraryDay[]
   itineraryItems TripItineraryItem[]
+  bookings       TripBooking[]
   transactions   FinancialTransaction[]
   plans          FinancialInstallmentPlan[]
   recurrences    FinancialRecurrence[]
@@ -2314,6 +2329,7 @@ model TripDestination {
   trip          Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   places        TripPlace[]
   itineraryDays TripItineraryDay[]
+  bookings      TripBooking[]
 
   @@unique([trip_id, position])
   @@map("trip_destinations")
@@ -2333,8 +2349,9 @@ model TripTraveler {
   position        Int
   created_at      DateTime         @default(now()) @db.Timestamptz(6)
 
-  trip Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  trip         Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user         User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  bookingLinks TripBookingTraveler[]
 
   @@index([trip_id, position])
   @@index([user_id])
@@ -2402,10 +2419,86 @@ model TripPlace {
   @@map("trip_places")
 }
 
-// Spec 150: kind of an itinerary item (V4a adds BOOKING).
+// Spec 150: kind of an itinerary item; spec 151 adds BOOKING.
 enum TripItineraryItemKind {
   PLACE
   NOTE
+  BOOKING
+}
+
+enum TripBookingEvent {
+  START
+  END
+}
+
+enum TripBookingKind {
+  FLIGHT
+  LODGING
+  CAR_RENTAL
+  TRANSPORT
+  ACTIVITY
+  INSURANCE
+  OTHER
+}
+
+enum TripBookingStatus {
+  TO_BOOK
+  CONFIRMED
+  CANCELLED
+}
+
+// Spec 151: a booking of a trip. Dates and times are local wall-clock values. The CHECKs live in the migration.
+model TripBooking {
+  id                String            @id @default(uuid())
+  trip_id           String
+  kind              TripBookingKind
+  status            TripBookingStatus @default(CONFIRMED)
+  title             String            @db.VarChar(80)
+  supplier          String?           @db.VarChar(80)
+  confirmation_code String?           @db.VarChar(40)
+  destination_id    String?
+  start_date        DateTime          @db.Date
+  start_time        DateTime?         @db.Time(0)
+  end_date          DateTime?         @db.Date
+  end_time          DateTime?         @db.Time(0)
+  from_place        String?           @db.VarChar(80)
+  to_place          String?           @db.VarChar(80)
+  flight_number     String?           @db.VarChar(12)
+  address           String?           @db.VarChar(300)
+  url               String?           @db.VarChar(2000)
+  phone             String?           @db.VarChar(40)
+  notes             String?           @db.VarChar(1000)
+  total_amount      BigInt?
+  currency          String?           @db.VarChar(3)
+  pay_at_property   Boolean           @default(false)
+  all_travelers     Boolean           @default(true)
+  created_by        String?
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime          @updatedAt @db.Timestamptz(6)
+
+  trip           Trip                       @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  destination    TripDestination?           @relation(fields: [destination_id], references: [id], onDelete: SetNull)
+  creator        User?                      @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  travelers      TripBookingTraveler[]
+  itineraryItems TripItineraryItem[]
+  transactions   FinancialTransaction[]
+  plans          FinancialInstallmentPlan[]
+  recurrences    FinancialRecurrence[]
+  splits         FinancialSplit[]
+
+  @@index([trip_id, start_date, start_time])
+  @@map("trip_bookings")
+}
+
+model TripBookingTraveler {
+  booking_id  String
+  traveler_id String
+
+  booking  TripBooking  @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  traveler TripTraveler @relation(fields: [traveler_id], references: [id], onDelete: Cascade)
+
+  @@id([booking_id, traveler_id])
+  @@map("trip_booking_travelers")
 }
 
 // Spec 150: settings of one day of a trip, stored only when set (the CHECK needs a city or a title).
@@ -2428,24 +2521,28 @@ model TripItineraryDay {
 // Spec 150: an item of a day. PLACE has place_id and no title; NOTE has a title and no place (CHECKs in the
 // migration). `position` is dense per (trip_id, day) and rewritten under a lock of the trip row.
 model TripItineraryItem {
-  id         String                @id @default(uuid())
-  trip_id    String
-  day        DateTime              @db.Date
-  position   Int
-  kind       TripItineraryItemKind
-  place_id   String?
-  title      String?               @db.VarChar(80)
-  start_time DateTime?             @db.Time(0)
-  end_time   DateTime?             @db.Time(0)
-  notes      String?               @db.VarChar(500)
-  created_by String?
-  created_at DateTime              @default(now()) @db.Timestamptz(6)
-  updated_at DateTime              @updatedAt @db.Timestamptz(6)
+  id            String                @id @default(uuid())
+  trip_id       String
+  day           DateTime              @db.Date
+  position      Int
+  kind          TripItineraryItemKind
+  place_id      String?
+  booking_id    String?
+  booking_event TripBookingEvent?
+  title         String?               @db.VarChar(80)
+  start_time    DateTime?             @db.Time(0)
+  end_time      DateTime?             @db.Time(0)
+  notes         String?               @db.VarChar(500)
+  created_by    String?
+  created_at    DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime              @updatedAt @db.Timestamptz(6)
 
-  trip    Trip       @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  place   TripPlace? @relation(fields: [place_id], references: [id], onDelete: Cascade)
-  creator User?      @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  trip    Trip         @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  place   TripPlace?   @relation(fields: [place_id], references: [id], onDelete: Cascade)
+  booking TripBooking? @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  creator User?        @relation(fields: [created_by], references: [id], onDelete: SetNull)
 
+  @@unique([booking_id, booking_event])
   @@index([trip_id, day, position])
   @@index([place_id])
   @@map("trip_itinerary_items")

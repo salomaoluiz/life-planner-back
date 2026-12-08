@@ -5,11 +5,13 @@ import { Database } from '@shared/infra/db/Database';
 import { TripItineraryRepository } from './index';
 
 const spies = {
+  countAllByDay: jest.fn(),
   countByDay: jest.fn(),
   countByTrip: jest.fn(),
   createItem: jest.fn(),
   deleteDay: jest.fn(),
   deleteItem: jest.fn(),
+  deleteItems: jest.fn(),
   findItem: jest.fn(),
   listDays: jest.fn(),
   listItems: jest.fn(),
@@ -83,7 +85,7 @@ describe('TripItineraryRepository', () => {
   });
 
   it('SHOULD create an item at the end of its day', async () => {
-    spies.countByDay.mockResolvedValue(4);
+    spies.countAllByDay.mockResolvedValue(4);
     spies.createItem.mockResolvedValue(row);
 
     await setup.createItem('t-1', write, 'user-1');
@@ -104,7 +106,7 @@ describe('TripItineraryRepository', () => {
 
   it('SHOULD put a moved item at the end of the new day AND keep the position when it stays', async () => {
     spies.findItem.mockResolvedValue(row);
-    spies.countByDay.mockResolvedValue(5);
+    spies.countAllByDay.mockResolvedValue(5);
     spies.updateItem.mockResolvedValue(row);
 
     await setup.saveItem('i-1', write);
@@ -171,5 +173,48 @@ describe('TripItineraryRepository', () => {
     ).resolves.toBe('done');
     expect(order).toEqual(['lock', 'work']);
     expect(spies.lockTrip).toHaveBeenCalledWith('t-1');
+  });
+});
+
+describe('TripItineraryRepository booking items (spec 151)', () => {
+  it('SHOULD create a booking item at the end of the day counting every item', async () => {
+    spies.countAllByDay.mockResolvedValue(3);
+    spies.createItem.mockResolvedValue({
+      ...row,
+      booking_event: 'START',
+      booking_id: 'b-1',
+      kind: 'BOOKING',
+      place_id: null,
+    });
+
+    const created = await setup.createBookingItem(
+      't-1',
+      { bookingEvent: 'START' as never, bookingId: 'b-1', day: '2027-04-14', startTime: '15:00' },
+      'user-1',
+    );
+
+    expect(spies.createItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        booking_event: 'START',
+        booking_id: 'b-1',
+        kind: 'BOOKING',
+        position: 3,
+        trip_id: 't-1',
+      }),
+    );
+    expect(created).toMatchObject({ bookingEvent: 'START', bookingId: 'b-1' });
+  });
+
+  it('SHOULD move a booking item to the end of another day AND delete several items', async () => {
+    spies.findItem.mockResolvedValue({ ...row, trip_id: 't-1' });
+    spies.countAllByDay.mockResolvedValue(2);
+    spies.updateItem.mockResolvedValue(row);
+
+    await setup.moveBookingItem('i-1', '2027-04-15', '09:00');
+    await setup.deleteItems(['i-1', 'i-2']);
+    await setup.deleteItems([]);
+
+    expect(spies.updateItem).toHaveBeenCalledWith('i-1', expect.objectContaining({ position: 2 }));
+    expect(spies.deleteItems).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,6 +4,8 @@ import { datesOf, dayNumber, outsideGroups, plannedCount, shiftDate, shiftDelta 
 
 function item(id: string, day: string) {
   return {
+    bookingEvent: null,
+    bookingId: null,
     day,
     endTime: null,
     id,

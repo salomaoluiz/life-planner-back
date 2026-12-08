@@ -94,6 +94,7 @@ interface CreateRecurrenceRepositoryParams {
   startDate: string;
   status: RecurrenceStatus;
   tags?: string[];
+  tripBookingId?: string;
   tripId?: string;
   type: TransactionType;
   value: number;

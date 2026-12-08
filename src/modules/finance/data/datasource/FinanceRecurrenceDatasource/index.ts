@@ -173,7 +173,11 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
       if (params.new_series) {
         const created = await tx.financialRecurrence.create({
           // Spec 144 rule 3: the series born from a THIS_AND_NEXT split of a linked series keeps its trip.
-          data: { ...params.new_series, trip_id: source.trip_id },
+          data: {
+            ...params.new_series,
+            trip_booking_id: source.trip_booking_id,
+            trip_id: source.trip_id,
+          },
           select: { id: true },
         });
 
@@ -459,6 +463,7 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
           projected: params.projected ?? false,
           start_date: params.start_date,
           status: params.status,
+          trip_booking_id: params.trip_booking_id,
           trip_id: params.trip_id,
           type: params.type,
           value: params.value,

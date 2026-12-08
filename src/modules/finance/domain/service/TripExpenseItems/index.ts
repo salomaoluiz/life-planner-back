@@ -32,6 +32,7 @@ export function buildTripExpenseItems(rows: TripRow[]): TripExpenseItem[] {
   for (const row of rows) {
     const { groupId, groupType } = groupOf(row);
     const base = {
+      ...(row.bookingId ? { bookingId: row.bookingId } : {}),
       categoryId: row.categoryId,
       currency: row.currency,
       date: row.date,

@@ -280,10 +280,10 @@ export class TransactionService {
   ): Promise<TransactionWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
-    const { tripId, ...fields } = input;
+    const { tripBookingId, tripId, ...fields } = input;
     const { invoiceData, overLimit, transaction } = await this.createTransactionUseCase.execute({
       ...fields,
-      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(today),
     });

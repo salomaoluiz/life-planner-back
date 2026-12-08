@@ -20,6 +20,24 @@ beforeEach(() => {
   setup = new FindTripRowsUseCase(repository as never, getProjections as never);
 });
 
+describe('FindTripRowsUseCase (spec 151 filter by booking)', () => {
+  it('SHOULD keep only the items of a booking, or only the ones without booking with NONE', async () => {
+    repository.findRows.mockResolvedValue([
+      tripRow({ bookingId: 'book-1', id: 'a' }),
+      tripRow({ bookingId: null, id: 'b' }),
+    ]);
+
+    const one = await setup.execute({ ...base, bookingId: 'book-1' });
+    const none = await setup.execute({ ...base, bookingId: 'NONE' });
+    const all = await setup.execute(base);
+
+    expect(one.items.map((item) => item.id)).toEqual(['a']);
+    expect(one.items[0]).toMatchObject({ bookingId: 'book-1' });
+    expect(none.items.map((item) => item.id)).toEqual(['b']);
+    expect(all.count).toBe(2);
+  });
+});
+
 describe('FindTripRowsUseCase (spec 144 rules 16 to 19)', () => {
   it('SHOULD list the rows with the count, the totals AND the categories', async () => {
     repository.findRows.mockResolvedValue([

@@ -19,6 +19,8 @@ export function itemFixture(
   overrides: Partial<TripItineraryItemEntity> = {},
 ): TripItineraryItemEntity {
   return {
+    bookingEvent: null,
+    bookingId: null,
     day: '2027-04-14',
     endTime: null,
     id: 'item-1',
@@ -36,12 +38,15 @@ export function itineraryRepositorySpies(): Record<keyof ITripItineraryRepositor
   const spies = {
     countByDay: jest.fn(),
     countByTrip: jest.fn(),
+    createBookingItem: jest.fn(),
     createItem: jest.fn(),
     deleteDay: jest.fn(),
     deleteItem: jest.fn(),
+    deleteItems: jest.fn(),
     findItem: jest.fn(),
     listDays: jest.fn(),
     listItems: jest.fn(),
+    moveBookingItem: jest.fn(),
     saveItem: jest.fn(),
     setOrder: jest.fn(),
     upsertDay: jest.fn(),

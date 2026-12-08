@@ -40,6 +40,8 @@ import { EndRecurrencesBySourceUseCase } from '@finance/application/use-case/End
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
 import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
 import { ExportTransactionsUseCase } from '@finance/application/use-case/ExportTransactionsUseCase';
+import { FindBookingLinkCandidatesUseCase } from '@finance/application/use-case/FindBookingLinkCandidatesUseCase';
+import { FindBookingPaymentRowsUseCase } from '@finance/application/use-case/FindBookingPaymentRowsUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
@@ -83,6 +85,7 @@ import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTrip
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
 import { HasFinanceDataByOwnerUseCase } from '@finance/application/use-case/HasFinanceDataByOwnerUseCase';
 import { ImportTransactionsUseCase } from '@finance/application/use-case/ImportTransactionsUseCase';
+import { LinkRowsToBookingUseCase } from '@finance/application/use-case/LinkRowsToBookingUseCase';
 import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToTripUseCase';
 import { LoadFilterCategoriesUseCase } from '@finance/application/use-case/LoadFilterCategoriesUseCase';
 import { MaterializeOccurrenceUseCase } from '@finance/application/use-case/MaterializeOccurrenceUseCase';
@@ -98,6 +101,7 @@ import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/R
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
+import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/UnlinkRowsFromBookingUseCase';
 import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
@@ -249,6 +253,10 @@ const useCases = [
   RemoveFamilyFromTagScopesUseCase,
   UpdateTagUseCase,
   LinkRowsToTripUseCase,
+  LinkRowsToBookingUseCase,
+  UnlinkRowsFromBookingUseCase,
+  FindBookingPaymentRowsUseCase,
+  FindBookingLinkCandidatesUseCase,
   UnlinkRowsFromTripUseCase,
   FindTripRowsUseCase,
   FindTripLinkCandidatesUseCase,

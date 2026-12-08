@@ -88,8 +88,9 @@ export const MAX_PLACE_CATEGORIES = 100;
 export const VISITED_PLACES_PAGE_SIZE = 50;
 export const PLACE_SUMMARY_LIMIT = 5;
 
-// Spec 150: itinerary of a trip (V4a adds BOOKING).
+// Spec 150: itinerary of a trip; spec 151 adds BOOKING.
 export enum TripItineraryItemKind {
+  BOOKING = 'BOOKING',
   NOTE = 'NOTE',
   PLACE = 'PLACE',
 }
@@ -98,3 +99,41 @@ export const MAX_ITEMS_PER_TRIP = 600;
 export const ITINERARY_DAY_TITLE_MAX = 60;
 export const ITINERARY_NOTE_TITLE_MAX = 80;
 export const ITINERARY_NOTES_MAX = 500;
+
+// Spec 151: bookings of a trip.
+export enum TripBookingEvent {
+  END = 'END',
+  START = 'START',
+}
+export enum TripBookingKind {
+  ACTIVITY = 'ACTIVITY',
+  CAR_RENTAL = 'CAR_RENTAL',
+  FLIGHT = 'FLIGHT',
+  INSURANCE = 'INSURANCE',
+  LODGING = 'LODGING',
+  OTHER = 'OTHER',
+  TRANSPORT = 'TRANSPORT',
+}
+export enum TripBookingStatus {
+  CANCELLED = 'CANCELLED',
+  CONFIRMED = 'CONFIRMED',
+  TO_BOOK = 'TO_BOOK',
+}
+// FR 17: what an event is called in the itinerary (the app translates these).
+export enum TripBookingEventLabel {
+  ARRIVAL = 'ARRIVAL',
+  CHECK_IN = 'CHECK_IN',
+  CHECK_OUT = 'CHECK_OUT',
+  DEPARTURE = 'DEPARTURE',
+  END = 'END',
+  PICK_UP = 'PICK_UP',
+  RETURN = 'RETURN',
+  START = 'START',
+}
+export enum TripBookingPaymentState {
+  PAID = 'PAID',
+  SCHEDULED = 'SCHEDULED',
+}
+export const MAX_BOOKINGS_PER_TRIP = 200;
+export const MAX_BOOKING_LINKS = 20;
+export const BOOKING_NEXT_PREVIEW = 3;

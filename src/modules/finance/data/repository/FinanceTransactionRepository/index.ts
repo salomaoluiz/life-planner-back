@@ -347,6 +347,7 @@ export function toCreateParams(params: CreateTransactionRepositoryParams) {
     paid: params.paid,
     projected: params.projected,
     tag_names: params.tags,
+    trip_booking_id: params.tripBookingId,
     trip_id: params.tripId,
     type: params.type,
     value: params.value,

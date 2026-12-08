@@ -195,6 +195,8 @@ interface CreateTransactionRepositoryParams {
   projected?: boolean;
   // Spec 043: tag names, resolved (or created) in the owner inside the write.
   tags?: string[];
+  // Spec 151: the booking of that trip it pays.
+  tripBookingId?: string;
   // Spec 144: the trip the new row belongs to.
   tripId?: string;
   type: TransactionType;

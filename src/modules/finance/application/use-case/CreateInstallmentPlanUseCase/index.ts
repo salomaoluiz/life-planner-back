@@ -90,6 +90,7 @@ export class CreateInstallmentPlanUseCase implements UseCaseWithParams<
       owner: input.owner,
       ownerId: input.ownerId,
       tags: input.tags,
+      tripBookingId: input.trip?.bookingId,
       tripId: resolveTripLink(input.trip, input.accessibleOwners, [
         { owner: input.owner, ownerId: input.ownerId },
       ]),

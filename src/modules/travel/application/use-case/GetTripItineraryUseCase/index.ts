@@ -4,17 +4,20 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetItineraryInput, GetItinerarySchema } from '@travel/application/dto/Itinerary';
 import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripItineraryItemEntity } from '@travel/domain/entity/TripItineraryItemEntity';
 import { TripPlaceCategoryEntity } from '@travel/domain/entity/TripPlaceCategoryEntity';
 import { TripPlaceEntity } from '@travel/domain/entity/TripPlaceEntity';
 import { TripStatus } from '@travel/domain/enum';
 import {
+  ITripBookingRepository,
   ITripItineraryRepository,
   ITripPlaceCategoryRepository,
   ITripPlaceRepository,
   ITripRepository,
 } from '@travel/domain/repository';
+import { BookingEventItem, nextBookingEvent } from '@travel/domain/service/BookingEvents';
 import {
   datesOf,
   dayNumber,
@@ -33,12 +36,16 @@ export interface ItineraryDay {
   title: null | string;
 }
 export interface ItineraryResult {
+  // Spec 151: every booking of the trip (booking items point at them); one extra read.
+  bookings: TripBookingEntity[];
   canWrite: boolean;
   categories: TripPlaceCategoryEntity[];
   counts: { days: number; items: number; outside: number; planned: number; toSchedule: number };
   days: ItineraryDay[];
   // Summary only: the count of items per date (inside and outside the dates).
   dayCounts: Record<string, number>;
+  // Spec 151 FR 19: summary only, the first booking event after today.
+  nextBooking: ({ bookingId: string } & BookingEventItem) | null;
   outside: { date: string; items: TripItineraryItemEntity[] }[];
   places: TripPlaceEntity[];
   // Summary only: the days of FR 20.
@@ -59,6 +66,7 @@ export class GetTripItineraryUseCase implements UseCaseWithParams<
     @Inject('ITripRepository') private readonly trips: ITripRepository,
     @Inject('ITripItineraryRepository') private readonly itinerary: ITripItineraryRepository,
     @Inject('ITripPlaceRepository') private readonly places: ITripPlaceRepository,
+    @Inject('ITripBookingRepository') private readonly bookingsRepo: ITripBookingRepository,
     @Inject('ITripPlaceCategoryRepository')
     private readonly categories: ITripPlaceCategoryRepository,
   ) {}
@@ -72,10 +80,11 @@ export class GetTripItineraryUseCase implements UseCaseWithParams<
   async execute(params: GetItineraryInput): Promise<ItineraryResult> {
     const input = validate(GetItinerarySchema, params);
     const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
-    const [settings, items, places] = await Promise.all([
+    const [settings, items, places, bookings] = await Promise.all([
       this.itinerary.listDays(trip.id),
       this.itinerary.listItems(trip.id),
       this.places.listByTrip(trip.id),
+      this.bookingsRepo.listByTrip(trip.id),
     ]);
     const dates = datesOf(trip.startDate, trip.endDate);
     const byDate = itemsByDate(items);
@@ -97,6 +106,7 @@ export class GetTripItineraryUseCase implements UseCaseWithParams<
       toSchedule: toSchedule.length,
     };
     const base = {
+      bookings,
       canWrite: !isArchived(input.accessibleOwners, trip),
       counts,
       days,
@@ -110,6 +120,7 @@ export class GetTripItineraryUseCase implements UseCaseWithParams<
         ...base,
         categories: await this.categoriesOf(places),
         dayCounts: {},
+        nextBooking: null,
         places,
         preview: [],
         summary: false,
@@ -135,16 +146,29 @@ export class GetTripItineraryUseCase implements UseCaseWithParams<
         [...itemsByDate(items)].map(([date, list]) => [date, list.length]),
       ),
       days: [],
+      nextBooking: nextBookingEvent(bookings, input.today),
       places: usedPlaces,
       preview,
       summary: true,
       tomorrowFirst: first
         ? {
-            name: (first.placeId ? placeById.get(first.placeId)?.name : first.title) ?? '',
+            name: this.itemName(first, placeById, bookings),
             startTime: first.startTime,
           }
         : null,
     };
+  }
+
+  private itemName(
+    item: TripItineraryItemEntity,
+    placeById: Map<string, TripPlaceEntity>,
+    bookings: TripBookingEntity[],
+  ): string {
+    if (item.bookingId) {
+      return bookings.find((booking) => booking.id === item.bookingId)?.title ?? '';
+    }
+
+    return (item.placeId ? placeById.get(item.placeId)?.name : item.title) ?? '';
   }
 
   // FR 20: PLANNING/CANCELLED the first two days; IN_PROGRESS today and the next day when today is inside the dates

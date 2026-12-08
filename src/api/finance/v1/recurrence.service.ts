@@ -104,10 +104,10 @@ export class RecurrenceService {
 
   async create(userId: string, input: CreateRecurrenceApiInput, today?: string) {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
-    const { tripId, ...fields } = input;
+    const { tripBookingId, tripId, ...fields } = input;
     const result = await this.createRecurrenceUseCase.execute({
       ...fields,
-      ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
+      ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(today),
     });

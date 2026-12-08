@@ -47,6 +47,7 @@ export const CreateSplitApiSchema = z.strictObject({
   ...SplitSharedApiShape,
   currency: CurrencyApiSchema.optional(),
   fromTransactionId: z.uuid().nullish(),
+  tripBookingId: z.uuid().optional(),
   tripId: z.uuid().optional(),
 });
 

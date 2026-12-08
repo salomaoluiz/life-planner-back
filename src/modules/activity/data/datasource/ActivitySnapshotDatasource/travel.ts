@@ -176,6 +176,39 @@ async function tripItineraryItem(
   };
 }
 
+// Spec 151 FR 23: type, title, status, code, start and end, total with currency and the trip name.
+async function tripBooking(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripBooking.findUnique({
+    include: { trip: { select: { name: true, owner: true, owner_id: true } } },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_BOOKING,
+    fields: {
+      code: row.confirmation_code,
+      currency: row.currency,
+      end: row.end_date ? day(row.end_date) : null,
+      kind: row.kind,
+      start: day(row.start_date),
+      status: row.status,
+      title: row.title,
+      total: row.total_amount === null ? null : Number(row.total_amount),
+      trip: row.trip.name,
+    },
+    label: row.title,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 // Spec 150 FR 24: date, city name, title and trip name.
 async function tripItineraryDay(
   client: PrismaClient,
@@ -212,6 +245,7 @@ async function tripItineraryDay(
 
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
+  [ActivityEntityType.TRIP_BOOKING]: tripBooking,
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
   [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,

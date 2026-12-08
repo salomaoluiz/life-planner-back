@@ -213,9 +213,11 @@ describe('FinanceTripRepository', () => {
     await expect(
       setup.linkGroups('t1', [{ groupId: 'g1', groupType: TripGroupType.SINGLE }]),
     ).resolves.toBe(7);
-    expect(datasource.linkGroups).toHaveBeenCalledWith('t1', [
-      { group_id: 'g1', group_type: 'SINGLE' },
-    ]);
+    expect(datasource.linkGroups).toHaveBeenCalledWith(
+      't1',
+      [{ group_id: 'g1', group_type: 'SINGLE' }],
+      undefined,
+    );
     await expect(setup.unlinkRow('t1', 'r1', TripUnlinkScope.ALL)).resolves.toBe(true);
     await expect(setup.unlinkUserFromFamilyTrips('u1', 'f1')).resolves.toBe(1);
   });

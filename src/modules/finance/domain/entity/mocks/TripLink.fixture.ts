@@ -18,6 +18,7 @@ export const accessibleOwners = [
 
 export function tripGroup(overrides: Partial<TripGroupInfo> = {}): TripGroupInfo {
   return {
+    bookingId: null,
     externallyLocked: false,
     groupId: 'g1',
     groupType: TripGroupType.SINGLE,
@@ -39,6 +40,7 @@ export function tripRepositorySpies(): Record<keyof IFinanceTripRepository, jest
     findRows: jest.fn(),
     findRowsByTrips: jest.fn(),
     linkGroups: jest.fn(),
+    unlinkBookingGroup: jest.fn(),
     unlinkRow: jest.fn(),
     unlinkUserFromFamilyTrips: jest.fn(),
   };
@@ -47,12 +49,14 @@ export function tripRow(overrides: Partial<TripRow> = {}): TripRow {
   return {
     accountName: null,
     amountEstimated: false,
+    bookingId: null,
     cardTitle: null,
     categoryIcon: 'cart',
     categoryIconColor: '#112233',
     categoryId: 'cat-1',
     categoryName: 'Food',
     createdAt: new Date('2027-01-01T00:00:00Z'),
+    creditCardId: null,
     currency: 'BRL',
     date: '2027-03-10',
     description: 'Dinner',
@@ -64,6 +68,7 @@ export function tripRow(overrides: Partial<TripRow> = {}): TripRow {
     occurrenceNumber: null,
     owner: OwnerType.FAMILY,
     ownerId: 'fam-1',
+    paid: null,
     projected: false,
     recurrenceId: null,
     splitDescription: null,

@@ -288,7 +288,7 @@ describe('unlinkRow (spec 144 rule 14)', () => {
 
     await expect(setup.unlinkRow('t1', 'r1', 'ALL')).resolves.toBe(true);
     expect(updated('financialTransaction')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: { id: 'r1' },
     });
   });
@@ -299,11 +299,11 @@ describe('unlinkRow (spec 144 rule 14)', () => {
     await setup.unlinkRow('t1', 'r1', 'ONLY_THIS');
 
     expect(updated('financialSplit')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: { id: 's1', trip_id: 't1' },
     });
     expect(updated('financialTransaction')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: { split_id: 's1', trip_id: 't1' },
     });
   });
@@ -334,7 +334,7 @@ describe('unlinkRow (spec 144 rule 14)', () => {
 
     if (header) {
       expect(updated('financialInstallmentPlan')).toHaveBeenCalledWith({
-        data: { trip_id: null },
+        data: { trip_booking_id: null, trip_id: null },
         where: header,
       });
     } else {
@@ -342,7 +342,7 @@ describe('unlinkRow (spec 144 rule 14)', () => {
     }
 
     expect(updated('financialTransaction')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: rows,
     });
   });
@@ -358,7 +358,7 @@ describe('unlinkRow (spec 144 rule 14)', () => {
 
     expect(updated('financialRecurrence')).toHaveBeenCalledTimes(clearsSeries ? 1 : 0);
     expect(updated('financialTransaction')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: rows,
     });
   });
@@ -371,7 +371,7 @@ describe('unlinkUserFromFamilyTrips (spec 144 section 4)', () => {
 
     await expect(setup.unlinkUserFromFamilyTrips('u1', 'f1')).resolves.toBe(5);
     expect(updated('financialSplit')).toHaveBeenCalledWith({
-      data: { trip_id: null },
+      data: { trip_booking_id: null, trip_id: null },
       where: { owner: 'USER', owner_id: 'u1', trip_id: { in: ['t1'] } },
     });
   });
@@ -381,5 +381,63 @@ describe('unlinkUserFromFamilyTrips (spec 144 section 4)', () => {
 
     await expect(setup.unlinkUserFromFamilyTrips('u1', 'f1')).resolves.toBe(0);
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('linkGroups to a booking (spec 151 rule 13)', () => {
+  it('SHOULD write the booking too AND accept a group already in the trip without booking', async () => {
+    db.financialTransaction.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 4 });
+
+    const rows = await setup.linkGroups(
+      't1',
+      [
+        { group_id: 'plan', group_type: 'INSTALLMENT_PLAN' },
+        { group_id: 'tr', group_type: 'TRANSFER' },
+        { group_id: 'one', group_type: 'SINGLE' },
+      ],
+      'b1',
+    );
+
+    const eligible = { OR: [{ trip_id: null }, { trip_booking_id: null, trip_id: 't1' }] };
+
+    expect(rows).toBe(5);
+    expect(updated('financialInstallmentPlan')).toHaveBeenCalledWith({
+      data: { trip_booking_id: 'b1', trip_id: 't1' },
+      where: { id: { in: ['plan'] }, ...eligible },
+    });
+    expect(updated('financialTransfer')).toHaveBeenCalledWith({
+      data: { trip_id: 't1' },
+      where: { id: { in: ['tr'] }, trip_id: null },
+    });
+    expect(updated('financialTransaction')).toHaveBeenLastCalledWith({
+      data: { trip_booking_id: 'b1', trip_id: 't1' },
+      where: {
+        AND: [
+          { OR: [{ installment_plan_id: { in: ['plan'] } }, { transfer_id: { in: ['tr'] } }] },
+          eligible,
+        ],
+      },
+    });
+  });
+});
+
+describe('unlinkBookingGroup (spec 151 rule 13)', () => {
+  it.each([
+    ['INSTALLMENT_PLAN', ['financialInstallmentPlan', 'financialTransaction']],
+    ['RECURRENCE', ['financialRecurrence', 'financialSplit', 'financialTransaction']],
+    ['SPLIT', ['financialSplit', 'financialTransaction']],
+    ['SINGLE', ['financialTransaction']],
+  ] as const)('SHOULD clear only the booking of a %s and its rows', async (groupType, models) => {
+    await setup.unlinkBookingGroup('b1', { group_id: 'g1', group_type: groupType });
+
+    for (const model of models) {
+      expect(updated(model)).toHaveBeenCalledWith({
+        data: { trip_booking_id: null },
+        where: expect.objectContaining({ trip_booking_id: 'b1' }),
+      });
+    }
+    expect(updated('financialTransfer')).not.toHaveBeenCalled();
   });
 });

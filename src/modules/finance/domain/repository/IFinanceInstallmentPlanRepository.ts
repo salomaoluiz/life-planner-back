@@ -30,6 +30,7 @@ interface CreateInstallmentPlanRepositoryParams {
   notes?: null | string;
   owner: OwnerType;
   ownerId: string;
+  tripBookingId?: string;
   tripId?: string;
   // Spec 043: tag names attached to every row.
   tags?: string[];

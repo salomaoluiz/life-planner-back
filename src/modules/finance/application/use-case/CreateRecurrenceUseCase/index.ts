@@ -117,6 +117,7 @@ export class CreateRecurrenceUseCase implements UseCaseWithParams<
       startDate: input.date,
       status: plan.status,
       tags: input.tags,
+      tripBookingId: input.trip?.bookingId,
       tripId: resolveTripLink(input.trip, input.accessibleOwners, [
         { owner: input.owner, ownerId: input.ownerId },
       ]),

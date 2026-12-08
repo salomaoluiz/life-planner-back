@@ -341,7 +341,7 @@ export class TripDatasource implements ITripDatasource {
     });
   }
 
-  // Spec 150 FR 22: two passes through a far offset, so the unique (trip, date) of the day settings never collides.
+  // Spec 150 FR 22 (151 FR 17: booking items never shift, they follow the booking dates): two passes through a far offset, so the unique (trip, date) of the day settings never collides.
   private async shiftItinerary(
     tx: Prisma.TransactionClient,
     tripId: string,

@@ -12,10 +12,12 @@ import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink'
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 
 const spies = {
   assert: jest.fn(),
+  bookings: jest.fn(),
   budgetFilter: jest.fn(),
   candidates: jest.fn(),
   families: jest.fn(),
@@ -81,6 +83,7 @@ beforeEach(async () => {
       provide(UnlinkRowsFromTripUseCase, spies.unlink),
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
+      provide(GetTripBookingsUseCase, spies.bookings),
       { provide: TripBudgetService, useValue: { expenseFilter: spies.budgetFilter } },
     ],
   }).compile();
@@ -147,6 +150,7 @@ describe('TripExpenseService (spec 144)', () => {
     expect(spies.rows).toHaveBeenCalledWith({
       accessibleOwners: owners,
       actorUserId: 'user-1',
+      bookingId: undefined,
       cursor: 'c',
       estimatedOnly: false,
       resolveRates: expect.any(Function),
@@ -157,6 +161,8 @@ describe('TripExpenseService (spec 144)', () => {
     expect(result.items[1]).toMatchObject({ payer: { id: 'user-2', name: 'Ana' } });
     expect(result.items[2]).toMatchObject({ payer: { id: 'user-9', name: '' } });
     expect(result.lookups.categories).toHaveLength(1);
+    expect(result.lookups.bookings).toEqual([]);
+    expect(spies.bookings).not.toHaveBeenCalled();
     expect(result.count).toBe(2);
     expect(result.approx).toEqual({
       approxBrl: 10,
@@ -297,5 +303,34 @@ describe('TripExpenseService (spec 144)', () => {
 
     await expect(setup.expenses('user-1', 'x', {})).rejects.toThrow('404');
     expect(spies.rows).not.toHaveBeenCalled();
+  });
+});
+
+describe('TripExpenseService (spec 151)', () => {
+  it('SHOULD name the bookings the items pay AND pass the booking filter', async () => {
+    spies.rows.mockResolvedValue({
+      approx: {},
+      categories: [],
+      count: 1,
+      items: [{ bookingId: 'book-1', canOpen: true, canRemove: true, categoryId: 'cat-1' }],
+      totals: [],
+    });
+    spies.bookings.mockResolvedValue({
+      all: [
+        { id: 'book-1', kind: 'LODGING', title: 'Hotel Alfama Lisboa' },
+        { id: 'book-2', kind: 'FLIGHT', title: 'Not used' },
+      ],
+    });
+
+    const result = await setup.expenses('user-1', 'trip-1', {
+      bookingId: 'NONE',
+      today: '2027-03-05',
+    });
+
+    expect(spies.rows).toHaveBeenCalledWith(expect.objectContaining({ bookingId: 'NONE' }));
+    expect(result.items[0]).toMatchObject({ bookingId: 'book-1' });
+    expect(result.lookups.bookings).toEqual([
+      { id: 'book-1', kind: 'LODGING', title: 'Hotel Alfama Lisboa' },
+    ]);
   });
 });

@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
+import { BookingLookupApiType } from '@api/travel/v1/dto/booking.dto';
 import {
   DayApiType,
   DayOrderApiType,
@@ -39,7 +41,9 @@ function toDay(day: {
 }
 function toItem(item: TripItineraryItemEntity) {
   return {
+    ...(item.bookingId ? { bookingId: item.bookingId } : {}),
     ...(item.endTime ? { endTime: item.endTime } : {}),
+    ...(item.bookingEvent ? { event: item.bookingEvent } : {}),
     id: item.id,
     kind: item.kind,
     ...(item.notes ? { notes: item.notes } : {}),
@@ -48,8 +52,13 @@ function toItem(item: TripItineraryItemEntity) {
     ...(item.title ? { title: item.title } : {}),
   };
 }
-function toLookups(places: TripPlaceEntity[], categories: TripPlaceCategoryEntity[]) {
+function toLookups(
+  places: TripPlaceEntity[],
+  categories: TripPlaceCategoryEntity[],
+  bookings: BookingLookupApiType[],
+) {
   return {
+    bookings,
     categories: categories.map((category) => ({
       color: category.color,
       icon: category.icon,
@@ -84,6 +93,7 @@ export class ItineraryService {
     private readonly reorderItineraryDayUseCase: ReorderItineraryDayUseCase,
     private readonly setItineraryDayUseCase: SetItineraryDayUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly bookingPaymentsService: BookingPaymentsService,
   ) {}
 
   async createItem(userId: string, tripId: string, body: Body): Promise<ItemWriteApiType> {
@@ -129,7 +139,47 @@ export class ItineraryService {
       summary,
       today,
     });
-    const lookups = toLookups(result.places, result.categories);
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const referenced = new Set(
+      [...result.days, ...result.preview].flatMap((day) =>
+        day.items.flatMap((item) => item.bookingId ?? []),
+      ),
+    );
+    if (result.nextBooking) {
+      referenced.add(result.nextBooking.bookingId);
+    }
+
+    const { payments } = await this.bookingPaymentsService.compute(
+      userId,
+      accessibleOwners,
+      result.trip,
+      result.bookings.filter((booking) => referenced.has(booking.id)),
+      today,
+    );
+    const lookups = toLookups(
+      result.places,
+      result.categories,
+      result.bookings
+        .filter((booking) => referenced.has(booking.id))
+        .map((booking) => {
+          const view = payments.get(booking.id);
+          const left = view
+            ? this.bookingPaymentsService.leftToPayOf(booking, view.summary)
+            : undefined;
+
+          return {
+            ...(booking.confirmationCode ? { confirmationCode: booking.confirmationCode } : {}),
+            ...(booking.flightNumber ? { flightNumber: booking.flightNumber } : {}),
+            ...(booking.fromPlace ? { from: booking.fromPlace } : {}),
+            id: booking.id,
+            kind: booking.kind,
+            ...(left !== undefined && left > 0 ? { leftToPay: left } : {}),
+            status: booking.status,
+            title: booking.title,
+            ...(booking.toPlace ? { to: booking.toPlace } : {}),
+          };
+        }),
+    );
 
     if (result.summary) {
       return {
@@ -137,6 +187,16 @@ export class ItineraryService {
         counts: result.counts,
         dayCounts: result.dayCounts,
         lookups,
+        ...(result.nextBooking
+          ? {
+              nextBooking: {
+                bookingId: result.nextBooking.bookingId,
+                date: result.nextBooking.date,
+                event: result.nextBooking.event,
+                ...(result.nextBooking.time ? { time: result.nextBooking.time } : {}),
+              },
+            }
+          : {}),
         preview: result.preview.map(toDay),
         ...(result.tomorrowFirst
           ? {

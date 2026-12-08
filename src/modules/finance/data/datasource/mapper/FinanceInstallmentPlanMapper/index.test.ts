@@ -17,6 +17,7 @@ describe('FinanceInstallmentPlanMapper.toDomain', () => {
       prepayment: null,
       total_value: 512000,
       transactions: [],
+      trip_booking_id: null,
       trip_id: null,
       updated_at: new Date('2026-10-02T00:00:00.000Z'),
     });
@@ -62,6 +63,7 @@ describe('FinanceInstallmentPlanMapper.toDomain', () => {
       },
       total_value: 512000,
       transactions: [],
+      trip_booking_id: null,
       trip_id: null,
       updated_at: new Date('2026-10-02T00:00:00.000Z'),
     });
@@ -90,6 +92,7 @@ describe('FinanceInstallmentPlanMapper.toDomain', () => {
       prepayment: null,
       total_value: 512000,
       transactions: [],
+      trip_booking_id: null,
       trip_id: null,
       updated_at: new Date('2026-10-02T00:00:00.000Z'),
     });

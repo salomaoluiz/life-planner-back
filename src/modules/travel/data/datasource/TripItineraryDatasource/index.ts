@@ -12,12 +12,20 @@ import {
 export class TripItineraryDatasource implements ITripItineraryDatasource {
   constructor(private readonly db: Database) {}
 
-  async countByDay(tripId: string, day: Date): Promise<number> {
+  async countAllByDay(tripId: string, day: Date): Promise<number> {
     return this.db.client.tripItineraryItem.count({ where: { day, trip_id: tripId } });
   }
 
+  async countByDay(tripId: string, day: Date): Promise<number> {
+    return this.db.client.tripItineraryItem.count({
+      where: { day, kind: { not: 'BOOKING' }, trip_id: tripId },
+    });
+  }
+
   async countByTrip(tripId: string): Promise<number> {
-    return this.db.client.tripItineraryItem.count({ where: { trip_id: tripId } });
+    return this.db.client.tripItineraryItem.count({
+      where: { kind: { not: 'BOOKING' }, trip_id: tripId },
+    });
   }
 
   async createItem(
@@ -32,6 +40,10 @@ export class TripItineraryDatasource implements ITripItineraryDatasource {
 
   async deleteItem(id: string): Promise<void> {
     await this.db.client.tripItineraryItem.delete({ where: { id } });
+  }
+
+  async deleteItems(ids: string[]): Promise<void> {
+    await this.db.client.tripItineraryItem.deleteMany({ where: { id: { in: ids } } });
   }
 
   async findItem(id: string): Promise<null | TripItineraryItemRow> {

@@ -31,6 +31,7 @@ export interface WriteSplitRepositoryParams {
   paid: boolean | null;
   parts: WriteSplitPartRepositoryParams[];
   recurrenceId?: null | string;
+  tripBookingId?: string;
   tripId?: string;
   // FR 16: the saved transaction that becomes the first part (it keeps its id).
   sourceTransactionId?: string;

@@ -42,6 +42,8 @@ export const OwnerIdSchema = z.string().min(1);
 export const OwnerTypeSchema = z.enum(OwnerType);
 // Spec 144: the trip a create links to (the API authorized it; the owner is what the section 4 rules need).
 export const TripRefSchema = z.object({
+  // Spec 151: the booking of the trip (authorized by the API through the travel use cases).
+  bookingId: z.string().min(1).optional(),
   // Spec 145: the trip's destination currency (null on a national trip).
   currency: z.string().nullable().optional(),
   id: z.string().min(1),

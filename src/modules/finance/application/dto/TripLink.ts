@@ -1,5 +1,5 @@
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { TripGroupRef, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import { TripGroupRef, TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { FxNeed } from '@finance/domain/service/TripTotals';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -16,6 +16,8 @@ export interface FindTripLinkCandidatesInput extends TripLinkBaseInput {
 export interface FindTripRowsInput extends TripLinkBaseInput {
   // Spec 147: the budget read also returns the spent amounts per category and day.
   byDate?: boolean;
+  // Spec 151: only the items of this booking, or `NONE` for the ones without booking.
+  bookingId?: string;
   // Spec 147 FR 18: only the items dated this day.
   date?: string;
   // Spec 148: the budget read also returns every effective row in BRL (report).
@@ -52,4 +54,19 @@ export interface TripLinkTripInput {
 export interface UnlinkRowsFromTripInput extends TripLinkBaseInput {
   rowId: string;
   scope?: TripUnlinkScope;
+}
+
+// Spec 151: the booking of the trip a link, unlink or payment read is about.
+export interface BookingLinkBaseInput extends TripLinkBaseInput {
+  bookingId: string;
+}
+export interface FindBookingLinkCandidatesInput extends FindTripLinkCandidatesInput {
+  bookingId: string;
+}
+export interface LinkRowsToBookingInput extends BookingLinkBaseInput {
+  items: TripGroupRef[];
+}
+export interface UnlinkRowsFromBookingInput extends BookingLinkBaseInput {
+  groupId: string;
+  groupType: TripGroupType;
 }

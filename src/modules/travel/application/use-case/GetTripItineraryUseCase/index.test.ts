@@ -1,9 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 
+import { bookingFixture } from '@travel/domain/entity/mocks/booking.fixture';
 import { TripItineraryItemKind } from '@travel/domain/enum';
 
 import {
   archivedFamily,
+  bookingSpies,
   categoryFixture,
   categorySpies,
   dayFixture,
@@ -98,6 +100,32 @@ describe('GetTripItineraryUseCase', () => {
         placeFixture({ id: 'p-1', name: 'Lello' }),
         placeFixture({ id: 'p-2' }),
       ]);
+    });
+
+    it('SHOULD give the bookings AND the next booking event, naming a booking tomorrow line', async () => {
+      bookingSpies.listByTrip.mockResolvedValue([
+        bookingFixture({ id: 'book-1', startDate: '2027-04-20' }),
+      ]);
+      itinerarySpies.listItems.mockResolvedValue([
+        itemFixture({
+          bookingEvent: 'START' as never,
+          bookingId: 'book-1',
+          day: '2027-04-14',
+          id: 'z',
+          kind: 'BOOKING' as never,
+          title: null,
+        }),
+      ]);
+
+      const result = await setup.execute({ ...base, summary: true });
+
+      expect(result.bookings).toHaveLength(1);
+      expect(result.nextBooking).toMatchObject({
+        bookingId: 'book-1',
+        date: '2027-04-16',
+        event: 'END',
+      });
+      expect(result.tomorrowFirst).toEqual({ name: 'Hotel Alfama Lisboa', startTime: null });
     });
 
     it('SHOULD give the first two days for a PLANNING trip, with the tomorrow line', async () => {

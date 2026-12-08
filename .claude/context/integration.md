@@ -243,3 +243,7 @@ New routes under `/api/v1/travel` (see `api.md`); `destinations[].id` is new on 
 ## Trip itinerary (spec 150)
 
 New routes listed in `api.md`. Contract points for the app: `scheduledOn` on place items, `shiftItinerary` on the trip PATCH, `PUT .../days/:date` answers `{}` when both fields were cleared, history entity types `TRIP_ITINERARY_ITEM` and `TRIP_ITINERARY_DAY`.
+
+## Trip bookings (spec 151)
+
+New enums `TripBookingKind` (`FLIGHT|LODGING|CAR_RENTAL|TRANSPORT|ACTIVITY|INSURANCE|OTHER`), `TripBookingStatus` (`TO_BOOK|CONFIRMED|CANCELLED`), `TripBookingEvent` (`START|END`), itinerary item kind `BOOKING`, activity entity `TRIP_BOOKING`. The app consumes `/travel/trips/:id/bookings`, `/travel/bookings/:bookingId[...]`, `tripBookingId` on the finance creates, `bookingId` + `lookups.bookings` on the trip expenses and the booking items/lookups/`nextBooking` of the itinerary (see `api.md`). Money amounts are minor units of the booking currency (BRL or the trip currency); `totals.*Brl` are BRL cents (`approx` when a rate was used).

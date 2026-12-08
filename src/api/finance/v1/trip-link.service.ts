@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { AssertBookingLinkableUseCase } from '@travel/application/use-case/AssertBookingLinkableUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 
 export interface TripLinkRef {
+  // Spec 151: the booking of the trip the row pays.
+  bookingId?: string;
   // Spec 145: destination currency (null on a national trip), for the local-currency checks.
   currency: null | string;
   id: string;
@@ -16,13 +19,21 @@ export interface TripLinkRef {
 // write) that trip (`404 TRIP_NOT_FOUND`, `422` archived family); the finance use case then checks the owner rules.
 @Injectable()
 export class TripLinkService {
-  constructor(private readonly assertTripLinkableUseCase: AssertTripLinkableUseCase) {}
+  constructor(
+    private readonly assertTripLinkableUseCase: AssertTripLinkableUseCase,
+    private readonly assertBookingLinkableUseCase: AssertBookingLinkableUseCase,
+  ) {}
 
   async resolve(
     accessibleOwners: OwnerAccess[],
     tripId: string | undefined,
+    bookingId?: string,
   ): Promise<{ trip?: TripLinkRef }> {
     if (!tripId) {
+      if (bookingId) {
+        throw new BadRequestException('A booking needs the trip it belongs to');
+      }
+
       return {};
     }
 
@@ -32,8 +43,17 @@ export class TripLinkService {
       write: true,
     });
 
+    if (bookingId) {
+      await this.assertBookingLinkableUseCase.execute({
+        accessibleOwners,
+        id: bookingId,
+        tripId,
+      });
+    }
+
     return {
       trip: {
+        ...(bookingId ? { bookingId } : {}),
         currency: trip.currency ?? null,
         id: trip.id,
         owner: trip.owner,
