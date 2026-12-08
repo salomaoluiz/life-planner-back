@@ -247,3 +247,7 @@ New routes listed in `api.md`. Contract points for the app: `scheduledOn` on pla
 ## Trip bookings (spec 151)
 
 New enums `TripBookingKind` (`FLIGHT|LODGING|CAR_RENTAL|TRANSPORT|ACTIVITY|INSURANCE|OTHER`), `TripBookingStatus` (`TO_BOOK|CONFIRMED|CANCELLED`), `TripBookingEvent` (`START|END`), itinerary item kind `BOOKING`, activity entity `TRIP_BOOKING`. The app consumes `/travel/trips/:id/bookings`, `/travel/bookings/:bookingId[...]`, `tripBookingId` on the finance creates, `bookingId` + `lookups.bookings` on the trip expenses and the booking items/lookups/`nextBooking` of the itinerary (see `api.md`). Money amounts are minor units of the booking currency (BRL or the trip currency); `totals.*Brl` are BRL cents (`approx` when a rate was used).
+
+## Booking attachments (spec 152)
+
+New routes under `/api/v1/travel` (see `api.md`), `attachmentCount` on bookings and itinerary lookups, activity entity `TRIP_BOOKING_ATTACHMENT`. The app uploads one file per request (multipart `file`, optional `name`), shows `limits`, and opens files through `POST attachments/:id/link` URLs (relative; prefix the API base). The shipped app ignores `attachmentCount`.

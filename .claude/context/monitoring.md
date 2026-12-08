@@ -34,3 +34,7 @@ Open the web issue → its trace id → search the same id in the `life-planner-
 ## Testing the setup
 
 Set `SENTRY_DSN` and `SENTRY_ENABLED=true`, throw in a route locally, check the issue shows the `.ts` line and the tags above.
+
+## Attachments (spec 152)
+
+File names, sizes and content never reach events: the scrubber already drops request bodies and `name`; the file route reports a missing file with the attachment id only (logger).

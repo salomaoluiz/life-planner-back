@@ -144,3 +144,7 @@ Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked
 ## Trip links (spec 144)
 
 `FinanceTripDatasource` + `FinanceTripRepository` (`IFinanceTripRepository`): `findRows` (scalars + names in one join read), `findCandidates` (ONE `UNION ALL` statement over singles, plans, series, splits and transfers with keyset `(date, group_id)`), `findGroups` (what rule 5 needs), `linkGroups` (headers then rows in ONE `$transaction`, `null` when a header got a trip meanwhile), `unlinkRow` (scope rules: a series header is cleared on `THIS_AND_NEXT`/`ALL`, a plan header only on `ALL`), `unlinkUserFromFamilyTrips`. It only sets `trip_id`, so it is in `NO_TOTALS_EFFECT` of the invoice-totals writer test. `trip_id` is passed on create by the five create chains; a `THIS_AND_NEXT` split of a linked series gives the new series the trip.
+
+## Booking attachments (spec 152)
+
+`TripBookingAttachmentDatasource`/`Repository`: inserts at the end of the booking, one grouped count and one grouped owner-bytes statement (`SUM(size_bytes + thumb_size_bytes)` joining `trips`), `setOrder` in one statement (deferrable unique `(booking_id, position)`), `existingStorageKeys` in batches of 1,000. `TripBookingDatasource.delete` and `TripDatasource.deleteById` read the attachment keys `FOR UPDATE` inside the deleting transaction and return them.
