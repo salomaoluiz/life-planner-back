@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 import { DetectedFileType } from './types';
 
 // Spec 152 FR 5: the type comes from the first bytes, never from the extension or the client's content type.
@@ -23,4 +25,9 @@ export function detectFileType(buffer: Buffer): DetectedFileType | null {
   }
 
   return null;
+}
+
+// Spec 152 FR 8: the ETag and the integrity hash of a stored original.
+export function sha256Hex(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
 }

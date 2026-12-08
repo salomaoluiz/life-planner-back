@@ -1,6 +1,7 @@
 import { Readable } from 'stream';
 
 export type DetectedFileType = 'jpg' | 'pdf' | 'png' | 'webp';
+export type FileStream = Readable;
 export interface IFileStorage {
   // Idempotent.
   delete(key: string): Promise<void>;

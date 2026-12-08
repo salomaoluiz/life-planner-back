@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { detectFileType } from './detectFileType';
+import { detectFileType, sha256Hex } from './detectFileType';
 import { LocalFileStorage } from './index';
 import { tempRoot } from './index.mocks';
 import { IFileStorage } from './types';
@@ -97,5 +97,13 @@ describe('detectFileType', () => {
   it('SHOULD answer null for an executable AND an empty buffer', () => {
     expect(detectFileType(Buffer.from('MZ\x90\x00'))).toBeNull();
     expect(detectFileType(Buffer.alloc(0))).toBeNull();
+  });
+});
+
+describe('sha256Hex', () => {
+  it('SHOULD hash a buffer as 64 hex characters', () => {
+    expect(sha256Hex(Buffer.from('abc'))).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });
