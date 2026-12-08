@@ -131,6 +131,54 @@ export class EnvService {
     return this.nestConfigService.get('EXPO_ACCESS_TOKEN');
   }
 
+  get fileImageMaxSide(): Env['FILE_IMAGE_MAX_SIDE'] {
+    return this.nestConfigService.get('FILE_IMAGE_MAX_SIDE');
+  }
+
+  get fileMaxBytes(): Env['FILE_MAX_BYTES'] {
+    return this.nestConfigService.get('FILE_MAX_BYTES');
+  }
+
+  get fileOwnerQuotaBytes(): Env['FILE_OWNER_QUOTA_BYTES'] {
+    return this.nestConfigService.get('FILE_OWNER_QUOTA_BYTES');
+  }
+
+  get fileQuotaWarnPercent(): Env['FILE_QUOTA_WARN_PERCENT'] {
+    return this.nestConfigService.get('FILE_QUOTA_WARN_PERCENT');
+  }
+
+  get fileStorageDriver(): Env['FILE_STORAGE_DRIVER'] {
+    return this.nestConfigService.get('FILE_STORAGE_DRIVER');
+  }
+
+  get fileStoragePath(): Env['FILE_STORAGE_PATH'] {
+    return this.nestConfigService.get('FILE_STORAGE_PATH');
+  }
+
+  get fileSweepGraceMinutes(): Env['FILE_SWEEP_GRACE_MINUTES'] {
+    return this.nestConfigService.get('FILE_SWEEP_GRACE_MINUTES');
+  }
+
+  get fileSweepJobEnabled(): Env['FILE_SWEEP_JOB_ENABLED'] {
+    return this.nestConfigService.get('FILE_SWEEP_JOB_ENABLED');
+  }
+
+  get fileThumbSide(): Env['FILE_THUMB_SIDE'] {
+    return this.nestConfigService.get('FILE_THUMB_SIDE');
+  }
+
+  get fileThumbUrlTtlSeconds(): Env['FILE_THUMB_URL_TTL_SECONDS'] {
+    return this.nestConfigService.get('FILE_THUMB_URL_TTL_SECONDS');
+  }
+
+  get fileUrlSecret(): Env['FILE_URL_SECRET'] {
+    return this.nestConfigService.get('FILE_URL_SECRET');
+  }
+
+  get fileUrlTtlSeconds(): Env['FILE_URL_TTL_SECONDS'] {
+    return this.nestConfigService.get('FILE_URL_TTL_SECONDS');
+  }
+
   get finnhubToken(): Env['FINNHUB_TOKEN'] {
     return this.nestConfigService.get('FINNHUB_TOKEN');
   }
@@ -181,6 +229,10 @@ export class EnvService {
 
   get ptaxEnabled(): Env['PTAX_ENABLED'] {
     return this.nestConfigService.get('PTAX_ENABLED');
+  }
+
+  get tripBookingMaxAttachments(): Env['TRIP_BOOKING_MAX_ATTACHMENTS'] {
+    return this.nestConfigService.get('TRIP_BOOKING_MAX_ATTACHMENTS');
   }
 
   get vapidPrivateKey(): Env['VAPID_PRIVATE_KEY'] {

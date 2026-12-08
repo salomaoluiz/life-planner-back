@@ -8,6 +8,7 @@ const validConfigMock = {
   DB_PASSWORD: 'secure_password',
   DB_PORT: '5432',
   DB_USER: 'admin',
+  FILE_URL_SECRET: 'your-file-url-secret-0123456789-abcdef',
   JWT_EXPIRES_IN: '7200', // Testing coercion
   JWT_SECRET: 'super_secret_key_minimum_10_chars',
   NODE_ENV: 'production',
@@ -29,6 +30,7 @@ const partialConfigMock = {
   DB_PASSWORD: 'password',
   DB_PORT: '5432',
   DB_USER: 'user',
+  FILE_URL_SECRET: 'your-file-url-secret-0123456789-abcdef',
   JWT_SECRET: '1234567890',
   NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
 };

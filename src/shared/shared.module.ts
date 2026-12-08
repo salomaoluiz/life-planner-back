@@ -9,10 +9,12 @@ import { AckSigner } from './infra/ack-token';
 import { BuildInfoReader } from './infra/build-info';
 import { Embeddings } from './infra/embeddings';
 import { EnvModule } from './infra/env/env.module';
+import { FileTokenSigner } from './infra/file-token';
 import { GithubReleases } from './infra/github';
 import { CacheControlInterceptor } from './infra/http/cache-control';
 import { AllExceptionsFilter } from './infra/http/filters/all-exception-filter';
 import { JwtAuthGuard } from './infra/http/guards/JwtAuthGuard';
+import { ImageProcessor } from './infra/image';
 import { NestJwtProvider } from './infra/jwt/nest';
 import { Llm } from './infra/llm';
 import { Logger } from './infra/logger';
@@ -29,6 +31,7 @@ import { NasdaqQuotes } from './infra/quotes/nasdaq';
 import { PtaxRates } from './infra/quotes/ptax';
 import { YahooQuotes } from './infra/quotes/yahoo';
 import { Scheduler } from './infra/scheduler';
+import { LocalFileStorage } from './infra/storage';
 
 @Global()
 @Module({
@@ -53,6 +56,9 @@ import { Scheduler } from './infra/scheduler';
     'INotifier',
     'IPushSender',
     'IAckSigner',
+    'IFileStorage',
+    'IImageProcessor',
+    'IFileTokenSigner',
     Database,
     EnvModule,
   ],
@@ -67,6 +73,9 @@ import { Scheduler } from './infra/scheduler';
     { provide: 'INotifier', useClass: PgNotifier },
     { provide: 'IPushSender', useClass: PushSender },
     { provide: 'IAckSigner', useClass: AckSigner },
+    { provide: 'IFileStorage', useClass: LocalFileStorage },
+    { provide: 'IImageProcessor', useClass: ImageProcessor },
+    { provide: 'IFileTokenSigner', useClass: FileTokenSigner },
     { provide: 'IBrapiQuotes', useClass: BrapiQuotes },
     { provide: 'IFinnhubQuotes', useClass: FinnhubQuotes },
     { provide: 'INasdaqQuotes', useClass: NasdaqQuotes },

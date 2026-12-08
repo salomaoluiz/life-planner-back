@@ -55,7 +55,7 @@ COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 RUN DB_USER=user DB_PASSWORD=password DB_HOST=localhost DB_PORT=5432 DB_NAME=mydatabase \
     node_modules/.bin/prisma -v
 
-RUN chown -R node:node /app
+RUN mkdir -p /data/files && chown -R node:node /app /data/files
 USER node
 
 EXPOSE 3000
