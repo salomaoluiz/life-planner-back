@@ -7,6 +7,8 @@ import {
   archivedFamily,
   categoryFixture,
   categorySpies,
+  itemFixture,
+  itinerarySpies,
   owners,
   placeFixture,
   placeSpies,
@@ -82,5 +84,23 @@ describe('ListTripPlacesUseCase', () => {
     await expect(setup.execute({ ...base, accessibleOwners: [] })).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('SHOULD give the dates inside the trip where each place is scheduled (spec 150 FR 15), none for the summary', async () => {
+    placeSpies.listByTrip.mockResolvedValue(places);
+    itinerarySpies.listItems.mockResolvedValue([
+      itemFixture({ day: '2027-04-15', id: 'i1', placeId: 'b' }),
+      itemFixture({ day: '2027-04-14', id: 'i2', placeId: 'b' }),
+      itemFixture({ day: '2027-06-01', id: 'i3', placeId: 'c' }),
+    ]);
+
+    const full = await setup.execute(base);
+
+    expect(full.scheduledOn).toEqual({ a: [], b: ['2027-04-14', '2027-04-15'], c: [] });
+
+    itinerarySpies.listItems.mockClear();
+    await setup.execute({ ...base, summary: true });
+
+    expect(itinerarySpies.listItems).not.toHaveBeenCalled();
   });
 });

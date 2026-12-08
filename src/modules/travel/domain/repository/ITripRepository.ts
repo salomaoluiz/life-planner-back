@@ -32,6 +32,8 @@ export interface TripWrite {
   name: string;
   owner: OwnerType;
   ownerId: string;
+  // Spec 150 FR 22: items and day settings of the trip move by this many days, in the same transaction.
+  shiftItineraryDays?: number;
   startDate: string;
   status: TripStatus;
   travelers: NewTripTraveler[];

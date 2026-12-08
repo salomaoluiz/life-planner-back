@@ -59,7 +59,7 @@ function toLookups(categories: TripPlaceCategoryEntity[]) {
     })),
   };
 }
-function toPlaceOutput(place: TripPlaceEntity): PlaceApiType {
+function toPlaceOutput(place: TripPlaceEntity, scheduled?: string[]): PlaceApiType {
   return {
     ...(place.address ? { address: place.address } : {}),
     ...(place.categoryId ? { categoryId: place.categoryId } : {}),
@@ -71,6 +71,7 @@ function toPlaceOutput(place: TripPlaceEntity): PlaceApiType {
     ...(place.notes ? { notes: place.notes } : {}),
     ...(place.openingHours ? { openingHours: place.openingHours } : {}),
     priority: place.priority,
+    ...(scheduled ? { scheduledOn: scheduled } : {}),
     ...(place.visit ? { visit: toVisitOutput(place.visit) } : {}),
   };
 }
@@ -207,7 +208,9 @@ export class PlaceService {
       canWrite: result.canWrite,
       counts: result.counts,
       ...(result.estimate ? { estimate: result.estimate } : {}),
-      items: result.items.map(toPlaceOutput),
+      items: result.items.map((place) =>
+        toPlaceOutput(place, summary ? undefined : (result.scheduledOn[place.id] ?? [])),
+      ),
       lookups: toLookups(result.categories),
     };
   }

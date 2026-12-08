@@ -333,9 +333,30 @@ export class TripDatasource implements ITripDatasource {
       if (before?.owner === 'USER' && trip.owner === 'FAMILY') {
         await this.remapPlaceCategories(tx, id, trip.ownerId);
       }
+      if (trip.shiftItineraryDays) {
+        await this.shiftItinerary(tx, id, trip.shiftItineraryDays);
+      }
 
       return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
     });
+  }
+
+  // Spec 150 FR 22: two passes through a far offset, so the unique (trip, date) of the day settings never collides.
+  private async shiftItinerary(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    delta: number,
+  ): Promise<void> {
+    const far = 100_000;
+
+    for (const step of [delta + far, -far]) {
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE "trip_itinerary_days" SET "date" = "date" + ${step}::int WHERE "trip_id" = ${tripId}`,
+      );
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE "trip_itinerary_items" SET "day" = "day" + ${step}::int WHERE "trip_id" = ${tripId}`,
+      );
+    }
   }
 
   // Spec 149 section 4: on a move to a family, each personal category the places use becomes the family category with

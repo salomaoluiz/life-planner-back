@@ -9,10 +9,12 @@ import { TripPlaceCategoryEntity } from '@travel/domain/entity/TripPlaceCategory
 import { TripPlaceEntity } from '@travel/domain/entity/TripPlaceEntity';
 import { PLACE_SUMMARY_LIMIT } from '@travel/domain/enum';
 import {
+  ITripItineraryRepository,
   ITripPlaceCategoryRepository,
   ITripPlaceRepository,
   ITripRepository,
 } from '@travel/domain/repository';
+import { scheduledOn } from '@travel/domain/service/ItinerarySchedule';
 import { estimatePlaces, PlaceEstimateResult } from '@travel/domain/service/PlaceEstimate';
 import { countPlaces, orderPlaces } from '@travel/domain/service/PlaceOrder';
 
@@ -22,6 +24,8 @@ export interface TripPlacesResult {
   counts: { must: number; total: number; visited: number };
   estimate: null | PlaceEstimateResult;
   items: TripPlaceEntity[];
+  // Spec 150 FR 15: dates inside the trip where each place has an item (not read for the summary).
+  scheduledOn: Record<string, string[]>;
   trip: TripEntity;
 }
 
@@ -36,6 +40,7 @@ export class ListTripPlacesUseCase implements UseCaseWithParams<
     @Inject('ITripPlaceRepository') private readonly places: ITripPlaceRepository,
     @Inject('ITripPlaceCategoryRepository')
     private readonly categories: ITripPlaceCategoryRepository,
+    @Inject('ITripItineraryRepository') private readonly itinerary: ITripItineraryRepository,
   ) {}
 
   private async estimate(
@@ -64,12 +69,20 @@ export class ListTripPlacesUseCase implements UseCaseWithParams<
     const items = input.summary ? ordered.slice(0, PLACE_SUMMARY_LIMIT) : ordered;
     const categoryIds = [...new Set(items.flatMap((place) => place.categoryId ?? []))];
 
+    const schedule = input.summary ? [] : await this.itinerary.listItems(trip.id);
+
     return {
       canWrite: !isArchived(input.accessibleOwners, trip),
       categories: categoryIds.length ? await this.categories.findByIds(categoryIds) : [],
       counts: countPlaces(ordered),
       estimate: input.summary ? null : await this.estimate(ordered, input),
       items,
+      scheduledOn: Object.fromEntries(
+        items.map((place) => [
+          place.id,
+          scheduledOn(place.id, schedule, trip.startDate, trip.endDate),
+        ]),
+      ),
       trip,
     };
   }

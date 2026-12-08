@@ -87,3 +87,14 @@ export const MAX_PLACES_PER_TRIP = 300;
 export const MAX_PLACE_CATEGORIES = 100;
 export const VISITED_PLACES_PAGE_SIZE = 50;
 export const PLACE_SUMMARY_LIMIT = 5;
+
+// Spec 150: itinerary of a trip (V4a adds BOOKING).
+export enum TripItineraryItemKind {
+  NOTE = 'NOTE',
+  PLACE = 'PLACE',
+}
+export const MAX_ITEMS_PER_DAY = 40;
+export const MAX_ITEMS_PER_TRIP = 600;
+export const ITINERARY_DAY_TITLE_MAX = 60;
+export const ITINERARY_NOTE_TITLE_MAX = 80;
+export const ITINERARY_NOTES_MAX = 500;

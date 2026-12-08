@@ -11,6 +11,7 @@ const spies = {
   destinationDeleteMany: jest.fn(),
   destinationFindMany: jest.fn(),
   destinationUpdate: jest.fn(),
+  executeRaw: jest.fn(),
   placeCategoryCreate: jest.fn(),
   placeCategoryFindFirst: jest.fn(),
   placeFindMany: jest.fn(),
@@ -31,6 +32,7 @@ const spies = {
   tripUpdate: jest.fn(),
 };
 const client = {
+  $executeRaw: spies.executeRaw,
   $queryRaw: spies.queryRaw,
   $transaction: jest.fn(),
   trip: {

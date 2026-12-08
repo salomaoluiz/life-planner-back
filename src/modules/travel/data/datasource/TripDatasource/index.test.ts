@@ -427,4 +427,23 @@ describe('TripDatasource', () => {
       where: { kind: 'MEMBER', trip_id: 't1', user_id: 'user-1' },
     });
   });
+
+  it('SHOULD shift the itinerary rows in two passes through a far offset (spec 150 FR 22)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+    spies.travelerFindMany.mockResolvedValue([]);
+    spies.destinationFindMany.mockResolvedValue([]);
+
+    await datasource.update('t-1', { ...write, shiftItineraryDays: 2 }, false);
+
+    expect(spies.executeRaw).toHaveBeenCalledTimes(4);
+    expect(spies.executeRaw.mock.calls[0][0].values).toEqual([100_002, 't-1']);
+    expect(spies.executeRaw.mock.calls[2][0].values).toEqual([-100_000, 't-1']);
+
+    spies.executeRaw.mockClear();
+    await datasource.update('t-1', write, false);
+
+    expect(spies.executeRaw).not.toHaveBeenCalled();
+  });
 });

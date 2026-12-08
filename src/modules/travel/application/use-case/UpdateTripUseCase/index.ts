@@ -14,6 +14,7 @@ import { buildTripWrite } from '@travel/application/service/TripWrite';
 import { hasOwnerAccess, OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripView } from '@travel/domain/entity/TripEntity';
 import { ITripRepository } from '@travel/domain/repository';
+import { shiftDelta } from '@travel/domain/service/ItineraryDays';
 import { statusChanged } from '@travel/domain/service/TripRules';
 
 // Spec 143 FR 4-6, 9, 18 and section 4: any subset of the trip fields; the destinations and travelers replace in full;
@@ -34,10 +35,19 @@ export class UpdateTripUseCase implements UseCaseWithParams<UpdateTripInput, Tri
       memberIds: input.memberUserIds,
       owner,
     });
+    const shift = input.shiftItinerary ? shiftDelta(current, write) : undefined;
+
+    if (shift === null) {
+      throw tripRefusal(
+        'ITINERARY_SHIFT_INVALID',
+        'The itinerary only moves when the trip keeps its length',
+      );
+    }
+
     const moved = owner.owner !== current.owner || owner.ownerId !== current.ownerId;
     const trip = await this.trips.update(
       input.id,
-      write,
+      shift ? { ...write, shiftItineraryDays: shift } : write,
       statusChanged(current, write.status),
       moved ? (input.keepBudgetCategoryIds ?? []) : undefined,
     );

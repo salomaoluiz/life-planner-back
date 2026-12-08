@@ -211,3 +211,7 @@ Migration `20261208100000_trip_budget_in_daily`: `trip_budget_lines.in_daily` an
 ## Trip places (spec 149)
 
 Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_place_categories` with partial unique indexes on `(owner, owner_id, name_key)` where active and on `(owner, owner_id, suggestion_key)`, `trip_places` with CHECKs for cost pair, notes length, rating 1-5 and visit columns, FK `category` RESTRICT, `destination` SET NULL, `trip` CASCADE) and `20261209100100_activity_trip_place_types`. A move of a personal trip to a family remaps the places' categories inside `TripDatasource.update`. Not applied in the dev database yet (no database access in the session).
+
+## Trip itinerary (spec 150)
+
+`trip_itinerary_days` (unique `(trip_id, date)`, city FK `SET NULL`, title <= 60) and `trip_itinerary_items` (kind enum `TripItineraryItemKind`, dense `position` per day, `time` columns, kind/time CHECKs, place FK `CASCADE`, index `(trip_id, day, position)` not unique). Migrations `20261210100000_travel_trip_itinerary` and `20261210100100_activity_trip_itinerary_types`, not applied here: no database.
