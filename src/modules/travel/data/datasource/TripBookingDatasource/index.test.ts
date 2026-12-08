@@ -12,12 +12,19 @@ const spies = {
   findUnique: jest.fn(),
   update: jest.fn(),
 };
-const client = { tripBooking: spies };
+const client = {
+  $queryRaw: jest.fn(),
+  $transaction: jest.fn(),
+  tripBooking: spies,
+};
 
 let setup: TripBookingDatasource;
 
 beforeEach(async () => {
   jest.resetAllMocks();
+  client.$transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) =>
+    work(client),
+  );
 
   const module = await Test.createTestingModule({
     providers: [TripBookingDatasource, { provide: Database, useValue: { client } }],
@@ -35,7 +42,8 @@ describe('TripBookingDatasource', () => {
     await expect(setup.count('t-1')).resolves.toBe(4);
     await expect(setup.findById('b-1')).resolves.toEqual({ id: 'b-1' });
     await expect(setup.list('t-1')).resolves.toEqual([{ id: 'b-1' }]);
-    await setup.delete('b-1');
+    client.$queryRaw.mockResolvedValue([{ storage_key: 'k1', thumb_key: 'k1.thumb.webp' }]);
+    await expect(setup.delete('b-1')).resolves.toEqual(['k1', 'k1.thumb.webp']);
 
     expect(spies.count).toHaveBeenCalledWith({ where: { trip_id: 't-1' } });
     expect(spies.findMany).toHaveBeenCalledWith(

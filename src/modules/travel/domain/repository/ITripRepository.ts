@@ -45,7 +45,8 @@ export interface ITripRepository {
   convertMembersToGuests(userId: string, familyId: string): Promise<number>;
   count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCounts>;
   create(trip: TripWrite, creatorId: string): Promise<TripEntity>;
-  deleteById(id: string): Promise<void>;
+  // Returns the storage keys of the attachments that went with it (spec 152 FR 18; the caller deletes the files).
+  deleteById(id: string): Promise<string[]>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   // Spec 145 FR 4: IN_PROGRESS trips where `userId` is a MEMBER traveler who did not turn the mode off, ONE query,
   // `startDate` descending then `id`.

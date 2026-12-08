@@ -237,4 +237,32 @@ describe('trip place snapshots (spec 149)', () => {
       ).resolves.toBeNull();
     });
   });
+
+  it('SHOULD describe a booking attachment without the file, its key or its URL (spec 152)', async () => {
+    const client = {
+      family: { findUnique: jest.fn() },
+      tripBookingAttachment: {
+        findUnique: jest.fn().mockResolvedValue({
+          booking: { start_date: new Date('2027-04-13T00:00:00.000Z'), title: 'Hotel' },
+          extension: 'pdf',
+          id: 'a-1',
+          name: 'Voucher',
+          size_bytes: 1200,
+          storage_key: 'travel/bookings/2027/04/a-1',
+          trip: { owner: 'USER', owner_id: 'u-1' },
+        }),
+      },
+      user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
+    };
+    const snapshot = await new ActivitySnapshotDatasource({ client } as unknown as Database).read(
+      ActivityEntityType.TRIP_BOOKING_ATTACHMENT,
+      'a-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      fields: { bookingTitle: 'Hotel', extension: 'pdf', name: 'Voucher', sizeBytes: 1200 },
+      label: 'Voucher.pdf',
+    });
+    expect(JSON.stringify(snapshot)).not.toContain('travel/bookings');
+  });
 });

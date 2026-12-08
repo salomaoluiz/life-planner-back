@@ -100,8 +100,8 @@ export class TripBookingRepository implements ITripBookingRepository {
     );
   }
 
-  async delete(id: string): Promise<void> {
-    await this.datasource.delete(id);
+  async delete(id: string): Promise<string[]> {
+    return this.datasource.delete(id);
   }
 
   async findById(id: string): Promise<null | TripBookingEntity> {

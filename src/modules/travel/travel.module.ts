@@ -41,12 +41,14 @@ import { UpdatePlaceCategoryUseCase } from '@travel/application/use-case/UpdateP
 import { UpdateTripBookingUseCase } from '@travel/application/use-case/UpdateTripBookingUseCase';
 import { UpdateTripPlaceUseCase } from '@travel/application/use-case/UpdateTripPlaceUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
+import { TripBookingAttachmentDatasource } from '@travel/data/datasource/TripBookingAttachmentDatasource';
 import { TripBookingDatasource } from '@travel/data/datasource/TripBookingDatasource';
 import { TripBudgetDatasource } from '@travel/data/datasource/TripBudgetDatasource';
 import { TripDatasource } from '@travel/data/datasource/TripDatasource';
 import { TripItineraryDatasource } from '@travel/data/datasource/TripItineraryDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
 import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource';
+import { TripBookingAttachmentRepository } from '@travel/data/repository/TripBookingAttachmentRepository';
 import { TripBookingRepository } from '@travel/data/repository/TripBookingRepository';
 import { TripBudgetRepository } from '@travel/data/repository/TripBudgetRepository';
 import { TripItineraryRepository } from '@travel/data/repository/TripItineraryRepository';
@@ -104,6 +106,8 @@ const useCases = [
     ...useCases,
     { provide: 'ITripRepository', useClass: TripRepository },
     { provide: 'ITripDatasource', useClass: TripDatasource },
+    { provide: 'ITripBookingAttachmentRepository', useClass: TripBookingAttachmentRepository },
+    { provide: 'ITripBookingAttachmentDatasource', useClass: TripBookingAttachmentDatasource },
     { provide: 'ITripBookingRepository', useClass: TripBookingRepository },
     { provide: 'ITripBookingDatasource', useClass: TripBookingDatasource },
     { provide: 'ITripBudgetRepository', useClass: TripBudgetRepository },

@@ -42,8 +42,8 @@ export class TripRepository implements ITripRepository {
     return toTripEntity(await this.datasource.create(trip, creatorId));
   }
 
-  async deleteById(id: string): Promise<void> {
-    await this.datasource.deleteById(id);
+  async deleteById(id: string): Promise<string[]> {
+    return this.datasource.deleteById(id);
   }
 
   async deleteByOwner(owner: OwnerType, ownerId: string): Promise<number> {

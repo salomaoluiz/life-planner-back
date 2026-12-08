@@ -22,7 +22,11 @@ beforeEach(() => {
 
 describe('DeleteTripBookingUseCase', () => {
   it('SHOULD delete the booking of a writable trip', async () => {
-    await setup.execute({ accessibleOwners: owners, id: 'book-1' });
+    bookings.delete.mockResolvedValue(['k1', 'k1.thumb.webp']);
+
+    await expect(setup.execute({ accessibleOwners: owners, id: 'book-1' })).resolves.toEqual({
+      storageKeys: ['k1', 'k1.thumb.webp'],
+    });
 
     expect(bookings.delete).toHaveBeenCalledWith('book-1');
   });

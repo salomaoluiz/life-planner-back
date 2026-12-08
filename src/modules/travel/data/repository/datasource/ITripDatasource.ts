@@ -13,7 +13,7 @@ export interface ITripDatasource {
   convertMembersToGuests(userId: string, familyId: string): Promise<number>;
   count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCountRow[]>;
   create(trip: TripWrite, creatorId: string): Promise<TripRow>;
-  deleteById(id: string): Promise<void>;
+  deleteById(id: string): Promise<string[]>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   findActiveTravelModeTrips(userId: string): Promise<TripRow[]>;
   findById(id: string): Promise<null | TripRow>;

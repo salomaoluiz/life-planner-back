@@ -209,6 +209,40 @@ async function tripBooking(client: PrismaClient, id: string): Promise<ActivitySn
   };
 }
 
+// Spec 152 FR 25: name, extension, size and the booking title; never the file, its key or its URL.
+async function tripBookingAttachment(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripBookingAttachment.findUnique({
+    include: {
+      booking: { select: { start_date: true, title: true } },
+      trip: { select: { owner: true, owner_id: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.booking.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_BOOKING_ATTACHMENT,
+    fields: {
+      bookingTitle: row.booking.title,
+      extension: row.extension,
+      name: row.name,
+      sizeBytes: row.size_bytes,
+    },
+    label: `${row.name}.${row.extension}`,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 // Spec 150 FR 24: date, city name, title and trip name.
 async function tripItineraryDay(
   client: PrismaClient,
@@ -246,6 +280,7 @@ async function tripItineraryDay(
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
   [ActivityEntityType.TRIP_BOOKING]: tripBooking,
+  [ActivityEntityType.TRIP_BOOKING_ATTACHMENT]: tripBookingAttachment,
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
   [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,

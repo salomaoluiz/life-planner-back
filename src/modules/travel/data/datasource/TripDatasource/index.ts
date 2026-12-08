@@ -171,8 +171,19 @@ export class TripDatasource implements ITripDatasource {
     });
   }
 
-  async deleteById(id: string): Promise<void> {
-    await this.db.client.trip.delete({ where: { id } });
+  // Spec 152 FR 18: the attachment keys are read (and locked) inside the same transaction that deletes the trip.
+  async deleteById(id: string): Promise<string[]> {
+    return this.db.client.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ storage_key: string; thumb_key: null | string }[]>(
+        Prisma.sql`SELECT "storage_key", "thumb_key" FROM "trip_booking_attachments" WHERE "trip_id" = ${id} FOR UPDATE`,
+      );
+
+      await tx.trip.delete({ where: { id } });
+
+      return rows.flatMap((row) =>
+        row.thumb_key ? [row.storage_key, row.thumb_key] : [row.storage_key],
+      );
+    });
   }
 
   async deleteByOwner(owner: OwnerType, ownerId: string): Promise<number> {
