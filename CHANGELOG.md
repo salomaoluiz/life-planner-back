@@ -3,7 +3,7 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
-## [9.13.1] - 2026-12-08
+## [9.13.1] - 2026-12-11
 
 ### Fixed
 
