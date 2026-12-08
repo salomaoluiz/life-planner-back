@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.13.1] - 2026-12-08
+
+### Fixed
+
+- Deleting an account no longer fails with a 500 for users that have split transactions or transfers: the purge now removes them before the cards, accounts and recurrences they point to (fix-11).
+- A test now fails when an owned table is added without a purge, so account deletion cannot silently miss data again (fix-11).
+
 ## [9.13.0] - 2026-12-11
 
 ### Added
