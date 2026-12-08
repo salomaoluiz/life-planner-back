@@ -2,6 +2,8 @@
 
 Global coverage threshold **90%** (branches/functions/lines/statements); `pre-push` runs `yarn test --coverage`. Excluded from coverage: `*.d.ts`, `*.fixture(s).ts`, `*.mock(s).ts`, `*.module.ts`, `src/main.ts`. Test regex: `*.test.ts` (files under `/tests/` are ignored; `tests/setup.ts` seeds faker with `42`).
 
+- Worker limit (fix-12): `jest.config.js` sets `maxWorkers` from `JEST_MAX_WORKERS` (default 2, invalid values fall back to 2, `1` runs in band) and `workerIdleMemoryLimit: 1GB`. Raise it for one run only: `JEST_MAX_WORKERS=4 yarn test`. The helper `scripts/hooks/run-heavy.mjs` is covered by `scripts/hooks/run-heavy.test.*`. `perf/jest.perf.config.ts` keeps its own settings (it does not inherit `maxWorkers`).
+
 ## Layout (next to the source file)
 
 ```
