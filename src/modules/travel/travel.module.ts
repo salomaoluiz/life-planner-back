@@ -57,6 +57,7 @@ import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCas
 import { TripBookingAttachmentDatasource } from '@travel/data/datasource/TripBookingAttachmentDatasource';
 import { TripBookingDatasource } from '@travel/data/datasource/TripBookingDatasource';
 import { TripBudgetDatasource } from '@travel/data/datasource/TripBudgetDatasource';
+import { TripCalendarFeedDatasource } from '@travel/data/datasource/TripCalendarFeedDatasource';
 import { TripDatasource } from '@travel/data/datasource/TripDatasource';
 import { TripItineraryDatasource } from '@travel/data/datasource/TripItineraryDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
@@ -64,6 +65,7 @@ import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource
 import { TripBookingAttachmentRepository } from '@travel/data/repository/TripBookingAttachmentRepository';
 import { TripBookingRepository } from '@travel/data/repository/TripBookingRepository';
 import { TripBudgetRepository } from '@travel/data/repository/TripBudgetRepository';
+import { TripCalendarFeedRepository } from '@travel/data/repository/TripCalendarFeedRepository';
 import { TripItineraryRepository } from '@travel/data/repository/TripItineraryRepository';
 import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
 import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository';
@@ -136,6 +138,8 @@ const useCases = [
     { provide: 'ITripBookingAttachmentDatasource', useClass: TripBookingAttachmentDatasource },
     { provide: 'ITripBookingRepository', useClass: TripBookingRepository },
     { provide: 'ITripBookingDatasource', useClass: TripBookingDatasource },
+    { provide: 'ITripCalendarFeedRepository', useClass: TripCalendarFeedRepository },
+    { provide: 'ITripCalendarFeedDatasource', useClass: TripCalendarFeedDatasource },
     { provide: 'ITripBudgetRepository', useClass: TripBudgetRepository },
     { provide: 'ITripBudgetDatasource', useClass: TripBudgetDatasource },
     { provide: 'ITripItineraryRepository', useClass: TripItineraryRepository },

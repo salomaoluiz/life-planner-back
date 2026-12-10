@@ -57,6 +57,7 @@ function toEntity(row: TripItineraryItemRow): TripItineraryItemEntity {
     startTime: fromTime(row.start_time),
     title: row.title,
     tripId: row.trip_id,
+    updatedAt: row.updated_at,
   };
 }
 function toTime(value: null | string): Date | null {

@@ -106,6 +106,10 @@ export class TripDatasource implements ITripDatasource {
   // that trip gets a number, so the unique guest name never blocks a member leaving.
   async convertMembersToGuests(userId: string, familyId: string): Promise<number> {
     return this.db.client.$transaction(async (tx) => {
+      // Spec 153: a member that leaves loses their calendar links to the family's trips.
+      await tx.tripCalendarFeed.deleteMany({
+        where: { trip: { owner: 'FAMILY', owner_id: familyId }, user_id: userId },
+      });
       const rows = await tx.tripTraveler.findMany({
         include: { user: { select: { name: true } } },
         where: { trip: { owner: 'FAMILY', owner_id: familyId }, user_id: userId },

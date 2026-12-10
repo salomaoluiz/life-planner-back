@@ -359,6 +359,10 @@ describe('TripDatasource', () => {
 
     await expect(datasource.convertMembersToGuests('user-1', 'fam-1')).resolves.toBe(0);
     expect(spies.travelerUpdate).not.toHaveBeenCalled();
+    // Spec 153: the member's calendar links to the family's trips go in the same transaction.
+    expect(spies.calendarFeedDeleteMany).toHaveBeenCalledWith({
+      where: { trip: { owner: 'FAMILY', owner_id: 'fam-1' }, user_id: 'user-1' },
+    });
   });
 
   it('SHOULD read the trips of a comparison with ONE query AND page the candidates (spec 148)', async () => {
