@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { AssertBookingLinkableUseCase } from '@travel/application/use-case/AssertBookingLinkableUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { BuildBookingCalendarUseCase } from '@travel/application/use-case/BuildBookingCalendarUseCase';
+import { BuildTripCalendarUseCase } from '@travel/application/use-case/BuildTripCalendarUseCase';
 import { ClearPlaceVisitedUseCase } from '@travel/application/use-case/ClearPlaceVisitedUseCase';
 import { CommitBookingAttachmentUseCase } from '@travel/application/use-case/CommitBookingAttachmentUseCase';
 import { CompareTripsUseCase } from '@travel/application/use-case/CompareTripsUseCase';
@@ -10,6 +12,7 @@ import { CountBookingAttachmentsUseCase } from '@travel/application/use-case/Cou
 import { CreateItineraryItemUseCase } from '@travel/application/use-case/CreateItineraryItemUseCase';
 import { CreatePlaceCategoryUseCase } from '@travel/application/use-case/CreatePlaceCategoryUseCase';
 import { CreateTripBookingUseCase } from '@travel/application/use-case/CreateTripBookingUseCase';
+import { CreateTripCalendarFeedUseCase } from '@travel/application/use-case/CreateTripCalendarFeedUseCase';
 import { CreateTripPlaceUseCase } from '@travel/application/use-case/CreateTripPlaceUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteBookingAttachmentUseCase } from '@travel/application/use-case/DeleteBookingAttachmentUseCase';
@@ -18,6 +21,7 @@ import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-cas
 import { DeletePlaceCategoryUseCase } from '@travel/application/use-case/DeletePlaceCategoryUseCase';
 import { DeleteTripBookingUseCase } from '@travel/application/use-case/DeleteTripBookingUseCase';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
+import { DeleteTripCalendarFeedUseCase } from '@travel/application/use-case/DeleteTripCalendarFeedUseCase';
 import { DeleteTripPlaceUseCase } from '@travel/application/use-case/DeleteTripPlaceUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
@@ -29,6 +33,7 @@ import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBook
 import { GetTripBookingUseCase } from '@travel/application/use-case/GetTripBookingUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
+import { GetTripCalendarFeedUseCase } from '@travel/application/use-case/GetTripCalendarFeedUseCase';
 import { GetTripFileBytesByOwnerUseCase } from '@travel/application/use-case/GetTripFileBytesByOwnerUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
@@ -38,10 +43,13 @@ import { ListTripPlacesUseCase } from '@travel/application/use-case/ListTripPlac
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
 import { ListVisitedPlacesUseCase } from '@travel/application/use-case/ListVisitedPlacesUseCase';
 import { PrepareBookingAttachmentUseCase } from '@travel/application/use-case/PrepareBookingAttachmentUseCase';
+import { RecordTripCalendarFetchUseCase } from '@travel/application/use-case/RecordTripCalendarFetchUseCase';
 import { RemoveOrphanFilesUseCase } from '@travel/application/use-case/RemoveOrphanFilesUseCase';
 import { RenameBookingAttachmentUseCase } from '@travel/application/use-case/RenameBookingAttachmentUseCase';
 import { ReorderBookingAttachmentsUseCase } from '@travel/application/use-case/ReorderBookingAttachmentsUseCase';
 import { ReorderItineraryDayUseCase } from '@travel/application/use-case/ReorderItineraryDayUseCase';
+import { ResolveTripCalendarFeedUseCase } from '@travel/application/use-case/ResolveTripCalendarFeedUseCase';
+import { RotateTripCalendarFeedUseCase } from '@travel/application/use-case/RotateTripCalendarFeedUseCase';
 import { SetItineraryDayUseCase } from '@travel/application/use-case/SetItineraryDayUseCase';
 import { SetPlaceVisitedUseCase } from '@travel/application/use-case/SetPlaceVisitedUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
@@ -52,6 +60,7 @@ import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/
 import { UpdateItineraryItemUseCase } from '@travel/application/use-case/UpdateItineraryItemUseCase';
 import { UpdatePlaceCategoryUseCase } from '@travel/application/use-case/UpdatePlaceCategoryUseCase';
 import { UpdateTripBookingUseCase } from '@travel/application/use-case/UpdateTripBookingUseCase';
+import { UpdateTripCalendarFeedUseCase } from '@travel/application/use-case/UpdateTripCalendarFeedUseCase';
 import { UpdateTripPlaceUseCase } from '@travel/application/use-case/UpdateTripPlaceUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { TripBookingAttachmentDatasource } from '@travel/data/datasource/TripBookingAttachmentDatasource';
@@ -72,6 +81,15 @@ import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository
 import { TripRepository } from '@travel/data/repository/TripRepository';
 
 const useCases = [
+  BuildBookingCalendarUseCase,
+  BuildTripCalendarUseCase,
+  CreateTripCalendarFeedUseCase,
+  DeleteTripCalendarFeedUseCase,
+  GetTripCalendarFeedUseCase,
+  RecordTripCalendarFetchUseCase,
+  ResolveTripCalendarFeedUseCase,
+  RotateTripCalendarFeedUseCase,
+  UpdateTripCalendarFeedUseCase,
   TriggerTripAttachmentSweepUseCase,
   RemoveOrphanFilesUseCase,
   CommitBookingAttachmentUseCase,
