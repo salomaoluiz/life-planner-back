@@ -178,6 +178,17 @@ export const envSchema = z
     FILE_URL_TTL_SECONDS: optionalInt(1, 300),
     TRIP_BOOKING_MAX_ATTACHMENTS: optionalInt(1, 10),
 
+    // Travel calendar feeds (spec 153)
+    TRAVEL_CALENDAR_FEED_MAX_EVENTS: optionalInt(1, 1000),
+    TRAVEL_CALENDAR_FEED_RATE_PER_HOUR: optionalInt(1, 60),
+    TRAVEL_CALENDAR_FEED_SECRET: z
+      .string()
+      .min(32, 'TRAVEL_CALENDAR_FEED_SECRET must have at least 32 characters'),
+    TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value === 'true'),
+
     // JWT
     JWT_EXPIRES_IN: z.coerce.number().default(3600),
     JWT_SECRET: z.string().min(10),

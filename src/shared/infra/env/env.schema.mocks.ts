@@ -14,6 +14,7 @@ const validConfigMock = {
   NODE_ENV: 'production',
   NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
   PORT: '4000', // Testing coercion
+  TRAVEL_CALENDAR_FEED_SECRET: 'your-calendar-secret-0123456789-abcdef',
 };
 
 // Missing required fields and invalid types
@@ -33,6 +34,7 @@ const partialConfigMock = {
   FILE_URL_SECRET: 'your-file-url-secret-0123456789-abcdef',
   JWT_SECRET: '1234567890',
   NOTIFICATION_ACK_SECRET: 'your-ack-secret-0123456789',
+  TRAVEL_CALENDAR_FEED_SECRET: 'your-calendar-secret-0123456789-abcdef',
 };
 
 // endregion Mocks

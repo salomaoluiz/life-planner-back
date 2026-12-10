@@ -14,7 +14,8 @@ export interface TripItineraryItemEntity {
   position: number;
   startTime: null | string;
   title: null | string;
-  tripId: string;
+  tripId: string; // Spec 153: the source row's `updated_at`, for the calendar's `LAST-MODIFIED`.
+  updatedAt?: Date;
 }
 // What a create or edit sets; `position` is the final index in `day` (the use case decides it).
 export interface TripItineraryItemWrite {

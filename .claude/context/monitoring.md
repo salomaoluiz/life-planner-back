@@ -38,3 +38,7 @@ Set `SENTRY_DSN` and `SENTRY_ENABLED=true`, throw in a route locally, check the 
 ## Attachments (spec 152)
 
 File names, sizes and content never reach events: the scrubber already drops request bodies and `name`; the file route reports a missing file with the attachment id only (logger).
+
+## Calendar links (spec 153)
+
+The feed URL is a bearer secret: `redactSensitivePath` (exception filter) and the scrubber (request url, breadcrumbs, extra) replace the segment after `/travel/calendar/` with `[token]` / `[redacted]`. Express route templates keep `:file`, never the value.

@@ -58,3 +58,16 @@ describe('GIVEN scrubEvent', () => {
     expect(event.user).toEqual({ id: 'u1' });
   });
 });
+
+describe('GIVEN a calendar feed link (spec 153)', () => {
+  it('SHOULD never keep the token in a request url or a breadcrumb', () => {
+    const url = 'https://api.example.com/api/v1/travel/calendar/2f6c.Qm9x.ics?x=1';
+    const event = scrubEvent({ breadcrumbs: [{ data: { url } }], request: { url } });
+
+    expect(JSON.stringify(event)).not.toContain('2f6c.Qm9x');
+    expect(event.request).toEqual({
+      headers: {},
+      url: 'https://api.example.com/api/v1/travel/calendar/[redacted]?x=1',
+    });
+  });
+});

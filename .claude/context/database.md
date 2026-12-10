@@ -223,3 +223,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Booking attachments (spec 152)
 
 `trip_booking_attachments` (id, booking_id and trip_id with cascade, name, extension and content_type CHECKs, size_bytes, thumb_size_bytes, width/height, sha256, unique storage_key/thumb_key, position, uploaded_by `ON DELETE SET NULL`); `UNIQUE (booking_id, position) DEFERRABLE INITIALLY DEFERRED` created in SQL, index on `trip_id`. Migrations `20261212100000_travel_booking_attachments`, `20261212100100_activity_trip_booking_attachment` (enum value `TRIP_BOOKING_ATTACHMENT`); additive.
+
+## Calendar feeds (spec 153)
+
+`trip_calendar_feeds` (id, `trip_id` and `user_id` with cascade, `version` >= 1, `include_itinerary`, `include_trip`, `locale` CHECK `pt-BR|en-US`, `created_at`, `rotated_at`, `last_fetched_at`), unique `(trip_id, user_id)`, index `user_id`. Nothing secret is stored: the token is an HMAC of id and version. `TripDatasource.convertMembersToGuests` deletes the leaving member's links to the family's trips in the same `$transaction`. Migration `20261213100000_travel_calendar_feeds`, additive.

@@ -157,3 +157,7 @@ Entities `TripItineraryItemEntity` (+ `TripItineraryItemWrite`) and `TripItinera
 ## Booking attachments (spec 152)
 
 `TripBookingAttachmentEntity`, `ITripBookingAttachmentRepository` (`withUploadLock`, `bytesByOwner`, `countByBookings`, `findExistingStorageKeys`, ...) and the pure `AttachmentRules` (`normalizeName`, `initialName`, `buildKeys`, `quotaState`, `wouldExceedQuota`, `exceedsBookingLimit`, `contentTypeFor`) and `AttachmentOrder` (`isCompleteOrder`). `DeletedFiles` carries the storage keys of rows that went with a booking or trip.
+
+## Calendar export (spec 153)
+
+`TripCalendarFeedEntity`/`ITripCalendarFeedRepository` (`findByTripAndUser`, `findById`, `create`, `update`, `rotate`, `delete`, `touchFetched(id, now, olderThan)`); pure services `TripCalendarEvents` (`buildTripCalendarEvents`, `countTripCalendarEvents`, `buildBookingCalendarEvents`: events by booking type, floating times, one all-day event per itinerary day without times, the trip event, a cancelled trip keeps only its `CANCELLED` event, never amounts or payments), `TripCalendarLabels` (pt-BR / en-US labels and `formatCalendarDay`) and `MapsUrl` (`mapsUrlForPlace`, twin of the app's `buildMapsUrl`). `updatedAt?` on `TripBookingEntity` and `TripItineraryItemEntity` feeds `LAST-MODIFIED`. Use cases: `Get|Create|Update|Rotate|Delete TripCalendarFeedUseCase`, `ResolveTripCalendarFeedUseCase` (token to feed, any failure is 404), `RecordTripCalendarFetchUseCase` (at most every 10 minutes), `BuildTripCalendarUseCase`, `BuildBookingCalendarUseCase`.

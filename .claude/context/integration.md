@@ -251,3 +251,7 @@ New enums `TripBookingKind` (`FLIGHT|LODGING|CAR_RENTAL|TRANSPORT|ACTIVITY|INSUR
 ## Booking attachments (spec 152)
 
 New routes under `/api/v1/travel` (see `api.md`), `attachmentCount` on bookings and itinerary lookups, activity entity `TRIP_BOOKING_ATTACHMENT`. The app uploads one file per request (multipart `file`, optional `name`), shows `limits`, and opens files through `POST attachments/:id/link` URLs (relative; prefix the API base). The shipped app ignores `attachmentCount`.
+
+## Calendar export (spec 153)
+
+New routes under `/api/v1/travel` (see `api.md`). The app composes `https://…`, `webcal://…` and the Google subscribe URL from its API base and the feed `path`; `subscribeTargets.google` is false unless the API's feed route is publicly reachable (`TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED`). The app mirrors `countTripCalendarEvents` and `mapsUrlForPlace` with the same test cases and sends its language as `locale` on create/patch/download. New required env `TRAVEL_CALENDAR_FEED_SECRET` (compose files, `docs/production.md`).

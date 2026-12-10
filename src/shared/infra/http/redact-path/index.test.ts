@@ -18,3 +18,12 @@ it('SHOULD leave unrelated URLs untouched', () => {
   expect(setup('/api/v1/families/123/members')).toBe('/api/v1/families/123/members');
   expect(setup('/api/health')).toBe('/api/health');
 });
+
+it('SHOULD replace the calendar feed token (spec 153) AND keep the query string', () => {
+  expect(setup('/api/v1/travel/calendar/2f6c.Qm9x.ics?x=1')).toBe(
+    '/api/v1/travel/calendar/[token]?x=1',
+  );
+  expect(setup('/api/v1/travel/trips/123/calendar.ics')).toBe(
+    '/api/v1/travel/trips/123/calendar.ics',
+  );
+});

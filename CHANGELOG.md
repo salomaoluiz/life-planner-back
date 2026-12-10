@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.15.0] - 2026-12-13
+
+### Added
+
+- Each traveler can subscribe to a private calendar link of a trip (bookings, itinerary and the trip itself), copy it, generate a new one or stop sharing it (spec 153).
+- Trips and single bookings download as `.ics` files with the times exactly as on the voucher; amounts and payments never go in (spec 153).
+- New required setting `TRAVEL_CALENDAR_FEED_SECRET` (spec 153).
+
 ## [9.14.0] - 2026-12-12
 
 ### Added

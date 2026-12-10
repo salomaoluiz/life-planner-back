@@ -26,7 +26,8 @@ export interface TripBookingEntity {
   totalAmount: null | number;
   travelerIds: string[];
   tripId: string;
-  url: null | string;
+  updatedAt?: Date;
+  url: null | string; // Spec 153: the source row's `updated_at`, for the calendar's `LAST-MODIFIED`.
 }
 // What a create or edit sets (everything but the identity).
 export type TripBookingWrite = Omit<TripBookingEntity, 'createdAt' | 'id' | 'tripId'>;

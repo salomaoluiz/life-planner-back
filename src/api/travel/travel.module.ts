@@ -13,6 +13,9 @@ import { TripAttachmentService } from '@api/travel/v1/trip-attachment.service';
 import { TripBookingController } from '@api/travel/v1/trip-booking.controller';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripCalendarFeedController } from '@api/travel/v1/trip-calendar-feed.controller';
+import { TripCalendarController } from '@api/travel/v1/trip-calendar.controller';
+import { TripCalendarService } from '@api/travel/v1/trip-calendar.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
@@ -27,6 +30,8 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   controllers: [
+    TripCalendarFeedController,
+    TripCalendarController,
     TripController,
     PlaceController,
     ItineraryController,
@@ -56,6 +61,7 @@ import { UserModule } from '@user/user.module';
     TripAttachmentSweepJob,
     TripBookingService,
     TripBudgetService,
+    TripCalendarService,
     TripDayService,
     TripExpenseService,
     TripReportService,

@@ -16,6 +16,8 @@ const FORBIDDEN_KEYS = new Set([
 ]);
 
 const SEARCH_PARAM = /((?:^|[?&])q=)[^&#]*/g;
+// Spec 153 FR 13: the calendar link is a bearer secret in the path.
+const CALENDAR_TOKEN = /(\/travel\/calendar\/)[^/?#\s"]+/g;
 
 // `q` carries the search text typed by the user.
 interface ScrubbableEvent {
@@ -28,7 +30,7 @@ interface ScrubbableEvent {
 }
 
 function redactSearch(value: string): string {
-  return value.replace(SEARCH_PARAM, `$1${REDACTED}`);
+  return value.replace(SEARCH_PARAM, `$1${REDACTED}`).replace(CALENDAR_TOKEN, `$1${REDACTED}`);
 }
 function scrub<T>(value: T): T {
   return scrubValue(value, new WeakSet()) as T;

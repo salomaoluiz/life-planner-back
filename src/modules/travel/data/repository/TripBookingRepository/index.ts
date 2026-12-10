@@ -67,6 +67,7 @@ function toEntity(row: TripBookingRow): TripBookingEntity {
     totalAmount: row.total_amount === null ? null : Number(row.total_amount),
     travelerIds: row.travelers.map((link) => link.traveler_id),
     tripId: row.trip_id,
+    updatedAt: row.updated_at,
     url: row.url,
   };
 }
