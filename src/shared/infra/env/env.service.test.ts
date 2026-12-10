@@ -26,6 +26,13 @@ const testCases: { key: EnvVarKey; method: EnvServiceKey }[] = [
   { key: 'FILE_THUMB_URL_TTL_SECONDS', method: 'fileThumbUrlTtlSeconds' },
   { key: 'FILE_URL_SECRET', method: 'fileUrlSecret' },
   { key: 'FILE_URL_TTL_SECONDS', method: 'fileUrlTtlSeconds' },
+  { key: 'TRAVEL_CALENDAR_FEED_MAX_EVENTS', method: 'travelCalendarFeedMaxEvents' },
+  { key: 'TRAVEL_CALENDAR_FEED_RATE_PER_HOUR', method: 'travelCalendarFeedRatePerHour' },
+  { key: 'TRAVEL_CALENDAR_FEED_SECRET', method: 'travelCalendarFeedSecret' },
+  {
+    key: 'TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED',
+    method: 'travelCalendarGoogleSubscribeEnabled',
+  },
   { key: 'TRIP_BOOKING_MAX_ATTACHMENTS', method: 'tripBookingMaxAttachments' },
   { key: 'GOOGLE_AI_API_KEY', method: 'googleAiApiKey' },
   { key: 'GOOGLE_AI_API_URL', method: 'googleAiApiUrl' },

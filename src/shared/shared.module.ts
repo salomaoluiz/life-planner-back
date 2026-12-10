@@ -7,6 +7,7 @@ import { Database } from '@shared/infra/db/Database';
 
 import { AckSigner } from './infra/ack-token';
 import { BuildInfoReader } from './infra/build-info';
+import { CalendarTokenSigner } from './infra/calendar-token';
 import { Embeddings } from './infra/embeddings';
 import { EnvModule } from './infra/env/env.module';
 import { FileTokenSigner } from './infra/file-token';
@@ -59,6 +60,7 @@ import { LocalFileStorage } from './infra/storage';
     'IFileStorage',
     'IImageProcessor',
     'IFileTokenSigner',
+    'ICalendarTokenSigner',
     Database,
     EnvModule,
   ],
@@ -76,6 +78,7 @@ import { LocalFileStorage } from './infra/storage';
     { provide: 'IFileStorage', useClass: LocalFileStorage },
     { provide: 'IImageProcessor', useClass: ImageProcessor },
     { provide: 'IFileTokenSigner', useClass: FileTokenSigner },
+    { provide: 'ICalendarTokenSigner', useClass: CalendarTokenSigner },
     { provide: 'IBrapiQuotes', useClass: BrapiQuotes },
     { provide: 'IFinnhubQuotes', useClass: FinnhubQuotes },
     { provide: 'INasdaqQuotes', useClass: NasdaqQuotes },

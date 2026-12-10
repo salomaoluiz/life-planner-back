@@ -231,6 +231,22 @@ export class EnvService {
     return this.nestConfigService.get('PTAX_ENABLED');
   }
 
+  get travelCalendarFeedMaxEvents(): Env['TRAVEL_CALENDAR_FEED_MAX_EVENTS'] {
+    return this.nestConfigService.get('TRAVEL_CALENDAR_FEED_MAX_EVENTS');
+  }
+
+  get travelCalendarFeedRatePerHour(): Env['TRAVEL_CALENDAR_FEED_RATE_PER_HOUR'] {
+    return this.nestConfigService.get('TRAVEL_CALENDAR_FEED_RATE_PER_HOUR');
+  }
+
+  get travelCalendarFeedSecret(): Env['TRAVEL_CALENDAR_FEED_SECRET'] {
+    return this.nestConfigService.get('TRAVEL_CALENDAR_FEED_SECRET');
+  }
+
+  get travelCalendarGoogleSubscribeEnabled(): Env['TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED'] {
+    return this.nestConfigService.get('TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED');
+  }
+
   get tripBookingMaxAttachments(): Env['TRIP_BOOKING_MAX_ATTACHMENTS'] {
     return this.nestConfigService.get('TRIP_BOOKING_MAX_ATTACHMENTS');
   }

@@ -59,6 +59,9 @@ describe('validateEnvironment', () => {
       SESSION_IDLE_TTL_SECONDS: 172800,
       STOCK_FORECAST_GATE_TTL_MS: 60000,
       SWAGGER_ENABLED: true,
+      TRAVEL_CALENDAR_FEED_MAX_EVENTS: 1000,
+      TRAVEL_CALENDAR_FEED_RATE_PER_HOUR: 60,
+      TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED: false,
       TRIP_BOOKING_MAX_ATTACHMENTS: 10,
       VERSION_CHECK_TTL_SECONDS: 600,
       YAHOO_ENABLED: true,
@@ -352,6 +355,27 @@ describe('GIVEN the activity history variables (spec 127)', () => {
     expect(throwableSetup({ ...mocks.partialConfig, FILE_URL_SECRET: 'too-short' })).toBeInstanceOf(
       Error,
     );
+  });
+
+  it('SHOULD require TRAVEL_CALENDAR_FEED_SECRET and default the Google flag off (spec 153)', () => {
+    const withoutSecret: Record<string, unknown> = { ...mocks.partialConfig };
+
+    delete withoutSecret.TRAVEL_CALENDAR_FEED_SECRET;
+
+    expect(throwableSetup(withoutSecret)).toBeInstanceOf(Error);
+    expect(
+      throwableSetup({ ...mocks.partialConfig, TRAVEL_CALENDAR_FEED_SECRET: 'too-short' }),
+    ).toBeInstanceOf(Error);
+
+    const result = setup(mocks.partialConfig);
+
+    expect(result.TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED).toBe(false);
+    expect(result.TRAVEL_CALENDAR_FEED_RATE_PER_HOUR).toBe(60);
+    expect(result.TRAVEL_CALENDAR_FEED_MAX_EVENTS).toBe(1000);
+    expect(
+      setup({ ...mocks.partialConfig, TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED: 'true' })
+        .TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED,
+    ).toBe(true);
   });
 
   it('SHOULD fail WHEN FILE_STORAGE_DRIVER is not local (spec 152)', () => {
