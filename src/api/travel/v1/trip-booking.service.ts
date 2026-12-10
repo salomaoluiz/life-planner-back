@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import {
   BookingPaymentsService,
   BookingPaymentsView,
@@ -19,6 +20,7 @@ import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/Unli
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TripGroupType } from '@finance/domain/entity/TripLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { CountBookingAttachmentsUseCase } from '@travel/application/use-case/CountBookingAttachmentsUseCase';
 import { CreateTripBookingUseCase } from '@travel/application/use-case/CreateTripBookingUseCase';
 import { DeleteTripBookingUseCase } from '@travel/application/use-case/DeleteTripBookingUseCase';
 import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
@@ -39,6 +41,7 @@ export function toBookingOutput(
   trip: TripEntity,
   payments: BookingPaymentsView | undefined,
   leftToPay: number | undefined,
+  attachmentCount = 0,
 ): BookingApiType {
   const summary = payments?.summary;
   const days = [
@@ -51,6 +54,7 @@ export function toBookingOutput(
 
   return {
     ...(booking.address ? { address: booking.address } : {}),
+    ...(attachmentCount > 0 ? { attachmentCount } : {}),
     ...(booking.confirmationCode ? { confirmationCode: booking.confirmationCode } : {}),
     ...(booking.destinationId ? { destinationId: booking.destinationId } : {}),
     ...(booking.endDate
@@ -121,6 +125,8 @@ export class TripBookingService {
     private readonly unlinkRowsFromBookingUseCase: UnlinkRowsFromBookingUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly bookingPaymentsService: BookingPaymentsService,
+    private readonly countBookingAttachmentsUseCase: CountBookingAttachmentsUseCase,
+    private readonly attachmentFilesService: AttachmentFilesService,
   ) {}
 
   async candidates(
@@ -176,10 +182,13 @@ export class TripBookingService {
   }
 
   async delete(userId: string, id: string): Promise<void> {
-    await this.deleteTripBookingUseCase.execute({
+    const { storageKeys } = await this.deleteTripBookingUseCase.execute({
       accessibleOwners: await this.getAccessibleOwners(userId),
       id,
     });
+
+    // Spec 152 FR 18: the attachment files go after the commit.
+    this.attachmentFilesService.removeAfterCommit(storageKeys);
   }
 
   private async getAccessibleOwners(userId: string): Promise<Access[]> {
@@ -209,6 +218,7 @@ export class TripBookingService {
       today,
     );
     const view = payments.get(booking.id);
+    const counts = await this.countBookingAttachmentsUseCase.execute({ bookingIds: [booking.id] });
     const names = new Map(
       trip.travelers.flatMap((traveler) =>
         traveler.userId ? [[traveler.userId, traveler.name]] : [],
@@ -257,6 +267,7 @@ export class TripBookingService {
         trip,
         view,
         view ? this.bookingPaymentsService.leftToPayOf(booking, view.summary) : undefined,
+        counts[booking.id],
       ),
       payments: [...groups.values()].sort((a, b) => a.date.localeCompare(b.date)),
     };
@@ -306,6 +317,10 @@ export class TripBookingService {
       result.all,
       today,
     );
+    const shown = query.summary ? result.preview : result.items;
+    const counts = await this.countBookingAttachmentsUseCase.execute({
+      bookingIds: shown.map((booking) => booking.id),
+    });
     const toOutput = (booking: TripBookingEntity): BookingApiType => {
       const view = payments.get(booking.id);
 
@@ -314,6 +329,7 @@ export class TripBookingService {
         result.trip,
         view,
         view ? this.bookingPaymentsService.leftToPayOf(booking, view.summary) : undefined,
+        counts[booking.id],
       );
     };
     const active = result.all.filter((booking) => booking.status !== TripBookingStatus.CANCELLED);

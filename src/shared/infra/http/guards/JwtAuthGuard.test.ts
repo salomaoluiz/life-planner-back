@@ -3,6 +3,21 @@ import { UnauthorizedException } from '@nestjs/common';
 import { mocks, setup, spies, throwableSetup } from './JwtAuthGuard.mocks';
 
 describe('JwtAuthGuard', () => {
+  it('SHOULD let a signed request through WITHOUT a token WHEN the route is public when signed', async () => {
+    spies.reflectorGetAllAndOverride.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    mocks.switchToHttp.getRequest.mockReturnValueOnce({ headers: {}, query: { sig: 'abc' } });
+
+    await expect(setup().canActivate(mocks.context)).resolves.toBe(true);
+    expect(spies.jwtVerify).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD still require the token WHEN a public-when-signed route has no signature', async () => {
+    spies.reflectorGetAllAndOverride.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    mocks.switchToHttp.getRequest.mockReturnValueOnce({ headers: {}, query: {} });
+
+    await expect(setup().canActivate(mocks.context)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('SHOULD return true AND NOT verify token WHEN route is public', async () => {
     spies.reflectorGetAllAndOverride.mockReturnValue(true);
 

@@ -48,6 +48,7 @@ model User {
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
   tripBookings                    TripBooking[]
+  tripBookingAttachments          TripBookingAttachment[]
 }
 
 model Family {
@@ -1980,6 +1981,7 @@ enum ActivityEntityType {
   TRIP_ITINERARY_ITEM
   TRIP_ITINERARY_DAY
   TRIP_BOOKING
+  TRIP_BOOKING_ATTACHMENT
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2277,6 +2279,7 @@ model Trip {
   itineraryDays  TripItineraryDay[]
   itineraryItems TripItineraryItem[]
   bookings       TripBooking[]
+  attachments    TripBookingAttachment[]
   transactions   FinancialTransaction[]
   plans          FinancialInstallmentPlan[]
   recurrences    FinancialRecurrence[]
@@ -2481,6 +2484,7 @@ model TripBooking {
   creator        User?                      @relation(fields: [created_by], references: [id], onDelete: SetNull)
   travelers      TripBookingTraveler[]
   itineraryItems TripItineraryItem[]
+  attachments    TripBookingAttachment[]
   transactions   FinancialTransaction[]
   plans          FinancialInstallmentPlan[]
   recurrences    FinancialRecurrence[]
@@ -2488,6 +2492,35 @@ model TripBooking {
 
   @@index([trip_id, start_date, start_time])
   @@map("trip_bookings")
+}
+
+// Spec 152: metadata of the files of a booking; the bytes live in the file storage (`storage_key`, `thumb_key`).
+// `(booking_id, position)` is a deferrable unique constraint created in SQL (reorder in one statement).
+model TripBookingAttachment {
+  id               String   @id
+  booking_id       String
+  trip_id          String
+  name             String   @db.VarChar(120)
+  extension        String   @db.VarChar(5)
+  content_type     String   @db.VarChar(40)
+  size_bytes       Int
+  thumb_size_bytes Int      @default(0)
+  width            Int?
+  height           Int?
+  sha256           String   @db.Char(64)
+  storage_key      String   @unique @db.VarChar(200)
+  thumb_key        String?  @unique @db.VarChar(200)
+  position         Int
+  uploaded_by      String?
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @updatedAt @db.Timestamptz(6)
+
+  booking  TripBooking @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  trip     Trip        @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  uploader User?       @relation(fields: [uploaded_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id])
+  @@map("trip_booking_attachments")
 }
 
 model TripBookingTraveler {

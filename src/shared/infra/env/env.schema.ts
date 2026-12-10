@@ -151,6 +151,33 @@ export const envSchema = z
     VAPID_PUBLIC_KEY: emptyToUndefined,
     VAPID_SUBJECT: emptyToUndefined,
 
+    // File storage (spec 152): `local` is the only driver; every limit is configurable
+    FILE_IMAGE_MAX_SIDE: optionalInt(100, 2400),
+    FILE_MAX_BYTES: optionalInt(1, 15728640),
+    FILE_OWNER_QUOTA_BYTES: optionalInt(1, 1073741824),
+    FILE_QUOTA_WARN_PERCENT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(100).default(80),
+    ),
+    FILE_STORAGE_DRIVER: z
+      .string()
+      .optional()
+      .transform((value) => (value === undefined || value === '' ? 'local' : value))
+      .refine((value) => value === 'local', {
+        message: 'FILE_STORAGE_DRIVER must be "local" (no other storage driver exists yet)',
+      }),
+    FILE_STORAGE_PATH: withDefault('/data/files'),
+    FILE_SWEEP_GRACE_MINUTES: optionalInt(1, 60),
+    FILE_SWEEP_JOB_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
+    FILE_THUMB_SIDE: optionalInt(16, 320),
+    FILE_THUMB_URL_TTL_SECONDS: optionalInt(1, 3600),
+    FILE_URL_SECRET: z.string().min(32, 'FILE_URL_SECRET must have at least 32 characters'),
+    FILE_URL_TTL_SECONDS: optionalInt(1, 300),
+    TRIP_BOOKING_MAX_ATTACHMENTS: optionalInt(1, 10),
+
     // JWT
     JWT_EXPIRES_IN: z.coerce.number().default(3600),
     JWT_SECRET: z.string().min(10),

@@ -6,7 +6,7 @@ export interface ITripBookingDatasource {
     data: Prisma.TripBookingUncheckedCreateInput,
     travelerIds: string[],
   ): Promise<TripBookingRow>;
-  delete(id: string): Promise<void>;
+  delete(id: string): Promise<string[]>;
   findById(id: string): Promise<null | TripBookingRow>;
   list(tripId: string): Promise<TripBookingRow[]>;
   update(

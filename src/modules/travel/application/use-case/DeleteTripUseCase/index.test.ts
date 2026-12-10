@@ -12,7 +12,11 @@ describe('DeleteTripUseCase', () => {
   it('SHOULD delete a readable trip', async () => {
     spies.findById.mockResolvedValue(tripFixture());
 
-    await setup.execute({ accessibleOwners: owners, id: 'trip-1' });
+    spies.deleteById.mockResolvedValue(['k1']);
+
+    await expect(setup.execute({ accessibleOwners: owners, id: 'trip-1' })).resolves.toEqual({
+      storageKeys: ['k1'],
+    });
 
     expect(spies.deleteById).toHaveBeenCalledWith('trip-1');
   });

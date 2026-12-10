@@ -153,3 +153,7 @@ Entities `TripPlaceEntity` (`cost`/`visit` null when absent), `VisitedPlaceEntit
 ## Trip itinerary (spec 150)
 
 Entities `TripItineraryItemEntity` (+ `TripItineraryItemWrite`) and `TripItineraryDayEntity`; repository `ITripItineraryRepository` (`withTripLock`, `setOrder`, `saveItem`, `upsertDay`...). Pure services in `travel/domain/service`: `ItineraryOrder` (`placeByTime`, `insertAt`, `reorder`, `moveTo`), `ItineraryRules` (times, kinds, day in range, limits 40/600), `ItineraryDays` (dates of the trip, `shiftDelta`, `outsideGroups`), `ItinerarySchedule` (`toSchedulePlaceIds`, `scheduledOn`).
+
+## Booking attachments (spec 152)
+
+`TripBookingAttachmentEntity`, `ITripBookingAttachmentRepository` (`withUploadLock`, `bytesByOwner`, `countByBookings`, `findExistingStorageKeys`, ...) and the pure `AttachmentRules` (`normalizeName`, `initialName`, `buildKeys`, `quotaState`, `wouldExceedQuota`, `exceedsBookingLimit`, `contentTypeFor`) and `AttachmentOrder` (`isCompleteOrder`). `DeletedFiles` carries the storage keys of rows that went with a booking or trip.

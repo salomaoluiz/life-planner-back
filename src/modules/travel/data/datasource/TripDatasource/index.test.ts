@@ -301,9 +301,13 @@ describe('TripDatasource', () => {
 
     spies.tripFindUnique.mockResolvedValue({ id: 't-1' });
     spies.tripDeleteMany.mockResolvedValue({ count: 3 });
+    spies.queryRaw.mockResolvedValue([
+      { storage_key: 'k1', thumb_key: 'k1.thumb.webp' },
+      { storage_key: 'k2', thumb_key: null },
+    ]);
 
     await expect(datasource.findById('t-1')).resolves.toEqual({ id: 't-1' });
-    await datasource.deleteById('t-1');
+    await expect(datasource.deleteById('t-1')).resolves.toEqual(['k1', 'k1.thumb.webp', 'k2']);
     await expect(datasource.deleteByOwner(OwnerType.FAMILY, 'fam-1')).resolves.toBe(3);
     expect(spies.tripDelete).toHaveBeenCalledWith({ where: { id: 't-1' } });
     expect(spies.tripDeleteMany).toHaveBeenCalledWith({

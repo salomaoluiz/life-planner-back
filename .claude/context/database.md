@@ -219,3 +219,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Trip bookings (spec 151)
 
 `trip_bookings` (CHECKs: end after start, end required for LODGING/CAR_RENTAL/INSURANCE, `flight_number` only FLIGHT, places only FLIGHT/TRANSPORT/CAR_RENTAL, ACTIVITY has no end, INSURANCE has no times, total ≥ 0 with its currency), `trip_booking_travelers` (a trigger turns an emptied subset back into `all_travelers`), `trip_booking_id` on `financial_transactions|installment_plans|recurrences|splits` (FK `ON DELETE SET NULL`, CHECK `trip_booking_id IS NULL OR trip_id IS NOT NULL`, partial indexes, the BEFORE INSERT inheritance triggers copy it) and `booking_id`/`booking_event` on `trip_itinerary_items` (CHECK `kind = 'BOOKING'` ⇔ booking set, unique `(booking_id, booking_event)`). The new enum values live in their own migration (`20261211100000_travel_trip_bookings_enums`).
+
+## Booking attachments (spec 152)
+
+`trip_booking_attachments` (id, booking_id and trip_id with cascade, name, extension and content_type CHECKs, size_bytes, thumb_size_bytes, width/height, sha256, unique storage_key/thumb_key, position, uploaded_by `ON DELETE SET NULL`); `UNIQUE (booking_id, position) DEFERRABLE INITIALLY DEFERRED` created in SQL, index on `trip_id`. Migrations `20261212100000_travel_booking_attachments`, `20261212100100_activity_trip_booking_attachment` (enum value `TRIP_BOOKING_ATTACHMENT`); additive.

@@ -40,3 +40,7 @@ Module folders: `user`, `family`, `finance`, `stock`. API: `src/api/<name>/v<N>`
 - **Secrets/personal data check before every commit** (golden rule 13 in `.claude/CLAUDE.md`): stage files by name, review `git diff --cached`. `.env` is gitignored and never staged.
 - Known quirks: `format` script and `test:e2e` reference `test/` while the folder is `tests/`; `README.md` is still the Nest boilerplate; workflows are only `version-check.yml` and `release.yml`.
 - `.github/copilot-instructions.md` is the review-time rule set; keep it consistent with these files when patterns change.
+
+## Files volume (spec 152)
+
+The runtime image creates `/data/files` for the non-root user; both compose files mount a named volume there (`life-planner-files`, `life-planner-files-staging`). `FILE_URL_SECRET` has no default and the API refuses to boot without it; add it to the stack environments before deploying. Locally set `FILE_URL_SECRET` and a writable `FILE_STORAGE_PATH` in `.env`.

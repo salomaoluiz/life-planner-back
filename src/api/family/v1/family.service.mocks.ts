@@ -21,6 +21,7 @@ import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
+import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 // region Mocks
@@ -97,6 +98,7 @@ beforeEach(async () => {
       { provide: RemoveFamilyFromTagScopesUseCase, useValue: removeFamilyFromTagScopesMock },
       { provide: PurgeActivityByOwnerUseCase, useValue: purgeActivityMock },
       { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
+      { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: DeletePlaceCategoriesByOwnerUseCase, useValue: deletePlaceCategoriesMock },
       { provide: RemoveFamilyNotificationsUseCase, useValue: removeFamilyNotificationsMock },
       {

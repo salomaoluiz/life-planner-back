@@ -1,3 +1,4 @@
+export * from './ITripBookingAttachmentRepository';
 export * from './ITripBookingRepository';
 export * from './ITripBudgetRepository';
 export * from './ITripItineraryRepository';

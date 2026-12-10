@@ -26,6 +26,7 @@ import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
+import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 function toApiOutput(family: FamilyUseCaseOutput): FamilyOutput {
@@ -47,6 +48,7 @@ export class FamilyService {
     private readonly createFamilyUseCase: CreateFamilyUseCase,
     private readonly deleteFamilyUseCase: DeleteFamilyUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
+    private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
     private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
     private readonly ensureFamilyOwnerUseCase: EnsureFamilyOwnerUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
@@ -138,6 +140,8 @@ export class FamilyService {
       owner: OwnerType.FAMILY,
       ownerId: familyId,
     });
+    // Spec 152 FR 18: the files of its trips are removed by one sweep run in the background.
+    await this.triggerTripAttachmentSweepUseCase.execute();
   }
 
   async findAll(userId: string): Promise<FamilyOutput[]> {

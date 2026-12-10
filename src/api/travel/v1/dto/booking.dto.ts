@@ -37,6 +37,7 @@ const PaymentsSchema = z.strictObject({
 });
 const BookingSchema = z.strictObject({
   address: z.string().optional(),
+  attachmentCount: z.number().int().optional(),
   confirmationCode: z.string().optional(),
   destinationId: z.uuid().optional(),
   end: WhenSchema.optional(),
@@ -122,6 +123,7 @@ const BookingLinkedApiSchema = z.strictObject({
 });
 // Itinerary lookups of the bookings that booking items point at.
 export const BookingLookupSchema = z.strictObject({
+  attachmentCount: z.number().int().optional(),
   confirmationCode: z.string().optional(),
   flightNumber: z.string().optional(),
   from: z.string().optional(),

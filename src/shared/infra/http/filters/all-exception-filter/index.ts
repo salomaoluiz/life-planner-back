@@ -81,6 +81,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (
       (httpStatus !== HttpStatus.CONFLICT &&
         httpStatus !== HttpStatus.UNPROCESSABLE_ENTITY &&
+        httpStatus !== HttpStatus.FORBIDDEN &&
+        httpStatus !== HttpStatus.PAYLOAD_TOO_LARGE &&
         httpStatus !== HttpStatus.TOO_MANY_REQUESTS &&
         httpStatus !== HttpStatus.SERVICE_UNAVAILABLE) ||
       !(exception instanceof HttpException)
@@ -107,13 +109,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    // A 422 only carries the per-row `errors` of an import (spec 047) and the `details` of a never-negative
-    // position (spec 102: the date and operation where it breaks), nothing else.
-    if (httpStatus === HttpStatus.UNPROCESSABLE_ENTITY) {
-      const { code, details, errors } = response as Record<string, unknown>;
+    // Spec 152: the attachment refusals carry their `code` and the numbers the app shows (403 link, 413 size).
+    if (httpStatus === HttpStatus.FORBIDDEN || httpStatus === HttpStatus.PAYLOAD_TOO_LARGE) {
+      const { code, maxBytes } = response as Record<string, unknown>;
 
       return {
         ...(code === undefined ? {} : { code }),
+        ...(maxBytes === undefined ? {} : { maxBytes }),
+      };
+    }
+
+    // A 422 only carries the per-row `errors` of an import (spec 047) and the `details` of a never-negative
+    // position (spec 102: the date and operation where it breaks), nothing else.
+    if (httpStatus === HttpStatus.UNPROCESSABLE_ENTITY) {
+      const { code, details, errors, limitBytes, max, usedBytes } = response as Record<
+        string,
+        unknown
+      >;
+
+      return {
+        ...(code === undefined ? {} : { code }),
+        // Spec 152: the booking limit and the quota refusals.
+        ...(limitBytes === undefined ? {} : { limitBytes }),
+        ...(max === undefined ? {} : { max }),
+        ...(usedBytes === undefined ? {} : { usedBytes }),
         ...(errors === undefined ? {} : { errors }),
         ...(details === undefined ? {} : { details }),
       };

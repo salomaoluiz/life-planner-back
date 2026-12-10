@@ -18,6 +18,17 @@ describe('validateEnvironment', () => {
       DB_POOL_MAX: 20,
       DB_STATEMENT_TIMEOUT_MS: 0,
       EMBEDDINGS_DIMENSIONS: 1024,
+      FILE_IMAGE_MAX_SIDE: 2400,
+      FILE_MAX_BYTES: 15728640,
+      FILE_OWNER_QUOTA_BYTES: 1073741824,
+      FILE_QUOTA_WARN_PERCENT: 80,
+      FILE_STORAGE_DRIVER: 'local',
+      FILE_STORAGE_PATH: '/data/files',
+      FILE_SWEEP_GRACE_MINUTES: 60,
+      FILE_SWEEP_JOB_ENABLED: true,
+      FILE_THUMB_SIDE: 320,
+      FILE_THUMB_URL_TTL_SECONDS: 3600,
+      FILE_URL_TTL_SECONDS: 300,
       FINANCE_MATERIALIZATION_GATE_TTL_MS: 60000,
       GOOGLE_AI_API_URL: 'https://generativelanguage.googleapis.com/v1beta',
       GOOGLE_AI_SEARCH_MODEL: 'gemini-2.5-flash',
@@ -48,6 +59,7 @@ describe('validateEnvironment', () => {
       SESSION_IDLE_TTL_SECONDS: 172800,
       STOCK_FORECAST_GATE_TTL_MS: 60000,
       SWAGGER_ENABLED: true,
+      TRIP_BOOKING_MAX_ATTACHMENTS: 10,
       VERSION_CHECK_TTL_SECONDS: 600,
       YAHOO_ENABLED: true,
     });
@@ -329,5 +341,22 @@ describe('GIVEN the activity history variables (spec 127)', () => {
     expect(result.ACTIVITY_RETENTION_DAYS).toBe(90);
     expect(result.ACTIVITY_RETENTION_JOB_ENABLED).toBe(false);
     expect(() => setup({ ...mocks.validConfig, ACTIVITY_RETENTION_DAYS: '0' })).toThrow();
+  });
+
+  it('SHOULD fail WHEN FILE_URL_SECRET is missing or short (spec 152)', () => {
+    const withoutSecret: Record<string, unknown> = { ...mocks.partialConfig };
+
+    delete withoutSecret.FILE_URL_SECRET;
+
+    expect(throwableSetup(withoutSecret)).toBeInstanceOf(Error);
+    expect(throwableSetup({ ...mocks.partialConfig, FILE_URL_SECRET: 'too-short' })).toBeInstanceOf(
+      Error,
+    );
+  });
+
+  it('SHOULD fail WHEN FILE_STORAGE_DRIVER is not local (spec 152)', () => {
+    expect(throwableSetup({ ...mocks.partialConfig, FILE_STORAGE_DRIVER: 's3' })).toBeInstanceOf(
+      Error,
+    );
   });
 });

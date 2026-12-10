@@ -7,6 +7,7 @@ import { RemoveUserFromFamiliesUseCase } from '@family/application/use-case/Remo
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
+import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
 import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase';
 
@@ -57,6 +58,7 @@ beforeEach(async () => {
       { provide: GetOwnedFamilyIdsUseCase, useValue: getOwnedFamilyIdsMock },
       { provide: GetUserFamilyIdsUseCase, useValue: getUserFamilyIdsMock },
       { provide: RemoveUserFromFamiliesUseCase, useValue: removeUserFromFamiliesMock },
+      { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: 'ILogger', useValue: loggerMock },
       {
         provide: OWNED_RECORDS_PURGES,

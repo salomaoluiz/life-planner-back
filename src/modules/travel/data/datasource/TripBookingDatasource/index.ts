@@ -7,6 +7,14 @@ import {
   TripBookingRow,
 } from '@travel/data/repository/datasource/ITripBookingDatasource';
 
+type AttachmentKeys = { storage_key: string; thumb_key: null | string };
+
+function flattenKeys(rows: AttachmentKeys[]): string[] {
+  return rows.flatMap((row) =>
+    row.thumb_key ? [row.storage_key, row.thumb_key] : [row.storage_key],
+  );
+}
+
 const INCLUDE = { travelers: { select: { traveler_id: true } } } as const;
 
 @Injectable()
@@ -30,8 +38,17 @@ export class TripBookingDatasource implements ITripBookingDatasource {
     });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.db.client.tripBooking.delete({ where: { id } });
+  // Spec 152 FR 18: the attachment keys are read (and locked) inside the same transaction that deletes the booking.
+  async delete(id: string): Promise<string[]> {
+    return this.db.client.$transaction(async (tx) => {
+      const keys = await tx.$queryRaw<AttachmentKeys[]>(
+        Prisma.sql`SELECT "storage_key", "thumb_key" FROM "trip_booking_attachments" WHERE "booking_id" = ${id} FOR UPDATE`,
+      );
+
+      await tx.tripBooking.delete({ where: { id } });
+
+      return flattenKeys(keys);
+    });
   }
 
   async findById(id: string): Promise<null | TripBookingRow> {

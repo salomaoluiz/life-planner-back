@@ -56,6 +56,12 @@ export class Database {
     return this.ambient.getStore() ?? this.prisma;
   }
 
+  // Spec 152: runs `work` WITHOUT the ambient transaction. A timer or promise started inside `runInTransaction`
+  // inherits it, and would read through a client that is already closed.
+  async runDetached<T>(work: () => Promise<T>): Promise<T> {
+    return this.ambient.exit(work);
+  }
+
   // Runs `work` in ONE database transaction shared by every datasource it calls (their own
   // `$transaction` blocks join it instead of opening another). Nested calls reuse the open one.
   async runInTransaction<T>(work: () => Promise<T>, timeoutMs = 30_000): Promise<T> {

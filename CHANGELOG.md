@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.14.0] - 2026-12-12
+
+### Added
+
+- Trip bookings accept attachments (PDF, JPG, PNG, WebP): up to 10 per booking, 15 MB each and 1 GiB per owner, with the photos reduced and stripped of their location (spec 152).
+- Attachments open, download and share through short-lived signed links; they can be renamed, reordered and deleted (spec 152).
+- Booking lists and the itinerary carry `attachmentCount` (spec 152).
+- First file storage of the API: a local volume behind a replaceable wrapper, plus a nightly sweep of orphan files (spec 152).
+
 ## [9.13.1] - 2026-12-11
 
 ### Fixed

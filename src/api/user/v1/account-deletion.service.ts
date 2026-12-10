@@ -10,6 +10,7 @@ import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
+import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
 import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase';
 
@@ -26,6 +27,7 @@ export class AccountDeletionService {
     @Inject('ILogger') private readonly logger: ILogger,
     @Inject(OWNED_RECORDS_PURGES) private readonly purges: OwnedRecordsPurgeEntry[],
     private readonly removeUserFromFamiliesUseCase: RemoveUserFromFamiliesUseCase,
+    private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
   ) {}
 
   // No cross-module transaction yet (deferred decision): every step is idempotent and the user row goes last,
@@ -64,6 +66,8 @@ export class AccountDeletionService {
       userId,
     });
     await this.deleteUserUseCase.execute({ id: userId });
+    // Spec 152 FR 18: the files of their trips are removed by one sweep run in the background.
+    await this.triggerTripAttachmentSweepUseCase.execute();
 
     // Only the user id and counts: never the email, names or record contents.
     this.logger.log(LogLevel.INFO, 'Account deleted', {

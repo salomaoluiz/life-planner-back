@@ -6,12 +6,14 @@ import { TripBookingStatus } from '@travel/domain/enum';
 const spies = {
   candidates: jest.fn(),
   compute: jest.fn(),
+  counts: jest.fn().mockResolvedValue({}),
   create: jest.fn(),
   delete: jest.fn(),
   families: jest.fn(),
   get: jest.fn(),
   getAll: jest.fn(),
   link: jest.fn(),
+  removeFiles: jest.fn(),
   unlink: jest.fn(),
   update: jest.fn(),
 };
@@ -29,6 +31,8 @@ const setup = new TripBookingService(
     compute: spies.compute,
     leftToPayOf: (_b: unknown, s: { leftToPay: null | number }) => s.leftToPay ?? undefined,
   } as never,
+  { execute: spies.counts } as never,
+  { removeAfterCommit: spies.removeFiles } as never,
 );
 const trip = tripFixture();
 const summary = { approx: false, count: 1, leftToPay: 114000, paid: 228000, scheduled: 0 };
@@ -56,6 +60,8 @@ const view = {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  spies.counts.mockResolvedValue({ 'book-1': 2 });
+  spies.delete.mockResolvedValue({ storageKeys: [] });
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.compute.mockResolvedValue({
     money: new Map([
@@ -183,7 +189,9 @@ describe('TripBookingService', () => {
     await expect(setup.update('user-1', 'book-1', { notes: 'x' })).resolves.toMatchObject({
       item: { id: 'book-1' },
     });
+    spies.delete.mockResolvedValue({ storageKeys: ['k1'] });
     await setup.delete('user-1', 'book-1');
+    expect(spies.removeFiles).toHaveBeenCalledWith(['k1']);
 
     expect(spies.create.mock.calls[0][0]).toMatchObject({
       kind: 'LODGING',

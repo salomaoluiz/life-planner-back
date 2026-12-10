@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import { IS_PUBLIC_KEY } from '@shared/infra/http/decorators/Public';
+import { IS_PUBLIC_KEY, IS_PUBLIC_WHEN_SIGNED_KEY } from '@shared/infra/http/decorators/Public';
 import { IUserExistsCheck, USER_EXISTS_CHECK } from '@shared/infra/http/guards/types';
 import { IJwtProvider } from '@shared/infra/jwt/types';
 
@@ -30,6 +30,15 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
+    const signedPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_WHEN_SIGNED_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (signedPublic && typeof request.query?.sig === 'string') {
+      return true;
+    }
+
     const token = this.extractTokenFromHeader(request);
     if (!token) {
       throw new UnauthorizedException();

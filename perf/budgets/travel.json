@@ -1,4 +1,13 @@
 {
+  "DELETE /api/v1/travel/attachments/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/bookings/:bookingId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -80,13 +89,31 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "GET /api/v1/travel/attachments/:id/file": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured (spec 152): <= 2 queries (attachment by id, trip access) and no query for the bytes: the file streams from disk. Not a data list; file bytes are streamed, never buffered.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/bookings/:bookingId": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured: <= 5 queries (booking, trip, trip rows, rates, destinations). Payload bounded: one booking and <= 20 payment groups.",
+    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured: <= 5 queries (booking, trip, trip rows, rates, destinations). Payload bounded: one booking and <= 20 payment groups. Spec 152 adds ONE grouped count of the attachments (budget +1).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/bookings/:bookingId/attachments": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured (spec 152): <= 4 queries (access, attachments with uploader names, owner bytes). Payload bounded: <= 10 small items.",
     "scenario": ""
   },
   "GET /api/v1/travel/bookings/:bookingId/link-candidates": {
@@ -173,7 +200,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured: <= 5 queries (trip, bookings with travelers, trip rows with payments, rates); `summary=true` <= 5. Payload bounded: <= 200 small rows, well under 256 KB.",
+    "reason": "The pinned perf dataset has no trips and no bookings, and the seed does not create any (spec 151); budget when measured: <= 5 queries (trip, bookings with travelers, trip rows with payments, rates); `summary=true` <= 5. Payload bounded: <= 200 small rows, well under 256 KB. Spec 152 adds ONE grouped count of the attachments (budget +1).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/budget": {
@@ -263,7 +290,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 150): GET itinerary <= 5 queries (trip, day settings, items, places, categories); `summary=true` <= 5. Payload bounded: <= 600 items + <= 300 places + <= 367 days, well under 256 KB. Spec 151 adds ONE query (every booking of the trip, one more for the linked rows and rates only when a booking item is shown): budget +1.",
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 150): GET itinerary <= 5 queries (trip, day settings, items, places, categories); `summary=true` <= 5. Payload bounded: <= 600 items + <= 300 places + <= 367 days, well under 256 KB. Spec 151 adds ONE query (every booking of the trip, one more for the linked rows and rates only when a booking item is shown): budget +1. Spec 152 adds ONE grouped count of the attachments (budget +1).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/link-candidates": {
@@ -300,6 +327,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 149): <= 4 queries per page (visited places with trip and destination in ONE read, categories, family access).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/attachments/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
   "PATCH /api/v1/travel/bookings/:bookingId": {
@@ -345,6 +381,24 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/attachments/:id/link": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Budget when measured (spec 152): <= 3 queries (attachment, trip access); no query for bytes.",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/bookings/:bookingId/attachments": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Budget when measured (spec 152): <= 7 queries (access, lock trip, advisory lock, count, owner bytes, insert, activity).",
     "scenario": ""
   },
   "POST /api/v1/travel/bookings/:bookingId/links": {
@@ -402,6 +456,15 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips/:id/places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/bookings/:bookingId/attachments/order": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

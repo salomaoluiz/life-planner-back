@@ -59,6 +59,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRANSFER: tx('financialTransfer'),
   TRIP: tx('trip'),
   TRIP_BOOKING: tx('tripBooking'),
+  TRIP_BOOKING_ATTACHMENT: tx('tripBookingAttachment'),
   TRIP_BUDGET: { idField: 'trip_id', model: 'tripBudget' },
   TRIP_ITINERARY_DAY: tx('tripItineraryDay'),
   TRIP_ITINERARY_ITEM: tx('tripItineraryItem'),

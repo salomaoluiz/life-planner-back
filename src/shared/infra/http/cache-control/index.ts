@@ -21,10 +21,15 @@ export class CacheControlInterceptor implements NestInterceptor {
       return next.handle();
     }
 
-    return next
-      .handle()
-      .pipe(
-        tap(() => http.getResponse<Response>().setHeader('Cache-Control', 'private, no-cache')),
-      );
+    // Spec 152: a handler that already chose its own `Cache-Control` (the file route's signed URLs) keeps it.
+    return next.handle().pipe(
+      tap(() => {
+        const response = http.getResponse<Response>();
+
+        if (!response.getHeader('Cache-Control')) {
+          response.setHeader('Cache-Control', 'private, no-cache');
+        }
+      }),
+    );
   }
 }
