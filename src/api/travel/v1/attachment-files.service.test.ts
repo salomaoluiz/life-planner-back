@@ -3,12 +3,19 @@ import { AttachmentFilesService, REMOVE_DELAYS_MS } from './attachment-files.ser
 const remove = { execute: jest.fn() };
 const storage = { delete: jest.fn() };
 const logger = { log: jest.fn() };
-const setup = new AttachmentFilesService(remove as never, storage as never, logger as never);
+const database = { runDetached: jest.fn(async (work: () => Promise<unknown>) => work()) };
+const setup = new AttachmentFilesService(
+  remove as never,
+  storage as never,
+  logger as never,
+  database as never,
+);
 
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   remove.execute.mockResolvedValue(1);
+  database.runDetached.mockImplementation(async (work: () => Promise<unknown>) => work());
 });
 afterEach(() => jest.useRealTimers());
 
@@ -44,8 +51,9 @@ describe('AttachmentFilesService', () => {
       jest.advanceTimersByTime(delay);
     }
 
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let tick = 0; tick < 5; tick += 1) {
+      await Promise.resolve();
+    }
 
     expect(logger.log).toHaveBeenCalledTimes(1);
   });

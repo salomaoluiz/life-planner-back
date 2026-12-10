@@ -105,7 +105,8 @@ describe('TripBookingAttachmentDatasource', () => {
     expect(spies.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: 'Novo' }, where: { id: 'a-1' } }),
     );
-    expect(client.$queryRaw).toHaveBeenCalledTimes(2);
-    expect(client.$executeRaw).toHaveBeenCalledTimes(1);
+    // The trip lock reads with `$queryRaw`; the owner lock (returns void) and the reorder go through `$executeRaw`.
+    expect(client.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(client.$executeRaw).toHaveBeenCalledTimes(2);
   });
 });

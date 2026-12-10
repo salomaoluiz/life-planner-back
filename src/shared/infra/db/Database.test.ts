@@ -75,6 +75,24 @@ describe('Database', () => {
     expect(jest.mocked(QueryCounter.enable)).not.toHaveBeenCalled();
   });
 
+  describe('runDetached', () => {
+    it('SHOULD read through the pool, not through the open transaction', async () => {
+      const tx = { stockItem: { findMany: jest.fn() } };
+
+      (setup.prisma as unknown as { $transaction: unknown }).$transaction = jest.fn(
+        async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+      );
+
+      const result = await setup.runInTransaction(async () => ({
+        detached: await setup.runDetached(async () => setup.client),
+        inside: setup.client,
+      }));
+
+      expect(result.inside).not.toBe(setup.prisma);
+      expect(result.detached).toBe(setup.prisma);
+    });
+  });
+
   describe('runInTransaction', () => {
     function mockTransaction() {
       const tx = { stockItem: { findMany: jest.fn() } };

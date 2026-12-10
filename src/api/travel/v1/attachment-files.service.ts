@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { Database } from '@shared/infra/db/Database';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { IFileStorage } from '@shared/infra/storage/types';
 import { RemoveOrphanFilesUseCase } from '@travel/application/use-case/RemoveOrphanFilesUseCase';
@@ -14,6 +15,7 @@ export class AttachmentFilesService {
     private readonly removeOrphanFilesUseCase: RemoveOrphanFilesUseCase,
     @Inject('IFileStorage') private readonly storage: IFileStorage,
     @Inject('ILogger') private readonly logger: ILogger,
+    private readonly database: Database,
   ) {}
 
   // The row never existed (the commit failed): the keys are deleted at once, best effort.
@@ -41,11 +43,14 @@ export class AttachmentFilesService {
 
     REMOVE_DELAYS_MS.forEach((delay, attempt) => {
       const timer = setTimeout(() => {
-        this.removeOrphanFilesUseCase.execute({ keys }).catch((error: unknown) => {
-          if (attempt === REMOVE_DELAYS_MS.length - 1) {
-            this.logFailure(error);
-          }
-        });
+        // The timer inherits the transaction of the request that created it: read outside of it.
+        this.database
+          .runDetached(async () => this.removeOrphanFilesUseCase.execute({ keys }))
+          .catch((error: unknown) => {
+            if (attempt === REMOVE_DELAYS_MS.length - 1) {
+              this.logFailure(error);
+            }
+          });
       }, delay);
 
       timer.unref();

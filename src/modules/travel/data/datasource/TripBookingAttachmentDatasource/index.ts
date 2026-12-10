@@ -104,7 +104,8 @@ export class TripBookingAttachmentDatasource implements ITripBookingAttachmentDa
 
   // Spec 152 FR 11 (d): two uploads of the same owner cannot both pass the quota. Only inside a transaction.
   async lockOwnerFiles(owner: OwnerType, ownerId: string): Promise<void> {
-    await this.db.client.$queryRaw(
+    // `$executeRaw`: the lock function returns `void`, which `$queryRaw` cannot read.
+    await this.db.client.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`files:${owner}:${ownerId}`}))`,
     );
   }
