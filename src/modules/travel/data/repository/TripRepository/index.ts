@@ -4,8 +4,13 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { toTripEntity } from '@travel/data/datasource/mapper/TripMapper';
 import { ITripDatasource } from '@travel/data/repository/datasource/ITripDatasource';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripCounts, TripEntity, TripLookup } from '@travel/domain/entity/TripEntity';
-import { TripGroup } from '@travel/domain/enum';
+import {
+  HomeCandidate,
+  TripCounts,
+  TripEntity,
+  TripLookup,
+} from '@travel/domain/entity/TripEntity';
+import { TripGroup, TripStatus } from '@travel/domain/enum';
 import {
   ITripRepository,
   TripCandidatesParams,
@@ -75,6 +80,25 @@ export class TripRepository implements ITripRepository {
     return this.datasource.findGuestNames(owner, ownerId, prefix, limit);
   }
 
+  async findHomeCandidates(
+    userId: string,
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[],
+    today: string,
+  ): Promise<HomeCandidate[]> {
+    const rows = await this.datasource.findHomeCandidates(userId, owners, today);
+
+    return rows.map((row) => ({
+      createdAt: row.created_at,
+      dismissed: row.travelers.some((traveler) => traveler.home_dismissed_at !== null),
+      endDate: row.end_date.toISOString().slice(0, 10),
+      id: row.id,
+      owner: row.owner as OwnerType,
+      ownerId: row.owner_id,
+      startDate: row.start_date.toISOString().slice(0, 10),
+      status: row.status as TripStatus,
+    }));
+  }
+
   async findLookups(ids: string[]): Promise<TripLookup[]> {
     const rows = await this.datasource.findLookups(ids);
 
@@ -115,6 +139,10 @@ export class TripRepository implements ITripRepository {
       hasMore: rows.length > params.limit,
       items: rows.slice(0, params.limit).map(toTripEntity),
     };
+  }
+
+  async setHomeDismissed(tripId: string, userId: string, at: Date | null): Promise<void> {
+    await this.datasource.setHomeDismissed(tripId, userId, at);
   }
 
   async setTravelModeOff(tripId: string, userId: string, off: boolean): Promise<void> {

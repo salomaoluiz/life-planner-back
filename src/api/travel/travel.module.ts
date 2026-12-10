@@ -18,6 +18,8 @@ import { TripCalendarController } from '@api/travel/v1/trip-calendar.controller'
 import { TripCalendarService } from '@api/travel/v1/trip-calendar.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
+import { TripHomeController } from '@api/travel/v1/trip-home.controller';
+import { TripHomeService } from '@api/travel/v1/trip-home.service';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -30,6 +32,7 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   controllers: [
+    TripHomeController,
     TripCalendarFeedController,
     TripCalendarController,
     TripController,
@@ -64,6 +67,7 @@ import { UserModule } from '@user/user.module';
     TripCalendarService,
     TripDayService,
     TripExpenseService,
+    TripHomeService,
     TripReportService,
     TripService,
   ],

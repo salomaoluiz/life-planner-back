@@ -227,3 +227,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Calendar feeds (spec 153)
 
 `trip_calendar_feeds` (id, `trip_id` and `user_id` with cascade, `version` >= 1, `include_itinerary`, `include_trip`, `locale` CHECK `pt-BR|en-US`, `created_at`, `rotated_at`, `last_fetched_at`), unique `(trip_id, user_id)`, index `user_id`. Nothing secret is stored: the token is an HMAC of id and version. `TripDatasource.convertMembersToGuests` deletes the leaving member's links to the family's trips in the same `$transaction`. Migration `20261213100000_travel_calendar_feeds`, additive.
+
+## Home dismissal (spec 154)
+
+`trip_travelers.home_dismissed_at timestamptz NULL` (per MEMBER traveler, only hides the AFTER moment, cleared by a status change to `IN_PROGRESS`/`PLANNING` inside `TripDatasource.update`). No index: read with the traveler rows of the Home candidates. Migration `20261214100000_trip_traveler_home_dismissal` (the spec named `20261210100000`, but later migrations already exist), additive.

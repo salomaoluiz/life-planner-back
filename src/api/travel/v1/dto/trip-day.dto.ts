@@ -58,7 +58,7 @@ const AvailableShape = {
   totalDays: z.number().int(),
 };
 // `available: false` carries only `reason`; the figures exist only when it is true.
-const DayApiSchema = z.strictObject({
+export const DayApiSchema = z.strictObject({
   ...z.strictObject(AvailableShape).partial().shape,
   available: z.boolean(),
   reason: z.enum(TripDayReason).optional(),

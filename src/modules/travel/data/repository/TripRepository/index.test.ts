@@ -16,9 +16,11 @@ const datasource = {
   findById: jest.fn(),
   findByIds: jest.fn(),
   findGuestNames: jest.fn(),
+  findHomeCandidates: jest.fn(),
   findLookups: jest.fn(),
   list: jest.fn(),
   listCandidates: jest.fn(),
+  setHomeDismissed: jest.fn(),
   setTravelModeOff: jest.fn(),
   update: jest.fn(),
 };
@@ -167,6 +169,38 @@ describe('TripRepository', () => {
     await setup.setTravelModeOff('t1', 'user-1', true);
 
     expect(datasource.setTravelModeOff).toHaveBeenCalledWith('t1', 'user-1', true);
+  });
+
+  it('SHOULD map the home candidates AND forward the dismissal write (spec 154)', async () => {
+    datasource.findHomeCandidates.mockResolvedValue([
+      {
+        created_at: new Date('2027-01-01T00:00:00Z'),
+        end_date: new Date('2027-04-21T00:00:00Z'),
+        id: 't1',
+        owner: 'USER',
+        owner_id: 'user-1',
+        start_date: new Date('2027-04-12T00:00:00Z'),
+        status: 'IN_PROGRESS',
+        travelers: [{ home_dismissed_at: new Date('2027-04-22T10:00:00Z') }],
+      },
+    ]);
+
+    await expect(setup.findHomeCandidates('user-1', owners, '2027-04-22')).resolves.toEqual([
+      {
+        createdAt: new Date('2027-01-01T00:00:00Z'),
+        dismissed: true,
+        endDate: '2027-04-21',
+        id: 't1',
+        owner: OwnerType.USER,
+        ownerId: 'user-1',
+        startDate: '2027-04-12',
+        status: 'IN_PROGRESS',
+      },
+    ]);
+
+    await setup.setHomeDismissed('t1', 'user-1', null);
+
+    expect(datasource.setHomeDismissed).toHaveBeenCalledWith('t1', 'user-1', null);
   });
 
   it('SHOULD read trips by ids AND page the compare candidates with the past cursor (spec 148)', async () => {

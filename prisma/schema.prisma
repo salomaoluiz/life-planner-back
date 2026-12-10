@@ -2343,16 +2343,18 @@ model TripDestination {
 // MEMBER rows carry a user (name read at query time); GUEST rows carry a stored name. The CHECKs and the unique index
 // on the guest name (unaccented, lower case) live in the migration.
 model TripTraveler {
-  id              String           @id @default(uuid())
-  trip_id         String
-  kind            TripTravelerKind
-  user_id         String?
-  name            String?          @db.VarChar(60)
-  former_member   Boolean          @default(false)
+  id                String           @id @default(uuid())
+  trip_id           String
+  kind              TripTravelerKind
+  user_id           String?
+  name              String?          @db.VarChar(60)
+  former_member     Boolean          @default(false)
   // Spec 145: the user turned the travel mode off for this trip.
-  travel_mode_off Boolean          @default(false)
-  position        Int
-  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  travel_mode_off   Boolean          @default(false)
+  // Spec 154: the traveler dismissed the trip card of the Home (only the AFTER moment).
+  home_dismissed_at DateTime?        @db.Timestamptz(6)
+  position          Int
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
 
   trip         Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   user         User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
