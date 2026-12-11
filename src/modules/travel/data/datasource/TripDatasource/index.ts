@@ -7,6 +7,7 @@ import {
   TRIP_INCLUDE,
   TripCandidatesQuery,
   TripCountRow,
+  TripHomeRow,
   TripListQuery,
   TripLookupRow,
   TripRow,
@@ -18,6 +19,8 @@ import { guestNameKey } from '@travel/domain/service/TripRules';
 
 const GUEST_NAME_LIMIT = 60;
 const DESTINATION_PARK = 1000;
+const HOME_AFTER_DAYS = 7;
+const DAY_MS = 86_400_000;
 
 function ownersWhere(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.TripWhereInput {
   return { OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })) };
@@ -206,11 +209,54 @@ export class TripDatasource implements ITripDatasource {
     });
   }
 
+  // Spec 154 FR 1: the status and date windows of every moment, in SQL; DONE trips back up to 7 days.
   async findById(id: string): Promise<null | TripRow> {
     return this.db.client.trip.findUnique({
       include: TRIP_INCLUDE,
       relationLoadStrategy: 'join',
       where: { id },
+    });
+  }
+
+  async findHomeCandidates(
+    userId: string,
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[],
+    today: string,
+  ): Promise<TripHomeRow[]> {
+    const member = { former_member: false, kind: 'MEMBER' as const, user_id: userId };
+    const doneFrom = new Date(toDate(today).getTime() - HOME_AFTER_DAYS * DAY_MS);
+
+    return this.db.client.trip.findMany({
+      select: {
+        created_at: true,
+        end_date: true,
+        id: true,
+        owner: true,
+        owner_id: true,
+        start_date: true,
+        status: true,
+        travelers: { select: { home_dismissed_at: true }, where: member },
+      },
+      where: {
+        AND: [
+          ownersWhere(owners),
+          { travelers: { some: member } },
+          {
+            OR: [
+              { start_date: { lte: toDate(today) }, status: 'IN_PROGRESS' },
+              { end_date: { gte: doneFrom }, status: 'DONE' },
+              { end_date: { gte: toDate(today) }, status: 'PLANNING' },
+            ],
+          },
+        ],
+      },
+    });
+  }
+
+  async setHomeDismissed(tripId: string, userId: string, at: Date | null): Promise<void> {
+    await this.db.client.tripTraveler.updateMany({
+      data: { home_dismissed_at: at },
+      where: { kind: 'MEMBER', trip_id: tripId, user_id: userId },
     });
   }
 
@@ -323,6 +369,13 @@ export class TripDatasource implements ITripDatasource {
         },
         where: { id },
       });
+      // Spec 154 FR 16: back to PLANNING or IN_PROGRESS, the dismissal of the Home card no longer applies.
+      if (changedStatus && (trip.status === 'IN_PROGRESS' || trip.status === 'PLANNING')) {
+        await tx.tripTraveler.updateMany({
+          data: { home_dismissed_at: null },
+          where: { trip_id: id },
+        });
+      }
       await this.replaceDestinations(tx, id, trip.destinations);
       await tx.tripTraveler.deleteMany({
         where: {

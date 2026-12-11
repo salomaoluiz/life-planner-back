@@ -25,6 +25,7 @@ import { DeleteTripCalendarFeedUseCase } from '@travel/application/use-case/Dele
 import { DeleteTripPlaceUseCase } from '@travel/application/use-case/DeleteTripPlaceUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
+import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
 import { GetAttachmentFileUseCase } from '@travel/application/use-case/GetAttachmentFileUseCase';
 import { GetBookingAttachmentsUseCase } from '@travel/application/use-case/GetBookingAttachmentsUseCase';
@@ -50,6 +51,7 @@ import { ReorderBookingAttachmentsUseCase } from '@travel/application/use-case/R
 import { ReorderItineraryDayUseCase } from '@travel/application/use-case/ReorderItineraryDayUseCase';
 import { ResolveTripCalendarFeedUseCase } from '@travel/application/use-case/ResolveTripCalendarFeedUseCase';
 import { RotateTripCalendarFeedUseCase } from '@travel/application/use-case/RotateTripCalendarFeedUseCase';
+import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { SetItineraryDayUseCase } from '@travel/application/use-case/SetItineraryDayUseCase';
 import { SetPlaceVisitedUseCase } from '@travel/application/use-case/SetPlaceVisitedUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
@@ -141,6 +143,8 @@ const useCases = [
   GetTripLookupsUseCase,
   ListCompareCandidatesUseCase,
   ListTripsUseCase,
+  FindHomeTripsUseCase,
+  SetHomeDismissalUseCase,
   SetTravelModeUseCase,
   SetTripBudgetUseCase,
   UpdateTripUseCase,

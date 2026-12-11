@@ -13,7 +13,7 @@ export const ItineraryQuerySchema = z.object({
   today: z.iso.date().optional(),
 });
 
-const ItemSchema = z.strictObject({
+export const ItemSchema = z.strictObject({
   bookingId: z.uuid().optional(),
   endTime: z.string().optional(),
   event: z.enum(TripBookingEvent).optional(),
@@ -56,7 +56,7 @@ const LookupCategorySchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
 });
-const LookupsSchema = z.strictObject({
+export const LookupsSchema = z.strictObject({
   bookings: z.array(BookingLookupSchema),
   categories: z.array(LookupCategorySchema),
   places: z.array(LookupPlaceSchema),

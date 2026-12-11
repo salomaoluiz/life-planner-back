@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.16.0] - 2026-12-14
+
+### Added
+
+- `GET /travel/home` returns the trip cards of the Home (before, during and after the trip) in one call, with the placement of the section (spec 154).
+- A traveler can dismiss the card of a finished trip (`PUT|DELETE /travel/trips/:id/home-dismissal`); setting the trip back to planning or in progress brings it back (spec 154).
+
 ## [9.15.0] - 2026-12-13
 
 ### Added

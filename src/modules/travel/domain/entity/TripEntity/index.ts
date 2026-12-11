@@ -70,3 +70,15 @@ export interface TripView extends TripEntity {
   readOnly: boolean;
   suggestedStatus?: TripStatus;
 }
+
+// Spec 154: the light row the Home card ranks (the full trip is read only for the shown cards).
+export interface HomeCandidate {
+  createdAt: Date;
+  dismissed: boolean;
+  endDate: string;
+  id: string;
+  owner: OwnerType;
+  ownerId: string;
+  startDate: string;
+  status: TripStatus;
+}

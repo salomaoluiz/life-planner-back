@@ -1,5 +1,5 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
-import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
+import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 import { TripWrite } from '@travel/domain/repository';
 
 import { setup, spies } from './index.mocks';
@@ -94,6 +94,26 @@ describe('TripDatasource', () => {
     expect(spies.travelerCreate).toHaveBeenCalledWith({
       data: { kind: 'GUEST', name: 'Maria', position: 1, trip_id: 't-1', user_id: null },
     });
+  });
+
+  it('SHOULD clear the Home dismissal of every traveler WHEN the status changes to IN_PROGRESS or PLANNING (spec 154 FR 16)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+
+    await datasource.update('t-1', { ...write, status: TripStatus.IN_PROGRESS }, true);
+
+    expect(spies.travelerUpdateMany).toHaveBeenCalledWith({
+      data: { home_dismissed_at: null },
+      where: { trip_id: 't-1' },
+    });
+
+    spies.travelerUpdateMany.mockClear();
+
+    await datasource.update('t-1', { ...write, status: TripStatus.DONE }, true);
+    await datasource.update('t-1', { ...write, status: TripStatus.PLANNING }, false);
+
+    expect(spies.travelerUpdateMany).not.toHaveBeenCalled();
   });
 
   it('SHOULD keep the destinations that come with an id (parking positions first), create the new and remove the rest', async () => {
@@ -422,6 +442,48 @@ describe('TripDatasource', () => {
         status: 'IN_PROGRESS',
         travelers: { some: { kind: 'MEMBER', travel_mode_off: false, user_id: 'user-1' } },
       },
+    });
+  });
+
+  it('SHOULD read the home candidates with the status windows and write the dismissal (spec 154)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([{ id: 't1' }]);
+
+    await expect(
+      datasource.findHomeCandidates(
+        'user-1',
+        [{ owner: OwnerType.USER, ownerId: 'user-1' }],
+        '2027-04-22',
+      ),
+    ).resolves.toEqual([{ id: 't1' }]);
+
+    const member = { former_member: false, kind: 'MEMBER', user_id: 'user-1' };
+
+    expect(spies.tripFindMany).toHaveBeenCalledWith({
+      select: expect.anything(),
+      where: {
+        AND: [
+          { OR: [{ owner: 'USER', owner_id: 'user-1' }] },
+          { travelers: { some: member } },
+          {
+            OR: [
+              { start_date: { lte: new Date('2027-04-22T00:00:00.000Z') }, status: 'IN_PROGRESS' },
+              { end_date: { gte: new Date('2027-04-15T00:00:00.000Z') }, status: 'DONE' },
+              { end_date: { gte: new Date('2027-04-22T00:00:00.000Z') }, status: 'PLANNING' },
+            ],
+          },
+        ],
+      },
+    });
+
+    const at = new Date('2027-04-22T10:00:00Z');
+
+    await datasource.setHomeDismissed('t1', 'user-1', at);
+
+    expect(spies.travelerUpdateMany).toHaveBeenCalledWith({
+      data: { home_dismissed_at: at },
+      where: { kind: 'MEMBER', trip_id: 't1', user_id: 'user-1' },
     });
   });
 

@@ -255,3 +255,7 @@ New routes under `/api/v1/travel` (see `api.md`), `attachmentCount` on bookings 
 ## Calendar export (spec 153)
 
 New routes under `/api/v1/travel` (see `api.md`). The app composes `https://…`, `webcal://…` and the Google subscribe URL from its API base and the feed `path`; `subscribeTargets.google` is false unless the API's feed route is publicly reachable (`TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED`). The app mirrors `countTripCalendarEvents` and `mapsUrlForPlace` with the same test cases and sends its language as `locale` on create/patch/download. New required env `TRAVEL_CALENDAR_FEED_SECRET` (compose files, `docs/production.md`).
+
+## Home trip card (spec 154)
+
+New `GET /api/v1/travel/home` and `PUT|DELETE /api/v1/travel/trips/:id/home-dismissal`; additive. The frontend sends the Home owner filter ids as `ownerIds` and its local day as `today`, reads `placement` instead of recomputing it and ignores line kinds it does not know. `PATCH /travel/trips/:id` now also clears the dismissals when the status becomes `IN_PROGRESS` or `PLANNING`.

@@ -157,6 +157,24 @@ export const SetTravelModeSchema = z.object({
 });
 export type SetTravelModeInput = z.input<typeof SetTravelModeSchema>;
 
+// Spec 154 FR 1, 21: the trips of the Home card; `ownerIds` narrows the readable owners (a foreign id is a 403).
+export const FindHomeTripsSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  ownerIds: z.array(IdSchema).optional(),
+  today: DaySchema,
+  userId: IdSchema,
+});
+export type FindHomeTripsInput = z.input<typeof FindHomeTripsSchema>;
+
+// Spec 154 FR 16: dismiss (or bring back) the Home card of a trip for the requester.
+export const SetHomeDismissalSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  dismissed: z.boolean(),
+  id: IdSchema,
+  userId: IdSchema,
+});
+export type SetHomeDismissalInput = z.input<typeof SetHomeDismissalSchema>;
+
 // Spec 146: the budget of a trip. The API passes the categories the trip owner may use (`allowed`), read in finance.
 export const GetTripBudgetSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
