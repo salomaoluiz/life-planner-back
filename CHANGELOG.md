@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.17.0] - 2026-12-14
+
+### Added
+
+- Preparation checklist of a trip: items in fixed groups with a deadline counted back from the departure, a responsible traveler and done by/when (`/travel/trips/:id/checklist`, `/travel/checklist-items`) (spec 155).
+- Three ready checklist templates (international, domestic, leave the house ready) and the owner's own templates, applied without repeating items (`/travel/checklist-templates`, `POST /travel/trips/:id/checklist/apply`) (spec 155).
+- The Home card before the trip gets a `CHECKLIST` line first and shows at most four lines (spec 155).
+
 ## [9.16.0] - 2026-12-14
 
 ### Added

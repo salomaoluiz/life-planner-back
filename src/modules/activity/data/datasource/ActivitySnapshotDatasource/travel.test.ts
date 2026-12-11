@@ -265,4 +265,90 @@ describe('trip place snapshots (spec 149)', () => {
     });
     expect(JSON.stringify(snapshot)).not.toContain('travel/bookings');
   });
+
+  describe('checklist', () => {
+    function checklistReader(item: unknown, template: unknown) {
+      const client = {
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+        tripChecklistItem: { findUnique: jest.fn().mockResolvedValue(item) },
+        tripChecklistTemplate: { findUnique: jest.fn().mockResolvedValue(template) },
+        user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
+      };
+
+      return new ActivitySnapshotDatasource({ client } as unknown as Database);
+    }
+
+    it('SHOULD describe an item with its group, deadline, responsible AND trip', async () => {
+      const snapshot = await checklistReader(
+        {
+          days_before: 30,
+          group: 'HEALTH',
+          id: 'i-1',
+          title: 'Insurance',
+          traveler: { name: null, user: { name: 'Test User' } },
+          trip: {
+            name: 'Portugal',
+            owner: 'USER',
+            owner_id: 'u-1',
+            start_date: new Date('2027-04-12T00:00:00.000Z'),
+          },
+        },
+        null,
+      ).read(ActivityEntityType.TRIP_CHECKLIST_ITEM, 'i-1');
+
+      expect(snapshot).toMatchObject({
+        fields: {
+          daysBefore: 30,
+          group: 'HEALTH',
+          responsible: 'Test User',
+          title: 'Insurance',
+          trip: 'Portugal',
+        },
+        label: 'Insurance',
+      });
+    });
+    it('SHOULD describe an item with a guest, no responsible AND a missing item', async () => {
+      const row = {
+        days_before: null,
+        group: 'OTHER',
+        id: 'i-1',
+        title: 'Keys',
+        trip: { name: 'T', owner: 'USER', owner_id: 'u-1', start_date: new Date('2027-04-12') },
+      };
+
+      await expect(
+        checklistReader({ ...row, traveler: { name: 'Guest', user: null } }, null).read(
+          ActivityEntityType.TRIP_CHECKLIST_ITEM,
+          'i-1',
+        ),
+      ).resolves.toMatchObject({ fields: { responsible: 'Guest' } });
+      await expect(
+        checklistReader({ ...row, traveler: null }, null).read(
+          ActivityEntityType.TRIP_CHECKLIST_ITEM,
+          'i-1',
+        ),
+      ).resolves.toMatchObject({ fields: { responsible: null } });
+      await expect(
+        checklistReader(null, null).read(ActivityEntityType.TRIP_CHECKLIST_ITEM, 'x'),
+      ).resolves.toBeNull();
+    });
+    it('SHOULD describe a template with its owner AND item count', async () => {
+      const snapshot = await checklistReader(null, {
+        _count: { items: 4 },
+        created_at: new Date('2026-12-01T00:00:00.000Z'),
+        id: 'tp-1',
+        name: 'Europe',
+        owner: 'FAMILY',
+        owner_id: 'f-1',
+      }).read(ActivityEntityType.TRIP_CHECKLIST_TEMPLATE, 'tp-1');
+
+      expect(snapshot).toMatchObject({
+        fields: { itemCount: 4, name: 'Europe' },
+        owners: [{ ownerId: 'f-1', ownerType: 'FAMILY' }],
+      });
+      await expect(
+        checklistReader(null, null).read(ActivityEntityType.TRIP_CHECKLIST_TEMPLATE, 'x'),
+      ).resolves.toBeNull();
+    });
+  });
 });

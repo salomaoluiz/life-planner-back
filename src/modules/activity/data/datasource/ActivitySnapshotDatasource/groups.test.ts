@@ -21,6 +21,7 @@ const client = {
   financialTransfer: { findMany: jest.fn() },
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
+  tripChecklistItem: { findMany: jest.fn() },
 };
 const setup = new ActivitySnapshotDatasource({ client } as unknown as Database);
 
@@ -143,5 +144,23 @@ describe('readGroup', () => {
       id: { in: ['a', 'b'] },
     });
     await expect(setup.readGroup(ActivityGroupKind.TRANSACTION_IDS, '')).resolves.toEqual([]);
+  });
+});
+
+describe('readGroup of a checklist', () => {
+  it('SHOULD read the items of a trip with a signature that changes with the item', async () => {
+    client.tripChecklistItem.findMany.mockResolvedValue([
+      { days_before: 7, group: 'MONEY', id: 'i-1', title: 'Bank', traveler_id: null },
+    ]);
+
+    await expect(setup.readGroup(ActivityGroupKind.TRIP_CHECKLIST_ITEMS, 't-1')).resolves.toEqual([
+      {
+        action: 'CREATE',
+        entityId: 'i-1',
+        entityType: 'TRIP_CHECKLIST_ITEM',
+        label: 'Bank',
+        signature: 'Bank:MONEY:7:null',
+      },
+    ]);
   });
 });

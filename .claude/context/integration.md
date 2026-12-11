@@ -259,3 +259,7 @@ New routes under `/api/v1/travel` (see `api.md`). The app composes `https://…`
 ## Home trip card (spec 154)
 
 New `GET /api/v1/travel/home` and `PUT|DELETE /api/v1/travel/trips/:id/home-dismissal`; additive. The frontend sends the Home owner filter ids as `ownerIds` and its local day as `today`, reads `placement` instead of recomputing it and ignores line kinds it does not know. `PATCH /travel/trips/:id` now also clears the dismissals when the status becomes `IN_PROGRESS` or `PLANNING`.
+
+## Preparation checklist (spec 155)
+
+New routes under `/api/v1/travel` (see `api.md`); additive. `GET /travel/home` BEFORE `lines` may carry `{ kind: 'CHECKLIST', ... }` first (open enum: the 154 client ignores it) and now caps the card at four lines (Places, then Itinerary drop first). The client sends its local day as `today`, the app language as `locale` on apply and the templates list, and refetches the checklist after a write (write responses use the server's UTC day). Frontend: `docs/ai/modules/travel.md`.

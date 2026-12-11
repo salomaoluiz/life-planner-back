@@ -1,7 +1,9 @@
 import { buildHomeLines, TripHomeLineKind } from './index';
 
+const doneAll = { done: 3, late: 0, nextDue: null, total: 3 };
 const empty = {
   budget: null,
+  checklist: doneAll,
   leftToPay: 0,
   mustCount: 0,
   placesCount: 0,
@@ -15,6 +17,7 @@ describe('buildHomeLines', () => {
     expect(
       buildHomeLines({
         budget: { total: 1800000, usedBp: 3500 },
+        checklist: doneAll,
         leftToPay: 124000,
         mustCount: 4,
         placesCount: 12,
@@ -38,5 +41,35 @@ describe('buildHomeLines', () => {
       leftToPay: 500,
       toBook: 0,
     });
+  });
+  it('SHOULD put the checklist first with its counts and cap the card at four lines', () => {
+    const lines = buildHomeLines({
+      ...empty,
+      budget: { total: 100, usedBp: 10 },
+      checklist: { done: 5, late: 2, nextDue: '2026-12-12', total: 12 },
+      leftToPay: 500,
+      mustCount: 1,
+      placesCount: 3,
+      plannedDays: 1,
+      toBook: 1,
+    });
+
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toEqual({
+      done: 5,
+      kind: TripHomeLineKind.CHECKLIST,
+      late: 2,
+      nextDue: '2026-12-12',
+      total: 12,
+    });
+    expect(lines.map((line) => line.kind)).not.toContain(TripHomeLineKind.PLACES);
+  });
+  it('SHOULD ask to create the checklist when it has no item and omit it when all is done', () => {
+    expect(
+      buildHomeLines({ ...empty, checklist: { done: 0, late: 0, nextDue: null, total: 0 } })[0],
+    ).toEqual({ kind: TripHomeLineKind.CHECKLIST, total: 0 });
+    expect(buildHomeLines(empty).map((line) => line.kind)).not.toContain(
+      TripHomeLineKind.CHECKLIST,
+    );
   });
 });

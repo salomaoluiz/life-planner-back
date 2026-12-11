@@ -11,13 +11,16 @@ import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsU
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
+import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
+import { HomeChecklistCounts } from '@travel/domain/entity/TripChecklistItemEntity';
 import { TripView } from '@travel/domain/entity/TripEntity';
 import { buildHomeLines } from '@travel/domain/service/TripHomeLines';
 import { daysBetween, HomeMoment } from '@travel/domain/service/TripHomeMoment';
 
 const ITEMS_TODAY = 3;
+const EMPTY_CHECKLIST: HomeChecklistCounts = { done: 0, late: 0, nextDue: null, total: 0 };
 
 // Spec 154: the API aggregates the numbers the trip screens already compute (day, itinerary, bookings, places,
 // budget, expenses), so the card never disagrees with them. The moment rules live in the travel domain.
@@ -26,6 +29,7 @@ export class TripHomeService {
   constructor(
     private readonly findHomeTripsUseCase: FindHomeTripsUseCase,
     private readonly setHomeDismissalUseCase: SetHomeDismissalUseCase,
+    private readonly getHomeChecklistCountsUseCase: GetHomeChecklistCountsUseCase,
     private readonly tripDayService: TripDayService,
     private readonly itineraryService: ItineraryService,
     private readonly tripBookingService: TripBookingService,
@@ -76,6 +80,7 @@ export class TripHomeService {
     userId: string,
     trip: TripView,
     today: string,
+    checklist: HomeChecklistCounts,
   ): Promise<NonNullable<HomeCardApiType['before']>> {
     const [bookings, budget, itinerary, places] = await Promise.all([
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
@@ -90,6 +95,7 @@ export class TripHomeService {
         budget: budget.budget
           ? { total: budget.budget.total.amount, usedBp: budget.budget.total.usedBp ?? 0 }
           : null,
+        checklist,
         leftToPay: bookings.totals.leftToPayBrl,
         mustCount: places.counts.must,
         placesCount: places.counts.total,
@@ -146,6 +152,14 @@ export class TripHomeService {
       today,
       userId,
     });
+    // Spec 155 FR 23: the checklist counts of every BEFORE trip in ONE grouped read.
+    const beforeIds = found.cards
+      .filter((card) => card.moment === HomeMoment.BEFORE)
+      .map((card) => card.trip.id);
+    const checklist =
+      beforeIds.length > 0
+        ? await this.getHomeChecklistCountsUseCase.execute({ today, tripIds: beforeIds })
+        : new Map<string, HomeChecklistCounts>();
     const cards = await Promise.all(
       found.cards.map(async ({ moment, trip }): Promise<HomeCardApiType> => {
         const base = { moment, trip: toHomeTrip(trip) };
@@ -154,7 +168,15 @@ export class TripHomeService {
           return { ...base, during: await this.during(userId, trip, today) };
         }
         if (moment === HomeMoment.BEFORE) {
-          return { ...base, before: await this.before(userId, trip, today) };
+          return {
+            ...base,
+            before: await this.before(
+              userId,
+              trip,
+              today,
+              checklist.get(trip.id) ?? EMPTY_CHECKLIST,
+            ),
+          };
         }
 
         return {

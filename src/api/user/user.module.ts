@@ -15,6 +15,7 @@ import { DeleteNotificationsByUserUseCase } from '@notification/application/use-
 import { NotificationModule } from '@notification/notification.module';
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
+import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { TravelModule } from '@travel/travel.module';
@@ -42,6 +43,7 @@ import { UserModule } from '@user/user.module';
         DeleteInvestmentsByOwnerUseCase,
         DeleteTripsByOwnerUseCase,
         DeletePlaceCategoriesByOwnerUseCase,
+        DeleteChecklistTemplatesByOwnerUseCase,
         DeleteNotificationsByUserUseCase,
         PurgeActivityByOwnerUseCase,
       ],
@@ -52,6 +54,7 @@ import { UserModule } from '@user/user.module';
         deleteInvestments: DeleteInvestmentsByOwnerUseCase,
         deleteTrips: DeleteTripsByOwnerUseCase,
         deletePlaceCategories: DeletePlaceCategoriesByOwnerUseCase,
+        deleteChecklistTemplates: DeleteChecklistTemplatesByOwnerUseCase,
         deleteNotifications: DeleteNotificationsByUserUseCase,
         purgeActivity: PurgeActivityByOwnerUseCase,
       ): OwnedRecordsPurgeEntry[] => [
@@ -61,6 +64,7 @@ import { UserModule } from '@user/user.module';
         { module: 'travel', purge: deleteTrips },
         // Spec 149: after the trips, so no place still uses a category (the FK restricts the delete).
         { module: 'travel-places', purge: deletePlaceCategories },
+        { module: 'travel-checklist', purge: deleteChecklistTemplates },
         { module: 'notification', purge: deleteNotifications },
         { module: 'activity', purge: purgeActivity },
       ],

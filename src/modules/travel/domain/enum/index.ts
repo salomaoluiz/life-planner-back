@@ -137,3 +137,27 @@ export enum TripBookingPaymentState {
 export const MAX_BOOKINGS_PER_TRIP = 200;
 export const MAX_BOOKING_LINKS = 20;
 export const BOOKING_NEXT_PREVIEW = 3;
+
+// Spec 155: preparation checklist of a trip.
+export enum TripChecklistGroup {
+  CONNECTIVITY = 'CONNECTIVITY',
+  DOCUMENTS = 'DOCUMENTS',
+  HEALTH = 'HEALTH',
+  HOME = 'HOME',
+  MONEY = 'MONEY',
+  OTHER = 'OTHER',
+  TRANSPORT = 'TRANSPORT',
+}
+// FR 6: the state of an item against the client's `today`.
+export enum ChecklistState {
+  DONE = 'DONE',
+  DUE_SOON = 'DUE_SOON',
+  LATE = 'LATE',
+  NO_DEADLINE = 'NO_DEADLINE',
+  ON_TIME = 'ON_TIME',
+}
+export const MAX_CHECKLIST_ITEMS = 200;
+export const MAX_CHECKLIST_TEMPLATES = 50;
+export const MAX_CHECKLIST_TEMPLATE_ITEMS = 100;
+export const CHECKLIST_PREVIEW_LIMIT = 5;
+export const CHECKLIST_DUE_SOON_DAYS = 7;

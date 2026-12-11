@@ -94,6 +94,15 @@ describe('create', () => {
     expect(order).toEqual(['trips', 'categories']);
   });
 
+  it('SHOULD delete the checklist templates of the deleted family (spec 155)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deleteChecklistTemplates.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+  });
+
   it('SHOULD delete the trips of the deleted family (spec 143)', async () => {
     await setup.delete(mocks.userId, mocks.familyId);
 

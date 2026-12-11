@@ -3,6 +3,9 @@ import { MulterModule } from '@nestjs/platform-express';
 
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
+import { ChecklistTemplateController } from '@api/travel/v1/checklist-template.controller';
+import { ChecklistController } from '@api/travel/v1/checklist.controller';
+import { ChecklistService } from '@api/travel/v1/checklist.service';
 import { ItineraryController } from '@api/travel/v1/itinerary.controller';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { TripAttachmentSweepJob } from '@api/travel/v1/job/TripAttachmentSweepJob';
@@ -33,6 +36,8 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [
     TripHomeController,
+    ChecklistController,
+    ChecklistTemplateController,
     TripCalendarFeedController,
     TripCalendarController,
     TripController,
@@ -58,6 +63,7 @@ import { UserModule } from '@user/user.module';
   providers: [
     AttachmentFilesService,
     BookingPaymentsService,
+    ChecklistService,
     ItineraryService,
     PlaceService,
     TripAttachmentService,
