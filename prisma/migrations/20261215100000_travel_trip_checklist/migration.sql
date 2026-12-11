@@ -25,8 +25,8 @@ CREATE INDEX "trip_checklist_items_trip_pending_idx" ON "trip_checklist_items"("
 
 ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_trip_id_fkey" FOREIGN KEY ("trip_id") REFERENCES "trips"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_traveler_id_fkey" FOREIGN KEY ("traveler_id") REFERENCES "trip_travelers"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_done_by_fkey" FOREIGN KEY ("done_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_done_by_fkey" FOREIGN KEY ("done_by") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "trip_checklist_items" ADD CONSTRAINT "trip_checklist_items_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 CREATE TABLE "trip_checklist_templates" (
     "id" TEXT NOT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE "trip_checklist_templates" (
 );
 
 CREATE UNIQUE INDEX "trip_checklist_templates_owner_owner_id_name_key_key" ON "trip_checklist_templates"("owner", "owner_id", "name_key");
-ALTER TABLE "trip_checklist_templates" ADD CONSTRAINT "trip_checklist_templates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "trip_checklist_templates" ADD CONSTRAINT "trip_checklist_templates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 CREATE TABLE "trip_checklist_template_items" (
     "id" TEXT NOT NULL,
