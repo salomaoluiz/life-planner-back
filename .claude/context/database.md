@@ -231,3 +231,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Home dismissal (spec 154)
 
 `trip_travelers.home_dismissed_at timestamptz NULL` (per MEMBER traveler, only hides the AFTER moment, cleared by a status change to `IN_PROGRESS`/`PLANNING` inside `TripDatasource.update`). No index: read with the traveler rows of the Home candidates. Migration `20261214100000_trip_traveler_home_dismissal` (the spec named `20261210100000`, but later migrations already exist), additive.
+
+## Preparation checklist (spec 155)
+
+Migrations `20261215100000_travel_trip_checklist` (enum `TripChecklistGroup`; `trip_checklist_items` with CHECKs `days_before 0..365` and `done_by IS NULL OR done_at IS NOT NULL`, indexes `(trip_id)` and partial `(trip_id) WHERE done_at IS NULL`, FKs: trip cascade, traveler/done_by/created_by SET NULL; `trip_checklist_templates` unique `(owner, owner_id, name_key)`, owner column without FK; `trip_checklist_template_items` unique `(template_id, position)`) and `20261215100100_activity_trip_checklist_types` (`TRIP_CHECKLIST_ITEM`, `TRIP_CHECKLIST_TEMPLATE`). The deadline is never stored. Not applied here when there is no database access.

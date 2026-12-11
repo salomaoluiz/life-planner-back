@@ -141,6 +141,66 @@ async function tripPlaceCategory(
   };
 }
 
+// Spec 155 FR 24: title, group, deadline (days before departure), responsible name and trip name.
+async function tripChecklistItem(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripChecklistItem.findUnique({
+    include: {
+      traveler: { include: { user: { select: { name: true } } } },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_CHECKLIST_ITEM,
+    fields: {
+      daysBefore: row.days_before,
+      group: row.group,
+      responsible: row.traveler ? (row.traveler.user?.name ?? row.traveler.name) : null,
+      title: row.title,
+      trip: row.trip.name,
+    },
+    label: row.title,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 155 FR 24: name, owner and item count.
+async function tripChecklistTemplate(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripChecklistTemplate.findUnique({
+    include: { _count: { select: { items: true } } },
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.created_at),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_CHECKLIST_TEMPLATE,
+    fields: { itemCount: row._count.items, name: row.name },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
 // Spec 150 FR 24: kind, place or title, day, times and trip name.
 async function tripItineraryItem(
   client: PrismaClient,
@@ -282,6 +342,8 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_BOOKING]: tripBooking,
   [ActivityEntityType.TRIP_BOOKING_ATTACHMENT]: tripBookingAttachment,
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
+  [ActivityEntityType.TRIP_CHECKLIST_ITEM]: tripChecklistItem,
+  [ActivityEntityType.TRIP_CHECKLIST_TEMPLATE]: tripChecklistTemplate,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
   [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,

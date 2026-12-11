@@ -3,18 +3,28 @@
 export enum TripHomeLineKind {
   BOOKINGS = 'BOOKINGS',
   BUDGET = 'BUDGET',
+  CHECKLIST = 'CHECKLIST',
   ITINERARY = 'ITINERARY',
   PLACES = 'PLACES',
 }
 
 export type TripHomeLine =
   | { count: number; kind: TripHomeLineKind.PLACES; mustCount: number }
+  | {
+      done: number;
+      kind: TripHomeLineKind.CHECKLIST;
+      late: number;
+      nextDue: null | string;
+      total: number;
+    }
   | { kind: TripHomeLineKind.BOOKINGS; leftToPay: number; toBook: number }
   | { kind: TripHomeLineKind.BUDGET; total: null }
   | { kind: TripHomeLineKind.BUDGET; total: number; usedBp: number }
+  | { kind: TripHomeLineKind.CHECKLIST; total: 0 }
   | { kind: TripHomeLineKind.ITINERARY; plannedDays: number; totalDays: number };
 export interface TripHomeLinesInput {
   budget: { total: number; usedBp: number } | null;
+  checklist: { done: number; late: number; nextDue: null | string; total: number };
   leftToPay: number;
   mustCount: number;
   placesCount: number;
@@ -23,8 +33,18 @@ export interface TripHomeLinesInput {
   totalDays: number;
 }
 
+const MAX_HOME_LINES = 4;
+
 export function buildHomeLines(input: TripHomeLinesInput): TripHomeLine[] {
   const lines: TripHomeLine[] = [];
+  const { checklist } = input;
+
+  // Spec 155 FR 21: first; no items asks to create one, every item done omits the line.
+  if (checklist.total === 0) {
+    lines.push({ kind: TripHomeLineKind.CHECKLIST, total: 0 });
+  } else if (checklist.done < checklist.total) {
+    lines.push({ kind: TripHomeLineKind.CHECKLIST, ...checklist });
+  }
 
   if (input.toBook > 0 || input.leftToPay > 0) {
     lines.push({
@@ -55,5 +75,6 @@ export function buildHomeLines(input: TripHomeLinesInput): TripHomeLine[] {
     });
   }
 
-  return lines;
+  // Spec 155 FR 22: at most four lines, the last ones (Places, then Itinerary) drop first.
+  return lines.slice(0, MAX_HOME_LINES);
 }

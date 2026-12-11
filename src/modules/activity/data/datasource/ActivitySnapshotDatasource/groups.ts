@@ -148,6 +148,20 @@ async function transactions(
     sourceName: row.account?.name ?? row.credit_card?.title ?? null,
   }));
 }
+async function tripChecklistItems(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const rows = await client.tripChecklistItem.findMany({
+    orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    where: { trip_id: id },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_CHECKLIST_ITEM,
+    label: row.title,
+    signature: `${row.title}:${row.group}:${row.days_before}:${row.traveler_id}`,
+  }));
+}
 
 export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.CATEGORY_SUBTREE]: categorySubtree,
@@ -162,4 +176,5 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.SPLIT_ROWS]: async (client, id) => transactions(client, { split_id: id }),
   [ActivityGroupKind.TRANSACTION_IDS]: async (client, id) =>
     id === '' ? [] : transactions(client, { id: { in: id.split(',') } }),
+  [ActivityGroupKind.TRIP_CHECKLIST_ITEMS]: tripChecklistItems,
 };

@@ -50,6 +50,9 @@ model User {
   tripBookings                    TripBooking[]
   tripBookingAttachments          TripBookingAttachment[]
   tripCalendarFeeds               TripCalendarFeed[]
+  checklistItemsDone              TripChecklistItem[]            @relation("ChecklistDoneBy")
+  checklistItemsCreated           TripChecklistItem[]            @relation("ChecklistCreatedBy")
+  checklistTemplatesCreated       TripChecklistTemplate[]
 }
 
 model Family {
@@ -1983,6 +1986,8 @@ enum ActivityEntityType {
   TRIP_ITINERARY_DAY
   TRIP_BOOKING
   TRIP_BOOKING_ATTACHMENT
+  TRIP_CHECKLIST_ITEM
+  TRIP_CHECKLIST_TEMPLATE
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2282,6 +2287,7 @@ model Trip {
   bookings       TripBooking[]
   attachments    TripBookingAttachment[]
   calendarFeeds  TripCalendarFeed[]
+  checklistItems TripChecklistItem[]
   transactions   FinancialTransaction[]
   plans          FinancialInstallmentPlan[]
   recurrences    FinancialRecurrence[]
@@ -2356,9 +2362,10 @@ model TripTraveler {
   position          Int
   created_at        DateTime         @default(now()) @db.Timestamptz(6)
 
-  trip         Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  user         User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
-  bookingLinks TripBookingTraveler[]
+  trip           Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user           User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  bookingLinks   TripBookingTraveler[]
+  checklistItems TripChecklistItem[]
 
   @@index([trip_id, position])
   @@index([user_id])
@@ -2605,4 +2612,73 @@ model TripItineraryItem {
   @@index([trip_id, day, position])
   @@index([place_id])
   @@map("trip_itinerary_items")
+}
+
+// Spec 155: preparation checklist of a trip. `done` = `done_at IS NOT NULL`; the deadline is `trip.start_date -
+// days_before`, computed on read (CHECKs in the migration).
+enum TripChecklistGroup {
+  DOCUMENTS
+  HEALTH
+  MONEY
+  CONNECTIVITY
+  TRANSPORT
+  HOME
+  OTHER
+}
+
+model TripChecklistItem {
+  id          String             @id @default(uuid())
+  trip_id     String
+  title       String             @db.VarChar(120)
+  title_key   String             @db.VarChar(120)
+  group       TripChecklistGroup @default(OTHER)
+  notes       String?            @db.VarChar(500)
+  days_before Int?               @db.SmallInt
+  traveler_id String?
+  done_at     DateTime?          @db.Timestamptz(6)
+  done_by     String?
+  created_by  String?
+  created_at  DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime           @updatedAt @db.Timestamptz(6)
+
+  trip      Trip          @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  traveler  TripTraveler? @relation(fields: [traveler_id], references: [id], onDelete: SetNull)
+  doneUser  User?         @relation("ChecklistDoneBy", fields: [done_by], references: [id], onDelete: SetNull)
+  createdBy User?         @relation("ChecklistCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id])
+  @@map("trip_checklist_items")
+}
+
+model TripChecklistTemplate {
+  id         String    @id @default(uuid())
+  owner      OwnerType
+  owner_id   String
+  name       String    @db.VarChar(60)
+  name_key   String    @db.VarChar(60)
+  created_by String?
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @db.Timestamptz(6)
+
+  items   TripChecklistTemplateItem[]
+  creator User?                       @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@unique([owner, owner_id, name_key])
+  @@map("trip_checklist_templates")
+}
+
+model TripChecklistTemplateItem {
+  id           String             @id @default(uuid())
+  template_id  String
+  position     Int                @db.SmallInt
+  title        String             @db.VarChar(120)
+  group        TripChecklistGroup
+  notes        String?            @db.VarChar(500)
+  days_before  Int?               @db.SmallInt
+  per_traveler Boolean            @default(false)
+
+  template TripChecklistTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_id, position])
+  @@map("trip_checklist_template_items")
 }

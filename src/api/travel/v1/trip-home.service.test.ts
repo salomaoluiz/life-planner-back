@@ -10,6 +10,7 @@ import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUser
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
+import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripStatus } from '@travel/domain/enum';
@@ -18,6 +19,7 @@ import { HomeMoment, HomePlacement } from '@travel/domain/service/TripHomeMoment
 const spies = {
   bookings: jest.fn(),
   budget: jest.fn(),
+  checklist: jest.fn(),
   day: jest.fn(),
   dismissal: jest.fn(),
   families: jest.fn(),
@@ -55,6 +57,7 @@ const itinerary = {
 
 beforeEach(async () => {
   jest.resetAllMocks();
+  spies.checklist.mockResolvedValue(new Map());
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.bookings.mockResolvedValue({ totals: { leftToPayBrl: 124000, toBook: 2 } });
   spies.budget.mockResolvedValue({ budget: { total: { amount: 1800000, usedBp: 3500 } } });
@@ -70,6 +73,7 @@ beforeEach(async () => {
       TripHomeService,
       provide(FindHomeTripsUseCase, spies.find),
       provide(SetHomeDismissalUseCase, spies.dismissal),
+      provide(GetHomeChecklistCountsUseCase, spies.checklist),
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(FindTripRowsUseCase, spies.rows),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
@@ -147,8 +151,14 @@ describe('TripHomeService (spec 154)', () => {
       placement: HomePlacement.AFTER_INVESTMENTS,
     });
 
+    spies.checklist.mockResolvedValue(
+      new Map([['trip-1', { done: 5, late: 2, nextDue: '2027-04-20', total: 12 }]]),
+    );
+
     const result = await setup.get('user-1', { ownerIds: ['fam-1'], today });
 
+    expect(spies.checklist).toHaveBeenCalledTimes(1);
+    expect(spies.checklist).toHaveBeenCalledWith({ today, tripIds: ['trip-1'] });
     expect(spies.find).toHaveBeenCalledWith(
       expect.objectContaining({ ownerIds: ['fam-1'], today, userId: 'user-1' }),
     );
@@ -156,10 +166,10 @@ describe('TripHomeService (spec 154)', () => {
     expect(result.cards[0].before).toEqual({
       daysToStart: 46,
       lines: [
+        { done: 5, kind: 'CHECKLIST', late: 2, nextDue: '2027-04-20', total: 12 },
         { kind: 'BOOKINGS', leftToPay: 124000, toBook: 2 },
         { kind: 'BUDGET', total: 1800000, usedBp: 3500 },
         { kind: 'ITINERARY', plannedDays: 5, totalDays: 15 },
-        { count: 12, kind: 'PLACES', mustCount: 4 },
       ],
       started: false,
     });
@@ -178,6 +188,19 @@ describe('TripHomeService (spec 154)', () => {
     expect(before?.started).toBe(true);
     expect(before?.daysToStart).toBe(0);
     expect(before?.lines).toContainEqual({ kind: 'BUDGET', total: null });
+    expect(before?.lines[0]).toEqual({ kind: 'CHECKLIST', total: 0 });
+  });
+
+  it('SHOULD NOT read the checklist counts WHEN no card is BEFORE', async () => {
+    spies.find.mockResolvedValue({
+      cards: [{ moment: HomeMoment.DURING, trip: view(TripStatus.IN_PROGRESS) }],
+      moreCount: 0,
+      placement: HomePlacement.TOP,
+    });
+
+    await setup.get('user-1', { today });
+
+    expect(spies.checklist).not.toHaveBeenCalled();
   });
 
   it('SHOULD build an AFTER card from the trip totals, the budget and the bookings', async () => {

@@ -52,6 +52,7 @@ export const PURGED_MODELS: Record<string, string[]> = {
     'StockShoppingList',
   ],
   travel: ['Trip'],
+  'travel-checklist': ['TripChecklistTemplate'],
   'travel-places': ['TripPlaceCategory'],
 };
 
