@@ -103,6 +103,15 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD delete the packing templates of the deleted family (spec 156)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deletePackingTemplates.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+  });
+
   it('SHOULD delete the trips of the deleted family (spec 143)', async () => {
     await setup.delete(mocks.userId, mocks.familyId);
 

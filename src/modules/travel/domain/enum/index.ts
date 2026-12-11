@@ -161,3 +161,13 @@ export const MAX_CHECKLIST_TEMPLATES = 50;
 export const MAX_CHECKLIST_TEMPLATE_ITEMS = 100;
 export const CHECKLIST_PREVIEW_LIMIT = 5;
 export const CHECKLIST_DUE_SOON_DAYS = 7;
+
+// Spec 156: packing list of a trip.
+export enum PackingQuantityMode {
+  FIXED = 'FIXED',
+  NONE = 'NONE',
+  PER_DAY = 'PER_DAY',
+}
+export const MAX_PACKING_ITEMS = 300;
+export const MAX_PACKING_TEMPLATES = 50;
+export const MAX_PACKING_TEMPLATE_ITEMS = 200;

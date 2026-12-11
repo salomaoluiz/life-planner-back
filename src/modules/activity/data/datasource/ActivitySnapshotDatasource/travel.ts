@@ -201,6 +201,71 @@ async function tripChecklistTemplate(
   };
 }
 
+// Spec 156 FR 27: name, category, quantity text, whose name and trip name. Ticking is never recorded.
+function quantityText(mode: string, quantity: null | number, max: null | number): null | string {
+  if (quantity === null || mode === 'NONE') {
+    return null;
+  }
+
+  return mode === 'FIXED' ? `${quantity}` : `${quantity}/day${max === null ? '' : ` (max ${max})`}`;
+}
+async function tripPackingItem(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripPackingItem.findUnique({
+    include: {
+      traveler: { include: { user: { select: { name: true } } } },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_PACKING_ITEM,
+    fields: {
+      category: row.category,
+      name: row.name,
+      quantity: quantityText(row.quantity_mode, row.quantity, row.quantity_max),
+      toBuy: row.to_buy,
+      trip: row.trip.name,
+      whose: row.traveler ? (row.traveler.user?.name ?? row.traveler.name) : null,
+    },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 156 FR 27: name, owner and item count.
+async function tripPackingTemplate(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripPackingTemplate.findUnique({
+    include: { _count: { select: { items: true } } },
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.created_at),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_PACKING_TEMPLATE,
+    fields: { itemCount: row._count.items, name: row.name },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
 // Spec 150 FR 24: kind, place or title, day, times and trip name.
 async function tripItineraryItem(
   client: PrismaClient,
@@ -346,6 +411,8 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_CHECKLIST_TEMPLATE]: tripChecklistTemplate,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
   [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,
+  [ActivityEntityType.TRIP_PACKING_ITEM]: tripPackingItem,
+  [ActivityEntityType.TRIP_PACKING_TEMPLATE]: tripPackingTemplate,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,
   [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
 };

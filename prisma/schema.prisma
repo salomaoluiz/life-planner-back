@@ -53,6 +53,9 @@ model User {
   checklistItemsDone              TripChecklistItem[]            @relation("ChecklistDoneBy")
   checklistItemsCreated           TripChecklistItem[]            @relation("ChecklistCreatedBy")
   checklistTemplatesCreated       TripChecklistTemplate[]
+  packingItemsPacked              TripPackingItem[]              @relation("PackingPackedBy")
+  packingItemsCreated             TripPackingItem[]              @relation("PackingCreatedBy")
+  packingTemplatesCreated         TripPackingTemplate[]
 }
 
 model Family {
@@ -1988,6 +1991,8 @@ enum ActivityEntityType {
   TRIP_BOOKING_ATTACHMENT
   TRIP_CHECKLIST_ITEM
   TRIP_CHECKLIST_TEMPLATE
+  TRIP_PACKING_ITEM
+  TRIP_PACKING_TEMPLATE
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2288,6 +2293,7 @@ model Trip {
   attachments    TripBookingAttachment[]
   calendarFeeds  TripCalendarFeed[]
   checklistItems TripChecklistItem[]
+  packingItems   TripPackingItem[]
   transactions   FinancialTransaction[]
   plans          FinancialInstallmentPlan[]
   recurrences    FinancialRecurrence[]
@@ -2366,6 +2372,7 @@ model TripTraveler {
   user           User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
   bookingLinks   TripBookingTraveler[]
   checklistItems TripChecklistItem[]
+  packingItems   TripPackingItem[]
 
   @@index([trip_id, position])
   @@index([user_id])
@@ -2681,4 +2688,74 @@ model TripChecklistTemplateItem {
 
   @@unique([template_id, position])
   @@map("trip_checklist_template_items")
+}
+
+// Spec 156: packing list of a trip (categories are text on the item) and reusable packing templates.
+enum TripPackingQuantityMode {
+  NONE
+  FIXED
+  PER_DAY
+}
+
+model TripPackingItem {
+  id            String                  @id @default(uuid())
+  trip_id       String
+  name          String                  @db.VarChar(120)
+  name_key      String                  @db.VarChar(120)
+  category      String                  @db.VarChar(40)
+  category_key  String                  @db.VarChar(40)
+  notes         String?                 @db.VarChar(200)
+  quantity_mode TripPackingQuantityMode @default(NONE)
+  quantity      Int?                    @db.SmallInt
+  quantity_max  Int?                    @db.SmallInt
+  traveler_id   String?
+  to_buy        Boolean                 @default(false)
+  packed_at     DateTime?               @db.Timestamptz(6)
+  packed_by     String?
+  created_by    String?
+  created_at    DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime                @updatedAt @db.Timestamptz(6)
+
+  trip       Trip          @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  traveler   TripTraveler? @relation(fields: [traveler_id], references: [id], onDelete: SetNull)
+  packedUser User?         @relation("PackingPackedBy", fields: [packed_by], references: [id], onDelete: SetNull)
+  createdBy  User?         @relation("PackingCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id, category_key])
+  @@map("trip_packing_items")
+}
+
+model TripPackingTemplate {
+  id         String    @id @default(uuid())
+  owner      OwnerType
+  owner_id   String
+  name       String    @db.VarChar(60)
+  name_key   String    @db.VarChar(60)
+  created_by String?
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @db.Timestamptz(6)
+
+  items   TripPackingTemplateItem[]
+  creator User?                     @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@unique([owner, owner_id, name_key])
+  @@map("trip_packing_templates")
+}
+
+model TripPackingTemplateItem {
+  id            String                  @id @default(uuid())
+  template_id   String
+  position      Int                     @db.SmallInt
+  name          String                  @db.VarChar(120)
+  category      String                  @db.VarChar(40)
+  notes         String?                 @db.VarChar(200)
+  quantity_mode TripPackingQuantityMode @default(NONE)
+  quantity      Int?                    @db.SmallInt
+  quantity_max  Int?                    @db.SmallInt
+  per_traveler  Boolean                 @default(false)
+
+  template TripPackingTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_id, position])
+  @@map("trip_packing_template_items")
 }

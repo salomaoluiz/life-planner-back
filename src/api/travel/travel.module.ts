@@ -9,6 +9,9 @@ import { ChecklistService } from '@api/travel/v1/checklist.service';
 import { ItineraryController } from '@api/travel/v1/itinerary.controller';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { TripAttachmentSweepJob } from '@api/travel/v1/job/TripAttachmentSweepJob';
+import { PackingTemplateController } from '@api/travel/v1/packing-template.controller';
+import { PackingController } from '@api/travel/v1/packing.controller';
+import { PackingService } from '@api/travel/v1/packing.service';
 import { PlaceController } from '@api/travel/v1/place.controller';
 import { PlaceService } from '@api/travel/v1/place.service';
 import { TripAttachmentController } from '@api/travel/v1/trip-attachment.controller';
@@ -38,6 +41,8 @@ import { UserModule } from '@user/user.module';
     TripHomeController,
     ChecklistController,
     ChecklistTemplateController,
+    PackingController,
+    PackingTemplateController,
     TripCalendarFeedController,
     TripCalendarController,
     TripController,
@@ -64,6 +69,7 @@ import { UserModule } from '@user/user.module';
     AttachmentFilesService,
     BookingPaymentsService,
     ChecklistService,
+    PackingService,
     ItineraryService,
     PlaceService,
     TripAttachmentService,

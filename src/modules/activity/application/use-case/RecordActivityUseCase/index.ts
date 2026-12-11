@@ -35,7 +35,8 @@ function distinctOwners(snapshots: (ActivitySnapshot | null)[]): ActivityOwnerRe
   return [...owners.values()];
 }
 function effectiveAction(input: RecordActivityInput): ActivityAction {
-  if (input.action !== ActivityAction.UPDATE) {
+  // A batch update (a category rename lists the rows that changed) has no single "before" item.
+  if (input.action !== ActivityAction.UPDATE || input.batch) {
     return input.action;
   }
 
