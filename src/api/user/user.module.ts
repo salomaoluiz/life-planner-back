@@ -16,6 +16,7 @@ import { NotificationModule } from '@notification/notification.module';
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
+import { DeletePackingTemplatesByOwnerUseCase } from '@travel/application/use-case/DeletePackingTemplatesByOwnerUseCase';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { TravelModule } from '@travel/travel.module';
@@ -44,6 +45,7 @@ import { UserModule } from '@user/user.module';
         DeleteTripsByOwnerUseCase,
         DeletePlaceCategoriesByOwnerUseCase,
         DeleteChecklistTemplatesByOwnerUseCase,
+        DeletePackingTemplatesByOwnerUseCase,
         DeleteNotificationsByUserUseCase,
         PurgeActivityByOwnerUseCase,
       ],
@@ -55,6 +57,7 @@ import { UserModule } from '@user/user.module';
         deleteTrips: DeleteTripsByOwnerUseCase,
         deletePlaceCategories: DeletePlaceCategoriesByOwnerUseCase,
         deleteChecklistTemplates: DeleteChecklistTemplatesByOwnerUseCase,
+        deletePackingTemplates: DeletePackingTemplatesByOwnerUseCase,
         deleteNotifications: DeleteNotificationsByUserUseCase,
         purgeActivity: PurgeActivityByOwnerUseCase,
       ): OwnedRecordsPurgeEntry[] => [
@@ -65,6 +68,7 @@ import { UserModule } from '@user/user.module';
         // Spec 149: after the trips, so no place still uses a category (the FK restricts the delete).
         { module: 'travel-places', purge: deletePlaceCategories },
         { module: 'travel-checklist', purge: deleteChecklistTemplates },
+        { module: 'travel-packing', purge: deletePackingTemplates },
         { module: 'notification', purge: deleteNotifications },
         { module: 'activity', purge: purgeActivity },
       ],

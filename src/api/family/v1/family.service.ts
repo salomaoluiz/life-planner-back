@@ -25,6 +25,7 @@ import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
+import { DeletePackingTemplatesByOwnerUseCase } from '@travel/application/use-case/DeletePackingTemplatesByOwnerUseCase';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
@@ -52,6 +53,7 @@ export class FamilyService {
     private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
     private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
     private readonly deleteChecklistTemplatesByOwnerUseCase: DeleteChecklistTemplatesByOwnerUseCase,
+    private readonly deletePackingTemplatesByOwnerUseCase: DeletePackingTemplatesByOwnerUseCase,
     private readonly ensureFamilyOwnerUseCase: EnsureFamilyOwnerUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly getFamilyArchiveBlockersUseCase: GetFamilyArchiveBlockersUseCase,
@@ -144,6 +146,11 @@ export class FamilyService {
     });
     // Spec 155 section 4: its checklist templates go with it.
     await this.deleteChecklistTemplatesByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
+    // Spec 156 section 4: its packing templates go with it.
+    await this.deletePackingTemplatesByOwnerUseCase.execute({
       owner: OwnerType.FAMILY,
       ownerId: familyId,
     });

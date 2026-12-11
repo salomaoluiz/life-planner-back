@@ -235,3 +235,7 @@ Migrations `20261209100000_travel_trip_places` (enum `TripPlacePriority`, `trip_
 ## Preparation checklist (spec 155)
 
 Migrations `20261215100000_travel_trip_checklist` (enum `TripChecklistGroup`; `trip_checklist_items` with CHECKs `days_before 0..365` and `done_by IS NULL OR done_at IS NOT NULL`, indexes `(trip_id)` and partial `(trip_id) WHERE done_at IS NULL`, FKs: trip cascade, traveler/done_by/created_by SET NULL; `trip_checklist_templates` unique `(owner, owner_id, name_key)`, owner column without FK; `trip_checklist_template_items` unique `(template_id, position)`) and `20261215100100_activity_trip_checklist_types` (`TRIP_CHECKLIST_ITEM`, `TRIP_CHECKLIST_TEMPLATE`). The deadline is never stored. Not applied here when there is no database access.
+
+## Packing list (spec 156)
+
+Migrations `20261216100000_travel_trip_packing` (enum `TripPackingQuantityMode`; `trip_packing_items` with the quantity CHECK per mode, `packed_by IS NULL OR packed_at IS NOT NULL`, indexes `(trip_id, category_key)` and partial `(trip_id) WHERE packed_at IS NULL`, FKs: trip cascade, traveler SET NULL (the item becomes shared), packed_by/created_by SET NULL; `trip_packing_templates` unique `(owner, owner_id, name_key)`; `trip_packing_template_items` position 0..199 unique per template) and `20261216100100_activity_trip_packing_types`. Categories are text on the item (`category` + `category_key`), no table. `trip_packing_templates` is exempt from the owner-version trigger gate (not finance).

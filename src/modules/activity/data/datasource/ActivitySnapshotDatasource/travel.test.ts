@@ -351,4 +351,95 @@ describe('trip place snapshots (spec 149)', () => {
       ).resolves.toBeNull();
     });
   });
+  describe('packing', () => {
+    function packingReader(item: unknown, template: unknown) {
+      const client = {
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+        tripPackingItem: { findUnique: jest.fn().mockResolvedValue(item) },
+        tripPackingTemplate: { findUnique: jest.fn().mockResolvedValue(template) },
+        user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
+      };
+
+      return new ActivitySnapshotDatasource({ client } as unknown as Database);
+    }
+    const row = {
+      category: 'Roupas',
+      id: 'p-1',
+      name: 'Meias',
+      quantity: 1,
+      quantity_max: 7,
+      quantity_mode: 'PER_DAY',
+      to_buy: false,
+      trip: {
+        name: 'Portugal',
+        owner: 'USER',
+        owner_id: 'u-1',
+        start_date: new Date('2027-04-12'),
+      },
+    };
+
+    it('SHOULD describe an item with category, quantity text, whose AND trip', async () => {
+      await expect(
+        packingReader({ ...row, traveler: { name: null, user: { name: 'Test User' } } }, null).read(
+          ActivityEntityType.TRIP_PACKING_ITEM,
+          'p-1',
+        ),
+      ).resolves.toMatchObject({
+        fields: {
+          category: 'Roupas',
+          quantity: '1/day (max 7)',
+          trip: 'Portugal',
+          whose: 'Test User',
+        },
+        label: 'Meias',
+      });
+    });
+    it('SHOULD write the quantity of each mode, a guest, no whose AND a missing item', async () => {
+      async function read(overrides: object) {
+        return packingReader({ ...row, traveler: null, ...overrides }, null).read(
+          ActivityEntityType.TRIP_PACKING_ITEM,
+          'p-1',
+        );
+      }
+
+      await expect(
+        read({ quantity: 4, quantity_max: null, quantity_mode: 'FIXED' }),
+      ).resolves.toMatchObject({
+        fields: { quantity: '4', whose: null },
+      });
+      await expect(read({ quantity: 2, quantity_max: null })).resolves.toMatchObject({
+        fields: { quantity: '2/day' },
+      });
+      await expect(read({ quantity: null, quantity_mode: 'NONE' })).resolves.toMatchObject({
+        fields: { quantity: null },
+      });
+      await expect(
+        packingReader({ ...row, traveler: { name: 'Guest', user: null } }, null).read(
+          ActivityEntityType.TRIP_PACKING_ITEM,
+          'p-1',
+        ),
+      ).resolves.toMatchObject({ fields: { whose: 'Guest' } });
+      await expect(
+        packingReader(null, null).read(ActivityEntityType.TRIP_PACKING_ITEM, 'x'),
+      ).resolves.toBeNull();
+    });
+    it('SHOULD describe a packing template with its owner AND item count', async () => {
+      const snapshot = await packingReader(null, {
+        _count: { items: 9 },
+        created_at: new Date('2026-12-01T00:00:00.000Z'),
+        id: 'tp-1',
+        name: 'My bag',
+        owner: 'FAMILY',
+        owner_id: 'f-1',
+      }).read(ActivityEntityType.TRIP_PACKING_TEMPLATE, 'tp-1');
+
+      expect(snapshot).toMatchObject({
+        fields: { itemCount: 9, name: 'My bag' },
+        owners: [{ ownerId: 'f-1', ownerType: 'FAMILY' }],
+      });
+      await expect(
+        packingReader(null, null).read(ActivityEntityType.TRIP_PACKING_TEMPLATE, 'x'),
+      ).resolves.toBeNull();
+    });
+  });
 });

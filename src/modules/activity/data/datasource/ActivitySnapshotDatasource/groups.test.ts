@@ -22,6 +22,7 @@ const client = {
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
   tripChecklistItem: { findMany: jest.fn() },
+  tripPackingItem: { findMany: jest.fn() },
 };
 const setup = new ActivitySnapshotDatasource({ client } as unknown as Database);
 
@@ -160,6 +161,32 @@ describe('readGroup of a checklist', () => {
         entityType: 'TRIP_CHECKLIST_ITEM',
         label: 'Bank',
         signature: 'Bank:MONEY:7:null',
+      },
+    ]);
+  });
+});
+
+describe('readGroup of a packing list', () => {
+  it('SHOULD read the items of a trip with a signature that changes with the category', async () => {
+    client.tripPackingItem.findMany.mockResolvedValue([
+      {
+        category_key: 'clothes',
+        id: 'p-1',
+        name: 'Socks',
+        quantity: 1,
+        quantity_max: 7,
+        quantity_mode: 'PER_DAY',
+        traveler_id: null,
+      },
+    ]);
+
+    await expect(setup.readGroup(ActivityGroupKind.TRIP_PACKING_ITEMS, 't-1')).resolves.toEqual([
+      {
+        action: 'CREATE',
+        entityId: 'p-1',
+        entityType: 'TRIP_PACKING_ITEM',
+        label: 'Socks',
+        signature: 'Socks:clothes:PER_DAY:1:7:null',
       },
     ]);
   });
