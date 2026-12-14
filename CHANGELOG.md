@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.18.0] - 2026-12-14
+
+### Added
+
+- Packing list of a trip: items in free categories with a fixed or per-day quantity that follows the trip dates, shared or for one traveler, "to buy" flag, packed tick and "repack for the return" (`/travel/trips/:id/packing`, `/travel/packing-items`) (spec 156).
+- Packing templates: the app's generic "Basic bag" and the owner's own, applied without repeating items, plus "save as packing template" from a trip (`/travel/packing-templates`, `POST /travel/trips/:id/packing/apply`) (spec 156).
+- Renaming or merging a category and applying templates appear in the activity history; ticking does not (spec 156).
+
 ## [9.17.0] - 2026-12-14
 
 ### Added

@@ -162,6 +162,20 @@ async function tripChecklistItems(client: PrismaClient, id: string): Promise<Act
     signature: `${row.title}:${row.group}:${row.days_before}:${row.traveler_id}`,
   }));
 }
+async function tripPackingItems(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const rows = await client.tripPackingItem.findMany({
+    orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    where: { trip_id: id },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_PACKING_ITEM,
+    label: row.name,
+    signature: `${row.name}:${row.category_key}:${row.quantity_mode}:${row.quantity}:${row.quantity_max}:${row.traveler_id}`,
+  }));
+}
 
 export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.CATEGORY_SUBTREE]: categorySubtree,
@@ -177,4 +191,5 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.TRANSACTION_IDS]: async (client, id) =>
     id === '' ? [] : transactions(client, { id: { in: id.split(',') } }),
   [ActivityGroupKind.TRIP_CHECKLIST_ITEMS]: tripChecklistItems,
+  [ActivityGroupKind.TRIP_PACKING_ITEMS]: tripPackingItems,
 };

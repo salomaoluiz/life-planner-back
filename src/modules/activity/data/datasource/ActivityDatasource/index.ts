@@ -65,6 +65,8 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRIP_CHECKLIST_TEMPLATE: tx('tripChecklistTemplate'),
   TRIP_ITINERARY_DAY: tx('tripItineraryDay'),
   TRIP_ITINERARY_ITEM: tx('tripItineraryItem'),
+  TRIP_PACKING_ITEM: tx('tripPackingItem'),
+  TRIP_PACKING_TEMPLATE: tx('tripPackingTemplate'),
   TRIP_PLACE: tx('tripPlace'),
   TRIP_PLACE_CATEGORY: tx('tripPlaceCategory'),
   VALUATION: tx('investmentValuation'),

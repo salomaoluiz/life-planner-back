@@ -58,6 +58,8 @@ export enum ActivityEntityType {
   TRIP_CHECKLIST_TEMPLATE = 'TRIP_CHECKLIST_TEMPLATE',
   TRIP_ITINERARY_DAY = 'TRIP_ITINERARY_DAY',
   TRIP_ITINERARY_ITEM = 'TRIP_ITINERARY_ITEM',
+  TRIP_PACKING_ITEM = 'TRIP_PACKING_ITEM',
+  TRIP_PACKING_TEMPLATE = 'TRIP_PACKING_TEMPLATE',
   TRIP_PLACE = 'TRIP_PLACE',
   TRIP_PLACE_CATEGORY = 'TRIP_PLACE_CATEGORY',
   VALUATION = 'VALUATION',
@@ -80,4 +82,6 @@ export enum ActivityGroupKind {
   TRANSACTION_IDS = 'TRANSACTION_IDS',
   // Spec 155: the checklist items of a trip (a template apply creates several); id is the trip id.
   TRIP_CHECKLIST_ITEMS = 'TRIP_CHECKLIST_ITEMS',
+  // Spec 156: the packing items of a trip (an apply or a category rename changes several); id is the trip id.
+  TRIP_PACKING_ITEMS = 'TRIP_PACKING_ITEMS',
 }

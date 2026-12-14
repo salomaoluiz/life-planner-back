@@ -210,4 +210,24 @@ describe('RecordActivityUseCase', () => {
       }),
     ).rejects.toThrow('db down');
   });
+
+  it('SHOULD keep an update as an update for a batch with no single before item', async () => {
+    await setup.execute({
+      action: ActivityAction.UPDATE,
+      actor,
+      after: snapshot(),
+      batch: true,
+      before: null,
+      items: [
+        {
+          action: ActivityAction.UPDATE,
+          entityId: 'a',
+          entityType: ActivityEntityType.TRANSACTION,
+          label: 'A',
+        },
+      ],
+    });
+
+    expect(repository.insert.mock.calls[0][0]).toMatchObject({ action: 'UPDATE', batch: true });
+  });
 });

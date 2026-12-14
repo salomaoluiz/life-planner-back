@@ -263,3 +263,7 @@ New `GET /api/v1/travel/home` and `PUT|DELETE /api/v1/travel/trips/:id/home-dism
 ## Preparation checklist (spec 155)
 
 New routes under `/api/v1/travel` (see `api.md`); additive. `GET /travel/home` BEFORE `lines` may carry `{ kind: 'CHECKLIST', ... }` first (open enum: the 154 client ignores it) and now caps the card at four lines (Places, then Itinerary drop first). The client sends its local day as `today`, the app language as `locale` on apply and the templates list, and refetches the checklist after a write (write responses use the server's UTC day). Frontend: `docs/ai/modules/travel.md`.
+
+## Packing list (spec 156)
+
+New routes under `/api/v1/travel` (see `api.md`); additive, no change to the 154 Home card or the 155 checklist. The client previews apply from `GET /travel/packing-templates` (the `BASIC` items live in the backend, both locales) and sends `travelerId`/`locale` on `POST trips/:id/packing/apply`. `effectiveQuantity` is computed on read, so editing the trip dates changes it with no item write. Ticks and "Repack for the return" are not in the activity history.
