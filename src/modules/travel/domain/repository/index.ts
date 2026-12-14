@@ -5,6 +5,7 @@ export * from './ITripCalendarFeedRepository';
 export * from './ITripChecklistRepository';
 export * from './ITripChecklistTemplateRepository';
 export * from './ITripItineraryRepository';
+export * from './ITripNoticeRepository';
 export * from './ITripPackingRepository';
 export * from './ITripPackingTemplateRepository';
 export * from './ITripPlaceCategoryRepository';
