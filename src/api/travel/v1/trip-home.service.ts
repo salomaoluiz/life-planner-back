@@ -238,7 +238,12 @@ function toHomeTrip(trip: TripView): HomeCardApiType['trip'] {
     canWrite: !trip.readOnly,
     color: trip.color,
     ...(trip.currency ? { currency: trip.currency } : {}),
-    destinations: trip.destinations,
+    // The card needs the names only: the weather city of a destination (spec 158) is not part of the Home payload.
+    destinations: trip.destinations.map((destination) => ({
+      countryCode: destination.countryCode,
+      id: destination.id,
+      name: destination.name,
+    })),
     endDate: trip.endDate,
     icon: trip.icon,
     id: trip.id,

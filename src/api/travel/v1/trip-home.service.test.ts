@@ -195,6 +195,40 @@ describe('TripHomeService (spec 154)', () => {
     expect(before?.lines[0]).toEqual({ kind: 'CHECKLIST', total: 0 });
   });
 
+  it('SHOULD give the card trip only the id, name and country of each destination (spec 158: no weather city)', async () => {
+    spies.find.mockResolvedValue({
+      cards: [
+        {
+          moment: HomeMoment.BEFORE,
+          trip: view(TripStatus.PLANNING, {
+            destinations: [
+              {
+                countryCode: 'PT',
+                geo: {
+                  elevation: 2,
+                  label: 'Lisboa',
+                  latitude: 38.7,
+                  longitude: -9.1,
+                  sourceId: 1,
+                  timezone: 'Europe/Lisbon',
+                },
+                geoStatus: 'RESOLVED',
+                id: 'dest-1',
+                name: 'Lisbon',
+              },
+            ],
+          }),
+        },
+      ],
+      moreCount: 0,
+      placement: HomePlacement.AFTER_INVESTMENTS,
+    });
+
+    const { trip } = (await setup.get('user-1', { today })).cards[0];
+
+    expect(trip.destinations).toEqual([{ countryCode: 'PT', id: 'dest-1', name: 'Lisbon' }]);
+  });
+
   it('SHOULD add the stored weather line WHEN the trip starts in 16 days or less (spec 158 FR 24)', async () => {
     spies.weather.mockResolvedValue(
       new Map([
