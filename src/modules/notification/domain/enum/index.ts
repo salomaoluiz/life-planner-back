@@ -6,13 +6,29 @@ export const NOTIFICATION_TYPES = [
   'FINANCE_INVOICE_DUE',
   'MARKET_DATA_SOURCE',
   'INVESTMENT_REVIEW_DUE',
+  'TRAVEL_BOOKING',
+  'TRAVEL_PREPARATION',
+  'TRAVEL_STATUS',
+  'TRAVEL_DAY_EXPENSES',
+  'TRAVEL_BUDGET',
 ] as const;
+
+// Spec 157 FR 24: the settings screen groups the travel types.
+export const NOTIFICATION_TYPE_GROUPS = {
+  TRAVEL: [
+    'TRAVEL_BOOKING',
+    'TRAVEL_PREPARATION',
+    'TRAVEL_STATUS',
+    'TRAVEL_DAY_EXPENSES',
+    'TRAVEL_BUDGET',
+  ],
+} as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const NOTIFICATION_MODULES = ['STOCK', 'FINANCE', 'INVESTMENT'] as const;
+export const NOTIFICATION_MODULES = ['STOCK', 'FINANCE', 'INVESTMENT', 'TRAVEL'] as const;
 export type NotificationModule = (typeof NOTIFICATION_MODULES)[number];
 
-export const NOTIFICATION_KINDS = ['SUMMARY', 'URGENT'] as const;
+export const NOTIFICATION_KINDS = ['SUMMARY', 'URGENT', 'REMINDER'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export const NOTIFICATION_ITEM_STATES = ['DUE_TODAY', 'OVERDUE', 'UPCOMING'] as const;

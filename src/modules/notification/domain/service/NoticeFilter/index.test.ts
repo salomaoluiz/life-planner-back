@@ -84,3 +84,30 @@ it('SHOULD keep overdue items AND stock items (their window already came from th
 
   expect(result.map((entry) => entry.sourceId)).toEqual(['late', 'lot']);
 });
+
+describe('filterItemsForUser userIds', () => {
+  it('SHOULD keep an item without userIds and one that lists the user', () => {
+    const rules = {
+      allowedOwnerKeys: new Set(['USER:o']),
+      disabledTypes: [],
+      leadDays: {},
+      localDate: '2027-02-10',
+      userId: 'u1',
+    };
+    const base = {
+      dueDate: '2027-02-10',
+      module: 'TRAVEL' as const,
+      owner: 'USER' as never,
+      ownerId: 'o',
+      route: '/r',
+      snapshot: { description: 'd' },
+      sourceId: 's',
+      state: 'DUE_TODAY' as const,
+      type: 'TRAVEL_STATUS' as const,
+    };
+
+    expect(
+      filterItemsForUser([base, { ...base, userIds: ['u1'] }, { ...base, userIds: ['u2'] }], rules),
+    ).toHaveLength(2);
+  });
+});

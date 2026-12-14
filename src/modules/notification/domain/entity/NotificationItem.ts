@@ -21,6 +21,20 @@ export interface NotificationSnapshot {
   resetsOn?: string;
   unit?: string;
   valueCents?: number;
+  // Spec 157: what a travel notice shows without reading the trip again.
+  anticipated?: boolean;
+  bookingId?: string;
+  bookingKind?: string;
+  code?: string;
+  event?: 'END' | 'START';
+  eventLocal?: string;
+  labels?: string[];
+  // Positions of `labels` whose checklist item is late (FR 13).
+  labelsLate?: number[];
+  more?: number;
+  offsetKey?: string;
+  tripId?: string;
+  tripName?: string;
 }
 
 // What a collector hands to the service (FR 30): the service knows nothing about stock or finance.
@@ -38,6 +52,8 @@ export interface NotificationItemInput {
   sourceId: string;
   state: NotificationItemState;
   type: NotificationType;
+  // Spec 157: when set, only these users receive the item (a travel item is about travelers, not owners).
+  userIds?: string[];
 }
 
 // FR 5: `<type>:<sourceId>:<dueDate>`; a changed date makes a new key.

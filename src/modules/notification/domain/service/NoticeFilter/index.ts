@@ -9,6 +9,8 @@ export interface NoticeFilterRules {
   // Types with a lead window set by the user (FR 2: finance). Stock types carry the item's window and are not listed.
   leadDays: Partial<Record<NotificationType, number>>;
   localDate: string;
+  // Spec 157: items with `userIds` reach only the listed users.
+  userId?: string;
 }
 
 export function ownerKey(owner: string, ownerId: string): string {
@@ -22,6 +24,10 @@ export function filterItemsForUser(
   rules: NoticeFilterRules,
 ): NotificationItemInput[] {
   return items.filter((item) => {
+    if (rules.userId !== undefined && item.userIds && !item.userIds.includes(rules.userId)) {
+      return false;
+    }
+
     if (!rules.allowedOwnerKeys.has(ownerKey(item.owner, item.ownerId))) {
       return false;
     }

@@ -1,11 +1,13 @@
 import {
   addDaysToDate,
+  anticipatedFireAt,
   instantOf,
   isDueForSummary,
   isDueForUrgent,
   isInsideQuietHours,
   isValidTimeZone,
   localMoment,
+  localToInstant,
   minuteOfTime,
   pushNotBefore,
   timeOfMinute,
@@ -142,4 +144,47 @@ it('SHOULD add days to a calendar date AND convert HH:mm both ways', () => {
   expect(addDaysToDate('2026-11-30', 1)).toBe('2026-12-01');
   expect(minuteOfTime('08:15')).toBe(495);
   expect(timeOfMinute(495)).toBe('08:15');
+});
+
+describe('localToInstant', () => {
+  it('SHOULD read a São Paulo time (UTC-3)', () => {
+    expect(localToInstant('2027-02-10', '20:10', SP).toISOString()).toBe(
+      '2027-02-10T23:10:00.000Z',
+    );
+  });
+
+  it('SHOULD move a time inside a DST gap to the first valid minute', () => {
+    expect(localToInstant('2027-03-14', '02:30', 'America/New_York').toISOString()).toBe(
+      '2027-03-14T07:00:00.000Z',
+    );
+  });
+
+  it('SHOULD take the earlier instant of a repeated time', () => {
+    expect(localToInstant('2027-11-07', '01:30', 'America/New_York').toISOString()).toBe(
+      '2027-11-07T05:30:00.000Z',
+    );
+  });
+});
+
+describe('anticipatedFireAt', () => {
+  const quiet = { quietEndMinute: 420, quietStartMinute: 1320, timeZone: SP };
+
+  it('SHOULD keep a reminder outside the quiet hours', () => {
+    const at = new Date('2027-02-16T15:00:00Z');
+
+    expect(anticipatedFireAt(at, quiet)).toEqual({ anticipated: false, at });
+  });
+
+  it('SHOULD move a 04:30 reminder to 21:55 of the evening before', () => {
+    const result = anticipatedFireAt(new Date('2027-02-16T07:30:00Z'), quiet);
+
+    expect(result.anticipated).toBe(true);
+    expect(result.at.toISOString()).toBe('2027-02-16T00:55:00.000Z');
+  });
+
+  it('SHOULD move a 23:00 reminder to 21:55 of the same evening', () => {
+    expect(anticipatedFireAt(new Date('2027-02-10T02:00:00Z'), quiet).at.toISOString()).toBe(
+      '2027-02-10T00:55:00.000Z',
+    );
+  });
 });

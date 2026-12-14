@@ -13,6 +13,7 @@ import { UpdateNotificationPreferencesUseCase } from '@notification/application/
 import { NoticePageEntry, UnreadStats } from '@notification/domain/entity/NotificationEntity';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
 import {
+  NOTIFICATION_TYPE_GROUPS,
   NOTIFICATION_TYPES,
   NotificationModule,
   NotificationType,
@@ -118,6 +119,7 @@ export class NotificationService {
         familyId: family.familyId,
         name: family.name,
       })),
+      groups: { TRAVEL: [...NOTIFICATION_TYPE_GROUPS.TRAVEL] },
       invoiceLeadDays: preferences.invoiceLeadDays,
       locale: preferences.locale,
       quietEnd: timeOfMinute(preferences.quietEndMinute),

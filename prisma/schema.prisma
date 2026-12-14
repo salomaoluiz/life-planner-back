@@ -56,6 +56,7 @@ model User {
   packingItemsPacked              TripPackingItem[]              @relation("PackingPackedBy")
   packingItemsCreated             TripPackingItem[]              @relation("PackingCreatedBy")
   packingTemplatesCreated         TripPackingTemplate[]
+  tripBudgetNoticeStates          TripBudgetNoticeState[]
 }
 
 model Family {
@@ -248,15 +249,16 @@ model FinancialCategory {
   created_at          DateTime           @default(now()) @db.Timestamptz(6)
   updated_at          DateTime           @updatedAt @db.Timestamptz(6)
 
-  scopes            FinancialCategoryScope[]
-  stock_categories  StockCategory[]
-  parent            FinancialCategory?         @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: Cascade)
-  children          FinancialCategory[]        @relation("CategoryTree")
-  transactions      FinancialTransaction[]
-  installment_plans FinancialInstallmentPlan[]
-  recurrences       FinancialRecurrence[]
-  recurrence_parts  FinancialRecurrencePart[]
-  trip_budget_lines TripBudgetLine[]
+  scopes                    FinancialCategoryScope[]
+  stock_categories          StockCategory[]
+  parent                    FinancialCategory?         @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: Cascade)
+  children                  FinancialCategory[]        @relation("CategoryTree")
+  transactions              FinancialTransaction[]
+  installment_plans         FinancialInstallmentPlan[]
+  recurrences               FinancialRecurrence[]
+  recurrence_parts          FinancialRecurrencePart[]
+  trip_budget_lines         TripBudgetLine[]
+  trip_budget_notice_states TripBudgetNoticeState[]
 
   @@index([owner, owner_id])
   @@index([parent_id])
@@ -1788,17 +1790,24 @@ enum NotificationType {
   FINANCE_INVOICE_DUE
   MARKET_DATA_SOURCE
   INVESTMENT_REVIEW_DUE
+  TRAVEL_BOOKING
+  TRAVEL_PREPARATION
+  TRAVEL_STATUS
+  TRAVEL_DAY_EXPENSES
+  TRAVEL_BUDGET
 }
 
 enum NotificationKind {
   SUMMARY
   URGENT
+  REMINDER
 }
 
 enum NotificationModule {
   STOCK
   FINANCE
   INVESTMENT
+  TRAVEL
 }
 
 enum NotificationItemState {
@@ -2286,6 +2295,7 @@ model Trip {
   destinations   TripDestination[]
   travelers      TripTraveler[]
   budget         TripBudget?
+  noticeStates   TripBudgetNoticeState[]
   places         TripPlace[]
   itineraryDays  TripItineraryDay[]
   itineraryItems TripItineraryItem[]
@@ -2355,18 +2365,20 @@ model TripDestination {
 // MEMBER rows carry a user (name read at query time); GUEST rows carry a stored name. The CHECKs and the unique index
 // on the guest name (unaccented, lower case) live in the migration.
 model TripTraveler {
-  id                String           @id @default(uuid())
-  trip_id           String
-  kind              TripTravelerKind
-  user_id           String?
-  name              String?          @db.VarChar(60)
-  former_member     Boolean          @default(false)
+  id                  String           @id @default(uuid())
+  trip_id             String
+  kind                TripTravelerKind
+  user_id             String?
+  name                String?          @db.VarChar(60)
+  former_member       Boolean          @default(false)
   // Spec 145: the user turned the travel mode off for this trip.
-  travel_mode_off   Boolean          @default(false)
+  travel_mode_off     Boolean          @default(false)
   // Spec 154: the traveler dismissed the trip card of the Home (only the AFTER moment).
-  home_dismissed_at DateTime?        @db.Timestamptz(6)
-  position          Int
-  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  home_dismissed_at   DateTime?        @db.Timestamptz(6)
+  // Spec 157: the traveler muted every travel notice of this trip.
+  notifications_muted Boolean          @default(false)
+  position            Int
+  created_at          DateTime         @default(now()) @db.Timestamptz(6)
 
   trip           Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   user           User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
@@ -2758,4 +2770,26 @@ model TripPackingTemplateItem {
 
   @@unique([template_id, position])
   @@map("trip_packing_template_items")
+}
+
+// Spec 157 FR 18: the last total budget state a user was notified about for a trip.
+enum TripBudgetNoticeLevel {
+  OK
+  WARNING
+  OVER
+}
+
+model TripBudgetNoticeState {
+  trip_id     String
+  user_id     String
+  total_state TripBudgetNoticeLevel
+  updated_at  DateTime              @default(now()) @db.Timestamptz(6)
+
+  trip                Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user                User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  financialCategory   FinancialCategory? @relation(fields: [financialCategoryId], references: [id])
+  financialCategoryId String?
+
+  @@id([trip_id, user_id])
+  @@map("trip_budget_notice_states")
 }
