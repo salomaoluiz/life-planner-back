@@ -171,3 +171,50 @@ export enum PackingQuantityMode {
 export const MAX_PACKING_ITEMS = 300;
 export const MAX_PACKING_TEMPLATES = 50;
 export const MAX_PACKING_TEMPLATE_ITEMS = 200;
+
+// Spec 158: weather of a trip.
+export enum TripDestinationGeoStatus {
+  AMBIGUOUS = 'AMBIGUOUS',
+  MANUAL = 'MANUAL',
+  NOT_FOUND = 'NOT_FOUND',
+  PENDING = 'PENDING',
+  RESOLVED = 'RESOLVED',
+}
+export enum WeatherCityMode {
+  DESTINATION = 'DESTINATION',
+  ITINERARY = 'ITINERARY',
+  SINGLE = 'SINGLE',
+}
+export enum WeatherCondition {
+  CLEAR = 'CLEAR',
+  CLOUDY = 'CLOUDY',
+  DRIZZLE = 'DRIZZLE',
+  FOG = 'FOG',
+  HEAVY_RAIN = 'HEAVY_RAIN',
+  PARTLY_CLOUDY = 'PARTLY_CLOUDY',
+  RAIN = 'RAIN',
+  SNOW = 'SNOW',
+  THUNDERSTORM = 'THUNDERSTORM',
+}
+export enum WeatherDayKind {
+  FORECAST = 'FORECAST',
+  NONE = 'NONE',
+  TYPICAL = 'TYPICAL',
+}
+export enum WeatherNoneReason {
+  NO_CITY = 'NO_CITY',
+  UNAVAILABLE = 'UNAVAILABLE',
+}
+export enum WeatherPeriodKey {
+  AFTERNOON = 'AFTERNOON',
+  MORNING = 'MORNING',
+  NIGHT = 'NIGHT',
+}
+export const WEATHER_FORECAST_DAYS = 16;
+export const WEATHER_MAX_DAYS = 90;
+export const WEATHER_FORECAST_FRESH_MS = 3 * 60 * 60 * 1000;
+export const WEATHER_FORECAST_USABLE_MS = 48 * 60 * 60 * 1000;
+export const WEATHER_STORED_FORECAST_MS = 24 * 60 * 60 * 1000;
+export const WEATHER_MAX_FETCHES_PER_REQUEST = 3;
+export const WEATHER_NORMALS_YEARS = 10;
+export const WEATHER_GEOCODE_RETRY_MS = 30 * 24 * 60 * 60 * 1000;

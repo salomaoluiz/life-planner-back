@@ -1,12 +1,23 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
-import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import { TripDestinationGeoStatus, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 
 // Dates are ISO days (`YYYY-MM-DD`): a trip has no time of day.
 export interface TripDestinationEntity {
   countryCode: string;
+  // Spec 158: where the weather is read (stored, never part of the 143 activity snapshot).
+  geo: null | TripDestinationGeo;
+  geoStatus: TripDestinationGeoStatus;
   // Spec 149: stable id, so a trip edit keeps the places that point at the destination.
   id: string;
   name: string;
+}
+export interface TripDestinationGeo {
+  elevation: null | number;
+  label: string;
+  latitude: number;
+  longitude: number;
+  sourceId: number;
+  timezone: string;
 }
 export interface TripEntity {
   color: string;

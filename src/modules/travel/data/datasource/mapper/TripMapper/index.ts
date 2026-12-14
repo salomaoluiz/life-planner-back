@@ -1,7 +1,7 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { TripRow } from '@travel/data/repository/datasource/ITripDatasource';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
-import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import { TripDestinationGeoStatus, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 
 export function toTripEntity(row: TripRow): TripEntity {
   return {
@@ -10,6 +10,20 @@ export function toTripEntity(row: TripRow): TripEntity {
     currency: row.currency,
     destinations: row.destinations.map((destination) => ({
       countryCode: destination.country_code,
+      geo:
+        destination.geo_latitude !== null &&
+        destination.geo_longitude !== null &&
+        destination.geo_timezone !== null
+          ? {
+              elevation: destination.geo_elevation_m,
+              label: destination.geo_label ?? '',
+              latitude: Number(destination.geo_latitude),
+              longitude: Number(destination.geo_longitude),
+              sourceId: Number(destination.geo_source_id ?? 0),
+              timezone: destination.geo_timezone,
+            }
+          : null,
+      geoStatus: destination.geo_status as TripDestinationGeoStatus,
       id: destination.id,
       name: destination.name,
     })),

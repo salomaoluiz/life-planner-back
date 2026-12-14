@@ -1,6 +1,6 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
-import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import { TripDestinationGeoStatus, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 import { ITripRepository } from '@travel/domain/repository';
 
 export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
@@ -9,8 +9,20 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
     creatorId: 'user-1',
     currency: null,
     destinations: [
-      { countryCode: 'PT', id: 'dest-1', name: 'Lisbon' },
-      { countryCode: 'PT', id: 'dest-2', name: 'Porto' },
+      {
+        countryCode: 'PT',
+        geo: null,
+        geoStatus: TripDestinationGeoStatus.PENDING,
+        id: 'dest-1',
+        name: 'Lisbon',
+      },
+      {
+        countryCode: 'PT',
+        geo: null,
+        geoStatus: TripDestinationGeoStatus.PENDING,
+        id: 'dest-2',
+        name: 'Porto',
+      },
     ],
     endDate: '2027-04-26',
     icon: 'airplane',

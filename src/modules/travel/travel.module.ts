@@ -114,6 +114,8 @@ import { TripPackingDatasource } from '@travel/data/datasource/TripPackingDataso
 import { TripPackingTemplateDatasource } from '@travel/data/datasource/TripPackingTemplateDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
 import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource';
+import { TripWeatherDatasource } from '@travel/data/datasource/TripWeatherDatasource';
+import { WeatherProvider } from '@travel/data/provider/WeatherProvider';
 import { TripBookingAttachmentRepository } from '@travel/data/repository/TripBookingAttachmentRepository';
 import { TripBookingRepository } from '@travel/data/repository/TripBookingRepository';
 import { TripBudgetRepository } from '@travel/data/repository/TripBudgetRepository';
@@ -127,6 +129,7 @@ import { TripPackingTemplateRepository } from '@travel/data/repository/TripPacki
 import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
 import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository';
 import { TripRepository } from '@travel/data/repository/TripRepository';
+import { TripWeatherRepository } from '@travel/data/repository/TripWeatherRepository';
 
 const useCases = [
   CheckTripBudgetNoticesUseCase,
@@ -236,6 +239,9 @@ const useCases = [
   exports: [...useCases],
   providers: [
     ...useCases,
+    { provide: 'ITripWeatherRepository', useClass: TripWeatherRepository },
+    { provide: 'ITripWeatherDatasource', useClass: TripWeatherDatasource },
+    { provide: 'IWeatherProvider', useClass: WeatherProvider },
     { provide: 'ITripNoticeRepository', useClass: TripNoticeRepository },
     { provide: 'ITripNoticeDatasource', useClass: TripNoticeDatasource },
     { provide: 'ITripRepository', useClass: TripRepository },
