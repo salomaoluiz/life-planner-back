@@ -2353,6 +2353,16 @@ model TripDestination {
   name         String @db.VarChar(80)
   country_code String @db.Char(2)
 
+  // Spec 158: the city used for the weather (CHECKs in the migration).
+  geo_status      TripDestinationGeoStatus @default(PENDING)
+  geo_source_id   BigInt?
+  geo_label       String?                  @db.VarChar(200)
+  geo_latitude    Decimal?                 @db.Decimal(8, 5)
+  geo_longitude   Decimal?                 @db.Decimal(8, 5)
+  geo_timezone    String?
+  geo_elevation_m Int?
+  geo_resolved_at DateTime?                @db.Timestamptz(6)
+
   trip          Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
   places        TripPlace[]
   itineraryDays TripItineraryDay[]
@@ -2792,4 +2802,50 @@ model TripBudgetNoticeState {
 
   @@id([trip_id, user_id])
   @@map("trip_budget_notice_states")
+}
+
+enum TripDestinationGeoStatus {
+  PENDING
+  RESOLVED
+  AMBIGUOUS
+  NOT_FOUND
+  MANUAL
+}
+
+// Spec 158: global weather cache, no owner and no user or trip id.
+model WeatherGeocode {
+  query_key  String   @id
+  results    Json
+  fetched_at DateTime @db.Timestamptz(6)
+
+  @@map("weather_geocodes")
+}
+
+model WeatherForecast {
+  location_key String   @id
+  timezone     String
+  daily        Json
+  hourly       Json
+  fetched_at   DateTime @db.Timestamptz(6)
+
+  @@index([fetched_at])
+  @@map("weather_forecasts")
+}
+
+model WeatherClimateNormal {
+  location_key String
+  from_year    Int      @db.SmallInt
+  to_year      Int      @db.SmallInt
+  days         Json
+  fetched_at   DateTime @db.Timestamptz(6)
+
+  @@id([location_key, from_year, to_year])
+  @@map("weather_climate_normals")
+}
+
+model WeatherCallDay {
+  day   DateTime @id @db.Date
+  calls Int      @default(0)
+
+  @@map("weather_call_days")
 }

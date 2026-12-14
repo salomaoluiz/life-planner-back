@@ -1,0 +1,117 @@
+import axios from 'axios';
+
+import { OPEN_METEO_TIMEOUT_MS, OpenMeteo } from './index';
+import { forecastResponse, geocodeResponse, historyResponse } from './index.mocks';
+import { WeatherProviderError } from './types';
+
+jest.mock('axios');
+
+const getSpy = jest.mocked(axios.get);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('OpenMeteo.searchCities', () => {
+  it('SHOULD ask the country, count and language AND map the cities', async () => {
+    getSpy.mockResolvedValue(geocodeResponse);
+
+    const cities = await new OpenMeteo().searchCities('Lisboa', 'PT', 5, 'pt');
+
+    expect(cities).toEqual([
+      {
+        admin1: 'Lisboa',
+        country: 'Portugal',
+        countryCode: 'PT',
+        elevation: 2,
+        latitude: 38.71667,
+        longitude: -9.13333,
+        name: 'Lisboa',
+        population: 517802,
+        sourceId: 2267057,
+        timezone: 'Europe/Lisbon',
+      },
+    ]);
+    expect(getSpy).toHaveBeenCalledWith(
+      expect.stringContaining('geocoding-api.open-meteo.com/v1/search'),
+      expect.objectContaining({
+        params: { count: 5, countryCode: 'PT', format: 'json', language: 'pt', name: 'Lisboa' },
+        timeout: OPEN_METEO_TIMEOUT_MS,
+      }),
+    );
+  });
+
+  it('SHOULD return an empty list WHEN the provider has no results', async () => {
+    getSpy.mockResolvedValue({ data: {} });
+
+    expect(await new OpenMeteo().searchCities('Nowhere', 'PT', 5, 'en')).toEqual([]);
+  });
+
+  it('SHOULD throw WeatherProviderError WHEN the call fails', async () => {
+    getSpy.mockRejectedValue(new Error('timeout of 5000ms exceeded'));
+
+    await expect(new OpenMeteo().searchCities('Lisboa', 'PT', 5, 'en')).rejects.toBeInstanceOf(
+      WeatherProviderError,
+    );
+  });
+});
+
+describe('OpenMeteo.getForecast', () => {
+  it('SHOULD request 16 days with the daily and hourly variables AND map the payload', async () => {
+    getSpy.mockResolvedValue(forecastResponse);
+
+    const forecast = await new OpenMeteo().getForecast(38.72, -9.14);
+
+    expect(forecast.timezone).toBe('Europe/Lisbon');
+    expect(forecast.daily[0]).toEqual({
+      apparentMax: 13,
+      code: 63,
+      date: '2027-02-12',
+      max: 15,
+      min: 10.2,
+      precipitation: 4.2,
+      rainChance: 80,
+      sunrise: '2027-02-12T07:31',
+      sunset: '2027-02-12T18:12',
+      uvMax: 2,
+      windMax: 28,
+    });
+    expect(forecast.hourly).toEqual([
+      { rainChance: 60, temp: 11, time: '2027-02-12T09:00' },
+      { rainChance: null, temp: 12, time: '2027-02-12T10:00' },
+    ]);
+    const params = getSpy.mock.calls[0][1]?.params as Record<string, unknown>;
+
+    expect(params).toMatchObject({
+      forecast_days: 16,
+      precipitation_unit: 'mm',
+      temperature_unit: 'celsius',
+      timezone: 'auto',
+      wind_speed_unit: 'kmh',
+    });
+    expect(String(params.daily)).toContain('uv_index_max');
+    expect(String(params.hourly)).toBe('temperature_2m,precipitation_probability');
+  });
+
+  it('SHOULD throw WeatherProviderError WHEN the answer has no daily data', async () => {
+    getSpy.mockResolvedValue({ data: {} });
+
+    await expect(new OpenMeteo().getForecast(1, 2)).rejects.toBeInstanceOf(WeatherProviderError);
+  });
+});
+
+describe('OpenMeteo.getDailyHistory', () => {
+  it('SHOULD read the archive between the dates AND map the days', async () => {
+    getSpy.mockResolvedValue(historyResponse);
+
+    const days = await new OpenMeteo().getDailyHistory(1, 2, '2020-01-01', '2020-12-31');
+
+    expect(days[0]).toMatchObject({ code: 3, date: '2020-02-12', max: 16, min: 9, windMax: 20 });
+    expect(getSpy).toHaveBeenCalledWith(
+      expect.stringContaining('archive-api.open-meteo.com/v1/archive'),
+      expect.objectContaining({
+        params: expect.objectContaining({ end_date: '2020-12-31', start_date: '2020-01-01' }),
+      }),
+    );
+  });
+});

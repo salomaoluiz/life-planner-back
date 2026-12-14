@@ -77,6 +77,18 @@ export const envSchema = z
     OPEN_FOOD_FACTS_URL: withDefault('https://world.openfoodfacts.org'),
     OPEN_FOOD_FACTS_USER_AGENT: withDefault('LifePlanner/1.0'),
 
+    // Trip weather (spec 158): Open-Meteo through the wrapper, `fake` serves tests and local runs without network
+    WEATHER_CIRCUIT_MINUTES: optionalInt(1, 15),
+    WEATHER_DAILY_CALL_LIMIT: optionalInt(0, 2000),
+    WEATHER_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
+    WEATHER_PROVIDER: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['open-meteo', 'fake']).default('open-meteo'),
+    ),
+
     // Investment quotes (spec 104): tokens are optional, a missing one disables that source
     BRAPI_TOKEN: emptyToUndefined,
     FINNHUB_TOKEN: emptyToUndefined,

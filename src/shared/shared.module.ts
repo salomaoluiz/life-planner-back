@@ -10,6 +10,7 @@ import { BuildInfoReader } from './infra/build-info';
 import { CalendarTokenSigner } from './infra/calendar-token';
 import { Embeddings } from './infra/embeddings';
 import { EnvModule } from './infra/env/env.module';
+import { EnvService } from './infra/env/env.service';
 import { FileTokenSigner } from './infra/file-token';
 import { GithubReleases } from './infra/github';
 import { CacheControlInterceptor } from './infra/http/cache-control';
@@ -33,6 +34,8 @@ import { PtaxRates } from './infra/quotes/ptax';
 import { YahooQuotes } from './infra/quotes/yahoo';
 import { Scheduler } from './infra/scheduler';
 import { LocalFileStorage } from './infra/storage';
+import { OpenMeteo } from './infra/weather/open-meteo';
+import { FakeOpenMeteo } from './infra/weather/open-meteo/fake';
 
 @Global()
 @Module({
@@ -53,6 +56,7 @@ import { LocalFileStorage } from './infra/storage';
     'IEmbeddings',
     'ILlm',
     'IOpenFoodFacts',
+    'IOpenMeteo',
     'IScheduler',
     'INotifier',
     'IPushSender',
@@ -90,6 +94,12 @@ import { LocalFileStorage } from './infra/storage';
     { provide: 'IEmbeddings', useClass: Embeddings },
     { provide: 'ILlm', useClass: Llm },
     { provide: 'IOpenFoodFacts', useClass: OpenFoodFacts },
+    {
+      inject: [EnvService],
+      provide: 'IOpenMeteo',
+      useFactory: (env: EnvService) =>
+        env.weatherProvider === 'fake' ? new FakeOpenMeteo() : new OpenMeteo(),
+    },
     { provide: 'IScheduler', useClass: Scheduler },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

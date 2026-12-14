@@ -64,6 +64,10 @@ describe('validateEnvironment', () => {
       TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED: false,
       TRIP_BOOKING_MAX_ATTACHMENTS: 10,
       VERSION_CHECK_TTL_SECONDS: 600,
+      WEATHER_CIRCUIT_MINUTES: 15,
+      WEATHER_DAILY_CALL_LIMIT: 2000,
+      WEATHER_ENABLED: true,
+      WEATHER_PROVIDER: 'open-meteo',
       YAHOO_ENABLED: true,
     });
   });
