@@ -108,7 +108,7 @@ export class NotificationMapper {
       notificationId: notice.id,
       provider: row.device.provider,
       // An urgent notice opens its item; a summary opens the center.
-      route: notice.kind === 'URGENT' ? (notice.items[0]?.route ?? CENTER_ROUTE) : CENTER_ROUTE,
+      route: notice.kind !== 'SUMMARY' ? (notice.items[0]?.route ?? CENTER_ROUTE) : CENTER_ROUTE,
       title: notice.title,
       token: row.device.token,
       webAuth: row.device.web_auth,

@@ -4,28 +4,46 @@ import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceN
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
-import { INoticeCollector } from '@api/notification/v1/collectors/types';
+import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
+import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
+import { INoticeCollector, ReminderInput } from '@api/notification/v1/collectors/types';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
+import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
 import {
   DueNotificationUser,
   FindDueNotificationUsersUseCase,
 } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
+import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
 import { ResendUnconfirmedDeliveriesUseCase } from '@notification/application/use-case/ResendUnconfirmedDeliveriesUseCase';
 import { SendPendingDeliveriesUseCase } from '@notification/application/use-case/SendPendingDeliveriesUseCase';
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
 import { filterItemsForUser, ownerKey } from '@notification/domain/service/NoticeFilter';
-import { localMoment } from '@notification/domain/service/NotificationClock';
+import { isInsideQuietHours, localMoment } from '@notification/domain/service/NotificationClock';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 
 const PAGE_SIZE = 200;
 // FR 26 step 5: the daily cleanup runs on the first tick after 03:00 UTC.
 const CLEANUP_HOUR_UTC = 3;
+// Spec 157 FR 9: a reminder whose tick was missed by more than this is dropped (the summary still lists the event).
+const REMINDER_WINDOW_MS = 60 * 60_000;
+
+const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
+  'MARKET_DATA_SOURCE',
+  'TRAVEL_BUDGET',
+  'TRAVEL_DAY_EXPENSES',
+]);
+const URGENT_EXCLUDED = new Set<NotificationItemInput['type']>([
+  'INVESTMENT_REVIEW_DUE',
+  'TRAVEL_BOOKING',
+  'TRAVEL_PREPARATION',
+  'TRAVEL_STATUS',
+]);
 
 export interface TickStepResult {
   created: number;
@@ -40,7 +58,7 @@ interface Target {
   user: DueNotificationUser;
 }
 
-// Spec 124 FR 26, 29: the six steps of one tick (spec 131 adds `resends` between `deliveries` and `receipts`). It lives in `src/api` because it combines modules (family access, stock
+// Spec 124 FR 26, 29: the six steps (spec 157 adds `reminders` before `deliveries`) of one tick (spec 131 adds `resends` between `deliveries` and `receipts`). It lives in `src/api` because it combines modules (family access, stock
 // and finance collectors, the notification use cases). Every step is isolated: one failure never stops the others, and the
 // first error is rethrown at the end so the scheduler reports it (job tag `notification-tick`). Logs carry counts only.
 @Injectable()
@@ -50,10 +68,12 @@ export class NotificationTickService {
   constructor(
     private readonly checkExpoReceiptsUseCase: CheckExpoReceiptsUseCase,
     private readonly cleanupNotificationsUseCase: CleanupNotificationsUseCase,
+    private readonly createReminderNoticesUseCase: CreateReminderNoticesUseCase,
     private readonly createSummaryNoticeUseCase: CreateSummaryNoticeUseCase,
     private readonly createUrgentNoticesUseCase: CreateUrgentNoticesUseCase,
     private readonly financeNoticeCollector: FinanceNoticeCollector,
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
+    private readonly findNotificationUsersUseCase: FindNotificationUsersUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly investmentReviewNoticeCollector: InvestmentReviewNoticeCollector,
     @Inject('ILogger') private readonly logger: ILogger,
@@ -61,12 +81,15 @@ export class NotificationTickService {
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
+    private readonly travelNoticeCollector: TravelNoticeCollector,
+    private readonly travelReminderSource: TravelReminderSource,
   ) {}
 
   async run(now: Date): Promise<void> {
     const steps: [string, () => Promise<unknown>][] = [
       ['summaries', async () => this.runSummaries(now)],
       ['urgent', async () => this.runUrgent(now)],
+      ['reminders', async () => this.runReminders(now)],
       ['deliveries', async () => this.sendPendingDeliveriesUseCase.execute({ now })],
       ['resends', async () => this.resendUnconfirmedDeliveriesUseCase.execute({ now })],
       ['receipts', async () => this.checkExpoReceiptsUseCase.execute({ now })],
@@ -126,9 +149,83 @@ export class NotificationTickService {
       urgentDue: false,
     });
     const { date } = localMoment(now, preferences.timeZone);
-    const collected = await this.collect(date, [target], true);
+    const collected = await this.collect(date, [target], now, 'summary', true);
 
     return this.itemsFor(target, collected ?? [], date);
+  }
+
+  // Spec 157 FR 4-12: timed reminders. The source names the users that may have one, their preferences are read in ONE
+  // go, and each reminder is created once (dedupe key) when its fire instant is inside (now - 60 min, now]; a reminder
+  // moved earlier by the quiet hours is created at once even when its instant is older (FR 10).
+  private reminderDue(reminder: ReminderInput, target: Target, now: Date): boolean {
+    const { item } = reminder;
+    const eventAt = Date.parse(item.snapshot.eventAt ?? '');
+    const fire = reminder.fireAt.getTime();
+    const type = item.type;
+
+    return (
+      eventAt > now.getTime() &&
+      fire <= now.getTime() &&
+      (reminder.anticipated || fire > now.getTime() - REMINDER_WINDOW_MS) &&
+      !target.user.preferences.disabledTypes.includes(type) &&
+      target.owners.has(ownerKey(item.owner, item.ownerId))
+    );
+  }
+
+  async runReminders(now: Date): Promise<TickStepResult> {
+    const result: TickStepResult = { created: 0, failedUsers: 0, users: 0 };
+    const ids = await this.travelReminderSource.candidateUserIds(now);
+
+    for (let from = 0; from < ids.length; from += PAGE_SIZE) {
+      const users = await this.findNotificationUsersUseCase.execute({
+        userIds: ids.slice(from, from + PAGE_SIZE),
+      });
+      const reminders = await this.travelReminderSource.remind(
+        users.map(({ preferences }) => ({
+          locale: preferences.locale,
+          quietEndMinute: preferences.quietEndMinute,
+          quietStartMinute: preferences.quietStartMinute,
+          timeZone: preferences.timeZone,
+          userId: preferences.userId,
+        })),
+        now,
+      );
+      const byUser = new Map<string, ReminderInput[]>();
+
+      for (const reminder of reminders) {
+        byUser.set(reminder.userId, [...(byUser.get(reminder.userId) ?? []), reminder]);
+      }
+
+      for (const user of users) {
+        const own = byUser.get(user.preferences.userId) ?? [];
+
+        if (own.length === 0) {
+          continue;
+        }
+
+        result.users += 1;
+
+        try {
+          const target = await this.resolveTarget({ ...user, summaryDue: false, urgentDue: false });
+
+          result.created += await this.createReminderNoticesUseCase.execute({
+            now,
+            preferences: user.preferences,
+            reminders: own
+              .filter((reminder) => this.reminderDue(reminder, target, now))
+              .map((reminder) => reminder.item),
+          });
+        } catch (error) {
+          result.failedUsers += 1;
+          this.logger.log(LogLevel.ERROR, 'Notification reminder failed', {
+            error: error instanceof Error ? error.message : 'unknown',
+            module: 'NotificationTickService',
+          });
+        }
+      }
+    }
+
+    return result;
   }
 
   async runSummaries(now: Date): Promise<TickStepResult> {
@@ -182,7 +279,7 @@ export class NotificationTickService {
     }
 
     for (const [localDate, group] of byDate) {
-      const collected = await this.collect(localDate, group);
+      const collected = await this.collect(localDate, group, now, mode);
 
       for (const target of group) {
         result.users += 1;
@@ -236,6 +333,8 @@ export class NotificationTickService {
   private async collect(
     localDate: string,
     group: Target[],
+    now: Date,
+    mode: Mode,
     rethrow = false,
   ): Promise<NotificationItemInput[] | undefined> {
     const owners = new Map<string, { owner: OwnerType; ownerId: string }>();
@@ -246,12 +345,25 @@ export class NotificationTickService {
       Object.assign(ownerNames, target.ownerNames);
     }
 
-    const request = { localDate, ownerNames, owners: [...owners.values()] };
+    const request = {
+      localDate,
+      localMinutes: Object.fromEntries(
+        group.map((target) => [
+          target.user.preferences.userId,
+          localMoment(now, target.user.preferences.timeZone).minute,
+        ]),
+      ),
+      mode,
+      ownerNames,
+      owners: [...owners.values()],
+      userIds: group.map((target) => target.user.preferences.userId),
+    };
     const collectors: INoticeCollector[] = [
       this.stockNoticeCollector,
       this.financeNoticeCollector,
       this.marketDataNoticeCollector,
       this.investmentReviewNoticeCollector,
+      this.travelNoticeCollector,
     ];
 
     try {
@@ -290,6 +402,7 @@ export class NotificationTickService {
         FINANCE_INVOICE_DUE: preferences.invoiceLeadDays,
       },
       localDate,
+      userId: preferences.userId,
     });
   }
 
@@ -306,7 +419,7 @@ export class NotificationTickService {
     if (mode === 'summary') {
       // Spec 132: a data-source warning is an urgent notice of its own, never a line of the daily summary.
       const notice = await this.createSummaryNoticeUseCase.execute({
-        items: items.filter((item) => item.type !== 'MARKET_DATA_SOURCE'),
+        items: items.filter((item) => !SUMMARY_EXCLUDED.has(item.type)),
         now,
         preferences,
       });
@@ -314,9 +427,20 @@ export class NotificationTickService {
       return notice ? 1 : 0;
     }
 
-    // Spec 141: the review reminder lives in the daily summary only.
+    // Spec 141, 157: the review reminder and the travel lines live in the daily summary only; the daily expenses notice is
+    // skipped when its 20:00 falls inside the quiet hours (FR 16).
+    const { minute } = localMoment(now, preferences.timeZone);
+    const quiet = isInsideQuietHours(
+      minute,
+      preferences.quietStartMinute,
+      preferences.quietEndMinute,
+    );
+
     return this.createUrgentNoticesUseCase.execute({
-      candidates: items.filter((item) => item.type !== 'INVESTMENT_REVIEW_DUE'),
+      candidates: items.filter(
+        (item) =>
+          !URGENT_EXCLUDED.has(item.type) && !(quiet && item.type === 'TRAVEL_DAY_EXPENSES'),
+      ),
       now,
       preferences,
     });

@@ -150,6 +150,16 @@ export class NotificationDatasource implements INotificationDatasource {
     });
   }
 
+  async findExistingKeys(userId: string, keys: string[]): Promise<string[]> {
+    const rows = await this.db.client.notificationItem.findMany({
+      distinct: ['dedupe_key'],
+      select: { dedupe_key: true },
+      where: { dedupe_key: { in: keys }, user_id: userId },
+    });
+
+    return rows.map((row) => row.dedupe_key);
+  }
+
   async findKeys(userId: string, localDate: string): Promise<string[]> {
     const rows = await this.db.client.notificationItem.findMany({
       select: { dedupe_key: true },
@@ -202,6 +212,12 @@ export class NotificationDatasource implements INotificationDatasource {
           OR EXISTS (
             SELECT 1 FROM "notification_devices" seen
             WHERE seen."user_id" = n."user_id" AND seen."last_seen_at" > n."created_at"
+          )
+          OR (
+            n."kind" = 'REMINDER' AND EXISTS (
+              SELECT 1 FROM "notification_items" ev
+              WHERE ev."notification_id" = n."id" AND (ev."snapshot"->>'eventAt')::timestamptz <= ${now}::timestamptz
+            )
           )
         ) AS "stop"
       FROM "notification_deliveries" d

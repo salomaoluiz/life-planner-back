@@ -75,6 +75,10 @@ export class NotificationPreferenceDatasource implements INotificationPreference
     `);
   }
 
+  async findMany(userIds: string[]): Promise<NotificationPreference[]> {
+    return this.db.client.notificationPreference.findMany({ where: { user_id: { in: userIds } } });
+  }
+
   async setFamily(userId: string, familyId: string, enabled: boolean): Promise<void> {
     await this.db.client.notificationFamilyPreference.upsert({
       create: { enabled, family_id: familyId, user_id: userId },

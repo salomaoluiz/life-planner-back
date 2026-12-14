@@ -4,6 +4,7 @@ export interface INotificationPreferenceDatasource {
   deleteFamily(userId: string, familyId: string): Promise<void>;
   find(userId: string): Promise<NotificationPreference | null>;
   findDisabledFamilies(userIds: string[]): Promise<{ family_id: string; user_id: string }[]>;
+  findMany(userIds: string[]): Promise<NotificationPreference[]>;
   // Raw rows with the defaults already applied (a user without a row is returned too).
   findDue(
     now: Date,

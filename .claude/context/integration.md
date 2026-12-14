@@ -267,3 +267,7 @@ New routes under `/api/v1/travel` (see `api.md`); additive. `GET /travel/home` B
 ## Packing list (spec 156)
 
 New routes under `/api/v1/travel` (see `api.md`); additive, no change to the 154 Home card or the 155 checklist. The client previews apply from `GET /travel/packing-templates` (the `BASIC` items live in the backend, both locales) and sends `travelerId`/`locale` on `POST trips/:id/packing/apply`. `effectiveQuantity` is computed on read, so editing the trip dates changes it with no item write. Ticks and "Repack for the return" are not in the activity history.
+
+## Travel push reminders (spec 157)
+
+Additive: two routes, five preference types plus `groups`, `kind: "REMINDER"` and travel item fields. The shipped app must show unknown kinds/types as a generic row; the app route of a notice is `data.route` (`/travel/trip/:id[/bookings?bookingId=…|/checklist|?add=expense|?focus=today|?focus=budget]`). Reminders are read from the user's current time zone (`timeZone` preference).

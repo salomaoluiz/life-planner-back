@@ -28,10 +28,12 @@ export interface BookingPaymentsView {
   lines: PaymentLineView[];
   summary: BookingPaymentSummary;
 }
+export type PaymentBooking = Pick<TripBookingEntity, 'currency' | 'id' | 'status' | 'totalAmount'>;
 export interface PaymentLineView extends BookingPaymentLine {
   approx: boolean;
   valueInBooking: number;
 }
+export type PaymentTrip = Pick<TripEntity, 'endDate' | 'id' | 'owner' | 'ownerId' | 'startDate'>;
 
 function rateKey(currency: string, date: string): string {
   return `${currency}|${date}`;
@@ -49,8 +51,8 @@ export class BookingPaymentsService {
   async compute(
     userId: string,
     accessibleOwners: (FinanceOwnerAccess & OwnerAccess)[],
-    trip: TripEntity,
-    bookings: TripBookingEntity[],
+    trip: PaymentTrip,
+    bookings: PaymentBooking[],
     today: string,
   ): Promise<{
     money: Map<string, BookingMoney>;
@@ -148,14 +150,14 @@ export class BookingPaymentsService {
   }
 
   // Cancelled bookings keep their Paid figure but have no Left to pay (FR 14).
-  leftToPayOf(booking: TripBookingEntity, summary: BookingPaymentSummary): number | undefined {
+  leftToPayOf(booking: PaymentBooking, summary: BookingPaymentSummary): number | undefined {
     return booking.status === TripBookingStatus.CANCELLED || summary.leftToPay === null
       ? undefined
       : summary.leftToPay;
   }
 
   private toBrl(
-    booking: TripBookingEntity,
+    booking: PaymentBooking,
     summary: BookingPaymentSummary,
     rate: null | number,
   ): BookingMoney {

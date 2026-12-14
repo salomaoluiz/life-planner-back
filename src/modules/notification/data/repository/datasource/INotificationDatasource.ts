@@ -37,6 +37,7 @@ export interface INotificationDatasource {
   deleteByUser(userId: string): Promise<number>;
   findDeliveriesByIds(ids: string[]): Promise<DeliveryWithContext[]>;
   findDueResends(now: Date, limit: number): Promise<ResendRow[]>;
+  findExistingKeys(userId: string, keys: string[]): Promise<string[]>;
   findKeys(userId: string, localDate: string): Promise<string[]>;
   findPage(query: {
     cursor?: { createdAt: Date; id: string };

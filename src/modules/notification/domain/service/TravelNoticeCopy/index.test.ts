@@ -1,0 +1,157 @@
+import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
+
+import { reminderText, travelLine, urgentTravelText } from './index';
+
+function item(
+  type: NotificationItemInput['type'],
+  snapshot: Partial<NotificationItemInput['snapshot']>,
+): NotificationItemInput {
+  return {
+    dueDate: '2027-02-10',
+    module: 'TRAVEL',
+    owner: 'USER' as NotificationItemInput['owner'],
+    ownerId: 'owner',
+    route: '/travel/t',
+    snapshot: { description: 'Hotel Alfama', ...snapshot },
+    sourceId: 'src',
+    state: 'DUE_TODAY',
+    type,
+  };
+}
+
+describe('reminderText', () => {
+  const flight = item('TRAVEL_BOOKING', {
+    bookingKind: 'FLIGHT',
+    eventLocal: '2027-02-10T20:10',
+    location: 'GRU → LIS',
+    offsetKey: 'FLIGHT_24H',
+  });
+
+  it('SHOULD write the 24 h flight reminder in both locales without the code', () => {
+    expect(reminderText(flight, 'pt-BR', '2027-02-09')).toEqual({
+      body: 'Costuma abrir 24 h antes · GRU → LIS 20:10',
+      title: 'Voo amanhã: check-in online',
+    });
+    expect(reminderText(flight, 'en-US', '2027-02-09').title).toBe(
+      'Flight tomorrow: online check-in',
+    );
+  });
+
+  it('SHOULD write the 3 h flight reminder with the route', () => {
+    expect(
+      reminderText(
+        { ...flight, snapshot: { ...flight.snapshot, offsetKey: 'FLIGHT_3H' } },
+        'pt-BR',
+        '2027-02-10',
+      ).title,
+    ).toBe('Voo em 3 horas: GRU → LIS');
+  });
+
+  it('SHOULD use the anticipated form with tomorrow only on a later day', () => {
+    const pickup = item('TRAVEL_BOOKING', {
+      anticipated: true,
+      bookingKind: 'CAR_RENTAL',
+      event: 'START',
+      eventLocal: '2027-02-16T06:30',
+      offsetKey: 'CAR_PICKUP_2H',
+    });
+
+    expect(reminderText(pickup, 'pt-BR', '2027-02-15').title).toBe(
+      'Retirada do carro amanhã 06:30',
+    );
+    expect(reminderText(pickup, 'en-US', '2027-02-16').title).toBe('Car pickup 06:30');
+    expect(reminderText(pickup, 'pt-BR', '2027-02-15').body).toBe(
+      'Aviso antecipado por causa do horário silencioso',
+    );
+  });
+
+  it('SHOULD write each timed offset', () => {
+    function at(offsetKey: string): string {
+      return reminderText(
+        item('TRAVEL_BOOKING', { eventLocal: '2027-02-10T15:00', offsetKey }),
+        'en-US',
+        '2027-02-10',
+      ).title;
+    }
+
+    expect(at('CHECKIN_2H')).toBe('Check-in at 15:00');
+    expect(at('CHECKOUT_1H')).toBe('Check-out at 15:00');
+    expect(at('CAR_PICKUP_2H')).toBe('Car pickup at 15:00');
+    expect(at('CAR_RETURN_2H')).toBe('Car return at 15:00');
+    expect(at('ACTIVITY_1H')).toBe('Hotel Alfama at 15:00');
+    expect(at('TRANSPORT_1H')).toBe('Hotel Alfama in 1 hour');
+  });
+});
+
+describe('urgentTravelText', () => {
+  it('SHOULD write the day expenses and the budget notices', () => {
+    const base = { tripName: 'Portugal' };
+
+    expect(urgentTravelText(item('TRAVEL_DAY_EXPENSES', base), 'pt-BR')).toEqual({
+      body: 'Toque para lançar · Portugal',
+      title: 'Nenhum gasto da viagem hoje',
+    });
+    expect(
+      urgentTravelText(item('TRAVEL_BUDGET', { ...base, offsetKey: 'OVER' }), 'en-US').title,
+    ).toBe('Trip budget exceeded');
+    expect(
+      urgentTravelText(item('TRAVEL_BUDGET', { ...base, offsetKey: 'WARNING' }), 'en-US').title,
+    ).toBe('Trip budget at 80%');
+    expect(
+      urgentTravelText(item('TRAVEL_BUDGET', { ...base, offsetKey: 'DAY' }), 'pt-BR').title,
+    ).toBe('Gastos de hoje passaram do valor do dia');
+  });
+});
+
+describe('travelLine', () => {
+  it('SHOULD write the status lines', () => {
+    expect(travelLine(item('TRAVEL_STATUS', { event: 'START', tripName: 'Lisbon' }), 'en-US')).toBe(
+      'Trip to Lisbon starts today: Start',
+    );
+    expect(travelLine(item('TRAVEL_STATUS', { event: 'END', tripName: 'Lisboa' }), 'pt-BR')).toBe(
+      'Viagem a Lisboa terminou ontem: Concluir',
+    );
+  });
+
+  it('SHOULD write the preparation lines', () => {
+    expect(
+      travelLine(
+        item('TRAVEL_PREPARATION', {
+          labels: ['Bank', 'eSIM'],
+          labelsLate: [1],
+          more: 2,
+          offsetKey: 'CHECKLIST',
+        }),
+        'en-US',
+      ),
+    ).toBe('Preparation: Bank, eSIM (late) +2');
+    expect(
+      travelLine(item('TRAVEL_PREPARATION', { labels: ['Hotel'], offsetKey: 'TO_BOOK' }), 'pt-BR'),
+    ).toBe('Hotel: a reservar');
+    expect(
+      travelLine(
+        item('TRAVEL_PREPARATION', { labels: ['Hotel'], offsetKey: 'LEFT_TO_PAY' }),
+        'en-US',
+      ),
+    ).toBe('Hotel: left to pay');
+  });
+
+  it('SHOULD write a booking line with the event and the time', () => {
+    expect(
+      travelLine(
+        item('TRAVEL_BOOKING', {
+          bookingKind: 'LODGING',
+          event: 'START',
+          eventLocal: '2027-02-10T15:00',
+        }),
+        'en-US',
+      ),
+    ).toBe('Check-in 15:00: Hotel Alfama');
+    expect(
+      travelLine(
+        item('TRAVEL_BOOKING', { bookingKind: 'LODGING', event: 'END', labels: ['Hotel X'] }),
+        'pt-BR',
+      ),
+    ).toBe('Check-out: Hotel X');
+  });
+});

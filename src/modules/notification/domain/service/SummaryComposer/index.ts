@@ -8,6 +8,11 @@ import {
   NOTIFICATION_TYPES,
   NotificationLocale,
 } from '@notification/domain/enum';
+import {
+  reminderText,
+  travelLine,
+  urgentTravelText,
+} from '@notification/domain/service/TravelNoticeCopy';
 
 export interface ComposedNotice {
   body: string;
@@ -100,11 +105,30 @@ export function composeSummary(
     urgent > 0 && others > 0 ? copy.summaryUrgent(urgent, others) : copy.summary(items.length);
   const names = items
     .slice(0, BODY_NAMES)
-    .map((item) => cut(item.snapshot.description, DESCRIPTION_LIMIT));
+    .map((item) =>
+      item.type.startsWith('TRAVEL_')
+        ? cut(travelLine(item, locale), DESCRIPTION_LIMIT * 2)
+        : cut(item.snapshot.description, DESCRIPTION_LIMIT),
+    );
   const rest = items.length - BODY_NAMES;
   const body = rest > 0 ? `${names.join(', ')} +${rest}` : names.join(', ');
 
   return { body: cut(body, BODY_MAX), items, title: cut(title, TITLE_MAX) };
+}
+
+// Spec 157 FR 4: a timed travel reminder, one item, texts from the travel catalog.
+export function composeReminder(
+  input: NotificationItemInput,
+  locale: NotificationLocale,
+  noticeDate: string,
+): ComposedNotice {
+  const text = reminderText(input, locale, noticeDate);
+
+  return {
+    body: cut(text.body, BODY_MAX),
+    items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+    title: cut(text.title, TITLE_MAX),
+  };
 }
 
 // FR 17: no amounts in the push (lock screens).
@@ -118,6 +142,16 @@ export function composeUrgent(
     return composeMarketData(input, locale);
   }
 
+  if (input.type === 'TRAVEL_DAY_EXPENSES' || input.type === 'TRAVEL_BUDGET') {
+    const text = urgentTravelText(input, locale);
+
+    return {
+      body: cut(text.body, BODY_MAX),
+      items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+      title: cut(text.title, TITLE_MAX),
+    };
+  }
+
   const name = cut(input.snapshot.description, DESCRIPTION_LIMIT);
   const title = {
     FINANCE_BILL_DUE: copy.urgentBill,
@@ -125,7 +159,15 @@ export function composeUrgent(
     INVESTMENT_REVIEW_DUE: copy.urgentReview,
     STOCK_EXPIRING: copy.urgentStock,
     STOCK_OPENED_EXPIRING: copy.urgentStock,
-  }[input.type](name);
+    TRAVEL_BOOKING: copy.urgentStock,
+    TRAVEL_PREPARATION: copy.urgentStock,
+    TRAVEL_STATUS: copy.urgentStock,
+  }[
+    input.type as Exclude<
+      NotificationItemInput['type'],
+      'MARKET_DATA_SOURCE' | 'TRAVEL_BUDGET' | 'TRAVEL_DAY_EXPENSES'
+    >
+  ](name);
   const { accountName, cardName, location, ownerName } = input.snapshot;
   const body =
     input.module === 'STOCK' ? [location, ownerName] : [cardName ?? accountName, ownerName];

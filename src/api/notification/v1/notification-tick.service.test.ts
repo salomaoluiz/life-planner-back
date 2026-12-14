@@ -9,25 +9,31 @@ const mocks = {
   access: { execute: jest.fn() },
   checkReceipts: { execute: jest.fn() },
   cleanup: { execute: jest.fn() },
+  createReminder: { execute: jest.fn() },
   createSummary: { execute: jest.fn() },
   createUrgent: { execute: jest.fn() },
   finance: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
+  findUsers: { execute: jest.fn() },
   investmentReview: { collect: jest.fn() },
   logger: { log: jest.fn() },
   marketData: { collect: jest.fn() },
   resend: { execute: jest.fn() },
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
+  travel: { collect: jest.fn() },
+  travelReminders: { candidateUserIds: jest.fn(), remind: jest.fn() },
 };
 function setup() {
   return new NotificationTickService(
     mocks.checkReceipts as never,
     mocks.cleanup as never,
+    mocks.createReminder as never,
     mocks.createSummary as never,
     mocks.createUrgent as never,
     mocks.finance as never,
     mocks.findDue as never,
+    mocks.findUsers as never,
     mocks.access as never,
     mocks.investmentReview as never,
     mocks.logger,
@@ -35,6 +41,8 @@ function setup() {
     mocks.resend as never,
     mocks.sendPending as never,
     mocks.stock as never,
+    mocks.travel as never,
+    mocks.travelReminders as never,
   );
 }
 const now = new Date('2026-11-23T11:00:00Z'); // 08:00 in São Paulo
@@ -73,6 +81,11 @@ beforeEach(() => {
   mocks.finance.collect.mockResolvedValue([]);
   mocks.marketData.collect.mockResolvedValue([]);
   mocks.investmentReview.collect.mockResolvedValue([]);
+  mocks.travel.collect.mockResolvedValue([]);
+  mocks.travelReminders.candidateUserIds.mockResolvedValue([]);
+  mocks.travelReminders.remind.mockResolvedValue([]);
+  mocks.findUsers.execute.mockResolvedValue([]);
+  mocks.createReminder.execute.mockResolvedValue(0);
   mocks.createSummary.execute.mockResolvedValue({ id: 'n-1' });
   mocks.createUrgent.execute.mockResolvedValue(1);
   mocks.sendPending.execute.mockResolvedValue({});
@@ -148,8 +161,11 @@ describe('runSummaries', () => {
 
     expect(mocks.stock.collect).toHaveBeenCalledWith({
       localDate: '2026-11-23',
+      localMinutes: { 'user-1': 480 },
+      mode: 'summary',
       ownerNames: {},
       owners: [{ owner: OwnerType.USER, ownerId: 'user-1' }],
+      userIds: ['user-1'],
     });
     expect(mocks.createSummary.execute).toHaveBeenCalledWith({
       items: [expect.objectContaining({ sourceId: 'mine' })],
@@ -478,5 +494,184 @@ describe('investment review notices (spec 141)', () => {
     expect(mocks.createSummary.execute).toHaveBeenCalledWith(
       expect.objectContaining({ items: [] }),
     );
+  });
+});
+
+describe('travel notices (spec 157)', () => {
+  function travel(type: NotificationItemInput['type'], extra: Partial<NotificationItemInput> = {}) {
+    return item(`trip:${type}`, { module: 'TRAVEL', type, ...extra });
+  }
+
+  it('SHOULD ask the collector with the users, the mode and the local minute', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+
+    await setup().run(now);
+
+    expect(mocks.travel.collect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        localMinutes: { 'user-1': 480 },
+        mode: 'summary',
+        userIds: ['user-1'],
+      }),
+    );
+  });
+
+  it('SHOULD keep the urgent travel types out of the summary and give the other lines to listed users only', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.travel.collect.mockResolvedValue([
+      travel('TRAVEL_STATUS', { userIds: ['user-1'] }),
+      travel('TRAVEL_PREPARATION', { userIds: ['user-2'] }),
+      travel('TRAVEL_BUDGET', { userIds: ['user-1'] }),
+    ]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ type: 'TRAVEL_STATUS' })] }),
+    );
+  });
+
+  it('SHOULD offer only the urgent travel types as urgent candidates', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.travel.collect.mockResolvedValue([
+      travel('TRAVEL_BOOKING', { userIds: ['user-1'] }),
+      travel('TRAVEL_BUDGET', { userIds: ['user-1'] }),
+    ]);
+
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidates: [expect.objectContaining({ type: 'TRAVEL_BUDGET' })],
+      }),
+    );
+  });
+
+  it('SHOULD skip the daily expenses notice when the local time is inside the quiet hours', async () => {
+    const lateNight = new Date('2026-11-24T02:00:00Z'); // 23:00 in São Paulo
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.travel.collect.mockResolvedValue([
+      travel('TRAVEL_DAY_EXPENSES', { dueDate: '2026-11-23', userIds: ['user-1'] }),
+    ]);
+
+    await setup().run(lateNight);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ candidates: [] }),
+    );
+  });
+});
+
+describe('reminders step (spec 157 FR 9, 10, 12)', () => {
+  const reminderNow = new Date('2027-02-10T20:12:00Z');
+
+  function reminder(
+    fireAt: string,
+    overrides: { anticipated?: boolean; eventAt?: string; type?: string } = {},
+  ) {
+    return {
+      anticipated: overrides.anticipated ?? false,
+      fireAt: new Date(fireAt),
+      item: item('b1:START:FLIGHT_3H:20:10', {
+        module: 'TRAVEL',
+        snapshot: {
+          description: 'TAP 123',
+          eventAt: overrides.eventAt ?? '2027-02-10T23:10:00.000Z',
+        },
+        type: 'TRAVEL_BOOKING',
+      }),
+      userId: 'user-1',
+    };
+  }
+
+  beforeEach(() => {
+    mocks.travelReminders.candidateUserIds.mockResolvedValue(['user-1']);
+    mocks.findUsers.execute.mockResolvedValue([
+      { disabledFamilyIds: new Set<string>(), preferences: defaultPreferences('user-1') },
+    ]);
+    mocks.createReminder.execute.mockResolvedValue(1);
+  });
+
+  it('SHOULD create a reminder whose fire instant is inside the last 60 minutes', async () => {
+    mocks.travelReminders.remind.mockResolvedValue([reminder('2027-02-10T20:10:00Z')]);
+
+    const result = await setup().runReminders(reminderNow);
+
+    expect(result).toEqual({ created: 1, failedUsers: 0, users: 1 });
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reminders: [expect.objectContaining({ sourceId: 'b1:START:FLIGHT_3H:20:10' })],
+      }),
+    );
+  });
+
+  it('SHOULD drop a reminder missed by more than 60 minutes, a future one and one whose event passed', async () => {
+    mocks.travelReminders.remind.mockResolvedValue([
+      reminder('2027-02-10T18:00:00Z'),
+      reminder('2027-02-10T21:00:00Z'),
+      reminder('2027-02-10T20:10:00Z', { eventAt: '2027-02-10T20:11:00.000Z' }),
+    ]);
+
+    await setup().runReminders(reminderNow);
+
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [] }),
+    );
+  });
+
+  it('SHOULD create an anticipated reminder at once even when its instant is older than 60 minutes', async () => {
+    mocks.travelReminders.remind.mockResolvedValue([
+      reminder('2027-02-10T10:00:00Z', { anticipated: true }),
+    ]);
+
+    await setup().runReminders(reminderNow);
+
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [expect.anything()] }),
+    );
+  });
+
+  it('SHOULD drop the reminder of a type the user turned off or an owner the user does not read', async () => {
+    mocks.findUsers.execute.mockResolvedValue([
+      {
+        disabledFamilyIds: new Set<string>(),
+        preferences: { ...defaultPreferences('user-1'), disabledTypes: ['TRAVEL_BOOKING'] },
+      },
+    ]);
+    mocks.travelReminders.remind.mockResolvedValue([reminder('2027-02-10T20:10:00Z')]);
+
+    await setup().runReminders(reminderNow);
+
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [] }),
+    );
+  });
+
+  it('SHOULD count a failing user and keep going', async () => {
+    mocks.travelReminders.remind.mockResolvedValue([reminder('2027-02-10T20:10:00Z')]);
+    mocks.createReminder.execute.mockRejectedValue(new Error('db'));
+
+    await expect(setup().runReminders(reminderNow)).resolves.toEqual({
+      created: 0,
+      failedUsers: 1,
+      users: 1,
+    });
+  });
+
+  it('SHOULD read nothing when no user has a candidate trip', async () => {
+    mocks.travelReminders.candidateUserIds.mockResolvedValue([]);
+
+    await expect(setup().runReminders(reminderNow)).resolves.toEqual({
+      created: 0,
+      failedUsers: 0,
+      users: 0,
+    });
+    expect(mocks.findUsers.execute).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.19.0] - 2026-12-14
+
+### Added
+
+- Push reminders for trips: flight 24 h and 3 h before, transport, check-in/check-out, car pickup/return and activities, read in the traveler's time zone and moved before the quiet hours (spec 157).
+- Trip lines in the daily summary (checklist deadlines, bookings to book or pay, start/complete suggestions) and urgent notices for no expenses logged, day over budget and total budget warning/over (spec 157).
+- New notice kind `REMINDER`, five travel notification types with a `groups` list in the preferences, and a per-traveler mute with `GET|PUT /travel/trips/:id/notices` (spec 157).
+
 ## [9.18.0] - 2026-12-14
 
 ### Added

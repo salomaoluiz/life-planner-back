@@ -45,6 +45,13 @@ export class NotificationPreferenceRepository implements INotificationPreference
     return rows.map((row) => NotificationMapper.toPreferences(row));
   }
 
+  async findMany(userIds: string[]): Promise<NotificationPreferences[]> {
+    const rows = await this.datasource.findMany(userIds);
+    const byUser = new Map(rows.map((row) => [row.user_id, NotificationMapper.toPreferences(row)]));
+
+    return userIds.map((userId) => byUser.get(userId) ?? defaultPreferences(userId));
+  }
+
   async removeFamily(userId: string, familyId: string): Promise<void> {
     await this.datasource.deleteFamily(userId, familyId);
   }

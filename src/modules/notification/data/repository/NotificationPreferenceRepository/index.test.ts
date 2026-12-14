@@ -17,6 +17,7 @@ const datasource = {
   find: jest.fn(),
   findDisabledFamilies: jest.fn(),
   findDue: jest.fn(),
+  findMany: jest.fn(),
   setFamily: jest.fn(),
   setLastSummaryOn: jest.fn(),
   upsert: jest.fn(),
@@ -75,4 +76,14 @@ it('SHOULD translate a patch into columns AND forward family and summary writes'
   expect(datasource.setFamily).toHaveBeenCalledWith('user-1', 'f1', false);
   expect(datasource.setLastSummaryOn).toHaveBeenCalledWith('user-1', '2026-11-23');
   expect(datasource.deleteFamily).toHaveBeenCalledWith('user-1', 'f1');
+});
+
+it('SHOULD give the defaults to a user without a row and keep the order (spec 157)', async () => {
+  datasource.findMany.mockResolvedValue([{ ...row, time_zone: 'UTC', user_id: 'user-2' }]);
+
+  const result = await setup.findMany(['user-1', 'user-2']);
+
+  expect(result.map((item) => item.userId)).toEqual(['user-1', 'user-2']);
+  expect(result[0].timeZone).toBe('America/Sao_Paulo');
+  expect(result[1].timeZone).toBe('UTC');
 });

@@ -6,6 +6,7 @@ import { AssertBookingLinkableUseCase } from '@travel/application/use-case/Asser
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { BuildBookingCalendarUseCase } from '@travel/application/use-case/BuildBookingCalendarUseCase';
 import { BuildTripCalendarUseCase } from '@travel/application/use-case/BuildTripCalendarUseCase';
+import { CheckTripBudgetNoticesUseCase } from '@travel/application/use-case/CheckTripBudgetNoticesUseCase';
 import { ClearChecklistItemDoneUseCase } from '@travel/application/use-case/ClearChecklistItemDoneUseCase';
 import { ClearPackingItemPackedUseCase } from '@travel/application/use-case/ClearPackingItemPackedUseCase';
 import { ClearPlaceVisitedUseCase } from '@travel/application/use-case/ClearPlaceVisitedUseCase';
@@ -40,6 +41,8 @@ import { DeleteTripPlaceUseCase } from '@travel/application/use-case/DeleteTripP
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
+import { FindTripNoticeDataUseCase } from '@travel/application/use-case/FindTripNoticeDataUseCase';
+import { FindTripReminderUsersUseCase } from '@travel/application/use-case/FindTripReminderUsersUseCase';
 import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
 import { GetAttachmentFileUseCase } from '@travel/application/use-case/GetAttachmentFileUseCase';
 import { GetBookingAttachmentsUseCase } from '@travel/application/use-case/GetBookingAttachmentsUseCase';
@@ -56,6 +59,7 @@ import { GetTripChecklistUseCase } from '@travel/application/use-case/GetTripChe
 import { GetTripFileBytesByOwnerUseCase } from '@travel/application/use-case/GetTripFileBytesByOwnerUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
+import { GetTripNoticeSettingsUseCase } from '@travel/application/use-case/GetTripNoticeSettingsUseCase';
 import { GetTripPackingUseCase } from '@travel/application/use-case/GetTripPackingUseCase';
 import { ListChecklistTemplatesUseCase } from '@travel/application/use-case/ListChecklistTemplatesUseCase';
 import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListCompareCandidatesUseCase';
@@ -82,6 +86,7 @@ import { SetPackingItemPackedUseCase } from '@travel/application/use-case/SetPac
 import { SetPlaceVisitedUseCase } from '@travel/application/use-case/SetPlaceVisitedUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
+import { SetTripNoticesMutedUseCase } from '@travel/application/use-case/SetTripNoticesMutedUseCase';
 import { SignAttachmentLinkUseCase } from '@travel/application/use-case/SignAttachmentLinkUseCase';
 import { SweepTripAttachmentFilesUseCase } from '@travel/application/use-case/SweepTripAttachmentFilesUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
@@ -104,6 +109,7 @@ import { TripChecklistDatasource } from '@travel/data/datasource/TripChecklistDa
 import { TripChecklistTemplateDatasource } from '@travel/data/datasource/TripChecklistTemplateDatasource';
 import { TripDatasource } from '@travel/data/datasource/TripDatasource';
 import { TripItineraryDatasource } from '@travel/data/datasource/TripItineraryDatasource';
+import { TripNoticeDatasource } from '@travel/data/datasource/TripNoticeDatasource';
 import { TripPackingDatasource } from '@travel/data/datasource/TripPackingDatasource';
 import { TripPackingTemplateDatasource } from '@travel/data/datasource/TripPackingTemplateDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
@@ -115,6 +121,7 @@ import { TripCalendarFeedRepository } from '@travel/data/repository/TripCalendar
 import { TripChecklistRepository } from '@travel/data/repository/TripChecklistRepository';
 import { TripChecklistTemplateRepository } from '@travel/data/repository/TripChecklistTemplateRepository';
 import { TripItineraryRepository } from '@travel/data/repository/TripItineraryRepository';
+import { TripNoticeRepository } from '@travel/data/repository/TripNoticeRepository';
 import { TripPackingRepository } from '@travel/data/repository/TripPackingRepository';
 import { TripPackingTemplateRepository } from '@travel/data/repository/TripPackingTemplateRepository';
 import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
@@ -122,6 +129,11 @@ import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository
 import { TripRepository } from '@travel/data/repository/TripRepository';
 
 const useCases = [
+  CheckTripBudgetNoticesUseCase,
+  FindTripNoticeDataUseCase,
+  FindTripReminderUsersUseCase,
+  GetTripNoticeSettingsUseCase,
+  SetTripNoticesMutedUseCase,
   BuildBookingCalendarUseCase,
   BuildTripCalendarUseCase,
   CreateTripCalendarFeedUseCase,
@@ -224,6 +236,8 @@ const useCases = [
   exports: [...useCases],
   providers: [
     ...useCases,
+    { provide: 'ITripNoticeRepository', useClass: TripNoticeRepository },
+    { provide: 'ITripNoticeDatasource', useClass: TripNoticeDatasource },
     { provide: 'ITripRepository', useClass: TripRepository },
     { provide: 'ITripDatasource', useClass: TripDatasource },
     { provide: 'ITripBookingAttachmentRepository', useClass: TripBookingAttachmentRepository },
