@@ -40,6 +40,7 @@ export class GetTripNoticeSettingsUseCase implements UseCaseWithParams<
 
     const data = await this.notices.findData([input.userId], trip.startDate, trip.endDate);
     const noticeTrip = data.trips.find((item) => item.id === trip.id) ?? {
+      destinations: trip.destinations,
       endDate: trip.endDate,
       id: trip.id,
       name: trip.name,

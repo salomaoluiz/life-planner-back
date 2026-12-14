@@ -11,6 +11,7 @@ import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsU
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
+import { GetStoredTripWeatherLinesUseCase } from '@travel/application/use-case/GetStoredTripWeatherLinesUseCase';
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripStatus } from '@travel/domain/enum';
@@ -28,6 +29,7 @@ const spies = {
   itinerary: jest.fn(),
   places: jest.fn(),
   rows: jest.fn(),
+  weather: jest.fn(),
 };
 const today = '2027-04-14';
 let setup: TripHomeService;
@@ -58,6 +60,7 @@ const itinerary = {
 beforeEach(async () => {
   jest.resetAllMocks();
   spies.checklist.mockResolvedValue(new Map());
+  spies.weather.mockResolvedValue(new Map());
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.bookings.mockResolvedValue({ totals: { leftToPayBrl: 124000, toBook: 2 } });
   spies.budget.mockResolvedValue({ budget: { total: { amount: 1800000, usedBp: 3500 } } });
@@ -74,6 +77,7 @@ beforeEach(async () => {
       provide(FindHomeTripsUseCase, spies.find),
       provide(SetHomeDismissalUseCase, spies.dismissal),
       provide(GetHomeChecklistCountsUseCase, spies.checklist),
+      provide(GetStoredTripWeatherLinesUseCase, spies.weather),
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(FindTripRowsUseCase, spies.rows),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
@@ -189,6 +193,64 @@ describe('TripHomeService (spec 154)', () => {
     expect(before?.daysToStart).toBe(0);
     expect(before?.lines).toContainEqual({ kind: 'BUDGET', total: null });
     expect(before?.lines[0]).toEqual({ kind: 'CHECKLIST', total: 0 });
+  });
+
+  it('SHOULD add the stored weather line WHEN the trip starts in 16 days or less (spec 158 FR 24)', async () => {
+    spies.weather.mockResolvedValue(
+      new Map([
+        [
+          'trip-1',
+          {
+            line: { cities: 1, destinationId: 'dest-1', max: 18, min: 15, rainDays: 2 },
+            startDay: null,
+          },
+        ],
+      ]),
+    );
+    spies.find.mockResolvedValue({
+      cards: [
+        { moment: HomeMoment.BEFORE, trip: view(TripStatus.PLANNING, { startDate: '2027-04-24' }) },
+      ],
+      moreCount: 0,
+      placement: HomePlacement.AFTER_INVESTMENTS,
+    });
+
+    const lines = (await setup.get('user-1', { today })).cards[0].before?.lines;
+
+    expect(spies.weather).toHaveBeenCalledTimes(1);
+    expect(spies.weather).toHaveBeenCalledWith({
+      now: expect.any(Date),
+      trips: [
+        expect.objectContaining({ endDate: '2027-04-26', id: 'trip-1', startDate: '2027-04-24' }),
+      ],
+    });
+    expect(lines).toContainEqual({
+      cities: 1,
+      destinationId: 'dest-1',
+      kind: 'WEATHER',
+      max: 18,
+      min: 15,
+      rainDays: 2,
+    });
+  });
+
+  it('SHOULD NOT read the weather WHEN the trip is far, already started or no card is BEFORE', async () => {
+    spies.find.mockResolvedValue({
+      cards: [
+        {
+          moment: HomeMoment.BEFORE,
+          trip: view(TripStatus.PLANNING, { endDate: '2027-06-10', startDate: '2027-05-30' }),
+        },
+        { moment: HomeMoment.BEFORE, trip: view(TripStatus.PLANNING, { id: 'trip-2' }) },
+        { moment: HomeMoment.DURING, trip: view(TripStatus.IN_PROGRESS, { id: 'trip-3' }) },
+      ],
+      moreCount: 0,
+      placement: HomePlacement.TOP,
+    });
+
+    await setup.get('user-1', { today });
+
+    expect(spies.weather).not.toHaveBeenCalled();
   });
 
   it('SHOULD NOT read the checklist counts WHEN no card is BEFORE', async () => {

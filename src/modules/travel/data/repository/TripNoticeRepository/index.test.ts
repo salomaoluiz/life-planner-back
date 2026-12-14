@@ -19,6 +19,23 @@ describe('TripNoticeRepository', () => {
   it('SHOULD map the trips, bookings and checklist of one batched read', async () => {
     datasource.findTrips.mockResolvedValue([
       {
+        destinations: [
+          {
+            country_code: 'PT',
+            geo_elevation_m: 2,
+            geo_label: 'Lisboa, Lisboa, Portugal',
+            geo_latitude: '38.71667',
+            geo_longitude: '-9.13333',
+            geo_resolved_at: null,
+            geo_source_id: BigInt(2267057),
+            geo_status: 'RESOLVED',
+            geo_timezone: 'Europe/Lisbon',
+            id: 'd1',
+            name: 'Lisboa',
+            position: 0,
+            trip_id: 't1',
+          },
+        ],
         end_date: new Date('2027-02-20T00:00:00Z'),
         id: 't1',
         name: 'Portugal',
@@ -59,6 +76,22 @@ describe('TripNoticeRepository', () => {
 
     const data = await setup.findData(['u1'], '2027-02-01', '2027-02-24');
 
+    expect(data.trips[0].destinations).toEqual([
+      {
+        countryCode: 'PT',
+        geo: {
+          elevation: 2,
+          label: 'Lisboa, Lisboa, Portugal',
+          latitude: 38.71667,
+          longitude: -9.13333,
+          sourceId: 2267057,
+          timezone: 'Europe/Lisbon',
+        },
+        geoStatus: 'RESOLVED',
+        id: 'd1',
+        name: 'Lisboa',
+      },
+    ]);
     expect(data.trips[0].travelers).toEqual([
       { id: 'tr1', muted: true, travelModeOff: false, userId: 'u1' },
     ]);

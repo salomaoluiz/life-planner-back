@@ -27,7 +27,7 @@ export interface NotificationSnapshot {
   bookingKind?: string;
   code?: string;
   // Spec 157 FR 11: the instant of the event (ISO), so a resend stops once it has passed.
-  event?: 'END' | 'START';
+  event?: 'END' | 'EVE' | 'START';
   eventAt?: string;
   eventLocal?: string;
   labels?: string[];
@@ -37,6 +37,8 @@ export interface NotificationSnapshot {
   offsetKey?: string;
   tripId?: string;
   tripName?: string;
+  // Spec 158 FR 27: the weather sentence of the eve of the trip.
+  weather?: { city: string; max: number; min: number; rain: 'LIKELY' | 'POSSIBLE' | 'UNLIKELY' };
 }
 
 // What a collector hands to the service (FR 30): the service knows nothing about stock or finance.

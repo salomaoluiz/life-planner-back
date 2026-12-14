@@ -11,6 +11,7 @@ import { ChecklistService } from '@api/travel/v1/checklist.service';
 import { ItineraryController } from '@api/travel/v1/itinerary.controller';
 import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { TripAttachmentSweepJob } from '@api/travel/v1/job/TripAttachmentSweepJob';
+import { TripWeatherCleanupJob } from '@api/travel/v1/job/TripWeatherCleanupJob';
 import { PackingTemplateController } from '@api/travel/v1/packing-template.controller';
 import { PackingController } from '@api/travel/v1/packing.controller';
 import { PackingService } from '@api/travel/v1/packing.service';
@@ -26,13 +27,16 @@ import { TripCalendarController } from '@api/travel/v1/trip-calendar.controller'
 import { TripCalendarService } from '@api/travel/v1/trip-calendar.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
+import { TripGeoInterceptor } from '@api/travel/v1/trip-geo.interceptor';
 import { TripHomeController } from '@api/travel/v1/trip-home.controller';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
 import { TripNoticeController } from '@api/travel/v1/trip-notice.controller';
 import { TripNoticeService } from '@api/travel/v1/trip-notice.service';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
+import { TripWeatherService } from '@api/travel/v1/trip-weather.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
+import { WeatherController } from '@api/travel/v1/weather.controller';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
@@ -44,6 +48,7 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [
     TripHomeController,
+    WeatherController,
     TripNoticeController,
     ChecklistController,
     ChecklistTemplateController,
@@ -83,6 +88,7 @@ import { UserModule } from '@user/user.module';
     PlaceService,
     TripAttachmentService,
     TripAttachmentSweepJob,
+    TripWeatherCleanupJob,
     TripBookingService,
     TripBudgetService,
     TripCalendarService,
@@ -94,6 +100,8 @@ import { UserModule } from '@user/user.module';
     TravelReminderSource,
     TripReportService,
     TripService,
+    TripWeatherService,
+    TripGeoInterceptor,
   ],
 })
 export class TravelAPIModule {}

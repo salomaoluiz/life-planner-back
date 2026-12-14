@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.20.0] - 2026-12-14
+
+### Added
+
+- Weather of a trip: `GET /travel/trips/:id/weather` returns the 16-day forecast and, further away, the typical climate of the same days (10-year average), each day in the right city (itinerary city, the only destination, or the chosen one), never failing the trip when the provider is down (spec 158).
+- Weather city of each destination, looked up after a trip is saved (`geoStatus`, `geoLabel` on the trip payload) with `GET .../destinations/:id/city-candidates` and `PUT .../destinations/:id/city` to change it (spec 158).
+- `WEATHER` line on the Home trip card for the next 16 days and a "Tomorrow in …" weather sentence in the daily summary of the eve of the trip, from stored forecasts only (spec 158).
+- Open-Meteo wrapper with a deterministic fake provider, circuit, daily cap and a daily cache cleanup (`WEATHER_*` environment variables) (spec 158).
+
 ## [9.19.0] - 2026-12-14
 
 ### Added

@@ -21,6 +21,7 @@ import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/Ge
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
@@ -34,7 +35,13 @@ function toTripOutput(trip: TripView, userId: string): TripApiType {
   return {
     color: trip.color,
     ...(trip.currency ? { currency: trip.currency } : {}),
-    destinations: trip.destinations,
+    destinations: trip.destinations.map((destination) => ({
+      countryCode: destination.countryCode,
+      geoStatus: destination.geoStatus,
+      ...(destination.geo ? { geoLabel: destination.geo.label } : {}),
+      id: destination.id,
+      name: destination.name,
+    })),
     endDate: trip.endDate,
     icon: trip.icon,
     id: trip.id,
@@ -77,6 +84,7 @@ export class TripService {
     private readonly setTravelModeUseCase: SetTravelModeUseCase,
     private readonly tripBudgetService: TripBudgetService,
     private readonly attachmentFilesService: AttachmentFilesService,
+    private readonly resolveDestinationGeoUseCase: ResolveDestinationGeoUseCase,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -152,6 +160,9 @@ export class TripService {
     return { ...result, items: result.items.map((trip) => toTripOutput(trip, userId)) };
   }
 
+  // Spec 158 FR 5: after the commit of a create or an update, the PENDING destinations get their weather city and the
+  // trip is read again. A failed lookup leaves them PENDING (the next weather read resolves them): the trip write
+  // itself never fails because of the weather.
   async setTravelMode(userId: string, id: string, enabled: boolean): Promise<void> {
     await this.setTravelModeUseCase.execute({
       accessibleOwners: await this.getAccessibleOwners(userId),
@@ -192,6 +203,35 @@ export class TripService {
     } as never);
 
     return { item: toTripOutput(trip, userId) };
+  }
+
+  async withResolvedGeo(
+    userId: string,
+    response: TripItemApiType,
+    language: 'en' | 'pt',
+    today = utcToday(),
+  ): Promise<TripItemApiType> {
+    const destinationIds = response.item.destinations
+      .filter((destination) => destination.geoStatus === 'PENDING')
+      .map((destination) => destination.id);
+
+    if (destinationIds.length === 0) {
+      return response;
+    }
+
+    try {
+      await this.resolveDestinationGeoUseCase.execute({ destinationIds, language });
+
+      const trip = await this.getTripByIdUseCase.execute({
+        accessibleOwners: await this.getAccessibleOwners(userId),
+        id: response.item.id,
+        today,
+      });
+
+      return { item: toTripOutput(trip, userId) };
+    } catch {
+      return response;
+    }
   }
 
   // Resolved on every request: the caller plus every family they own or joined (archived ones included).

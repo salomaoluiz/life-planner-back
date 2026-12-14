@@ -6,9 +6,18 @@ export enum TripHomeLineKind {
   CHECKLIST = 'CHECKLIST',
   ITINERARY = 'ITINERARY',
   PLACES = 'PLACES',
+  WEATHER = 'WEATHER',
 }
 
 export type TripHomeLine =
+  | {
+      cities: number;
+      destinationId: string;
+      kind: TripHomeLineKind.WEATHER;
+      max: number;
+      min: number;
+      rainDays: number;
+    }
   | { count: number; kind: TripHomeLineKind.PLACES; mustCount: number }
   | {
       done: number;
@@ -22,6 +31,14 @@ export type TripHomeLine =
   | { kind: TripHomeLineKind.BUDGET; total: number; usedBp: number }
   | { kind: TripHomeLineKind.CHECKLIST; total: 0 }
   | { kind: TripHomeLineKind.ITINERARY; plannedDays: number; totalDays: number };
+// Spec 158 FR 24: the stored forecast over the trip days of the next 16 days (`cities` > 1: several cities folded).
+export interface HomeWeather {
+  cities: number;
+  destinationId: string;
+  max: number;
+  min: number;
+  rainDays: number;
+}
 export interface TripHomeLinesInput {
   budget: { total: number; usedBp: number } | null;
   checklist: { done: number; late: number; nextDue: null | string; total: number };
@@ -31,6 +48,7 @@ export interface TripHomeLinesInput {
   plannedDays: number;
   toBook: number;
   totalDays: number;
+  weather?: HomeWeather | null;
 }
 
 const MAX_HOME_LINES = 4;
@@ -59,6 +77,10 @@ export function buildHomeLines(input: TripHomeLinesInput): TripHomeLine[] {
       ? { kind: TripHomeLineKind.BUDGET, total: input.budget.total, usedBp: input.budget.usedBp }
       : { kind: TripHomeLineKind.BUDGET, total: null },
   );
+
+  if (input.weather) {
+    lines.push({ kind: TripHomeLineKind.WEATHER, ...input.weather });
+  }
 
   if (input.plannedDays < input.totalDays) {
     lines.push({

@@ -13,6 +13,18 @@ const empty = {
 };
 
 describe('buildHomeLines', () => {
+  it('SHOULD add the stored weather line after the budget AND leave it out WITHOUT data (spec 158)', () => {
+    const weather = { cities: 2, destinationId: 'lis', max: 18, min: 15, rainDays: 2 };
+    const lines = buildHomeLines({ ...empty, plannedDays: 5, weather });
+
+    expect(lines[1]).toEqual({ kind: TripHomeLineKind.WEATHER, ...weather });
+    expect(lines.map((line) => line.kind)).toEqual(['BUDGET', 'WEATHER', 'ITINERARY']);
+    expect(
+      buildHomeLines({ ...empty, weather: null }).some((line) => line.kind === 'WEATHER'),
+    ).toBe(false);
+    expect(buildHomeLines(empty).some((line) => line.kind === 'WEATHER')).toBe(false);
+  });
+
   it('SHOULD return every line in order when each has something', () => {
     expect(
       buildHomeLines({

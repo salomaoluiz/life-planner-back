@@ -266,7 +266,7 @@
     "maxQueries": 0,
     "p50Ms": null,
     "scenario": "",
-    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 154): GET home <= 25 queries (+1 with spec 155: ONE grouped checklist count for the BEFORE trips) with a DURING and a BEFORE card (candidates, the two trips, then per card the day, itinerary, bookings, budget and places reads, no rate fetch when cached), <= 2 queries with no qualifying trip. No include in the list read; the response is bounded by two cards."
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 154): GET home <= 25 queries (+1 with spec 155: ONE grouped checklist count for the BEFORE trips) with a DURING and a BEFORE card (candidates, the two trips, then per card the day, itinerary, bookings, budget and places reads, no rate fetch when cached), <= 2 queries with no qualifying trip. No include in the list read; the response is bounded by two cards. Spec 158: the BEFORE cards starting within 16 days add ONE read of the stored forecasts by location key (no provider call)."
   },
   "GET /api/v1/travel/packing-templates": {
     "indexes": null,
@@ -410,6 +410,15 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 147): GET day?summary=true <= 6 queries (no today's rows, no lookups).",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/destinations/:destinationId/city-candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 158): GET city-candidates <= 4 queries (trip, geocode cache, normals by keys, usage).",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/expenses": {
     "indexes": null,
     "kind": "unmeasured",
@@ -498,6 +507,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/weather": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 158): GET weather <= 6 queries with the fake provider (trip with destinations, itinerary day cities, geocodes, forecasts, normals, usage upsert), provider calls outside any transaction, at most 3 locations per request, payload <= 40 KB (at most 90 days).",
     "scenario": ""
   },
   "GET /api/v1/travel/visited-places": {
@@ -840,6 +858,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): save <= 12 queries (reads, allowed categories, one transaction, response build).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/destinations/:destinationId/city": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093); budget when measured (spec 158): PUT city <= 4 queries.",
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/home-dismissal": {

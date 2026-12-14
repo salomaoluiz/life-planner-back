@@ -14,6 +14,7 @@ import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/Ge
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
@@ -32,6 +33,7 @@ const spies = {
   members: jest.fn(),
   mode: jest.fn(),
   removeFiles: jest.fn(),
+  resolveGeo: jest.fn(),
   setMode: jest.fn(),
   update: jest.fn(),
 };
@@ -72,6 +74,7 @@ beforeEach(async () => {
       provide(CountTripRowsUseCase, spies.count),
       provide(GetActiveTravelModeTripsUseCase, spies.mode),
       provide(SetTravelModeUseCase, spies.setMode),
+      provide(ResolveDestinationGeoUseCase, spies.resolveGeo),
       { provide: TripBudgetService, useValue: { keptCategoriesForMove: spies.keptCategories } },
       { provide: AttachmentFilesService, useValue: { removeAfterCommit: spies.removeFiles } },
     ],
@@ -81,6 +84,81 @@ beforeEach(async () => {
 });
 
 describe('TripService', () => {
+  describe('weather city (spec 158)', () => {
+    const pending = {
+      countryCode: 'PT',
+      geo: null,
+      geoStatus: 'PENDING' as never,
+      id: 'dest-1',
+      name: 'Lisbon',
+    };
+    const resolved = {
+      ...pending,
+      geo: {
+        elevation: 2,
+        label: 'Lisboa, Lisboa, Portugal',
+        latitude: 1,
+        longitude: 2,
+        sourceId: 3,
+        timezone: 'Europe/Lisbon',
+      },
+      geoStatus: 'RESOLVED' as never,
+    };
+
+    it('SHOULD show the geo status AND the label of a destination in the trip output', async () => {
+      spies.get.mockResolvedValue({
+        ...tripFixture({ destinations: [resolved, pending] }),
+        readOnly: false,
+      });
+
+      const { item } = await setup.get('user-1', 'trip-1');
+
+      expect(item.destinations).toEqual([
+        {
+          countryCode: 'PT',
+          geoLabel: 'Lisboa, Lisboa, Portugal',
+          geoStatus: 'RESOLVED',
+          id: 'dest-1',
+          name: 'Lisbon',
+        },
+        { countryCode: 'PT', geoStatus: 'PENDING', id: 'dest-1', name: 'Lisbon' },
+      ]);
+    });
+
+    it('SHOULD resolve the pending destinations AND answer with the trip read again', async () => {
+      const response = {
+        item: { destinations: [{ geoStatus: 'PENDING', id: 'dest-1' }], id: 'trip-1' },
+      };
+
+      spies.get.mockResolvedValue({
+        ...tripFixture({ destinations: [resolved] }),
+        readOnly: false,
+      });
+
+      const result = await setup.withResolvedGeo('user-1', response as never, 'pt', '2027-04-12');
+
+      expect(spies.resolveGeo).toHaveBeenCalledWith({ destinationIds: ['dest-1'], language: 'pt' });
+      expect(result.item.destinations[0]).toMatchObject({ geoStatus: 'RESOLVED' });
+    });
+
+    it('SHOULD answer as it is WHEN nothing is pending OR the lookup fails', async () => {
+      const done = {
+        item: { destinations: [{ geoStatus: 'RESOLVED', id: 'dest-1' }], id: 'trip-1' },
+      };
+
+      expect(await setup.withResolvedGeo('user-1', done as never, 'en')).toBe(done);
+      expect(spies.resolveGeo).not.toHaveBeenCalled();
+
+      const waiting = {
+        item: { destinations: [{ geoStatus: 'PENDING', id: 'dest-1' }], id: 'trip-1' },
+      };
+
+      spies.resolveGeo.mockRejectedValue(new Error('db'));
+
+      expect(await setup.withResolvedGeo('user-1', waiting as never, 'en')).toBe(waiting);
+    });
+  });
+
   it('SHOULD shape a trip omitting the empty currency, suggestion, former member flag AND user id', async () => {
     spies.get.mockResolvedValue({
       ...tripFixture({

@@ -36,7 +36,7 @@ const SnapshotApiSchema = z.object({
   count: z.number().int().optional(),
   currency: z.string().optional(),
   description: z.string(),
-  event: z.enum(['END', 'START']).optional(),
+  event: z.enum(['END', 'EVE', 'START']).optional(),
   eventAt: z.string().optional(),
   eventLocal: z.string().optional(),
   labels: z.array(z.string()).optional(),
@@ -53,6 +53,15 @@ const SnapshotApiSchema = z.object({
   tripName: z.string().optional(),
   unit: z.string().optional(),
   valueCents: z.number().int().optional(),
+  // Spec 158 FR 27: the weather sentence of the eve of the trip.
+  weather: z
+    .object({
+      city: z.string(),
+      max: z.number().int(),
+      min: z.number().int(),
+      rain: z.enum(['LIKELY', 'POSSIBLE', 'UNLIKELY']),
+    })
+    .optional(),
 });
 const NoticeItemApiSchema = z.object({
   dueDate: z.string(),

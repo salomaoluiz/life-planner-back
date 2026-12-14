@@ -5,6 +5,7 @@ import { TripBookingKind, TripBookingStatus, TripStatus } from '@travel/domain/e
 import { reminderCandidatesOf, summaryItemsOf } from './index';
 
 const trip: NoticeTrip = {
+  destinations: [],
   endDate: '2027-02-20',
   id: 'trip-1',
   name: 'Portugal',

@@ -1,4 +1,5 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { TripDestinationEntity } from '@travel/domain/entity/TripEntity';
 import { TripBookingKind, TripBookingStatus, TripStatus } from '@travel/domain/enum';
 
 // Spec 157: the light shapes the notice job reads (one batched read per tick), never the full trip.
@@ -48,6 +49,8 @@ export interface NoticeTraveler {
   userId: string;
 }
 export interface NoticeTrip {
+  // Spec 158: the weather city of the eve sentence.
+  destinations: Pick<TripDestinationEntity, 'geo' | 'id' | 'name'>[];
   endDate: string;
   id: string;
   name: string;

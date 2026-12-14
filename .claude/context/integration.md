@@ -271,3 +271,7 @@ New routes under `/api/v1/travel` (see `api.md`); additive, no change to the 154
 ## Travel push reminders (spec 157)
 
 Additive: two routes, five preference types plus `groups`, `kind: "REMINDER"` and travel item fields. The shipped app must show unknown kinds/types as a generic row; the app route of a notice is `data.route` (`/travel/trip/:id[/bookings?bookingId=…|/checklist|?add=expense|?focus=today|?focus=budget]`). Reminders are read from the user's current time zone (`timeZone` preference).
+
+## Travel weather (spec 158)
+
+Additive: `destinations[].geoStatus|geoLabel` on trip payloads, `GET trips/:id/weather`, `GET .../city-candidates`, `PUT .../city`, Home line kind `WEATHER { destinationId, min, max, rainDays, cities }`, notice snapshot `event: 'EVE'` + `weather`. The app does not send `Accept-Language` on native, so city labels default to English there.

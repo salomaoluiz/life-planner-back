@@ -120,7 +120,10 @@ describe('TripDatasource', () => {
     const datasource = await setup();
 
     spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
-    spies.destinationFindMany.mockResolvedValue([{ id: 'd-1' }, { id: 'd-2' }]);
+    spies.destinationFindMany.mockResolvedValue([
+      { country_code: 'PT', id: 'd-1', name: 'Lisbon' },
+      { country_code: 'PT', id: 'd-2', name: ' porto ' },
+    ]);
 
     await datasource.update(
       't-1',
@@ -136,7 +139,7 @@ describe('TripDatasource', () => {
     );
 
     expect(spies.destinationFindMany).toHaveBeenCalledWith({
-      select: { id: true },
+      select: { country_code: true, id: true, name: true },
       where: { id: { in: ['d-2', 'd-1', 'not-of-this-trip'] }, trip_id: 't-1' },
     });
     expect(spies.destinationDeleteMany).toHaveBeenCalledWith({
@@ -151,6 +154,48 @@ describe('TripDatasource', () => {
     expect(spies.destinationCreate).toHaveBeenCalledWith({
       data: { country_code: 'ES', name: 'Madrid', position: 2, trip_id: 't-1' },
     });
+  });
+
+  it('SHOULD send the destination back to PENDING WHEN its name or country changes AND keep the city otherwise (spec 158)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+    spies.destinationFindMany.mockResolvedValue([
+      { country_code: 'PT', id: 'd-1', name: 'Porto' },
+      { country_code: 'PT', id: 'd-2', name: 'Faro' },
+      { country_code: 'PT', id: 'd-3', name: 'Lisboa' },
+    ]);
+
+    await datasource.update(
+      't-1',
+      {
+        ...write,
+        destinations: [
+          { countryCode: 'PT', id: 'd-1', name: 'Coimbra' },
+          { countryCode: 'ES', id: 'd-2', name: 'Faro' },
+          { countryCode: 'PT', id: 'd-3', name: 'lisboa ' },
+        ],
+      },
+      false,
+    );
+
+    const writes = spies.destinationUpdate.mock.calls
+      .map((call) => call[0])
+      .filter((call) => call.data.name !== undefined);
+    const reset = {
+      geo_elevation_m: null,
+      geo_label: null,
+      geo_latitude: null,
+      geo_longitude: null,
+      geo_resolved_at: null,
+      geo_source_id: null,
+      geo_status: 'PENDING',
+      geo_timezone: null,
+    };
+
+    expect(writes[0].data).toMatchObject({ ...reset, name: 'Coimbra' });
+    expect(writes[1].data).toMatchObject({ ...reset, country_code: 'ES' });
+    expect(writes[2].data.geo_status).toBeUndefined();
   });
 
   describe('moving a personal trip to a family (spec 149)', () => {

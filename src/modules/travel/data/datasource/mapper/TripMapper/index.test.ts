@@ -7,7 +7,23 @@ const row = {
   created_at: new Date(),
   creator_id: 'user-1',
   currency: 'EUR',
-  destinations: [{ country_code: 'PT', id: 'd1', name: 'Lisbon', position: 0, trip_id: 't1' }],
+  destinations: [
+    {
+      country_code: 'PT',
+      geo_elevation_m: null,
+      geo_label: null,
+      geo_latitude: null,
+      geo_longitude: null,
+      geo_resolved_at: null,
+      geo_source_id: null,
+      geo_status: 'PENDING',
+      geo_timezone: null,
+      id: 'd1',
+      name: 'Lisbon',
+      position: 0,
+      trip_id: 't1',
+    },
+  ],
   end_date: new Date('2027-04-26T00:00:00.000Z'),
   icon: 'airplane',
   id: 't1',
@@ -52,7 +68,9 @@ describe('toTripEntity', () => {
       color: '#4F5BD5',
       creatorId: 'user-1',
       currency: 'EUR',
-      destinations: [{ countryCode: 'PT', id: 'd1', name: 'Lisbon' }],
+      destinations: [
+        { countryCode: 'PT', geo: null, geoStatus: 'PENDING', id: 'd1', name: 'Lisbon' },
+      ],
       endDate: '2027-04-26',
       icon: 'airplane',
       id: 't1',
@@ -90,5 +108,35 @@ describe('toTripEntity', () => {
     } as unknown as TripRow;
 
     expect(toTripEntity(orphan).travelers[0].name).toBe('');
+  });
+
+  it('SHOULD map the weather city of a destination (spec 158)', () => {
+    const [destination] = toTripEntity({
+      ...row,
+      destinations: [
+        {
+          ...row.destinations[0],
+          geo_elevation_m: 2,
+          geo_label: 'Lisboa, Lisboa, Portugal',
+          geo_latitude: '38.71667' as never,
+          geo_longitude: '-9.13333' as never,
+          geo_source_id: BigInt(2267057),
+          geo_status: 'RESOLVED',
+          geo_timezone: 'Europe/Lisbon',
+        },
+      ],
+    }).destinations;
+
+    expect(destination).toMatchObject({
+      geo: {
+        elevation: 2,
+        label: 'Lisboa, Lisboa, Portugal',
+        latitude: 38.71667,
+        longitude: -9.13333,
+        sourceId: 2267057,
+        timezone: 'Europe/Lisbon',
+      },
+      geoStatus: 'RESOLVED',
+    });
   });
 });

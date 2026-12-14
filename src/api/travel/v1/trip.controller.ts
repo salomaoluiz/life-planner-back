@@ -12,6 +12,7 @@ import {
   Put,
   Query,
   Request,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
@@ -56,6 +57,7 @@ import {
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
+import { TripGeoInterceptor } from '@api/travel/v1/trip-geo.interceptor';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
@@ -85,6 +87,8 @@ export class TripController {
     entityType: ActivityEntityType.TRIP,
     idFrom: fromResponse('item.id'),
   })
+  // Below the recorder, so it wraps it: the weather lookup runs after the commit (spec 158 FR 5).
+  @UseInterceptors(TripGeoInterceptor)
   @ZodResponse({ status: 201, type: TripItemOutput })
   async create(@Request() req: Req, @Body() body: Body, @Query() query: Body) {
     return this.tripService.create(req.user.id, body, validate(TodayQuerySchema, query).today);
@@ -149,6 +153,7 @@ export class TripController {
     entityType: ActivityEntityType.TRIP,
     idFrom: fromParam('id'),
   })
+  @UseInterceptors(TripGeoInterceptor)
   @ZodResponse({ status: 200, type: TripItemOutput })
   async update(
     @Request() req: Req,

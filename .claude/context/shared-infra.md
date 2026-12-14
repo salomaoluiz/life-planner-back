@@ -88,3 +88,7 @@ Spec 116: `@shared/infra/embeddings` (`IEmbeddings`, token `'IEmbeddings'`): `em
 ## Calendar serializer and token (spec 153)
 
 `@shared/infra/ical`: `serializeCalendar({ props, events }, now?)`, RFC 5545 without a library (text escaping, folding at 75 octets without splitting a UTF-8 character, floating date-times, `VALUE=DATE` for all-day, UTC `DTSTAMP`/`LAST-MODIFIED`, CRLF); golden tests in its `index.test.ts`. `@shared/infra/calendar-token`: token `'ICalendarTokenSigner'` (`sign(feedId, version)` / `verify`, HMAC-SHA256 of `trip-calendar:<id>:<version>` with `TRAVEL_CALENDAR_FEED_SECRET`, `timingSafeEqual`) plus `formatCalendarToken`/`parseCalendarToken` (`<uuid>.<43 chars>`). Env: `TRAVEL_CALENDAR_FEED_SECRET` (required, 32+), `TRAVEL_CALENDAR_GOOGLE_SUBSCRIBE_ENABLED` (default false), `TRAVEL_CALENDAR_FEED_RATE_PER_HOUR` (60), `TRAVEL_CALENDAR_FEED_MAX_EVENTS` (1000). Rotating the secret invalidates every link.
+
+## Weather wrapper (spec 158)
+
+`@shared/infra/weather/open-meteo`: `OpenMeteo` (geocoding, forecast, archive; 5 s timeout; `WeatherProviderError`) and `FakeOpenMeteo` (deterministic, no network), bound to `'IOpenMeteo'` by `WEATHER_PROVIDER=open-meteo|fake`; env `WEATHER_ENABLED`, `WEATHER_DAILY_CALL_LIMIT` (2000), `WEATHER_CIRCUIT_MINUTES` (15).
