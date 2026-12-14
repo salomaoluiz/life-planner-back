@@ -6,6 +6,7 @@ export type BudgetNoticeLevel = 'OK' | 'OVER' | 'WARNING';
 export interface NoticeBooking {
   allTravelers: boolean;
   confirmationCode: null | string;
+  currency: null | string;
   endDate: null | string;
   endTime: null | string;
   fromPlace: null | string;
@@ -17,6 +18,7 @@ export interface NoticeBooking {
   status: TripBookingStatus;
   title: string;
   toPlace: null | string;
+  totalAmount: null | number;
   travelerIds: string[];
   tripId: string;
 }

@@ -5,7 +5,7 @@ const client = {
   tripBooking: { findMany: jest.fn() },
   tripBudgetNoticeState: { deleteMany: jest.fn(), findMany: jest.fn(), upsert: jest.fn() },
   tripChecklistItem: { findMany: jest.fn() },
-  tripTraveler: { findFirst: jest.fn(), updateMany: jest.fn() },
+  tripTraveler: { findFirst: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
 };
 const setup = new TripNoticeDatasource({ client } as never);
 
@@ -57,6 +57,16 @@ describe('TripNoticeDatasource', () => {
     await expect(setup.deleteBudgetStatesOfMember('u1', 'f1')).resolves.toBe(3);
     expect(client.tripBudgetNoticeState.upsert.mock.calls[0][0].where).toEqual({
       trip_id_user_id: { trip_id: 't1', user_id: 'u1' },
+    });
+  });
+
+  it('SHOULD list the distinct unmuted member users of the window', async () => {
+    client.tripTraveler.findMany.mockResolvedValue([{ user_id: 'u1' }, { user_id: null }]);
+
+    await expect(setup.findReminderUserIds('2027-02-08', '2027-02-13')).resolves.toEqual(['u1']);
+    expect(client.tripTraveler.findMany.mock.calls[0][0].where).toMatchObject({
+      kind: 'MEMBER',
+      notifications_muted: false,
     });
   });
 });

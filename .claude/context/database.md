@@ -239,3 +239,7 @@ Migrations `20261215100000_travel_trip_checklist` (enum `TripChecklistGroup`; `t
 ## Packing list (spec 156)
 
 Migrations `20261216100000_travel_trip_packing` (enum `TripPackingQuantityMode`; `trip_packing_items` with the quantity CHECK per mode, `packed_by IS NULL OR packed_at IS NOT NULL`, indexes `(trip_id, category_key)` and partial `(trip_id) WHERE packed_at IS NULL`, FKs: trip cascade, traveler SET NULL (the item becomes shared), packed_by/created_by SET NULL; `trip_packing_templates` unique `(owner, owner_id, name_key)`; `trip_packing_template_items` position 0..199 unique per template) and `20261216100100_activity_trip_packing_types`. Categories are text on the item (`category` + `category_key`), no table. `trip_packing_templates` is exempt from the owner-version trigger gate (not finance).
+
+## Travel push reminders (spec 157)
+
+Migrations `20261217100000_notification_travel_types` (enum values `TRAVEL_*` on `NotificationType`, `REMINDER` on `NotificationKind`, `TRAVEL` on `NotificationModule`) and `20261217100100_travel_notice_settings` (`trip_travelers.notifications_muted`, enum `TripBudgetNoticeLevel`, table `trip_budget_notice_states` PK `(trip_id, user_id)` with cascades) are not applied here: no database. Resends of a `REMINDER` stop once the `eventAt` of its item has passed (`findDueResends`).

@@ -20,6 +20,7 @@ const BOOKING_ARGS = {
   select: {
     all_travelers: true,
     confirmation_code: true,
+    currency: true,
     end_date: true,
     end_time: true,
     from_place: true,
@@ -31,6 +32,7 @@ const BOOKING_ARGS = {
     status: true,
     title: true,
     to_place: true,
+    total_amount: true,
     travelers: { select: { traveler_id: true } },
     trip_id: true,
   },
@@ -41,6 +43,7 @@ export interface ITripNoticeDatasource {
   deleteBudgetStatesOfMember(userId: string, familyId: string): Promise<number>;
   findBookings(tripIds: string[]): Promise<NoticeBookingRow[]>;
   findChecklist(tripIds: string[]): Promise<NoticeChecklistRow[]>;
+  findReminderUserIds(from: string, to: string): Promise<string[]>;
   findTrips(userIds: string[], from: string, to: string): Promise<NoticeTripRow[]>;
   getBudgetStates(
     tripIds: string[],

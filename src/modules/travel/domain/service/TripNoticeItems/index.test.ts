@@ -20,6 +20,7 @@ const trip: NoticeTrip = {
 const flight: NoticeBooking = {
   allTravelers: false,
   confirmationCode: 'ABC123',
+  currency: null,
   endDate: null,
   endTime: null,
   fromPlace: 'GRU',
@@ -31,6 +32,7 @@ const flight: NoticeBooking = {
   status: TripBookingStatus.CONFIRMED,
   title: 'TAP 123',
   toPlace: 'LIS',
+  totalAmount: null,
   travelerIds: ['t1'],
   tripId: 'trip-1',
 };

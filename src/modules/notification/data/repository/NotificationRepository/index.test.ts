@@ -8,6 +8,7 @@ const datasource = {
   deleteByUser: jest.fn(),
   findDeliveriesByIds: jest.fn(),
   findDueResends: jest.fn(),
+  findExistingKeys: jest.fn(),
   findKeys: jest.fn(),
   findPage: jest.fn(),
   findPendingDeliveries: jest.fn(),
@@ -231,4 +232,11 @@ describe('resends (spec 131)', () => {
       now,
     );
   });
+});
+
+it('SHOULD answer the existing keys as a set (spec 157)', async () => {
+  datasource.findExistingKeys.mockResolvedValue(['a', 'a']);
+
+  expect([...(await setup.findExistingKeys('user-1', ['a', 'b']))]).toEqual(['a']);
+  expect(datasource.findExistingKeys).toHaveBeenCalledWith('user-1', ['a', 'b']);
 });

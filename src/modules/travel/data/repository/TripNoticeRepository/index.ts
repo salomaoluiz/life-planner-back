@@ -28,6 +28,7 @@ function toBooking(row: NoticeBookingRow): NoticeBooking {
   return {
     allTravelers: row.all_travelers,
     confirmationCode: row.confirmation_code,
+    currency: row.currency,
     endDate: row.end_date ? day(row.end_date) : null,
     endTime: time(row.end_time),
     fromPlace: row.from_place,
@@ -39,6 +40,7 @@ function toBooking(row: NoticeBookingRow): NoticeBooking {
     status: row.status as TripBookingStatus,
     title: row.title,
     toPlace: row.to_place,
+    totalAmount: row.total_amount === null ? null : Number(row.total_amount),
     travelerIds: row.travelers.map((link) => link.traveler_id),
     tripId: row.trip_id,
   };
@@ -101,6 +103,10 @@ export class TripNoticeRepository implements ITripNoticeRepository {
     ]);
 
     return { bookings: bookings.map(toBooking), checklist: checklist.map(toChecklist), trips };
+  }
+
+  async findReminderUserIds(from: string, to: string): Promise<string[]> {
+    return this.datasource.findReminderUserIds(from, to);
   }
 
   async getBudgetStates(tripIds: string[], userIds: string[]): Promise<BudgetNoticeState[]> {

@@ -287,3 +287,14 @@ it('SHOULD delete everything of a user in one transaction AND return the notices
     where: { user_id: 'u' },
   });
 });
+
+it('SHOULD read the existing dedupe keys of the user among the given ones (spec 157)', async () => {
+  client.notificationItem.findMany.mockResolvedValue([{ dedupe_key: 'k1' }]);
+
+  expect(await setup.findExistingKeys('u', ['k1', 'k2'])).toEqual(['k1']);
+  expect(client.notificationItem.findMany).toHaveBeenLastCalledWith({
+    distinct: ['dedupe_key'],
+    select: { dedupe_key: true },
+    where: { dedupe_key: { in: ['k1', 'k2'] }, user_id: 'u' },
+  });
+});

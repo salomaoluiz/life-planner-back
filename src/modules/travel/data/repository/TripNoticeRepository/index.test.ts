@@ -4,6 +4,7 @@ const datasource = {
   deleteBudgetStatesOfMember: jest.fn(),
   findBookings: jest.fn(),
   findChecklist: jest.fn(),
+  findReminderUserIds: jest.fn(),
   findTrips: jest.fn(),
   getBudgetStates: jest.fn(),
   isMuted: jest.fn(),
@@ -35,6 +36,7 @@ describe('TripNoticeRepository', () => {
       {
         all_travelers: false,
         confirmation_code: 'ABC',
+        currency: null,
         end_date: new Date('2027-02-12T00:00:00Z'),
         end_time: new Date('1970-01-01T09:30:00Z'),
         from_place: 'GRU',
@@ -46,6 +48,7 @@ describe('TripNoticeRepository', () => {
         status: 'CONFIRMED',
         title: 'Flight',
         to_place: 'LIS',
+        total_amount: BigInt(1000),
         travelers: [{ traveler_id: 'tr1' }],
         trip_id: 't1',
       },
@@ -101,5 +104,11 @@ describe('TripNoticeRepository', () => {
     datasource.setMuted.mockResolvedValue(0);
 
     await expect(setup.setMuted('t1', 'u1', true)).resolves.toBe(false);
+  });
+
+  it('SHOULD delegate the reminder user ids', async () => {
+    datasource.findReminderUserIds.mockResolvedValue(['u1']);
+
+    await expect(setup.findReminderUserIds('a', 'b')).resolves.toEqual(['u1']);
   });
 });

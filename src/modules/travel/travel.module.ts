@@ -42,6 +42,7 @@ import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTr
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { FindTripNoticeDataUseCase } from '@travel/application/use-case/FindTripNoticeDataUseCase';
+import { FindTripReminderUsersUseCase } from '@travel/application/use-case/FindTripReminderUsersUseCase';
 import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
 import { GetAttachmentFileUseCase } from '@travel/application/use-case/GetAttachmentFileUseCase';
 import { GetBookingAttachmentsUseCase } from '@travel/application/use-case/GetBookingAttachmentsUseCase';
@@ -130,6 +131,7 @@ import { TripRepository } from '@travel/data/repository/TripRepository';
 const useCases = [
   CheckTripBudgetNoticesUseCase,
   FindTripNoticeDataUseCase,
+  FindTripReminderUsersUseCase,
   GetTripNoticeSettingsUseCase,
   SetTripNoticesMutedUseCase,
   BuildBookingCalendarUseCase,

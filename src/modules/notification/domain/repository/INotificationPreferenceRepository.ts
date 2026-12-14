@@ -12,6 +12,8 @@ export type INotificationPreferenceRepository = {
   ): Promise<NotificationPreferences[]>;
   // The row, or the defaults when the user never changed anything (FR 35).
   find(userId: string): Promise<NotificationPreferences>;
+  // Spec 157: the preferences of many users in ONE read (defaults for the ones without a row).
+  findMany(userIds: string[]): Promise<NotificationPreferences[]>;
   // Deletes the family switch of one user (leaving a family).
   removeFamily(userId: string, familyId: string): Promise<void>;
   // Upsert of any subset.

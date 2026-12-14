@@ -138,6 +138,15 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
   expect(await service.getPreferences('user-1')).toEqual({
     billLeadDays: 3,
     families: [{ enabled: false, familyId: 'family-1', name: 'Casa Exemplo' }],
+    groups: {
+      TRAVEL: [
+        'TRAVEL_BOOKING',
+        'TRAVEL_PREPARATION',
+        'TRAVEL_STATUS',
+        'TRAVEL_DAY_EXPENSES',
+        'TRAVEL_BUDGET',
+      ],
+    },
     invoiceLeadDays: 3,
     locale: 'pt-BR',
     quietEnd: '07:00',
@@ -152,6 +161,11 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       MARKET_DATA_SOURCE: true,
       STOCK_EXPIRING: true,
       STOCK_OPENED_EXPIRING: true,
+      TRAVEL_BOOKING: true,
+      TRAVEL_BUDGET: true,
+      TRAVEL_DAY_EXPENSES: true,
+      TRAVEL_PREPARATION: true,
+      TRAVEL_STATUS: true,
     },
   });
 });

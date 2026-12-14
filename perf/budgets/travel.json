@@ -464,6 +464,15 @@
     "reason": "The pinned perf dataset has no trips and no linked rows, and the seed does not create any (spec 144); budget when measured: expenses <= 5 queries per page, candidates <= 4.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/notices": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 157): GET notices <= 6 queries (trip + traveler, mute, preferences, family switches, travelers/bookings in ONE batched read, nothing else); the list is capped at 20 reminders.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/packing": {
     "indexes": null,
     "kind": "unmeasured",
@@ -852,6 +861,15 @@
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/itinerary/days/:date/order": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/notices": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

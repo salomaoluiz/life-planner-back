@@ -7,6 +7,7 @@ export function noticeBookingFixture(overrides: Partial<NoticeBooking> = {}): No
   return {
     allTravelers: true,
     confirmationCode: 'CODE12',
+    currency: null,
     endDate: null,
     endTime: null,
     fromPlace: 'GRU',
@@ -18,6 +19,7 @@ export function noticeBookingFixture(overrides: Partial<NoticeBooking> = {}): No
     status: TripBookingStatus.CONFIRMED,
     title: 'Flight',
     toPlace: 'LIS',
+    totalAmount: null,
     travelerIds: [],
     tripId: 'trip-1',
     ...overrides,
@@ -40,6 +42,7 @@ export function tripNoticeRepositorySpies(): Record<keyof ITripNoticeRepository,
   return {
     deleteBudgetStatesOfMember: jest.fn(),
     findData: jest.fn(),
+    findReminderUserIds: jest.fn(),
     getBudgetStates: jest.fn(),
     isMuted: jest.fn(),
     saveBudgetState: jest.fn(),

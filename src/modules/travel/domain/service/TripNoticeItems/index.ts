@@ -57,7 +57,7 @@ export interface TripReminderCandidate {
 }
 
 export function bookingPath(tripId: string, bookingId: string): string {
-  return `/travel/${tripId}/bookings/${bookingId}`;
+  return `/travel/trip/${tripId}/bookings?bookingId=${bookingId}`;
 }
 export function reminderCandidatesOf(
   trip: NoticeTrip,
@@ -108,7 +108,7 @@ export function summaryItemsOf(params: {
       description: trip.name,
       dueDate: today,
       event: status,
-      route: `/travel/${trip.id}`,
+      route: tripPath(trip.id),
       sourceId: `${trip.id}:${status}`,
       state: 'DUE_TODAY',
       type: 'TRAVEL_STATUS',
@@ -184,7 +184,7 @@ export function summaryItemsOf(params: {
       labelsLate: line.late,
       more: line.more,
       offsetKey: 'CHECKLIST',
-      route: `/travel/${trip.id}/checklist`,
+      route: `${tripPath(trip.id)}/checklist`,
       sourceId: `${trip.id}:CHECKLIST`,
       state: line.state,
       type: 'TRAVEL_PREPARATION',
@@ -193,6 +193,9 @@ export function summaryItemsOf(params: {
   }
 
   return items;
+}
+export function tripPath(tripId: string): string {
+  return `/travel/trip/${tripId}`;
 }
 
 function base(trip: NoticeTrip) {

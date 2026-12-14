@@ -37,6 +37,7 @@ const SnapshotApiSchema = z.object({
   currency: z.string().optional(),
   description: z.string(),
   event: z.enum(['END', 'START']).optional(),
+  eventAt: z.string().optional(),
   eventLocal: z.string().optional(),
   labels: z.array(z.string()).optional(),
   labelsLate: z.array(z.number().int()).optional(),

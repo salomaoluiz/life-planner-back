@@ -29,6 +29,8 @@ export type INotificationRepository = {
   confirmDeliveries(acks: DeliveryAck[], now: Date): Promise<number>;
   // Dedupe keys of every notice the user got on the local date (FR 14).
   findKeys(userId: string, localDate: string): Promise<Set<string>>;
+  // Spec 157 FR 12: which of these dedupe keys the user already has in any notice (reminders never repeat).
+  findExistingKeys(userId: string, keys: string[]): Promise<Set<string>>;
   // Newest first; one extra row tells whether there is a next page.
   findPage(query: NoticePageQuery): Promise<NoticePageEntry[]>;
   // Spec 131 FR 5: SENT Web Push deliveries with `resendCount < 3` and `next_attempt_at <= now` on enabled devices, with the

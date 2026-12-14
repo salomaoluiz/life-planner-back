@@ -117,6 +117,10 @@ export class NotificationRepository implements INotificationRepository {
     });
   }
 
+  async findExistingKeys(userId: string, keys: string[]): Promise<Set<string>> {
+    return new Set(await this.datasource.findExistingKeys(userId, keys));
+  }
+
   async findKeys(userId: string, localDate: string): Promise<Set<string>> {
     return new Set(await this.datasource.findKeys(userId, localDate));
   }

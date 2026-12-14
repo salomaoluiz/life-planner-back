@@ -30,6 +30,10 @@ export const FindTripNoticeDataSchema = z.object({
 });
 export type FindTripNoticeDataInput = z.input<typeof FindTripNoticeDataSchema>;
 
+// FR 9: the users a reminder step may have to notify.
+export const FindTripReminderUsersSchema = z.object({ from: DaySchema, to: DaySchema });
+export type FindTripReminderUsersInput = z.input<typeof FindTripReminderUsersSchema>;
+
 // FR 18: the observed total state per trip, and the users that travel on it.
 export const CheckTripBudgetNoticesSchema = z.object({
   observed: z.array(

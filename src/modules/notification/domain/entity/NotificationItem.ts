@@ -26,7 +26,9 @@ export interface NotificationSnapshot {
   bookingId?: string;
   bookingKind?: string;
   code?: string;
+  // Spec 157 FR 11: the instant of the event (ISO), so a resend stops once it has passed.
   event?: 'END' | 'START';
+  eventAt?: string;
   eventLocal?: string;
   labels?: string[];
   // Positions of `labels` whose checklist item is late (FR 13).

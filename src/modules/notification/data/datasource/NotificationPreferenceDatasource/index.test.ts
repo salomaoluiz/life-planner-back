@@ -5,7 +5,7 @@ import { NotificationPreferenceDatasource } from './index';
 const client = {
   $queryRaw: jest.fn(),
   notificationFamilyPreference: { deleteMany: jest.fn(), findMany: jest.fn(), upsert: jest.fn() },
-  notificationPreference: { findUnique: jest.fn(), upsert: jest.fn() },
+  notificationPreference: { findMany: jest.fn(), findUnique: jest.fn(), upsert: jest.fn() },
 };
 const setup = new NotificationPreferenceDatasource({ client } as unknown as Database);
 
@@ -64,5 +64,14 @@ it('SHOULD upsert preferences, the family switch AND the last summary date', asy
   });
   expect(client.notificationPreference.findUnique).toHaveBeenCalledWith({
     where: { user_id: 'u' },
+  });
+});
+
+it('SHOULD read the preferences of many users in one query (spec 157)', async () => {
+  client.notificationPreference.findMany.mockResolvedValue([{ user_id: 'u1' }]);
+
+  expect(await setup.findMany(['u1', 'u2'])).toEqual([{ user_id: 'u1' }]);
+  expect(client.notificationPreference.findMany).toHaveBeenCalledWith({
+    where: { user_id: { in: ['u1', 'u2'] } },
   });
 });

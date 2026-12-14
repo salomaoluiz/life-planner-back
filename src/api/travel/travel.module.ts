@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 
+import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
+import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { BookingPaymentsService } from '@api/travel/v1/booking-payments.service';
 import { ChecklistTemplateController } from '@api/travel/v1/checklist-template.controller';
@@ -26,12 +28,15 @@ import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripHomeController } from '@api/travel/v1/trip-home.controller';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
+import { TripNoticeController } from '@api/travel/v1/trip-notice.controller';
+import { TripNoticeService } from '@api/travel/v1/trip-notice.service';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
+import { NotificationModule } from '@notification/notification.module';
 import { EnvService } from '@shared/infra/env/env.service';
 import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
@@ -39,6 +44,7 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [
     TripHomeController,
+    TripNoticeController,
     ChecklistController,
     ChecklistTemplateController,
     PackingController,
@@ -55,6 +61,7 @@ import { UserModule } from '@user/user.module';
     FamilyModule,
     FinanceModule,
     InvestmentModule,
+    NotificationModule,
     // Spec 152: the upload route keeps ONE file in memory, never larger than FILE_MAX_BYTES.
     MulterModule.registerAsync({
       inject: [EnvService],
@@ -65,6 +72,8 @@ import { UserModule } from '@user/user.module';
     TravelModule,
     UserModule,
   ],
+  // Spec 157: the notification tick reads travel through these two (the notification module stays generic).
+  exports: [TravelNoticeCollector, TravelReminderSource],
   providers: [
     AttachmentFilesService,
     BookingPaymentsService,
@@ -80,6 +89,9 @@ import { UserModule } from '@user/user.module';
     TripDayService,
     TripExpenseService,
     TripHomeService,
+    TripNoticeService,
+    TravelNoticeCollector,
+    TravelReminderSource,
     TripReportService,
     TripService,
   ],

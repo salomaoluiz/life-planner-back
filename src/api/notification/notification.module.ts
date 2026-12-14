@@ -12,6 +12,7 @@ import { NotificationDeviceService } from '@api/notification/v1/notification-dev
 import { NotificationTickService } from '@api/notification/v1/notification-tick.service';
 import { NotificationController } from '@api/notification/v1/notification.controller';
 import { NotificationService } from '@api/notification/v1/notification.service';
+import { TravelAPIModule } from '@api/travel/travel.module';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
@@ -26,7 +27,14 @@ import { StockModule } from '@stock/stock.module';
     NotificationDeliveryController,
     NotificationDeviceController,
   ],
-  imports: [FamilyModule, FinanceModule, InvestmentModule, NotificationModule, StockModule],
+  imports: [
+    FamilyModule,
+    FinanceModule,
+    InvestmentModule,
+    NotificationModule,
+    StockModule,
+    TravelAPIModule,
+  ],
   providers: [
     FinanceNoticeCollector,
     InvestmentReviewNoticeCollector,

@@ -46,6 +46,25 @@ export class TripNoticeDatasource implements ITripNoticeDatasource {
     });
   }
 
+  async findReminderUserIds(from: string, to: string): Promise<string[]> {
+    const rows = await this.db.client.tripTraveler.findMany({
+      distinct: ['user_id'],
+      select: { user_id: true },
+      where: {
+        kind: 'MEMBER',
+        notifications_muted: false,
+        trip: {
+          end_date: { gte: DAY(from) },
+          start_date: { lte: DAY(to) },
+          status: { in: ['PLANNING', 'IN_PROGRESS'] },
+        },
+        user_id: { not: null },
+      },
+    });
+
+    return rows.flatMap((row) => (row.user_id ? [row.user_id] : []));
+  }
+
   async findTrips(userIds: string[], from: string, to: string): Promise<NoticeTripRow[]> {
     return this.db.client.trip.findMany({
       ...NOTICE_ARGS.TRIP_ARGS,

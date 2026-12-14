@@ -3,11 +3,13 @@ import { Module } from '@nestjs/common';
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
 import { ConfirmDeliveriesUseCase } from '@notification/application/use-case/ConfirmDeliveriesUseCase';
+import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
 import { DeleteNotificationDeviceUseCase } from '@notification/application/use-case/DeleteNotificationDeviceUseCase';
 import { DeleteNotificationsByUserUseCase } from '@notification/application/use-case/DeleteNotificationsByUserUseCase';
 import { FindDueNotificationUsersUseCase } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
+import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { GetUnreadStatsUseCase } from '@notification/application/use-case/GetUnreadStatsUseCase';
 import { ListNotificationDevicesUseCase } from '@notification/application/use-case/ListNotificationDevicesUseCase';
@@ -34,11 +36,13 @@ const useCases = [
   CheckExpoReceiptsUseCase,
   CleanupNotificationsUseCase,
   ConfirmDeliveriesUseCase,
+  CreateReminderNoticesUseCase,
   CreateSummaryNoticeUseCase,
   CreateUrgentNoticesUseCase,
   DeleteNotificationDeviceUseCase,
   DeleteNotificationsByUserUseCase,
   FindDueNotificationUsersUseCase,
+  FindNotificationUsersUseCase,
   GetNotificationPreferencesUseCase,
   GetUnreadStatsUseCase,
   ListNotificationDevicesUseCase,
