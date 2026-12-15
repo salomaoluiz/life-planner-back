@@ -177,3 +177,7 @@ Entities `TripPackingItemEntity` (`nameKey`, `categoryKey`, quantity mode/fields
 ## Travel push reminders (spec 157)
 
 Pure services: `TripReminderPlan` (`plannedReminders`, `summaryEvents`: the FR 5 table), `TripPreparationNotices` (`pendingChecklist`, `checklistByRecipient`, `checklistLine`, `bookingPreparation`), `TripStatusNotices` (`statusNotice`), `TripNoticeItems` (`summaryItemsOf`, `reminderCandidatesOf`), `TripBudgetNotice` (`nextBudgetNotice`); notification `NotificationClock.localToInstant` (DST gap moves forward, overlap takes the earlier instant) and `anticipatedFireAt` (5 minutes before the quiet window), `TravelNoticeCopy` (push/summary texts pt-BR + en-US, no amounts, no code) and `composeReminder` in `SummaryComposer`. Entities: `TripNoticeEntity` (`NoticeTrip`, `NoticeBooking`, `NoticeChecklistItem`, `BudgetNoticeState`), repository `ITripNoticeRepository`.
+
+## Travel weather (spec 158)
+
+Pure services in `travel/domain/service`: `WeatherCondition` (`conditionFromWmo`), `WeatherKeys` (`locationKey`, `geocodeKey`, `normalsRange`, `localDateIn`), `ClimateNormals` (`buildClimateNormals`, 366 entries, ±3 days, 29 Feb folds into 28 Feb), `TripWeatherDays` (`weatherDatesOf` ≤ 90 days, `dayKindOf` forecast ≤ today+15, `cityFor`, `cityModeOf`, `forecastFromOf`), `WeatherSummary` (`summarizeDays`, `rainChanceLabel`, `periodsOf`). Entities in `TripWeatherEntity`; port `IWeatherProvider` (+ `WeatherUnavailableError`); repository `ITripWeatherRepository`; `TripDestinationEntity.geo|geoStatus`.

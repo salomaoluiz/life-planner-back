@@ -104,6 +104,10 @@ class EnvServiceFixture {
       versionCheckTtlSeconds: 600,
       versionRepoApi: undefined,
       versionRepoApp: undefined,
+      weatherCircuitMinutes: 15,
+      weatherDailyCallLimit: 2000,
+      weatherEnabled: true,
+      weatherProvider: 'open-meteo',
       yahooEnabled: true,
     };
     return this;

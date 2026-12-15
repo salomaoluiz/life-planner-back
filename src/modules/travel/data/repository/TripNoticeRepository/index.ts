@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { toDestinationEntity } from '@travel/data/datasource/mapper/TripMapper';
 import {
   ITripNoticeDatasource,
   NoticeBookingRow,
@@ -57,6 +58,7 @@ function toChecklist(row: NoticeChecklistRow): NoticeChecklistItem {
 }
 function toTrip(row: NoticeTripRow): NoticeTrip {
   return {
+    destinations: row.destinations.map(toDestinationEntity),
     endDate: day(row.end_date),
     id: row.id,
     name: row.name,

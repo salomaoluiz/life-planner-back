@@ -7,6 +7,7 @@ import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTr
 import { BuildBookingCalendarUseCase } from '@travel/application/use-case/BuildBookingCalendarUseCase';
 import { BuildTripCalendarUseCase } from '@travel/application/use-case/BuildTripCalendarUseCase';
 import { CheckTripBudgetNoticesUseCase } from '@travel/application/use-case/CheckTripBudgetNoticesUseCase';
+import { CleanupTripWeatherUseCase } from '@travel/application/use-case/CleanupTripWeatherUseCase';
 import { ClearChecklistItemDoneUseCase } from '@travel/application/use-case/ClearChecklistItemDoneUseCase';
 import { ClearPackingItemPackedUseCase } from '@travel/application/use-case/ClearPackingItemPackedUseCase';
 import { ClearPlaceVisitedUseCase } from '@travel/application/use-case/ClearPlaceVisitedUseCase';
@@ -50,6 +51,7 @@ import { GetChecklistTemplateUseCase } from '@travel/application/use-case/GetChe
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
 import { GetPackingTemplateUseCase } from '@travel/application/use-case/GetPackingTemplateUseCase';
+import { GetStoredTripWeatherLinesUseCase } from '@travel/application/use-case/GetStoredTripWeatherLinesUseCase';
 import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
 import { GetTripBookingUseCase } from '@travel/application/use-case/GetTripBookingUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
@@ -61,6 +63,7 @@ import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripIti
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
 import { GetTripNoticeSettingsUseCase } from '@travel/application/use-case/GetTripNoticeSettingsUseCase';
 import { GetTripPackingUseCase } from '@travel/application/use-case/GetTripPackingUseCase';
+import { GetTripWeatherUseCase } from '@travel/application/use-case/GetTripWeatherUseCase';
 import { ListChecklistTemplatesUseCase } from '@travel/application/use-case/ListChecklistTemplatesUseCase';
 import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListCompareCandidatesUseCase';
 import { ListPackingTemplatesUseCase } from '@travel/application/use-case/ListPackingTemplatesUseCase';
@@ -75,11 +78,14 @@ import { RenameBookingAttachmentUseCase } from '@travel/application/use-case/Ren
 import { RenamePackingCategoryUseCase } from '@travel/application/use-case/RenamePackingCategoryUseCase';
 import { ReorderBookingAttachmentsUseCase } from '@travel/application/use-case/ReorderBookingAttachmentsUseCase';
 import { ReorderItineraryDayUseCase } from '@travel/application/use-case/ReorderItineraryDayUseCase';
+import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { ResolveTripCalendarFeedUseCase } from '@travel/application/use-case/ResolveTripCalendarFeedUseCase';
 import { RotateTripCalendarFeedUseCase } from '@travel/application/use-case/RotateTripCalendarFeedUseCase';
 import { SaveTripChecklistAsTemplateUseCase } from '@travel/application/use-case/SaveTripChecklistAsTemplateUseCase';
 import { SaveTripPackingAsTemplateUseCase } from '@travel/application/use-case/SaveTripPackingAsTemplateUseCase';
+import { SearchDestinationCitiesUseCase } from '@travel/application/use-case/SearchDestinationCitiesUseCase';
 import { SetChecklistItemDoneUseCase } from '@travel/application/use-case/SetChecklistItemDoneUseCase';
+import { SetDestinationCityUseCase } from '@travel/application/use-case/SetDestinationCityUseCase';
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { SetItineraryDayUseCase } from '@travel/application/use-case/SetItineraryDayUseCase';
 import { SetPackingItemPackedUseCase } from '@travel/application/use-case/SetPackingItemPackedUseCase';
@@ -114,6 +120,8 @@ import { TripPackingDatasource } from '@travel/data/datasource/TripPackingDataso
 import { TripPackingTemplateDatasource } from '@travel/data/datasource/TripPackingTemplateDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
 import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource';
+import { TripWeatherDatasource } from '@travel/data/datasource/TripWeatherDatasource';
+import { WeatherProvider } from '@travel/data/provider/WeatherProvider';
 import { TripBookingAttachmentRepository } from '@travel/data/repository/TripBookingAttachmentRepository';
 import { TripBookingRepository } from '@travel/data/repository/TripBookingRepository';
 import { TripBudgetRepository } from '@travel/data/repository/TripBudgetRepository';
@@ -127,8 +135,15 @@ import { TripPackingTemplateRepository } from '@travel/data/repository/TripPacki
 import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
 import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository';
 import { TripRepository } from '@travel/data/repository/TripRepository';
+import { TripWeatherRepository } from '@travel/data/repository/TripWeatherRepository';
 
 const useCases = [
+  CleanupTripWeatherUseCase,
+  GetStoredTripWeatherLinesUseCase,
+  GetTripWeatherUseCase,
+  ResolveDestinationGeoUseCase,
+  SearchDestinationCitiesUseCase,
+  SetDestinationCityUseCase,
   CheckTripBudgetNoticesUseCase,
   FindTripNoticeDataUseCase,
   FindTripReminderUsersUseCase,
@@ -236,6 +251,9 @@ const useCases = [
   exports: [...useCases],
   providers: [
     ...useCases,
+    { provide: 'ITripWeatherRepository', useClass: TripWeatherRepository },
+    { provide: 'ITripWeatherDatasource', useClass: TripWeatherDatasource },
+    { provide: 'IWeatherProvider', useClass: WeatherProvider },
     { provide: 'ITripNoticeRepository', useClass: TripNoticeRepository },
     { provide: 'ITripNoticeDatasource', useClass: TripNoticeDatasource },
     { provide: 'ITripRepository', useClass: TripRepository },

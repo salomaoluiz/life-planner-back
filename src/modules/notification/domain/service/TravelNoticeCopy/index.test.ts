@@ -104,6 +104,34 @@ describe('urgentTravelText', () => {
 });
 
 describe('travelLine', () => {
+  it('SHOULD write the eve line with the weather sentence (spec 158 FR 27)', () => {
+    const weather = { city: 'Lisbon', max: 18, min: 11, rain: 'UNLIKELY' as const };
+
+    expect(
+      travelLine(item('TRAVEL_STATUS', { event: 'EVE', tripName: 'Portugal', weather }), 'en-US'),
+    ).toBe('Trip to Portugal starts tomorrow. Tomorrow in Lisbon: 18° / 11°, rain unlikely.');
+    expect(
+      travelLine(
+        item('TRAVEL_STATUS', {
+          event: 'EVE',
+          tripName: 'Portugal',
+          weather: { ...weather, rain: 'POSSIBLE' },
+        }),
+        'pt-BR',
+      ),
+    ).toBe('Viagem a Portugal começa amanhã. Amanhã em Lisbon: 18° / 11°, chuva possível.');
+    expect(
+      travelLine(
+        item('TRAVEL_STATUS', {
+          event: 'EVE',
+          tripName: 'Portugal',
+          weather: { ...weather, rain: 'LIKELY' },
+        }),
+        'en-US',
+      ),
+    ).toContain('rain likely');
+  });
+
   it('SHOULD write the status lines', () => {
     expect(travelLine(item('TRAVEL_STATUS', { event: 'START', tripName: 'Lisbon' }), 'en-US')).toBe(
       'Trip to Lisbon starts today: Start',

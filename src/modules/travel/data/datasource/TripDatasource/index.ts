@@ -16,9 +16,20 @@ import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
 import { NewTripTraveler, TripWrite } from '@travel/domain/repository';
 import { guestNameKey } from '@travel/domain/service/TripRules';
+import { geocodeKey } from '@travel/domain/service/WeatherKeys';
 
 const GUEST_NAME_LIMIT = 60;
 const DESTINATION_PARK = 1000;
+const GEO_RESET = {
+  geo_elevation_m: null,
+  geo_label: null,
+  geo_latitude: null,
+  geo_longitude: null,
+  geo_resolved_at: null,
+  geo_source_id: null,
+  geo_status: 'PENDING' as const,
+  geo_timezone: null,
+};
 const HOME_AFTER_DAYS = 7;
 const DAY_MS = 86_400_000;
 
@@ -497,11 +508,12 @@ export class TripDatasource implements ITripDatasource {
     const keptIds = destinations.flatMap((destination) => destination.id ?? []);
     const known = keptIds.length
       ? await tx.tripDestination.findMany({
-          select: { id: true },
+          select: { country_code: true, id: true, name: true },
           where: { id: { in: keptIds }, trip_id: tripId },
         })
       : [];
     const knownIds = new Set(known.map((row) => row.id));
+    const knownById = new Map(known.map((row) => [row.id, row]));
 
     await tx.tripDestination.deleteMany({
       where: { id: { notIn: [...knownIds] }, trip_id: tripId },
@@ -523,7 +535,18 @@ export class TripDatasource implements ITripDatasource {
       };
 
       if (destination.id && knownIds.has(destination.id)) {
-        await tx.tripDestination.update({ data, where: { id: destination.id } });
+        // Spec 158 FR 5: a changed name or country sends the destination back to PENDING (its city is looked up again);
+        // an unchanged one keeps its city, `MANUAL` included.
+        const before = knownById.get(destination.id);
+        const changed =
+          before === undefined ||
+          before.country_code !== destination.countryCode ||
+          geocodeKey(before.name, '', '') !== geocodeKey(destination.name, '', '');
+
+        await tx.tripDestination.update({
+          data: changed ? { ...data, ...GEO_RESET } : data,
+          where: { id: destination.id },
+        });
       } else {
         await tx.tripDestination.create({ data: { ...data, trip_id: tripId } });
       }

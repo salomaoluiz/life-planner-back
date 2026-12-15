@@ -12,6 +12,10 @@ import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/Ge
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
+import {
+  GetStoredTripWeatherLinesUseCase,
+  StoredWeatherLine,
+} from '@travel/application/use-case/GetStoredTripWeatherLinesUseCase';
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { HomeChecklistCounts } from '@travel/domain/entity/TripChecklistItemEntity';
@@ -20,6 +24,7 @@ import { buildHomeLines } from '@travel/domain/service/TripHomeLines';
 import { daysBetween, HomeMoment } from '@travel/domain/service/TripHomeMoment';
 
 const ITEMS_TODAY = 3;
+const HOME_WEATHER_DAYS = 16;
 const EMPTY_CHECKLIST: HomeChecklistCounts = { done: 0, late: 0, nextDue: null, total: 0 };
 
 // Spec 154: the API aggregates the numbers the trip screens already compute (day, itinerary, bookings, places,
@@ -38,6 +43,7 @@ export class TripHomeService {
     private readonly findTripRowsUseCase: FindTripRowsUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly getStoredTripWeatherLinesUseCase: GetStoredTripWeatherLinesUseCase,
   ) {}
 
   private async after(
@@ -81,6 +87,7 @@ export class TripHomeService {
     trip: TripView,
     today: string,
     checklist: HomeChecklistCounts,
+    weather: StoredWeatherLine['line'],
   ): Promise<NonNullable<HomeCardApiType['before']>> {
     const [bookings, budget, itinerary, places] = await Promise.all([
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
@@ -102,6 +109,7 @@ export class TripHomeService {
         plannedDays: itinerary.counts.planned,
         toBook: bookings.totals.toBook,
         totalDays: itinerary.counts.days,
+        weather,
       }),
       started: trip.startDate <= today,
     };
@@ -160,6 +168,27 @@ export class TripHomeService {
       beforeIds.length > 0
         ? await this.getHomeChecklistCountsUseCase.execute({ today, tripIds: beforeIds })
         : new Map<string, HomeChecklistCounts>();
+    // Spec 158 FR 24: the stored forecast (no provider call) of the BEFORE trips that start within 16 days, ONE read.
+    const weatherTrips = found.cards
+      .filter(
+        (card) =>
+          card.moment === HomeMoment.BEFORE &&
+          card.trip.startDate > today &&
+          daysBetween(today, card.trip.startDate) <= HOME_WEATHER_DAYS,
+      )
+      .map(({ trip }) => ({
+        destinations: trip.destinations,
+        endDate: trip.endDate,
+        id: trip.id,
+        startDate: trip.startDate,
+      }));
+    const weather =
+      weatherTrips.length > 0
+        ? await this.getStoredTripWeatherLinesUseCase.execute({
+            now: new Date(),
+            trips: weatherTrips,
+          })
+        : new Map<string, StoredWeatherLine>();
     const cards = await Promise.all(
       found.cards.map(async ({ moment, trip }): Promise<HomeCardApiType> => {
         const base = { moment, trip: toHomeTrip(trip) };
@@ -175,6 +204,7 @@ export class TripHomeService {
               trip,
               today,
               checklist.get(trip.id) ?? EMPTY_CHECKLIST,
+              weather.get(trip.id)?.line ?? null,
             ),
           };
         }
@@ -208,7 +238,12 @@ function toHomeTrip(trip: TripView): HomeCardApiType['trip'] {
     canWrite: !trip.readOnly,
     color: trip.color,
     ...(trip.currency ? { currency: trip.currency } : {}),
-    destinations: trip.destinations,
+    // The card needs the names only: the weather city of a destination (spec 158) is not part of the Home payload.
+    destinations: trip.destinations.map((destination) => ({
+      countryCode: destination.countryCode,
+      id: destination.id,
+      name: destination.name,
+    })),
     endDate: trip.endDate,
     icon: trip.icon,
     id: trip.id,

@@ -3,7 +3,13 @@ import { z } from 'zod';
 
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
-import { TripGroup, TripPhase, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import {
+  TripDestinationGeoStatus,
+  TripGroup,
+  TripPhase,
+  TripStatus,
+  TripTravelerKind,
+} from '@travel/domain/enum';
 
 const DaySchema = z.iso.date();
 const BooleanQuery = z
@@ -37,7 +43,14 @@ const TripApiSchema = z.strictObject({
   color: z.string(),
   currency: z.string().optional(),
   destinations: z.array(
-    z.strictObject({ countryCode: z.string(), id: z.uuid(), name: z.string() }),
+    z.strictObject({
+      countryCode: z.string(),
+      // Spec 158: the city used for the weather.
+      geoLabel: z.string().optional(),
+      geoStatus: z.enum(TripDestinationGeoStatus),
+      id: z.uuid(),
+      name: z.string(),
+    }),
   ),
   endDate: DaySchema,
   icon: z.string(),

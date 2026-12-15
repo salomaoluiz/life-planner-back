@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
-import { TripStatus } from '@travel/domain/enum';
+import { TripDestinationGeoStatus, TripStatus } from '@travel/domain/enum';
 
 import {
   archivedOwners,
@@ -40,7 +40,17 @@ describe('GetTripChecklistUseCase', () => {
   });
   it('SHOULD suggest DOMESTIC for Brazilian destinations', async () => {
     tripSpies.findById.mockResolvedValue(
-      tripFixture({ destinations: [{ countryCode: 'BR', id: 'd', name: 'Rio' }] }),
+      tripFixture({
+        destinations: [
+          {
+            countryCode: 'BR',
+            geo: null,
+            geoStatus: TripDestinationGeoStatus.PENDING,
+            id: 'd',
+            name: 'Rio',
+          },
+        ],
+      }),
     );
 
     await expect(setup.execute(base)).resolves.toMatchObject({ suggestedPreset: 'DOMESTIC' });

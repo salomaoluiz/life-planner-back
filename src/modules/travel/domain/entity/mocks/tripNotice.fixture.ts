@@ -27,6 +27,7 @@ export function noticeBookingFixture(overrides: Partial<NoticeBooking> = {}): No
 }
 export function noticeTripFixture(overrides: Partial<NoticeTrip> = {}): NoticeTrip {
   return {
+    destinations: [],
     endDate: '2027-02-20',
     id: 'trip-1',
     name: 'Portugal',

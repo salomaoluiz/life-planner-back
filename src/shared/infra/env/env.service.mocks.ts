@@ -93,6 +93,10 @@ const envVarsMock = {
   VERSION_CHECK_TTL_SECONDS: 600,
   VERSION_REPO_API: 'your-org/your-api',
   VERSION_REPO_APP: 'your-org/your-app',
+  WEATHER_CIRCUIT_MINUTES: 15,
+  WEATHER_DAILY_CALL_LIMIT: 2000,
+  WEATHER_ENABLED: true,
+  WEATHER_PROVIDER: 'open-meteo',
   YAHOO_ENABLED: true,
 };
 

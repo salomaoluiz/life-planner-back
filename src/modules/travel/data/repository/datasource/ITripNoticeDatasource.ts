@@ -2,6 +2,24 @@ import { Prisma } from '@db/client';
 
 const TRIP_ARGS = {
   select: {
+    destinations: {
+      orderBy: { position: 'asc' },
+      select: {
+        country_code: true,
+        geo_elevation_m: true,
+        geo_label: true,
+        geo_latitude: true,
+        geo_longitude: true,
+        geo_resolved_at: true,
+        geo_source_id: true,
+        geo_status: true,
+        geo_timezone: true,
+        id: true,
+        name: true,
+        position: true,
+        trip_id: true,
+      },
+    },
     end_date: true,
     id: true,
     name: true,

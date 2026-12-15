@@ -243,3 +243,7 @@ Migrations `20261216100000_travel_trip_packing` (enum `TripPackingQuantityMode`;
 ## Travel push reminders (spec 157)
 
 Migrations `20261217100000_notification_travel_types` (enum values `TRAVEL_*` on `NotificationType`, `REMINDER` on `NotificationKind`, `TRAVEL` on `NotificationModule`) and `20261217100100_travel_notice_settings` (`trip_travelers.notifications_muted`, enum `TripBudgetNoticeLevel`, table `trip_budget_notice_states` PK `(trip_id, user_id)` with cascades) are not applied here: no database. Resends of a `REMINDER` stop once the `eventAt` of its item has passed (`findDueResends`).
+
+## Travel weather (spec 158)
+
+Migration `20261218100000_travel_trip_weather` (not applied in cloud sessions): enum `TripDestinationGeoStatus`, `geo_*` columns on `trip_destinations` (CHECK: location set for RESOLVED|AMBIGUOUS|MANUAL), global tables `weather_geocodes`, `weather_forecasts`, `weather_climate_normals`, `weather_call_days` (daily cap). The circuit and monthly counter use the existing `market_data_usage` row `OPEN_METEO` (the provider column is a plain varchar: no enum migration).

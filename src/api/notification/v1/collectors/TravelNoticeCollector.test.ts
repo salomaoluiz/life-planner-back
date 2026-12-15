@@ -14,6 +14,7 @@ const access = { execute: jest.fn() };
 const logger = { log: jest.fn() };
 const budget = { get: jest.fn() };
 const day = { get: jest.fn() };
+const weather = { execute: jest.fn() };
 const setup = new TravelNoticeCollector(
   payments as never,
   check as never,
@@ -22,6 +23,7 @@ const setup = new TravelNoticeCollector(
   logger,
   budget as never,
   day as never,
+  weather as never,
 );
 const request = {
   localDate: '2027-02-10',
@@ -45,6 +47,64 @@ beforeEach(() => {
   check.execute.mockResolvedValue([]);
   budget.get.mockResolvedValue({ budget: null });
   day.get.mockResolvedValue({ available: false });
+  weather.execute.mockResolvedValue(new Map());
+});
+
+describe('TravelNoticeCollector eve weather (spec 158 FR 27)', () => {
+  const stored = new Map([
+    [
+      'trip-1',
+      {
+        line: null,
+        startDay: { city: 'Lisboa', date: '2027-02-11', max: 18, min: 11, rainChance: 20 },
+      },
+    ],
+  ]);
+
+  it('SHOULD add the eve line with the weather sentence of the first day', async () => {
+    data({ startDate: '2027-02-11' }, []);
+    weather.execute.mockResolvedValue(stored);
+
+    const items = await setup.collect(request);
+    const eve = items.find((item) => item.snapshot.event === 'EVE');
+
+    expect(weather.execute).toHaveBeenCalledWith({
+      now: expect.any(Date),
+      trips: [expect.objectContaining({ id: 'trip-1', startDate: '2027-02-11' })],
+    });
+    expect(eve).toMatchObject({
+      snapshot: {
+        event: 'EVE',
+        tripName: 'Portugal',
+        weather: { city: 'Lisboa', max: 18, min: 11, rain: 'UNLIKELY' },
+      },
+      sourceId: 'trip-1:EVE',
+      type: 'TRAVEL_STATUS',
+      userIds: ['user-1'],
+    });
+  });
+
+  it('SHOULD add nothing WHEN nothing is stored, the trip is muted OR it does not start tomorrow', async () => {
+    data({ startDate: '2027-02-11' }, []);
+
+    expect((await setup.collect(request)).some((item) => item.snapshot.event === 'EVE')).toBe(
+      false,
+    );
+
+    weather.execute.mockResolvedValue(stored);
+    data({
+      startDate: '2027-02-11',
+      travelers: [{ id: 't', muted: true, travelModeOff: false, userId: 'user-1' }],
+    });
+    expect((await setup.collect(request)).some((item) => item.snapshot.event === 'EVE')).toBe(
+      false,
+    );
+
+    data({ startDate: '2027-02-14' });
+    weather.execute.mockClear();
+    await setup.collect(request);
+    expect(weather.execute).not.toHaveBeenCalled();
+  });
 });
 
 describe('TravelNoticeCollector summary (spec 157 FR 13-15)', () => {

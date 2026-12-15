@@ -11,6 +11,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { CheckTripBudgetNoticesUseCase } from '@travel/application/use-case/CheckTripBudgetNoticesUseCase';
 import { FindTripNoticeDataUseCase } from '@travel/application/use-case/FindTripNoticeDataUseCase';
+import { GetStoredTripWeatherLinesUseCase } from '@travel/application/use-case/GetStoredTripWeatherLinesUseCase';
 import { NoticeBooking, NoticeData, NoticeTrip } from '@travel/domain/entity/TripNoticeEntity';
 import { TripBookingStatus, TripStatus } from '@travel/domain/enum';
 import {
@@ -19,6 +20,7 @@ import {
   tripPath,
 } from '@travel/domain/service/TripNoticeItems';
 import { LEFT_TO_PAY_WINDOW_DAYS } from '@travel/domain/service/TripPreparationNotices';
+import { rainChanceLabel } from '@travel/domain/service/WeatherSummary';
 
 // FR 16: the daily expenses notice waits for 20:00 local time.
 const NO_EXPENSES_MINUTE = 20 * 60;
@@ -73,6 +75,7 @@ export class TravelNoticeCollector implements INoticeCollector {
     @Inject('ILogger') private readonly logger: ILogger,
     private readonly tripBudgetService: TripBudgetService,
     private readonly tripDayService: TripDayService,
+    private readonly getStoredTripWeatherLinesUseCase: GetStoredTripWeatherLinesUseCase,
   ) {}
 
   private async accessibleOwners(userId: string) {
@@ -155,6 +158,48 @@ export class TravelNoticeCollector implements INoticeCollector {
     data: NoticeData,
   ): Promise<NotificationItemInput[]> {
     const items: NotificationItemInput[] = [];
+    // Spec 158 FR 27: the eve of the start date gains one weather sentence, from the STORED forecast of the first city
+    // (no provider call here). Without a stored forecast the eve says nothing, as before.
+    const eve = data.trips.filter(
+      (trip) =>
+        trip.status === TripStatus.PLANNING &&
+        trip.startDate === addDaysToDate(request.localDate, 1) &&
+        trip.travelers.some((traveler) => !traveler.muted),
+    );
+    const weather =
+      eve.length > 0
+        ? await this.getStoredTripWeatherLinesUseCase.execute({ now: new Date(), trips: eve })
+        : new Map<string, never>();
+
+    for (const trip of eve) {
+      const startDay = weather.get(trip.id)?.startDay;
+
+      if (startDay) {
+        items.push({
+          dueDate: request.localDate,
+          module: 'TRAVEL',
+          owner: trip.owner,
+          ownerId: trip.ownerId,
+          route: tripPath(trip.id),
+          snapshot: {
+            description: trip.name,
+            event: 'EVE',
+            tripId: trip.id,
+            tripName: trip.name,
+            weather: {
+              city: startDay.city,
+              max: startDay.max,
+              min: startDay.min,
+              rain: rainChanceLabel(startDay.rainChance),
+            },
+          },
+          sourceId: `${trip.id}:EVE`,
+          state: 'DUE_TODAY',
+          type: 'TRAVEL_STATUS',
+          userIds: trip.travelers.filter((traveler) => !traveler.muted).map((t) => t.userId),
+        });
+      }
+    }
 
     for (const trip of data.trips) {
       const bookings = data.bookings.filter((booking) => booking.tripId === trip.id);

@@ -8,6 +8,12 @@ export interface TravelText {
   title: string;
 }
 
+// Spec 158 FR 27: "rain unlikely|possible|likely" of the eve sentence.
+const RAIN = {
+  'en-US': { LIKELY: 'likely', POSSIBLE: 'possible', UNLIKELY: 'unlikely' },
+  'pt-BR': { LIKELY: 'provável', POSSIBLE: 'possível', UNLIKELY: 'pouco provável' },
+} as const;
+
 const COPY = {
   'en-US': {
     activity: (title: string, time: string) => `${title} at ${time}`,
@@ -38,6 +44,8 @@ const COPY = {
     noExpensesBody: (trip: string) => `Tap to log · ${trip}`,
     preparation: (items: string) => `Preparation: ${items}`,
     statusEnd: (trip: string) => `Trip to ${trip} ended yesterday: Complete`,
+    statusEve: (trip: string, city: string, max: number, min: number, rain: string) =>
+      `Trip to ${trip} starts tomorrow. Tomorrow in ${city}: ${max}° / ${min}°, rain ${rain}.`,
     statusStart: (trip: string) => `Trip to ${trip} starts today: Start`,
     toBook: (booking: string) => `${booking}: to book`,
     transport1h: (title: string) => `${title} in 1 hour`,
@@ -71,6 +79,8 @@ const COPY = {
     noExpensesBody: (trip: string) => `Toque para lançar · ${trip}`,
     preparation: (items: string) => `Preparação: ${items}`,
     statusEnd: (trip: string) => `Viagem a ${trip} terminou ontem: Concluir`,
+    statusEve: (trip: string, city: string, max: number, min: number, rain: string) =>
+      `Viagem a ${trip} começa amanhã. Amanhã em ${city}: ${max}° / ${min}°, chuva ${rain}.`,
     statusStart: (trip: string) => `Viagem a ${trip} começa hoje: Iniciar`,
     toBook: (booking: string) => `${booking}: a reservar`,
     transport1h: (title: string) => `${title} em 1 hora`,
@@ -165,6 +175,18 @@ export function travelLine(item: NotificationItemInput, locale: NotificationLoca
   const first = labels[0] ?? item.snapshot.description;
 
   if (item.type === 'TRAVEL_STATUS') {
+    const { weather } = item.snapshot;
+
+    if (item.snapshot.event === 'EVE' && weather) {
+      return copy.statusEve(
+        tripName,
+        weather.city,
+        weather.max,
+        weather.min,
+        RAIN[locale][weather.rain],
+      );
+    }
+
     return item.snapshot.event === 'END' ? copy.statusEnd(tripName) : copy.statusStart(tripName);
   }
 

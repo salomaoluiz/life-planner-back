@@ -102,6 +102,22 @@ export class EnvService {
     return this.nestConfigService.get('OPEN_FOOD_FACTS_USER_AGENT');
   }
 
+  get weatherCircuitMinutes(): Env['WEATHER_CIRCUIT_MINUTES'] {
+    return this.nestConfigService.get('WEATHER_CIRCUIT_MINUTES');
+  }
+
+  get weatherDailyCallLimit(): Env['WEATHER_DAILY_CALL_LIMIT'] {
+    return this.nestConfigService.get('WEATHER_DAILY_CALL_LIMIT');
+  }
+
+  get weatherEnabled(): Env['WEATHER_ENABLED'] {
+    return this.nestConfigService.get('WEATHER_ENABLED');
+  }
+
+  get weatherProvider(): Env['WEATHER_PROVIDER'] {
+    return this.nestConfigService.get('WEATHER_PROVIDER');
+  }
+
   // Investment quotes (spec 104)
   get activityRetentionDays(): Env['ACTIVITY_RETENTION_DAYS'] {
     return this.nestConfigService.get('ACTIVITY_RETENTION_DAYS');
