@@ -3,8 +3,10 @@ import { Inject } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { loadReadableTrip } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { ITripRepository, ITripSplitRepository } from '@travel/domain/repository';
+import { TripTravelerEntity } from '@travel/domain/entity/TripEntity';
+import { ITripRepository, ITripSplitRepository, NewTripTraveler } from '@travel/domain/repository';
 import { dissolveSmallGroups } from '@travel/domain/service/SplitGroups';
+import { reconcileTravelers } from '@travel/domain/service/TripRules';
 
 export type RedistributeResult =
   | { conflicts: TravelerUsageConflict[]; redistributed: false }
@@ -13,7 +15,9 @@ export interface RedistributeTravelerSharesInput {
   accessibleOwners: OwnerAccess[];
   // True once the user confirmed the dialog (`redistributeShares: true`).
   confirm: boolean;
-  travelerIds: string[];
+  // Either the ids leaving the trip or the travelers the edit sends (the leaving ones are the stored ones it drops).
+  travelerIds?: string[];
+  travelers?: NewTripTraveler[];
   tripId: string;
 }
 export interface TravelerUsageConflict {
@@ -36,7 +40,8 @@ export class RedistributeTravelerSharesUseCase implements UseCaseWithParams<
 
   async execute(params: RedistributeTravelerSharesInput): Promise<RedistributeResult> {
     const trip = await loadReadableTrip(this.trips, params.accessibleOwners, params.tripId);
-    const usage = (await this.split.findUsage(params.tripId, params.travelerIds)).filter(
+    const leaving = params.travelerIds ?? this.removedBy(trip.travelers, params.travelers ?? []);
+    const usage = (await this.split.findUsage(params.tripId, leaving)).filter(
       (item) => item.shareCount > 0 || item.paidCount > 0,
     );
 
@@ -57,12 +62,9 @@ export class RedistributeTravelerSharesUseCase implements UseCaseWithParams<
       };
     }
 
-    const { deletedGuestExpenses } = await this.split.redistribute(
-      params.tripId,
-      params.travelerIds,
-    );
+    const { deletedGuestExpenses } = await this.split.redistribute(params.tripId, leaving);
     const groups = await this.split.findGroups(params.tripId);
-    const kept = dissolveSmallGroups(groups, params.travelerIds);
+    const kept = dissolveSmallGroups(groups, leaving);
 
     if (kept.length !== groups.length) {
       await this.split.replaceGroups(
@@ -76,5 +78,11 @@ export class RedistributeTravelerSharesUseCase implements UseCaseWithParams<
     }
 
     return { deletedGuestExpenses, redistributed: true };
+  }
+
+  private removedBy(stored: TripTravelerEntity[], incoming: NewTripTraveler[]): string[] {
+    const kept = new Set(reconcileTravelers(stored, incoming).flatMap((row) => row.id ?? []));
+
+    return stored.map((row) => row.id).filter((id) => !kept.has(id));
   }
 }

@@ -35,6 +35,7 @@ import {
 import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
+import { TripShareTargetKind } from '@travel/domain/enum';
 
 function toTransactionOutput(
   transaction: TransactionEntity,
@@ -287,6 +288,12 @@ export class TransactionService {
       accessibleOwners,
       today: resolveToday(today),
     });
+
+    await this.tripLinkService.applyDefaultShare(tripId, {
+      id: transaction.id,
+      kind: TripShareTargetKind.TRANSACTION,
+    });
+
     const [resolved] = await this.resolveCardRowsPaidUseCase.execute({
       invoiceData,
       today: resolveToday(today),

@@ -2,8 +2,10 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ApplyDefaultTripShareUseCase } from '@travel/application/use-case/ApplyDefaultTripShareUseCase';
 import { AssertBookingLinkableUseCase } from '@travel/application/use-case/AssertBookingLinkableUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { TripShareTargetKind } from '@travel/domain/enum';
 
 export interface TripLinkRef {
   // Spec 151: the booking of the trip the row pays.
@@ -22,7 +24,18 @@ export class TripLinkService {
   constructor(
     private readonly assertTripLinkableUseCase: AssertTripLinkableUseCase,
     private readonly assertBookingLinkableUseCase: AssertBookingLinkableUseCase,
+    private readonly applyDefaultTripShareUseCase: ApplyDefaultTripShareUseCase,
   ) {}
+
+  // Spec 159 FR 5: a target that was just linked to a trip gets the default share while the split is on.
+  async applyDefaultShare(
+    tripId: string | undefined,
+    target: { id: string; kind: TripShareTargetKind },
+  ): Promise<void> {
+    if (tripId) {
+      await this.applyDefaultTripShareUseCase.execute({ targets: [target], tripId });
+    }
+  }
 
   async resolve(
     accessibleOwners: OwnerAccess[],

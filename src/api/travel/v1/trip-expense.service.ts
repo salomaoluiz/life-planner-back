@@ -14,11 +14,12 @@ import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerA
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ApplyDefaultTripShareUseCase } from '@travel/application/use-case/ApplyDefaultTripShareUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
-import { TripPhase } from '@travel/domain/enum';
+import { TripPhase, TripShareTargetKind } from '@travel/domain/enum';
 
 export function toExpenseOutput(
   item: TripExpenseView,
@@ -33,6 +34,13 @@ export function toExpenseOutput(
     ...(payerUserId ? { payer: { id: payerUserId, name: names.get(payerUserId) ?? '' } } : {}),
   };
 }
+
+const SHAREABLE_KINDS: Partial<Record<TripGroupType, TripShareTargetKind>> = {
+  [TripGroupType.INSTALLMENT_PLAN]: TripShareTargetKind.INSTALLMENT_PLAN,
+  [TripGroupType.RECURRENCE]: TripShareTargetKind.RECURRENCE,
+  [TripGroupType.SINGLE]: TripShareTargetKind.TRANSACTION,
+  [TripGroupType.SPLIT]: TripShareTargetKind.SPLIT,
+};
 
 function tripRef(trip: TripEntity) {
   return {
@@ -61,6 +69,7 @@ export class TripExpenseService {
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly tripBudgetService: TripBudgetService,
     private readonly getTripBookingsUseCase: GetTripBookingsUseCase,
+    private readonly applyDefaultTripShareUseCase: ApplyDefaultTripShareUseCase,
   ) {}
 
   async candidates(
@@ -196,12 +205,22 @@ export class TripExpenseService {
       write: true,
     });
 
-    return this.linkRowsToTripUseCase.execute({
+    const linked = await this.linkRowsToTripUseCase.execute({
       accessibleOwners,
       actorUserId: userId,
       items,
       trip: tripRef(trip),
     });
+    // Spec 159 FR 5: what was just linked gets the default share while the split is on (transfers are not shareable).
+    const targets = items.flatMap((item) => {
+      const kind = SHAREABLE_KINDS[item.groupType];
+
+      return kind ? [{ id: item.groupId, kind }] : [];
+    });
+
+    await this.applyDefaultTripShareUseCase.execute({ targets, tripId: id });
+
+    return linked;
   }
 
   async unlink(userId: string, id: string, rowId: string, scope?: TripUnlinkScope): Promise<void> {

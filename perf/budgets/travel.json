@@ -53,6 +53,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/guest-expenses/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/itinerary-items/:itemId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -161,6 +170,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/trips/:id/split/shares": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "GET /api/v1/travel/attachments/:id/file": {
     "indexes": null,
     "kind": "unmeasured",
@@ -249,6 +267,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET candidates <= 4 queries.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/guest-expenses/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET guest expense <= 7 queries (the expense, trip access, the split read).",
     "scenario": ""
   },
   "GET /api/v1/travel/guest-suggestions": {
@@ -509,6 +536,24 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/split": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET split <= 7 queries (trip access + travelers, settings + groups, shares + people, ONE read of the trip's finance rows, guest expenses, batched rates only for foreign rows), payload <= 40 KB.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/split/items": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET split items <= 7 queries (same reads as the balance), keyset pages of 50, payload <= 60 KB.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/weather": {
     "indexes": null,
     "kind": "unmeasured",
@@ -555,6 +600,15 @@
     "scenario": ""
   },
   "PATCH /api/v1/travel/checklist-templates/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/guest-expenses/:id": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -752,6 +806,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/travel/trips/:id/guest-expenses": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "POST /api/v1/travel/trips/:id/itinerary/items": {
     "indexes": null,
     "kind": "unmeasured",
@@ -807,6 +870,15 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips/:id/places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/split/shares/bulk": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -897,6 +969,33 @@
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/notices": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/split/groups": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/split/settings": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/split/shares": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

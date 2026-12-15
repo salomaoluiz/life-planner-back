@@ -19,7 +19,10 @@ import RecurrenceEntityFixture from '@finance/domain/entity/mocks/RecurrenceEnti
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
+const tripLinkServiceMock = {
+  applyDefaultShare: jest.fn().mockResolvedValue(undefined),
+  resolve: jest.fn().mockResolvedValue({}),
+};
 
 // region Mocks
 

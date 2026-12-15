@@ -40,6 +40,19 @@ describe('execute', () => {
     ]);
   });
 
+  it('SHOULD find the leaving travelers by what the edit sends', async () => {
+    splitSpies.findUsage.mockResolvedValue([]);
+
+    await setup.execute({
+      accessibleOwners: owners,
+      confirm: false,
+      travelers: [{ id: 'tr-1', kind: 'MEMBER', userId: 'user-1' } as never],
+      tripId: 'trip-1',
+    });
+
+    expect(splitSpies.findUsage).toHaveBeenCalledWith('trip-1', ['tr-2']);
+  });
+
   it('SHOULD leave the groups alone when none changes size', async () => {
     splitSpies.findUsage.mockResolvedValue([{ paidCount: 0, shareCount: 1, travelerId: 'tr-2' }]);
     splitSpies.redistribute.mockResolvedValue({ deletedGuestExpenses: 0, unsharedTargets: 0 });

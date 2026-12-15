@@ -19,6 +19,7 @@ import { UpdateSplitUseCase } from '@finance/application/use-case/UpdateSplitUse
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import SplitEntity from '@finance/domain/entity/SplitEntity';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
+import { TripShareTargetKind } from '@travel/domain/enum';
 
 function toSplitItem(split: SplitEntity): SplitItem {
   return {
@@ -69,6 +70,11 @@ export class SplitService {
       accessibleOwners,
       requesterId: userId,
       today: resolveToday(today),
+    });
+
+    await this.tripLinkService.applyDefaultShare(tripId, {
+      id: split.id,
+      kind: TripShareTargetKind.SPLIT,
     });
 
     return this.toResponse(accessibleOwners, split);
