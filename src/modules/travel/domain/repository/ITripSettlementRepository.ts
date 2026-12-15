@@ -11,6 +11,7 @@ export type ITripSettlementRepository = {
   delete(id: string): Promise<boolean>;
   find(id: string): Promise<null | TripSettlementEntity>;
   findAll(tripId: string): Promise<TripSettlementEntity[]>;
+  findByTransaction(transactionId: string): Promise<null | TripSettlementEntity>;
   // Newest first, keyset `date|id`; `limit + 1` rows are read by the caller's limit.
   list(
     tripId: string,

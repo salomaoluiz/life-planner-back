@@ -46,6 +46,7 @@ import { FindBookingLinkCandidatesUseCase } from '@finance/application/use-case/
 import { FindBookingPaymentRowsUseCase } from '@finance/application/use-case/FindBookingPaymentRowsUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
 import { FindSettlementLinkCandidatesUseCase } from '@finance/application/use-case/FindSettlementLinkCandidatesUseCase';
+import { FindSettlementRowsUseCase } from '@finance/application/use-case/FindSettlementRowsUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
@@ -283,6 +284,7 @@ const useCases = [
   ReleaseSettlementRowUseCase,
   DeleteSettlementRowUseCase,
   FindSettlementLinkCandidatesUseCase,
+  FindSettlementRowsUseCase,
 ];
 
 @Module({

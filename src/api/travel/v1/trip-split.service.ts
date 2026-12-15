@@ -77,6 +77,7 @@ export function toSplitOutput(result: TripSplitResult, summary: boolean): SplitA
     return { available: false, enabled: context.settings.enabled };
   }
 
+  const settled = new Map((result.settlement?.groups ?? []).map((group) => [group.key, group]));
   const balances = new Map(view.balance.groups.map((group) => [group.key, group]));
 
   return {
@@ -87,12 +88,17 @@ export function toSplitOutput(result: TripSplitResult, summary: boolean): SplitA
     groups: context.groups.map((group) => ({
       key: group.key,
       name: group.name,
-      net: balances.get(group.key)?.net ?? 0,
+      net: settled.get(group.key)?.net ?? balances.get(group.key)?.net ?? 0,
       paid: balances.get(group.key)?.paid ?? 0,
+      paidOut: settled.get(group.key)?.paidOut ?? 0,
+      received: settled.get(group.key)?.received ?? 0,
+      settled: settled.get(group.key)?.settled ?? false,
       share: balances.get(group.key)?.share ?? 0,
+      splitNet: balances.get(group.key)?.net ?? 0,
       travelerIds: group.travelerIds,
     })),
     missingRate: result.missingRate,
+    ...(result.settlement ? { settlement: result.settlement.summary } : {}),
     ...(summary ? {} : { people: view.balance.people }),
     totals: view.totals,
   };
@@ -185,10 +191,7 @@ export class TripSplitService {
     });
   }
 
-  private async finance(
-    accessibleOwners: OwnerAccess[],
-    tripId: string,
-  ): Promise<SplitFinanceInput> {
+  async finance(accessibleOwners: OwnerAccess[], tripId: string): Promise<SplitFinanceInput> {
     await this.assertTripLinkableUseCase.execute({ accessibleOwners, id: tripId });
 
     const { blocked, missingRate, targets } = await this.getTripShareTargetsUseCase.execute({
@@ -220,7 +223,7 @@ export class TripSplitService {
     return toSplitOutput(await this.read(accessibleOwners, tripId), summary);
   }
 
-  private async getAccessibleOwners(userId: string): Promise<OwnerAccess[]> {
+  async getAccessibleOwners(userId: string): Promise<OwnerAccess[]> {
     const families = await this.getUserFamilyAccessUseCase.execute(userId);
 
     return [
@@ -470,7 +473,7 @@ export class TripSplitService {
     }
   }
 
-  private async read(accessibleOwners: OwnerAccess[], tripId: string): Promise<TripSplitResult> {
+  async read(accessibleOwners: OwnerAccess[], tripId: string): Promise<TripSplitResult> {
     const finance = await this.finance(accessibleOwners, tripId);
 
     return this.getTripSplitUseCase.execute({ accessibleOwners, ...finance, tripId });

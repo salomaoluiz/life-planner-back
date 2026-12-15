@@ -27,6 +27,7 @@ import { CreatePlaceCategoryUseCase } from '@travel/application/use-case/CreateP
 import { CreateTripBookingUseCase } from '@travel/application/use-case/CreateTripBookingUseCase';
 import { CreateTripCalendarFeedUseCase } from '@travel/application/use-case/CreateTripCalendarFeedUseCase';
 import { CreateTripPlaceUseCase } from '@travel/application/use-case/CreateTripPlaceUseCase';
+import { CreateTripSettlementUseCase } from '@travel/application/use-case/CreateTripSettlementUseCase';
 import { CreateTripUseCase } from '@travel/application/use-case/CreateTripUseCase';
 import { DeleteBookingAttachmentUseCase } from '@travel/application/use-case/DeleteBookingAttachmentUseCase';
 import { DeleteChecklistItemUseCase } from '@travel/application/use-case/DeleteChecklistItemUseCase';
@@ -44,9 +45,11 @@ import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTrip
 import { DeleteTripCalendarFeedUseCase } from '@travel/application/use-case/DeleteTripCalendarFeedUseCase';
 import { DeleteTripPlaceUseCase } from '@travel/application/use-case/DeleteTripPlaceUseCase';
 import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTripsByOwnerUseCase';
+import { DeleteTripSettlementUseCase } from '@travel/application/use-case/DeleteTripSettlementUseCase';
 import { DeleteTripShareUseCase } from '@travel/application/use-case/DeleteTripShareUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
+import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
 import { FindTripNoticeDataUseCase } from '@travel/application/use-case/FindTripNoticeDataUseCase';
 import { FindTripReminderUsersUseCase } from '@travel/application/use-case/FindTripReminderUsersUseCase';
 import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/GetActiveTravelModeTripsUseCase';
@@ -69,6 +72,7 @@ import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripIti
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
 import { GetTripNoticeSettingsUseCase } from '@travel/application/use-case/GetTripNoticeSettingsUseCase';
 import { GetTripPackingUseCase } from '@travel/application/use-case/GetTripPackingUseCase';
+import { GetTripSettlementUseCase } from '@travel/application/use-case/GetTripSettlementUseCase';
 import { GetTripSplitUseCase } from '@travel/application/use-case/GetTripSplitUseCase';
 import { GetTripWeatherUseCase } from '@travel/application/use-case/GetTripWeatherUseCase';
 import { ListChecklistTemplatesUseCase } from '@travel/application/use-case/ListChecklistTemplatesUseCase';
@@ -76,11 +80,13 @@ import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListC
 import { ListPackingTemplatesUseCase } from '@travel/application/use-case/ListPackingTemplatesUseCase';
 import { ListPlaceCategoriesUseCase } from '@travel/application/use-case/ListPlaceCategoriesUseCase';
 import { ListTripPlacesUseCase } from '@travel/application/use-case/ListTripPlacesUseCase';
+import { ListTripSettlementsUseCase } from '@travel/application/use-case/ListTripSettlementsUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
 import { ListVisitedPlacesUseCase } from '@travel/application/use-case/ListVisitedPlacesUseCase';
 import { PrepareBookingAttachmentUseCase } from '@travel/application/use-case/PrepareBookingAttachmentUseCase';
 import { RecordTripCalendarFetchUseCase } from '@travel/application/use-case/RecordTripCalendarFetchUseCase';
 import { RedistributeTravelerSharesUseCase } from '@travel/application/use-case/RedistributeTravelerSharesUseCase';
+import { ReleaseTripSettlementRowsUseCase } from '@travel/application/use-case/ReleaseTripSettlementRowsUseCase';
 import { RemoveOrphanFilesUseCase } from '@travel/application/use-case/RemoveOrphanFilesUseCase';
 import { RenameBookingAttachmentUseCase } from '@travel/application/use-case/RenameBookingAttachmentUseCase';
 import { RenamePackingCategoryUseCase } from '@travel/application/use-case/RenamePackingCategoryUseCase';
@@ -88,6 +94,7 @@ import { ReorderBookingAttachmentsUseCase } from '@travel/application/use-case/R
 import { ReorderItineraryDayUseCase } from '@travel/application/use-case/ReorderItineraryDayUseCase';
 import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { ResolveTripCalendarFeedUseCase } from '@travel/application/use-case/ResolveTripCalendarFeedUseCase';
+import { ResolveTripSettlementUseCase } from '@travel/application/use-case/ResolveTripSettlementUseCase';
 import { RotateTripCalendarFeedUseCase } from '@travel/application/use-case/RotateTripCalendarFeedUseCase';
 import { SaveTripChecklistAsTemplateUseCase } from '@travel/application/use-case/SaveTripChecklistAsTemplateUseCase';
 import { SaveTripPackingAsTemplateUseCase } from '@travel/application/use-case/SaveTripPackingAsTemplateUseCase';
@@ -118,7 +125,9 @@ import { UpdatePlaceCategoryUseCase } from '@travel/application/use-case/UpdateP
 import { UpdateTripBookingUseCase } from '@travel/application/use-case/UpdateTripBookingUseCase';
 import { UpdateTripCalendarFeedUseCase } from '@travel/application/use-case/UpdateTripCalendarFeedUseCase';
 import { UpdateTripPlaceUseCase } from '@travel/application/use-case/UpdateTripPlaceUseCase';
+import { UpdateTripSettlementUseCase } from '@travel/application/use-case/UpdateTripSettlementUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
+import { WaiveTripDebtUseCase } from '@travel/application/use-case/WaiveTripDebtUseCase';
 import { TripBookingAttachmentDatasource } from '@travel/data/datasource/TripBookingAttachmentDatasource';
 import { TripBookingDatasource } from '@travel/data/datasource/TripBookingDatasource';
 import { TripBudgetDatasource } from '@travel/data/datasource/TripBudgetDatasource';
@@ -132,6 +141,7 @@ import { TripPackingDatasource } from '@travel/data/datasource/TripPackingDataso
 import { TripPackingTemplateDatasource } from '@travel/data/datasource/TripPackingTemplateDatasource';
 import { TripPlaceCategoryDatasource } from '@travel/data/datasource/TripPlaceCategoryDatasource';
 import { TripPlaceDatasource } from '@travel/data/datasource/TripPlaceDatasource';
+import { TripSettlementDatasource } from '@travel/data/datasource/TripSettlementDatasource';
 import { TripSplitDatasource } from '@travel/data/datasource/TripSplitDatasource';
 import { TripWeatherDatasource } from '@travel/data/datasource/TripWeatherDatasource';
 import { WeatherProvider } from '@travel/data/provider/WeatherProvider';
@@ -148,6 +158,7 @@ import { TripPackingTemplateRepository } from '@travel/data/repository/TripPacki
 import { TripPlaceCategoryRepository } from '@travel/data/repository/TripPlaceCategoryRepository';
 import { TripPlaceRepository } from '@travel/data/repository/TripPlaceRepository';
 import { TripRepository } from '@travel/data/repository/TripRepository';
+import { TripSettlementRepository } from '@travel/data/repository/TripSettlementRepository';
 import { TripSplitRepository } from '@travel/data/repository/TripSplitRepository';
 import { TripWeatherRepository } from '@travel/data/repository/TripWeatherRepository';
 
@@ -159,6 +170,15 @@ const useCases = [
   DeleteTripShareUseCase,
   GetGuestExpenseUseCase,
   GetTripSplitUseCase,
+  CreateTripSettlementUseCase,
+  DeleteTripSettlementUseCase,
+  FindSettlementByTransactionUseCase,
+  GetTripSettlementUseCase,
+  ListTripSettlementsUseCase,
+  ReleaseTripSettlementRowsUseCase,
+  ResolveTripSettlementUseCase,
+  UpdateTripSettlementUseCase,
+  WaiveTripDebtUseCase,
   RedistributeTravelerSharesUseCase,
   SetTripShareUseCase,
   SetTripSplitGroupsUseCase,
@@ -290,6 +310,8 @@ const useCases = [
     { provide: 'ITripBookingDatasource', useClass: TripBookingDatasource },
     { provide: 'ITripCalendarFeedRepository', useClass: TripCalendarFeedRepository },
     { provide: 'ITripCalendarFeedDatasource', useClass: TripCalendarFeedDatasource },
+    { provide: 'ITripSettlementRepository', useClass: TripSettlementRepository },
+    { provide: 'ITripSettlementDatasource', useClass: TripSettlementDatasource },
     { provide: 'ITripSplitRepository', useClass: TripSplitRepository },
     { provide: 'ITripSplitDatasource', useClass: TripSplitDatasource },
     { provide: 'ITripBudgetRepository', useClass: TripBudgetRepository },

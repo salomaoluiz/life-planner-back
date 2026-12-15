@@ -20,6 +20,7 @@ import { TransactionType } from '@finance/domain/enum';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
 
 const tripLinkServiceMock = {
   applyDefaultShare: jest.fn().mockResolvedValue(undefined),
@@ -150,6 +151,7 @@ beforeEach(async () => {
       { provide: DeleteTransactionUseCase, useValue: deleteTransactionUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: FindIncomeByTransactionIdUseCase, useValue: findIncomeByTransactionIdUseCaseMock },
+      { provide: FindSettlementByTransactionUseCase, useValue: { execute: jest.fn() } },
       {
         provide: FindOperationByTransactionIdUseCase,
         useValue: findOperationByTransactionIdUseCaseMock,

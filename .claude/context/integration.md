@@ -279,3 +279,7 @@ Additive: `destinations[].geoStatus|geoLabel` on trip payloads, `GET trips/:id/w
 ## Travel split (spec 159)
 
 New routes under `/travel` (see `api.md`), error codes `SPLIT_NOT_AVAILABLE`, `SPLIT_GROUP_INVALID`, `SHARE_*`, `GUEST_EXPENSE_*`, `FX_RATE_REQUIRED`, `409 TRAVELER_HAS_SHARES { travelers: [{ id, name, shareCount, paidCount }] }` on the trip PATCH (resend with `redistributeShares: true`). Money is BRL cents; a guest expense keeps its own currency and the rate of the day (`fxRateSource` `AWESOMEAPI|PTAX|MANUAL`).
+
+## Travel settlements (spec 160)
+
+New routes in `api.md`; the client keeps the split `net` meaning ("after settlements"), reads `settlement` from the split summary, shows the AFTER-card `SETTLEMENT` line and "Edit in the trip" for rows with `tripSettlement`. Group keys are the 159 keys (`HOUSEHOLD`, `GROUP:<id>`, `TRAVELER:<id>`).

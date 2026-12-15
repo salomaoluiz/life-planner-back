@@ -295,6 +295,8 @@ export const TransactionWithLookupsApiSchema = z.object({
     .optional(),
   item: TransactionItemApiSchema,
   lookups: TransactionLookupsApiSchema,
+  // Spec 160: present on a row a trip settlement manages (edit it in the trip).
+  tripSettlement: z.object({ settlementId: z.uuid(), tripId: z.uuid() }).optional(),
 });
 
 export type TransactionItem = z.infer<typeof TransactionItemApiSchema>;

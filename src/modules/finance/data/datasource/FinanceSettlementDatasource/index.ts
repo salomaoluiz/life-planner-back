@@ -211,6 +211,23 @@ export class FinanceSettlementDatasource {
     });
   }
 
+  async findRows(ids: string[]) {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financialTransaction.findMany({
+      select: {
+        account: { select: { name: true } },
+        account_id: true,
+        id: true,
+        owner: true,
+        owner_id: true,
+      },
+      where: { id: { in: ids } },
+    });
+  }
+
   async linkRow(params: { direction: SettlementDirection; id: string; tripId: string }) {
     return this.db.client.$transaction(async (tx) => {
       const row = await tx.financialTransaction.findUniqueOrThrow({

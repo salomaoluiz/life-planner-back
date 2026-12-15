@@ -107,6 +107,16 @@ export class FinanceSettlementRepository implements IFinanceSettlementRepository
       : null;
   }
 
+  async findRows(ids: string[]) {
+    return (await this.datasource.findRows(ids)).map((row) => ({
+      accountId: row.account_id,
+      accountName: row.account?.name ?? null,
+      id: row.id,
+      owner: row.owner as OwnerType,
+      ownerId: row.owner_id,
+    }));
+  }
+
   async linkRow(params: { direction: SettlementDirection; id: string; tripId: string }) {
     return this.datasource.linkRow(params);
   }

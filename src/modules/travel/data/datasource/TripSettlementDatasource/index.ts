@@ -63,6 +63,10 @@ export class TripSettlementDatasource implements ITripSettlementDatasource {
     });
   }
 
+  async findByTransaction(transactionId: string): Promise<null | SettlementRow> {
+    return this.db.client.tripSettlement.findFirst({ where: { transaction_id: transactionId } });
+  }
+
   async list(
     tripId: string,
     params: { cursor?: string; limit: number; travelerId?: string },

@@ -94,6 +94,12 @@ export class TripSettlementRepository implements ITripSettlementRepository {
     return (await this.datasource.findAll(tripId)).map(toSettlement);
   }
 
+  async findByTransaction(transactionId: string): Promise<null | TripSettlementEntity> {
+    const row = await this.datasource.findByTransaction(transactionId);
+
+    return row ? toSettlement(row) : null;
+  }
+
   async list(
     tripId: string,
     params: { cursor?: string; limit: number; travelerId?: string },

@@ -82,6 +82,7 @@ function splitResult(view = viewOf()) {
   return {
     context: { available: true, groups, settings: { defaultRule: 'EQUAL_ALL', enabled: true } },
     missingRate: [],
+    settlement: null,
     view,
   };
 }

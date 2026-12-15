@@ -7,6 +7,7 @@ export interface ITripSettlementDatasource {
   delete(id: string): Promise<boolean>;
   find(id: string): Promise<null | SettlementRow>;
   findAll(tripId: string): Promise<SettlementRow[]>;
+  findByTransaction(transactionId: string): Promise<null | SettlementRow>;
   list(
     tripId: string,
     params: { cursor?: string; limit: number; travelerId?: string },

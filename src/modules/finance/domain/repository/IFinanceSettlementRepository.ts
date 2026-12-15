@@ -33,6 +33,7 @@ export type IFinanceSettlementRepository = {
   findCandidates(params: FindSettlementCandidatesParams): Promise<SettlementRowCandidate[]>;
   findLinkFacts(id: string): Promise<null | SettlementLinkFacts>;
   findRow(id: string): Promise<null | SettlementRowSummary>;
+  findRows(ids: string[]): Promise<SettlementRowSummary[]>;
   linkRow(params: {
     direction: SettlementDirection;
     id: string;

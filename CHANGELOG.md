@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.22.0] - 2026-12-15
+
+### Added
+
+- Settle up a trip: record payments between split groups (in or out of Finances), balances after payments, the shortest list of payments, waive small leftovers and "all settled" (`GET|POST /travel/trips/:id/settlements`, `PATCH|DELETE /travel/settlements/:id`) (spec 160).
+- Trip settlement rows stay out of income, expenses, trip spending and the budget, and change only through the trip (spec 160).
+- The Home card of a finished trip shows what is left to settle (spec 160).
+
 ## [9.21.0] - 2026-12-15
 
 ### Added

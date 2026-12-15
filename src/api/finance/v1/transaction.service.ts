@@ -35,6 +35,7 @@ import {
 import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
+import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
 import { TripShareTargetKind } from '@travel/domain/enum';
 
 function toTransactionOutput(
@@ -145,6 +146,7 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
 
 // Exactly the entities the given rows reference, each once.
 interface TransactionWithLookups {
+  tripSettlement?: { settlementId: string; tripId: string };
   // Spec 102 FR 22: the operation behind an investment row, and spec 107 FR 16: the income behind a locked row.
   investment?: { assetId: string; incomeId: string } | { assetId: string; operationId: string };
   item: TransactionItem;
@@ -204,6 +206,7 @@ export class TransactionService {
     private readonly deleteTransactionUseCase: DeleteTransactionUseCase,
     private readonly financeAccessService: FinanceAccessService,
     private readonly findIncomeByTransactionIdUseCase: FindIncomeByTransactionIdUseCase,
+    private readonly findSettlementByTransactionUseCase: FindSettlementByTransactionUseCase,
     private readonly findOperationByTransactionIdUseCase: FindOperationByTransactionIdUseCase,
     private readonly getTransactionByIdUseCase: GetTransactionByIdUseCase,
     private readonly getTransactionsUseCase: GetTransactionsUseCase,
@@ -379,10 +382,16 @@ export class TransactionService {
 
     const withLookups = toWithLookups(resolved);
     const investment = await this.findInvestmentLink(resolved);
+    // Spec 160 FR 11: no extra query unless the row carries the settlement lock.
+    const tripSettlement =
+      resolved.externalLock === TransactionExternalLock.TRIP_SETTLEMENT
+        ? await this.findSettlementByTransactionUseCase.execute({ transactionId: resolved.id })
+        : null;
 
     return {
       ...withLookups,
       ...(investment ? { investment } : {}),
+      ...(tripSettlement ? { tripSettlement } : {}),
       lookups: await this.splitLookupsService.attach(
         accessibleOwners,
         [resolved],
@@ -399,6 +408,9 @@ export class TransactionService {
   private async findInvestmentLink(
     row: TransactionEntity,
   ): Promise<TransactionWithLookups['investment']> {
+    if (row.externalLock === TransactionExternalLock.TRIP_SETTLEMENT) {
+      return undefined;
+    }
     if (row.externalLock === TransactionExternalLock.INVESTMENT) {
       return this.findIncomeByTransactionIdUseCase.execute({ transactionId: row.id });
     }
