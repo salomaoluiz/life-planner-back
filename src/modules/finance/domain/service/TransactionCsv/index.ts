@@ -81,6 +81,8 @@ export const SYSTEM_CATEGORY_LABELS: Record<CsvLanguage, Record<SystemCategoryKe
     [SystemCategoryKey.TRANSFER_FEE]: 'Transfer fees',
     [SystemCategoryKey.TRANSFER_IN]: 'Transfer in',
     [SystemCategoryKey.TRANSFER_OUT]: 'Transfer out',
+    [SystemCategoryKey.TRIP_SETTLEMENT_IN]: 'Trip settlement',
+    [SystemCategoryKey.TRIP_SETTLEMENT_OUT]: 'Trip settlement',
   },
   'pt-BR': {
     [SystemCategoryKey.BALANCE_ADJUSTMENT]: 'Ajuste de saldo',
@@ -94,6 +96,8 @@ export const SYSTEM_CATEGORY_LABELS: Record<CsvLanguage, Record<SystemCategoryKe
     [SystemCategoryKey.TRANSFER_FEE]: 'Tarifas de transferência',
     [SystemCategoryKey.TRANSFER_IN]: 'Transferência recebida',
     [SystemCategoryKey.TRANSFER_OUT]: 'Transferência enviada',
+    [SystemCategoryKey.TRIP_SETTLEMENT_IN]: 'Acerto de viagem',
+    [SystemCategoryKey.TRIP_SETTLEMENT_OUT]: 'Acerto de viagem',
   },
 };
 

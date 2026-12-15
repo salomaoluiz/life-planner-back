@@ -71,6 +71,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRIP_PACKING_TEMPLATE: tx('tripPackingTemplate'),
   TRIP_PLACE: tx('tripPlace'),
   TRIP_PLACE_CATEGORY: tx('tripPlaceCategory'),
+  TRIP_SETTLEMENT: tx('tripSettlement'),
   // The guest groups of a trip are replaced as one entry keyed by the trip id.
   TRIP_SPLIT_GROUP: tx('trip'),
   VALUATION: tx('investmentValuation'),

@@ -59,6 +59,8 @@ model User {
   tripSplitSettingsUpdated        TripSplitSettings[]
   tripGuestExpensesCreated        TripGuestExpense[]             @relation("GuestExpenseCreatedBy")
   tripGuestExpensesUpdated        TripGuestExpense[]             @relation("GuestExpenseUpdatedBy")
+  tripSettlementsCreated          TripSettlement[]               @relation("SettlementCreatedBy")
+  tripSettlementsUpdated          TripSettlement[]               @relation("SettlementUpdatedBy")
   tripExpenseSharesUpdated        TripExpenseShare[]
   tripBudgetNoticeStates          TripBudgetNoticeState[]
 }
@@ -130,6 +132,8 @@ enum SystemCategoryKey {
   INVESTMENT_CONTRIBUTION
   INVESTMENT_REDEMPTION
   SPLIT_ADJUSTMENT
+  TRIP_SETTLEMENT_IN
+  TRIP_SETTLEMENT_OUT
 }
 
 enum InvoicePaymentMethod {
@@ -1129,6 +1133,7 @@ model FxRateHistory {
 
 enum TransactionExternalLock {
   INVESTMENT
+  TRIP_SETTLEMENT
 }
 
 enum InvestmentIncomeType {
@@ -2010,6 +2015,7 @@ enum ActivityEntityType {
   TRIP_EXPENSE_SHARE
   TRIP_GUEST_EXPENSE
   TRIP_SPLIT_GROUP
+  TRIP_SETTLEMENT
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2320,6 +2326,7 @@ model Trip {
   splitSettings  TripSplitSettings?
   splitGroups    TripSplitGroup[]
   guestExpenses  TripGuestExpense[]
+  settlements    TripSettlement[]
   expenseShares  TripExpenseShare[]
 
   @@index([owner, owner_id, status, start_date, id])
@@ -2990,4 +2997,48 @@ model TripExpenseSharePerson {
   @@id([share_id, traveler_id])
   @@index([traveler_id])
   @@map("trip_expense_share_people")
+}
+
+enum TripSettlementKind {
+  PAYMENT
+  WAIVED
+}
+
+enum TripSettlementFinanceMode {
+  CREATE
+  LINK
+  NONE
+}
+
+// Spec 160: a payment between two split groups. Sides are stored as travelers (not group keys) so a later join or
+// separation of guests still resolves to the current group. transaction_id is a raw FK (SET NULL), like 144.
+model TripSettlement {
+  id                          String                    @id @default(uuid())
+  trip_id                     String
+  kind                        TripSettlementKind
+  from_household              Boolean                   @default(false)
+  from_traveler_ids           String[]
+  to_household                Boolean                   @default(false)
+  to_traveler_ids             String[]
+  amount                      BigInt
+  currency                    String                    @db.Char(3)
+  fx_rate                     Decimal?                  @db.Decimal(18, 8)
+  fx_rate_source              String?
+  amount_brl                  BigInt
+  date                        DateTime                  @db.Date
+  note                        String?                   @db.VarChar(200)
+  finance_mode                TripSettlementFinanceMode
+  transaction_id              String?
+  linked_previous_category_id String?
+  created_by                  String?
+  updated_by                  String?
+  created_at                  DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                  @updatedAt @db.Timestamptz(6)
+
+  trip    Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  creator User? @relation("SettlementCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
+  updater User? @relation("SettlementUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@index([trip_id, date(sort: Desc), id])
+  @@map("trip_settlements")
 }
