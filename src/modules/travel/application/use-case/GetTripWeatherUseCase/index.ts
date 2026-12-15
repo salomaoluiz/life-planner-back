@@ -27,7 +27,7 @@ import {
   WeatherDayKind,
   WeatherNoneReason,
 } from '@travel/domain/enum';
-import { IWeatherProvider } from '@travel/domain/port/IWeatherProvider';
+import { IWeatherProvider, WeatherUnavailableReason } from '@travel/domain/port/IWeatherProvider';
 import {
   ITripItineraryRepository,
   ITripRepository,
@@ -48,9 +48,11 @@ import { periodsOf, summarizeDays } from '@travel/domain/service/WeatherSummary'
 type Located = { geo: NonNullable<TripDestinationEntity['geo']> } & TripDestinationEntity;
 interface PlannedDay {
   date: string;
+  // The city exists but its weather location is not known yet (the lookup has not answered).
   destination: Located | null;
   destinationId: null | string;
   kind: null | WeatherDayKind.FORECAST | WeatherDayKind.TYPICAL;
+  pending?: boolean;
 }
 
 function isLocated(destination: TripDestinationEntity | undefined): destination is Located {
@@ -87,7 +89,7 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
         date: day.date,
         destinationId: day.destinationId,
         kind: WeatherDayKind.NONE,
-        reason: WeatherNoneReason.NO_CITY,
+        reason: day.pending ? WeatherNoneReason.UNAVAILABLE : WeatherNoneReason.NO_CITY,
       };
     }
 
@@ -156,8 +158,10 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
     );
 
     // FR 7: destinations that predate the feature (or whose lookup failed) are resolved on the first weather read.
+    let failure: undefined | WeatherUnavailableReason;
+
     if (pending.length > 0) {
-      await resolveDestinations(
+      failure = await resolveDestinations(
         deps,
         pending.map((destination) => ({
           countryCode: destination.countryCode,
@@ -234,8 +238,8 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
         row && (oldest === null || row.fetchedAt < oldest) ? row.fetchedAt : oldest,
       null,
     );
-    const located = plan.some((day) => day.destination !== null);
     const answered = days.some((day) => day.kind !== WeatherDayKind.NONE);
+    const error = failure ?? data.failure;
 
     return {
       ...view(days, {
@@ -244,7 +248,13 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
           fetchedAt !== null && now.getTime() - fetchedAt.getTime() >= WEATHER_FORECAST_FRESH_MS,
         summaries: summarizeDays(days),
         truncated,
-        unavailable: located && !answered,
+        unavailable:
+          !answered &&
+          days.some(
+            (day) =>
+              day.kind === WeatherDayKind.NONE && day.reason === WeatherNoneReason.UNAVAILABLE,
+          ),
+        ...(error ? { error } : {}),
       }),
       cityMode: cityModeOf(context),
     };
@@ -329,11 +339,17 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
         for (const [key, row] of extra.normals) {
           data.normals.set(key, row);
         }
+        data.failure = data.failure ?? extra.failure;
       }
 
       return data;
     } catch {
-      return { fetchFailed: true, forecasts: new Map(), normals: new Map() };
+      return {
+        failure: 'FAILED',
+        fetchFailed: true,
+        forecasts: new Map(),
+        normals: new Map(),
+      };
     }
   }
 
@@ -358,7 +374,15 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
       const destination = destinations.find((item) => item.id === destinationId);
 
       if (!isLocated(destination)) {
-        return [{ date, destination: null, destinationId, kind: null }];
+        return [
+          {
+            date,
+            destination: null,
+            destinationId,
+            kind: null,
+            pending: destination?.geoStatus === TripDestinationGeoStatus.PENDING,
+          },
+        ];
       }
 
       const kind = dayKindOf(date, localDateIn(now, destination.geo.timezone));

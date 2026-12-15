@@ -8,6 +8,7 @@ import {
   WeatherCityMode,
   WeatherDayKind,
 } from '@travel/domain/enum';
+import { WeatherUnavailableError } from '@travel/domain/port/IWeatherProvider';
 
 import { GetTripWeatherUseCase } from './index';
 
@@ -219,6 +220,47 @@ describe('GetTripWeatherUseCase', () => {
     expect(result.days.every((day) => day.kind === WeatherDayKind.NONE)).toBe(true);
     expect(result.days[0]).toMatchObject({ reason: 'NO_CITY' });
     expect(result.unavailable).toBe(false);
+  });
+
+  it('SHOULD say the lookup failed WITH the reason WHEN a PENDING destination cannot be resolved (no "choose the city")', async () => {
+    trips.findById.mockResolvedValue(
+      trip({ destinations: [dest('lis', 'Lisboa', 0, TripDestinationGeoStatus.PENDING)] }),
+    );
+    weather.findDestinations.mockResolvedValue([
+      { countryCode: 'PT', id: 'lis', name: 'Lisboa', tripId: 'trip-1' },
+    ]);
+    weather.findGeocodes.mockResolvedValue([]);
+    provider.searchCities.mockRejectedValue(new WeatherUnavailableError('CIRCUIT_OPEN'));
+
+    const result = await run();
+
+    expect(result.error).toBe('CIRCUIT_OPEN');
+    expect(result.unavailable).toBe(true);
+    expect(result.days[0]).toMatchObject({ kind: WeatherDayKind.NONE, reason: 'UNAVAILABLE' });
+  });
+
+  it('SHOULD report the reason of a failed forecast fetch AND keep serving the stored data', async () => {
+    weather.findForecasts.mockResolvedValue([forecastRow('38.72,-9.14', hoursAgo(7))]);
+    provider.getForecast.mockRejectedValue(new WeatherUnavailableError('DAILY_LIMIT'));
+
+    const result = await run();
+
+    expect(result.error).toBe('DAILY_LIMIT');
+    expect(result.stale).toBe(true);
+    expect(result.days[0].kind).toBe(WeatherDayKind.FORECAST);
+  });
+
+  it('SHOULD report FAILED for an error that is not a provider refusal', async () => {
+    weather.findForecasts.mockResolvedValue([]);
+    weather.findNormals.mockResolvedValue([]);
+    provider.getForecast.mockRejectedValue(new Error('down'));
+    provider.getDailyHistory.mockRejectedValue(new Error('down'));
+
+    expect((await run()).error).toBe('FAILED');
+  });
+
+  it('SHOULD not report an error WHEN everything worked', async () => {
+    expect((await run()).error).toBeUndefined();
   });
 
   it('SHOULD resolve a PENDING destination on the read AND reload the trip', async () => {

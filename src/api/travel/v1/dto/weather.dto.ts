@@ -77,6 +77,8 @@ const WeatherApiSchema = z.strictObject({
       name: z.string(),
     }),
   ),
+  // Why the provider could not answer in this read (a lookup or a fetch failed or was refused).
+  error: z.enum(['CIRCUIT_OPEN', 'DAILY_LIMIT', 'DISABLED', 'FAILED']).optional(),
   fetchedAt: z.iso.datetime().optional(),
   stale: z.boolean(),
   summaries: z.array(

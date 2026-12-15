@@ -83,6 +83,7 @@ function toWeatherOutput(weather: TripWeather): WeatherApiType {
       id: destination.id,
       name: destination.name,
     })),
+    ...(weather.error ? { error: weather.error } : {}),
     ...(weather.fetchedAt ? { fetchedAt: weather.fetchedAt.toISOString() } : {}),
     stale: weather.stale,
     summaries: weather.summaries,

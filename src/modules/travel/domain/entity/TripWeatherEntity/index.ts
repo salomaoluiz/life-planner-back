@@ -83,6 +83,7 @@ export interface GeocodeRow {
 }
 export interface TripWeather {
   cityMode: WeatherCityMode;
+  // Why the provider could not answer (a refused or failed call), when it happened in this read.
   days: WeatherDay[];
   destinations: {
     countryCode: string;
@@ -91,6 +92,7 @@ export interface TripWeather {
     id: string;
     name: string;
   }[];
+  error?: 'CIRCUIT_OPEN' | 'DAILY_LIMIT' | 'DISABLED' | 'FAILED';
   fetchedAt: Date | null;
   stale: boolean;
   summaries: WeatherSummaryRow[];

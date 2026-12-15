@@ -86,6 +86,22 @@ describe('TripWeatherService', () => {
     expect(result.destinations[0]).not.toHaveProperty('geoLabel');
   });
 
+  it('SHOULD pass the error reason of the read on', async () => {
+    getWeather.execute.mockResolvedValue({
+      cityMode: 'SINGLE',
+      days: [],
+      destinations: [],
+      error: 'CIRCUIT_OPEN',
+      fetchedAt: null,
+      stale: false,
+      summaries: [],
+      truncated: false,
+      unavailable: true,
+    });
+
+    expect((await setup.get('user-1', 'trip-1', {}, 'en')).error).toBe('CIRCUIT_OPEN');
+  });
+
   it('SHOULD omit the fetch time WHEN no forecast was used', async () => {
     getWeather.execute.mockResolvedValue({
       cityMode: 'SINGLE',
