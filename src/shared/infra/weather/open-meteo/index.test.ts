@@ -1,6 +1,12 @@
 import axios from 'axios';
+import { Agent } from 'https';
 
-import { OPEN_METEO_TIMEOUT_MS, OpenMeteo } from './index';
+import {
+  OPEN_METEO_CONNECT_ATTEMPT_MS,
+  OPEN_METEO_HISTORY_TIMEOUT_MS,
+  OPEN_METEO_TIMEOUT_MS,
+  OpenMeteo,
+} from './index';
 import { forecastResponse, geocodeResponse, historyResponse } from './index.mocks';
 import { WeatherProviderError } from './types';
 
@@ -154,5 +160,33 @@ describe('OpenMeteo.getDailyHistory', () => {
     await expect(
       new OpenMeteo().getDailyHistory(1, 2, '2016-01-01', '2025-12-31'),
     ).rejects.toBeInstanceOf(WeatherProviderError);
+  });
+
+  it('SHOULD give the connection attempts 3 s (the Node default of 250 ms aborts every call to a far server)', async () => {
+    getSpy.mockResolvedValue(geocodeResponse);
+
+    await new OpenMeteo().searchCities('Lisboa', 'PT', 5, 'pt');
+
+    const agent = getSpy.mock.calls[0][1]?.httpsAgent as Agent;
+
+    expect(agent).toBeInstanceOf(Agent);
+    expect(agent.options).toMatchObject({
+      autoSelectFamily: true,
+      autoSelectFamilyAttemptTimeout: OPEN_METEO_CONNECT_ATTEMPT_MS,
+    });
+    expect(OPEN_METEO_CONNECT_ATTEMPT_MS).toBe(3000);
+  });
+
+  it('SHOULD give the archive 15 s (it answers slowly) AND the other calls 5 s', async () => {
+    getSpy.mockResolvedValue(historyResponse);
+    await new OpenMeteo().getDailyHistory(1, 2, '2024-01-01', '2025-12-31');
+
+    expect(getSpy.mock.calls[0][1]?.timeout).toBe(OPEN_METEO_HISTORY_TIMEOUT_MS);
+    expect(OPEN_METEO_HISTORY_TIMEOUT_MS).toBe(15000);
+
+    getSpy.mockResolvedValue(forecastResponse);
+    await new OpenMeteo().getForecast(1, 2);
+
+    expect(getSpy.mock.calls[1][1]?.timeout).toBe(OPEN_METEO_TIMEOUT_MS);
   });
 });

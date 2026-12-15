@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
+import { Agent } from 'https';
 
 import {
   ForecastDay,
@@ -15,6 +16,16 @@ import {
 export * from './types';
 
 export const OPEN_METEO_TIMEOUT_MS = 5000;
+// The archive (climate history) is slow and uneven; it is read once per place and year, so it may take longer.
+export const OPEN_METEO_HISTORY_TIMEOUT_MS = 15_000;
+// Node gives each connection attempt 250 ms by default; the provider is far from some servers (a TCP connect takes about
+// 300 ms) and every call then failed with ETIMEDOUT before connecting. The 5 s timeout of the call still applies.
+export const OPEN_METEO_CONNECT_ATTEMPT_MS = 3000;
+
+const HTTPS_AGENT = new Agent({
+  autoSelectFamily: true,
+  autoSelectFamilyAttemptTimeout: OPEN_METEO_CONNECT_ATTEMPT_MS,
+});
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -150,9 +161,17 @@ export class OpenMeteo implements IOpenMeteo {
     return { daily: days, hourly, timezone: data.timezone };
   }
 
-  private async read<T>(url: string, params: Record<string, number | string>): Promise<T> {
+  private async read<T>(
+    url: string,
+    params: Record<string, number | string>,
+    timeout = OPEN_METEO_TIMEOUT_MS,
+  ): Promise<T> {
     try {
-      const response = await axios.get<T>(url, { params, timeout: OPEN_METEO_TIMEOUT_MS });
+      const response = await axios.get<T>(url, {
+        httpsAgent: HTTPS_AGENT,
+        params,
+        timeout,
+      });
 
       return response.data;
     } catch (error) {
@@ -168,15 +187,19 @@ export class OpenMeteo implements IOpenMeteo {
     from: string,
     to: string,
   ): Promise<HistoryDay[]> {
-    const data = await this.read<DailyResponse>(ARCHIVE_URL, {
-      daily: HISTORY_DAILY,
-      end_date: to,
-      latitude,
-      longitude,
-      start_date: from,
-      timezone: 'auto',
-      ...UNITS,
-    });
+    const data = await this.read<DailyResponse>(
+      ARCHIVE_URL,
+      {
+        daily: HISTORY_DAILY,
+        end_date: to,
+        latitude,
+        longitude,
+        start_date: from,
+        timezone: 'auto',
+        ...UNITS,
+      },
+      OPEN_METEO_HISTORY_TIMEOUT_MS,
+    );
     const daily = data.daily;
 
     if (!daily?.time) {
