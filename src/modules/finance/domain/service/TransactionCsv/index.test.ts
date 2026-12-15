@@ -35,7 +35,7 @@ describe('headers and labels', () => {
   it('SHOULD have 22 headers per language and a label for every system category', () => {
     expect(TRANSACTION_CSV_HEADERS['pt-BR']).toHaveLength(22);
     expect(TRANSACTION_CSV_HEADERS['en-US']).toHaveLength(22);
-    expect(Object.keys(SYSTEM_CATEGORY_LABELS['pt-BR'])).toHaveLength(11);
+    expect(Object.keys(SYSTEM_CATEGORY_LABELS['pt-BR'])).toHaveLength(13);
   });
 
   it('SHOULD name the file by language', () => {

@@ -22,6 +22,8 @@ const REQUIRED_REFRESH_CALLS: Record<string, number> = {
 const NO_TOTALS_EFFECT = [
   'FinanceCategoryDatasource',
   'FinanceInvoicePaymentDatasource',
+  // Spec 160: account rows only (never a card row), so no invoice total changes.
+  'FinanceSettlementDatasource',
   'FinanceTransferDatasource',
   'FinanceTripDatasource',
 ];
