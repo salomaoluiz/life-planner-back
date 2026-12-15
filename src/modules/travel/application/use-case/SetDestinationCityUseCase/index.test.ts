@@ -1,8 +1,4 @@
-import {
-  NotFoundException,
-  ServiceUnavailableException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
@@ -109,6 +105,8 @@ describe('SetDestinationCityUseCase', () => {
 
     provider.searchCities.mockRejectedValue(new Error('down'));
 
-    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(run()).rejects.toMatchObject({
+      response: { code: 'WEATHER_UNAVAILABLE', statusCode: 422 },
+    });
   });
 });

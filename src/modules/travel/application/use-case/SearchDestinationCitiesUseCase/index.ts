@@ -1,4 +1,4 @@
-import { Inject, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, NotFoundException } from '@nestjs/common';
 
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
@@ -6,7 +6,7 @@ import {
   SearchDestinationCitiesInput,
   SearchDestinationCitiesSchema,
 } from '@travel/application/dto/Weather';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
 import { resolveGeocode } from '@travel/application/service/WeatherData';
 import { IWeatherProvider } from '@travel/domain/port/IWeatherProvider';
 import { ITripRepository, ITripWeatherRepository } from '@travel/domain/repository';
@@ -56,11 +56,8 @@ export class SearchDestinationCitiesUseCase implements UseCaseWithParams<
     );
 
     if (cities === null) {
-      throw new ServiceUnavailableException({
-        code: 'WEATHER_UNAVAILABLE',
-        message: 'The weather service is unavailable right now',
-        statusCode: 503,
-      });
+      // A 4xx on purpose: the app treats a 5xx as fatal (it reaches the error boundary), a refusal is shown in the modal.
+      throw tripRefusal('WEATHER_UNAVAILABLE', 'The weather service is unavailable right now');
     }
 
     const month = trip.startDate.slice(0, 7);

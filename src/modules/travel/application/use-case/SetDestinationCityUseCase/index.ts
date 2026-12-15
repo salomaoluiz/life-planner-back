@@ -1,4 +1,4 @@
-import { Inject, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, NotFoundException } from '@nestjs/common';
 
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
@@ -48,11 +48,8 @@ export class SetDestinationCityUseCase implements UseCaseWithParams<
     );
 
     if (cities === null) {
-      throw new ServiceUnavailableException({
-        code: 'WEATHER_UNAVAILABLE',
-        message: 'The weather service is unavailable right now',
-        statusCode: 503,
-      });
+      // A 4xx on purpose: the app treats a 5xx as fatal (it reaches the error boundary), a refusal is shown in the modal.
+      throw tripRefusal('WEATHER_UNAVAILABLE', 'The weather service is unavailable right now');
     }
 
     const city = cities.find(

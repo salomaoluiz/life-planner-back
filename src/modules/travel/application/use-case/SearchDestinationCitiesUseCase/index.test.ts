@@ -1,4 +1,4 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
@@ -115,7 +115,9 @@ describe('SearchDestinationCitiesUseCase', () => {
   it('SHOULD answer 503 WEATHER_UNAVAILABLE WHEN the provider is down AND nothing is cached', async () => {
     provider.searchCities.mockRejectedValue(new Error('down'));
 
-    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(run()).rejects.toMatchObject({
+      response: { code: 'WEATHER_UNAVAILABLE', statusCode: 422 },
+    });
   });
 
   it('SHOULD answer 404 for a destination that is not in the trip', async () => {
