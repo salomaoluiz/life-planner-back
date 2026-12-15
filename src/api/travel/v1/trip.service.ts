@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import {
@@ -21,6 +21,7 @@ import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/Ge
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { RedistributeTravelerSharesUseCase } from '@travel/application/use-case/RedistributeTravelerSharesUseCase';
 import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
@@ -85,6 +86,7 @@ export class TripService {
     private readonly tripBudgetService: TripBudgetService,
     private readonly attachmentFilesService: AttachmentFilesService,
     private readonly resolveDestinationGeoUseCase: ResolveDestinationGeoUseCase,
+    private readonly redistributeTravelerSharesUseCase: RedistributeTravelerSharesUseCase,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -192,6 +194,8 @@ export class TripService {
             body.ownerId as string,
           )
         : undefined;
+    await this.redistributeShares(accessibleOwners, id, body);
+
     const trip = await this.updateTripUseCase.execute({
       ...body,
       accessibleOwners,
@@ -203,6 +207,34 @@ export class TripService {
     } as never);
 
     return { item: toTripOutput(trip, userId) };
+  }
+
+  // Spec 159 FR 27: removing a traveler who is in a share or paid a guest expense answers 409 until the client resends
+  // with `redistributeShares: true`; their parts then leave every share before the trip is saved.
+  private async redistributeShares(
+    accessibleOwners: OwnerAccess[],
+    id: string,
+    body: Body,
+  ): Promise<void> {
+    if (!Array.isArray(body.travelers)) {
+      return;
+    }
+
+    const result = await this.redistributeTravelerSharesUseCase.execute({
+      accessibleOwners,
+      confirm: body.redistributeShares === true,
+      travelers: body.travelers as never,
+      tripId: id,
+    });
+
+    if (!result.redistributed) {
+      throw new ConflictException({
+        code: 'TRAVELER_HAS_SHARES',
+        message: 'A traveler you are removing is part of the split',
+        statusCode: 409,
+        travelers: result.conflicts,
+      });
+    }
   }
 
   async withResolvedGeo(

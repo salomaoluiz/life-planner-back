@@ -33,6 +33,8 @@ import { TripHomeService } from '@api/travel/v1/trip-home.service';
 import { TripNoticeController } from '@api/travel/v1/trip-notice.controller';
 import { TripNoticeService } from '@api/travel/v1/trip-notice.service';
 import { TripReportService } from '@api/travel/v1/trip-report.service';
+import { TripSplitController } from '@api/travel/v1/trip-split.controller';
+import { TripSplitService } from '@api/travel/v1/trip-split.service';
 import { TripWeatherService } from '@api/travel/v1/trip-weather.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -47,6 +49,7 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   controllers: [
+    TripSplitController,
     TripHomeController,
     WeatherController,
     TripNoticeController,
@@ -100,6 +103,7 @@ import { UserModule } from '@user/user.module';
     TravelReminderSource,
     TripReportService,
     TripService,
+    TripSplitService,
     TripWeatherService,
     TripGeoInterceptor,
   ],

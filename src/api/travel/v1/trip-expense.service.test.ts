@@ -11,11 +11,13 @@ import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkR
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ApplyDefaultTripShareUseCase } from '@travel/application/use-case/ApplyDefaultTripShareUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 
 const spies = {
+  applyDefault: jest.fn(),
   assert: jest.fn(),
   bookings: jest.fn(),
   budgetFilter: jest.fn(),
@@ -84,6 +86,7 @@ beforeEach(async () => {
       provide(GetUserFamilyAccessUseCase, spies.families),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
       provide(GetTripBookingsUseCase, spies.bookings),
+      provide(ApplyDefaultTripShareUseCase, spies.applyDefault),
       { provide: TripBudgetService, useValue: { expenseFilter: spies.budgetFilter } },
     ],
   }).compile();
@@ -278,6 +281,24 @@ describe('TripExpenseService (spec 144)', () => {
       actorUserId: 'user-1',
       items,
       trip: ref,
+    });
+    expect(spies.applyDefault).toHaveBeenCalledWith({
+      targets: [{ id: 'p1', kind: 'INSTALLMENT_PLAN' }],
+      tripId: 'trip-1',
+    });
+  });
+
+  it('SHOULD give the default share to single rows AND leave transfers out (spec 159 FR 5)', async () => {
+    spies.link.mockResolvedValue({ linked: 2 });
+
+    await setup.link('user-1', 'trip-1', [
+      { groupId: 'r1', groupType: TripGroupType.SINGLE },
+      { groupId: 't1', groupType: TripGroupType.TRANSFER },
+    ]);
+
+    expect(spies.applyDefault).toHaveBeenCalledWith({
+      targets: [{ id: 'r1', kind: 'TRANSACTION' }],
+      tripId: 'trip-1',
     });
   });
 

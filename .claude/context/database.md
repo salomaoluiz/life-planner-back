@@ -247,3 +247,7 @@ Migrations `20261217100000_notification_travel_types` (enum values `TRAVEL_*` on
 ## Travel weather (spec 158)
 
 Migration `20261218100000_travel_trip_weather` (not applied in cloud sessions): enum `TripDestinationGeoStatus`, `geo_*` columns on `trip_destinations` (CHECK: location set for RESOLVED|AMBIGUOUS|MANUAL), global tables `weather_geocodes`, `weather_forecasts`, `weather_climate_normals`, `weather_call_days` (daily cap). The circuit and monthly counter use the existing `market_data_usage` row `OPEN_METEO` (the provider column is a plain varchar: no enum migration).
+
+## Travel split (spec 159)
+
+`trip_split_settings` (PK `trip_id`), `trip_split_groups` + `trip_travelers.split_group_id` (SET NULL), `trip_guest_expenses` (CHECK `currency = 'BRL'` <=> `fx_rate IS NULL`, index `(trip_id, date desc, id)`), `trip_expense_shares` (CHECK: exactly the column of `target_kind` is set, `state = 'SHARED'` <=> `mode` set; partial unique index per target column; raw FKs with CASCADE into `financial_transactions|installment_plans|recurrences|splits`, no Prisma relation) and `trip_expense_share_people` (PK `(share_id, traveler_id)`, traveler RESTRICT). Migrations `20261219100000_activity_trip_split_enum`, `20261219100100_travel_trip_split` (not applied in cloud sessions).

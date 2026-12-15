@@ -14,6 +14,7 @@ import { GetActiveTravelModeTripsUseCase } from '@travel/application/use-case/Ge
 import { GetGuestSuggestionsUseCase } from '@travel/application/use-case/GetGuestSuggestionsUseCase';
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { ListTripsUseCase } from '@travel/application/use-case/ListTripsUseCase';
+import { RedistributeTravelerSharesUseCase } from '@travel/application/use-case/RedistributeTravelerSharesUseCase';
 import { ResolveDestinationGeoUseCase } from '@travel/application/use-case/ResolveDestinationGeoUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
@@ -32,6 +33,7 @@ const spies = {
   list: jest.fn(),
   members: jest.fn(),
   mode: jest.fn(),
+  redistribute: jest.fn(),
   removeFiles: jest.fn(),
   resolveGeo: jest.fn(),
   setMode: jest.fn(),
@@ -75,6 +77,7 @@ beforeEach(async () => {
       provide(GetActiveTravelModeTripsUseCase, spies.mode),
       provide(SetTravelModeUseCase, spies.setMode),
       provide(ResolveDestinationGeoUseCase, spies.resolveGeo),
+      provide(RedistributeTravelerSharesUseCase, spies.redistribute),
       { provide: TripBudgetService, useValue: { keptCategoriesForMove: spies.keptCategories } },
       { provide: AttachmentFilesService, useValue: { removeAfterCommit: spies.removeFiles } },
     ],
@@ -84,6 +87,40 @@ beforeEach(async () => {
 });
 
 describe('TripService', () => {
+  describe('travelers with shares (spec 159)', () => {
+    const travelers = [{ kind: 'MEMBER', userId: 'user-1' }];
+
+    it('SHOULD answer 409 TRAVELER_HAS_SHARES while the user has not confirmed', async () => {
+      spies.get.mockResolvedValue({ ...tripFixture(), readOnly: false });
+      spies.redistribute.mockResolvedValue({
+        conflicts: [{ id: 'tr-2', name: 'Guest One', paidCount: 0, shareCount: 2 }],
+        redistributed: false,
+      });
+
+      await expect(setup.update('user-1', 'trip-1', { travelers })).rejects.toMatchObject({
+        response: {
+          code: 'TRAVELER_HAS_SHARES',
+          travelers: [expect.objectContaining({ id: 'tr-2' })],
+        },
+        status: 409,
+      });
+      expect(spies.update).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD redistribute first AND save the trip when the user confirmed', async () => {
+      spies.get.mockResolvedValue({ ...tripFixture(), readOnly: false });
+      spies.update.mockResolvedValue({ ...tripFixture(), readOnly: false });
+      spies.redistribute.mockResolvedValue({ deletedGuestExpenses: 1, redistributed: true });
+
+      await setup.update('user-1', 'trip-1', { redistributeShares: true, travelers });
+
+      expect(spies.redistribute).toHaveBeenCalledWith(
+        expect.objectContaining({ confirm: true, travelers, tripId: 'trip-1' }),
+      );
+      expect(spies.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('weather city (spec 158)', () => {
     const pending = {
       countryCode: 'PT',

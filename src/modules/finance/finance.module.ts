@@ -82,6 +82,7 @@ import { GetTransferLookupsUseCase } from '@finance/application/use-case/GetTran
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
+import { GetTripShareTargetsUseCase } from '@finance/application/use-case/GetTripShareTargetsUseCase';
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
 import { HasFinanceDataByOwnerUseCase } from '@finance/application/use-case/HasFinanceDataByOwnerUseCase';
 import { ImportTransactionsUseCase } from '@finance/application/use-case/ImportTransactionsUseCase';
@@ -266,6 +267,7 @@ const useCases = [
   GetCategoryAncestorsUseCase,
   GetPopularTripCategoriesUseCase,
   GetTripBudgetRowsUseCase,
+  GetTripShareTargetsUseCase,
   GetTripsDetailRowsUseCase,
 ];
 

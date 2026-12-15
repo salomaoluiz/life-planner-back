@@ -19,6 +19,7 @@ import { GetPrepaymentPreviewUseCase } from '@finance/application/use-case/GetPr
 import { PrepayInstallmentPlanUseCase } from '@finance/application/use-case/PrepayInstallmentPlanUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UpdateInstallmentPlanUseCase } from '@finance/application/use-case/UpdateInstallmentPlanUseCase';
+import { TripShareTargetKind } from '@travel/domain/enum';
 
 function toInstallmentPlanOutput({
   installments,
@@ -80,6 +81,11 @@ export class InstallmentPlanService {
       ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(input.today ?? today),
+    });
+
+    await this.tripLinkService.applyDefaultShare(tripId, {
+      id: details.plan.id,
+      kind: TripShareTargetKind.INSTALLMENT_PLAN,
     });
 
     return toInstallmentPlanOutput(details);

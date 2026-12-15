@@ -21,7 +21,10 @@ import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-ca
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
+const tripLinkServiceMock = {
+  applyDefaultShare: jest.fn().mockResolvedValue(undefined),
+  resolve: jest.fn().mockResolvedValue({}),
+};
 const tripLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
 };

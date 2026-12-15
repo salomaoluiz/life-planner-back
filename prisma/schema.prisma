@@ -56,6 +56,10 @@ model User {
   packingItemsPacked              TripPackingItem[]              @relation("PackingPackedBy")
   packingItemsCreated             TripPackingItem[]              @relation("PackingCreatedBy")
   packingTemplatesCreated         TripPackingTemplate[]
+  tripSplitSettingsUpdated        TripSplitSettings[]
+  tripGuestExpensesCreated        TripGuestExpense[]             @relation("GuestExpenseCreatedBy")
+  tripGuestExpensesUpdated        TripGuestExpense[]             @relation("GuestExpenseUpdatedBy")
+  tripExpenseSharesUpdated        TripExpenseShare[]
   tripBudgetNoticeStates          TripBudgetNoticeState[]
 }
 
@@ -259,6 +263,7 @@ model FinancialCategory {
   recurrence_parts          FinancialRecurrencePart[]
   trip_budget_lines         TripBudgetLine[]
   trip_budget_notice_states TripBudgetNoticeState[]
+  tripGuestExpenses         TripGuestExpense[]
 
   @@index([owner, owner_id])
   @@index([parent_id])
@@ -2002,6 +2007,9 @@ enum ActivityEntityType {
   TRIP_CHECKLIST_TEMPLATE
   TRIP_PACKING_ITEM
   TRIP_PACKING_TEMPLATE
+  TRIP_EXPENSE_SHARE
+  TRIP_GUEST_EXPENSE
+  TRIP_SPLIT_GROUP
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2309,6 +2317,10 @@ model Trip {
   recurrences    FinancialRecurrence[]
   splits         FinancialSplit[]
   transfers      FinancialTransfer[]
+  splitSettings  TripSplitSettings?
+  splitGroups    TripSplitGroup[]
+  guestExpenses  TripGuestExpense[]
+  expenseShares  TripExpenseShare[]
 
   @@index([owner, owner_id, status, start_date, id])
   @@map("trips")
@@ -2387,17 +2399,23 @@ model TripTraveler {
   home_dismissed_at   DateTime?        @db.Timestamptz(6)
   // Spec 157: the traveler muted every travel notice of this trip.
   notifications_muted Boolean          @default(false)
+  // Spec 159: the guest group the traveler belongs to (GUEST only, checked in the use case).
+  split_group_id      String?
   position            Int
   created_at          DateTime         @default(now()) @db.Timestamptz(6)
 
-  trip           Trip                  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  user           User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  trip           Trip                     @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  user           User?                    @relation(fields: [user_id], references: [id], onDelete: SetNull)
   bookingLinks   TripBookingTraveler[]
   checklistItems TripChecklistItem[]
   packingItems   TripPackingItem[]
+  splitGroup     TripSplitGroup?          @relation(fields: [split_group_id], references: [id], onDelete: SetNull)
+  sharePeople    TripExpenseSharePerson[]
+  guestExpenses  TripGuestExpense[]
 
   @@index([trip_id, position])
   @@index([user_id])
+  @@index([split_group_id])
   @@map("trip_travelers")
 }
 
@@ -2848,4 +2866,128 @@ model WeatherCallDay {
   calls Int      @default(0)
 
   @@map("weather_call_days")
+}
+
+// Spec 159: split of a trip's expenses between travelers.
+enum TripShareDefaultRule {
+  EQUAL_ALL
+  NONE
+}
+
+enum TripShareState {
+  SHARED
+  OURS
+}
+
+enum TripShareMode {
+  EQUAL
+  WEIGHTS
+  AMOUNTS
+}
+
+enum TripShareTargetKind {
+  TRANSACTION
+  INSTALLMENT_PLAN
+  RECURRENCE
+  SPLIT
+  GUEST_EXPENSE
+}
+
+model TripSplitSettings {
+  trip_id      String               @id
+  enabled      Boolean              @default(false)
+  default_rule TripShareDefaultRule @default(EQUAL_ALL)
+  updated_by   String?
+  created_at   DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime             @updatedAt @db.Timestamptz(6)
+
+  trip    Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  updater User? @relation(fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@map("trip_split_settings")
+}
+
+model TripSplitGroup {
+  id         String   @id @default(uuid())
+  trip_id    String
+  name       String   @db.VarChar(60)
+  position   Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  trip      Trip           @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  travelers TripTraveler[]
+
+  @@index([trip_id, position])
+  @@map("trip_split_groups")
+}
+
+// CHECK currency = 'BRL' <=> fx_rate IS NULL lives in the migration.
+model TripGuestExpense {
+  id                  String   @id @default(uuid())
+  trip_id             String
+  paid_by_traveler_id String
+  description         String   @db.VarChar(200)
+  amount              BigInt
+  currency            String   @db.Char(3)
+  fx_rate             Decimal? @db.Decimal(18, 8)
+  fx_rate_source      String?
+  amount_brl          BigInt
+  date                DateTime @db.Date
+  category_id         String?
+  notes               String?  @db.VarChar(500)
+  created_by          String?
+  updated_by          String?
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @updatedAt @db.Timestamptz(6)
+
+  trip     Trip               @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  payer    TripTraveler       @relation(fields: [paid_by_traveler_id], references: [id], onDelete: Restrict)
+  category FinancialCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  creator  User?              @relation("GuestExpenseCreatedBy", fields: [created_by], references: [id], onDelete: SetNull)
+  updater  User?              @relation("GuestExpenseUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull)
+  share    TripExpenseShare?
+
+  @@index([trip_id, date(sort: Desc), id])
+  @@map("trip_guest_expenses")
+}
+
+// Exactly the column of target_kind is set (CHECK) and SHARED <=> mode set. The FKs into finance tables are raw SQL
+// (cascade) with no Prisma relation, like spec 144's trip_id.
+model TripExpenseShare {
+  id                  String              @id @default(uuid())
+  trip_id             String
+  target_kind         TripShareTargetKind
+  transaction_id      String?
+  installment_plan_id String?
+  recurrence_id       String?
+  split_id            String?
+  guest_expense_id    String?             @unique
+  state               TripShareState
+  mode                TripShareMode?
+  updated_by          String?
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime            @updatedAt @db.Timestamptz(6)
+
+  trip         Trip                     @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  guestExpense TripGuestExpense?        @relation(fields: [guest_expense_id], references: [id], onDelete: Cascade)
+  updater      User?                    @relation(fields: [updated_by], references: [id], onDelete: SetNull)
+  people       TripExpenseSharePerson[]
+
+  @@index([trip_id])
+  @@map("trip_expense_shares")
+}
+
+model TripExpenseSharePerson {
+  share_id    String
+  traveler_id String
+  weight      Decimal? @db.Decimal(5, 3)
+  amount      BigInt?
+
+  share    TripExpenseShare @relation(fields: [share_id], references: [id], onDelete: Cascade)
+  traveler TripTraveler     @relation(fields: [traveler_id], references: [id], onDelete: Restrict)
+
+  @@id([share_id, traveler_id])
+  @@index([traveler_id])
+  @@map("trip_expense_share_people")
 }

@@ -218,3 +218,29 @@ export const WEATHER_STORED_FORECAST_MS = 24 * 60 * 60 * 1000;
 export const WEATHER_MAX_FETCHES_PER_REQUEST = 3;
 export const WEATHER_NORMALS_YEARS = 10;
 export const WEATHER_GEOCODE_RETRY_MS = 30 * 24 * 60 * 60 * 1000;
+// Spec 159: split of a trip's expenses.
+export enum TripShareDefaultRule {
+  EQUAL_ALL = 'EQUAL_ALL',
+  NONE = 'NONE',
+}
+export enum TripShareMode {
+  AMOUNTS = 'AMOUNTS',
+  EQUAL = 'EQUAL',
+  WEIGHTS = 'WEIGHTS',
+}
+export enum TripShareState {
+  OURS = 'OURS',
+  SHARED = 'SHARED',
+}
+export enum TripShareTargetKind {
+  GUEST_EXPENSE = 'GUEST_EXPENSE',
+  INSTALLMENT_PLAN = 'INSTALLMENT_PLAN',
+  RECURRENCE = 'RECURRENCE',
+  SPLIT = 'SPLIT',
+  TRANSACTION = 'TRANSACTION',
+}
+export const HOUSEHOLD_KEY = 'HOUSEHOLD';
+export const MAX_SPLIT_GROUPS = 20;
+export const MAX_GUEST_EXPENSES = 500;
+export const MAX_BULK_TARGETS = 200;
+export const SPLIT_ITEMS_PAGE = 50;

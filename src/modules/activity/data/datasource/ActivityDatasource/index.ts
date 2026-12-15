@@ -63,12 +63,16 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   TRIP_BUDGET: { idField: 'trip_id', model: 'tripBudget' },
   TRIP_CHECKLIST_ITEM: tx('tripChecklistItem'),
   TRIP_CHECKLIST_TEMPLATE: tx('tripChecklistTemplate'),
+  TRIP_EXPENSE_SHARE: tx('tripExpenseShare'),
+  TRIP_GUEST_EXPENSE: tx('tripGuestExpense'),
   TRIP_ITINERARY_DAY: tx('tripItineraryDay'),
   TRIP_ITINERARY_ITEM: tx('tripItineraryItem'),
   TRIP_PACKING_ITEM: tx('tripPackingItem'),
   TRIP_PACKING_TEMPLATE: tx('tripPackingTemplate'),
   TRIP_PLACE: tx('tripPlace'),
   TRIP_PLACE_CATEGORY: tx('tripPlaceCategory'),
+  // The guest groups of a trip are replaced as one entry keyed by the trip id.
+  TRIP_SPLIT_GROUP: tx('trip'),
   VALUATION: tx('investmentValuation'),
 };
 

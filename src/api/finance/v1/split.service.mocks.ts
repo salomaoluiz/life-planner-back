@@ -11,7 +11,10 @@ import { UpdateSplitUseCase } from '@finance/application/use-case/UpdateSplitUse
 import SplitEntityFixture from '@finance/domain/entity/mocks/SplitEntity.fixture';
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 
-const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
+const tripLinkServiceMock = {
+  applyDefaultShare: jest.fn().mockResolvedValue(undefined),
+  resolve: jest.fn().mockResolvedValue({}),
+};
 
 // region Mocks
 

@@ -15,7 +15,10 @@ import InstallmentPlanEntityFixture from '@finance/domain/entity/mocks/Installme
 import { InvoiceStatus } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-const tripLinkServiceMock = { resolve: jest.fn().mockResolvedValue({}) };
+const tripLinkServiceMock = {
+  applyDefaultShare: jest.fn().mockResolvedValue(undefined),
+  resolve: jest.fn().mockResolvedValue({}),
+};
 
 // region Mocks
 

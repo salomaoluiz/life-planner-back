@@ -402,6 +402,117 @@ async function tripItineraryDay(
   };
 }
 
+// Spec 159 FR 32: the share of one target: state, mode, people (names as the trip shows them).
+async function tripExpenseShare(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripExpenseShare.findUnique({
+    include: {
+      guestExpense: { select: { description: true } },
+      people: {
+        include: { traveler: { include: { user: { select: { name: true } } } } },
+        orderBy: { traveler: { position: 'asc' } },
+      },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_EXPENSE_SHARE,
+    fields: {
+      kind: row.target_kind,
+      mode: row.mode,
+      people: row.people.map((item) => item.traveler.user?.name ?? item.traveler.name),
+      state: row.state,
+      trip: row.trip.name,
+    },
+    label: row.guestExpense?.description ?? row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 159 FR 32: description, payer, amount and currency.
+async function tripGuestExpense(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripGuestExpense.findUnique({
+    include: {
+      payer: { select: { name: true } },
+      trip: { select: { name: true, owner: true, owner_id: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    amountCents: Number(row.amount_brl),
+    bookingDate: day(row.date),
+    currency: 'BRL',
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_GUEST_EXPENSE,
+    fields: {
+      amount: Number(row.amount),
+      currency: row.currency,
+      date: day(row.date),
+      description: row.description,
+      paidBy: row.payer.name,
+      trip: row.trip.name,
+    },
+    label: row.description,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 159 FR 32: the guest groups of a trip replaced as one entry (keyed by the trip id).
+async function tripSplitGroups(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.trip.findUnique({
+    include: {
+      splitGroups: {
+        include: { travelers: { include: { user: { select: { name: true } } } } },
+        orderBy: { position: 'asc' },
+      },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_SPLIT_GROUP,
+    fields: {
+      groups: row.splitGroups.map(
+        (group) =>
+          `${group.name}: ${group.travelers.map((item) => item.user?.name ?? item.name).join(', ')}`,
+      ),
+      trip: row.name,
+    },
+    label: row.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
   [ActivityEntityType.TRIP_BOOKING]: tripBooking,
@@ -409,10 +520,13 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
   [ActivityEntityType.TRIP_CHECKLIST_ITEM]: tripChecklistItem,
   [ActivityEntityType.TRIP_CHECKLIST_TEMPLATE]: tripChecklistTemplate,
+  [ActivityEntityType.TRIP_EXPENSE_SHARE]: tripExpenseShare,
+  [ActivityEntityType.TRIP_GUEST_EXPENSE]: tripGuestExpense,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,
   [ActivityEntityType.TRIP_ITINERARY_ITEM]: tripItineraryItem,
   [ActivityEntityType.TRIP_PACKING_ITEM]: tripPackingItem,
   [ActivityEntityType.TRIP_PACKING_TEMPLATE]: tripPackingTemplate,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,
   [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
+  [ActivityEntityType.TRIP_SPLIT_GROUP]: tripSplitGroups,
 };

@@ -27,6 +27,7 @@ import RecurrenceEntity from '@finance/domain/entity/RecurrenceEntity';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { TransactionFilter } from '@finance/domain/entity/TransactionFilter';
 import { InstallmentEditScope, RecurrenceStatus } from '@finance/domain/enum';
+import { TripShareTargetKind } from '@travel/domain/enum';
 
 function toProjectedOutput(item: ProjectedOccurrence) {
   return {
@@ -110,6 +111,11 @@ export class RecurrenceService {
       ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(today),
+    });
+
+    await this.tripLinkService.applyDefaultShare(tripId, {
+      id: result.recurrence.id,
+      kind: TripShareTargetKind.RECURRENCE,
     });
 
     return {
