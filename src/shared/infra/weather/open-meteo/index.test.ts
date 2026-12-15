@@ -114,4 +114,45 @@ describe('OpenMeteo.getDailyHistory', () => {
       }),
     );
   });
+
+  it('SHOULD split a long range in parts of 2 years, read them in parallel AND join the days in order', async () => {
+    getSpy.mockImplementation(async (_url, config) => {
+      const params = config?.params as { end_date: string; start_date: string };
+      const year = params.start_date.slice(0, 4);
+
+      return {
+        data: {
+          daily: {
+            ...historyResponse.data.daily,
+            time: [`${year}-02-12`],
+          },
+        },
+      };
+    });
+
+    const days = await new OpenMeteo().getDailyHistory(1, 2, '2016-01-01', '2025-12-31');
+
+    expect(getSpy).toHaveBeenCalledTimes(5);
+    expect(
+      getSpy.mock.calls.map((call) => (call[1]?.params as { start_date: string }).start_date),
+    ).toEqual(['2016-01-01', '2018-01-01', '2020-01-01', '2022-01-01', '2024-01-01']);
+    expect(
+      getSpy.mock.calls.map((call) => (call[1]?.params as { end_date: string }).end_date),
+    ).toEqual(['2017-12-31', '2019-12-31', '2021-12-31', '2023-12-31', '2025-12-31']);
+    expect(days.map((day) => day.date)).toEqual([
+      '2016-02-12',
+      '2018-02-12',
+      '2020-02-12',
+      '2022-02-12',
+      '2024-02-12',
+    ]);
+  });
+
+  it('SHOULD fail WHEN one of the parts fails', async () => {
+    getSpy.mockResolvedValueOnce(historyResponse).mockRejectedValue(new Error('timeout'));
+
+    await expect(
+      new OpenMeteo().getDailyHistory(1, 2, '2016-01-01', '2025-12-31'),
+    ).rejects.toBeInstanceOf(WeatherProviderError);
+  });
 });

@@ -43,6 +43,9 @@ const HISTORY_DAILY = [
   'sunset',
 ].join(',');
 
+const HISTORY_CHUNK_YEARS = 2;
+
+// `YYYY-MM-DD` ranges of at most HISTORY_CHUNK_YEARS calendar years that cover [from, to].
 type Column = (null | number | string)[] | undefined;
 interface DailyResponse {
   daily?: Record<string, Column>;
@@ -64,6 +67,19 @@ interface GeocodeResponse {
   }[];
 }
 
+function historyRanges(from: string, to: string): { from: string; to: string }[] {
+  const ranges: { from: string; to: string }[] = [];
+  const lastYear = Number(to.slice(0, 4));
+
+  for (let year = Number(from.slice(0, 4)); year <= lastYear; year += HISTORY_CHUNK_YEARS) {
+    const start = year === Number(from.slice(0, 4)) ? from : `${year}-01-01`;
+    const endYear = year + HISTORY_CHUNK_YEARS - 1;
+
+    ranges.push({ from: start, to: endYear >= lastYear ? to : `${endYear}-12-31` });
+  }
+
+  return ranges;
+}
 function num(column: Column, index: number): null | number {
   const value = column?.[index];
 
@@ -79,37 +95,21 @@ function text(column: Column, index: number): null | string {
 // a `WeatherProviderError`; the travel module's gate counts the call and runs the circuit.
 @Injectable()
 export class OpenMeteo implements IOpenMeteo {
+  // The archive answers 10 years in 6 s or more for some cities (over the 5 s timeout), so the range is read in parts of
+  // HISTORY_CHUNK_YEARS years, in parallel, each one inside the timeout.
   async getDailyHistory(
     latitude: number,
     longitude: number,
     from: string,
     to: string,
   ): Promise<HistoryDay[]> {
-    const data = await this.read<DailyResponse>(ARCHIVE_URL, {
-      daily: HISTORY_DAILY,
-      end_date: to,
-      latitude,
-      longitude,
-      start_date: from,
-      timezone: 'auto',
-      ...UNITS,
-    });
-    const daily = data.daily;
+    const parts = await Promise.all(
+      historyRanges(from, to).map(async (range) =>
+        this.readHistory(latitude, longitude, range.from, range.to),
+      ),
+    );
 
-    if (!daily?.time) {
-      throw new WeatherProviderError('Open-Meteo archive answered without daily data');
-    }
-
-    return daily.time.map((date, index) => ({
-      code: num(daily.weather_code, index),
-      date: String(date),
-      max: num(daily.temperature_2m_max, index),
-      min: num(daily.temperature_2m_min, index),
-      precipitation: num(daily.precipitation_sum, index),
-      sunrise: text(daily.sunrise, index),
-      sunset: text(daily.sunset, index),
-      windMax: num(daily.wind_speed_10m_max, index),
-    }));
+    return parts.flat();
   }
 
   async getForecast(latitude: number, longitude: number): Promise<ForecastPayload> {
@@ -160,6 +160,39 @@ export class OpenMeteo implements IOpenMeteo {
         error instanceof Error ? error.message : 'Open-Meteo request failed',
       );
     }
+  }
+
+  private async readHistory(
+    latitude: number,
+    longitude: number,
+    from: string,
+    to: string,
+  ): Promise<HistoryDay[]> {
+    const data = await this.read<DailyResponse>(ARCHIVE_URL, {
+      daily: HISTORY_DAILY,
+      end_date: to,
+      latitude,
+      longitude,
+      start_date: from,
+      timezone: 'auto',
+      ...UNITS,
+    });
+    const daily = data.daily;
+
+    if (!daily?.time) {
+      throw new WeatherProviderError('Open-Meteo archive answered without daily data');
+    }
+
+    return daily.time.map((date, index) => ({
+      code: num(daily.weather_code, index),
+      date: String(date),
+      max: num(daily.temperature_2m_max, index),
+      min: num(daily.temperature_2m_min, index),
+      precipitation: num(daily.precipitation_sum, index),
+      sunrise: text(daily.sunrise, index),
+      sunset: text(daily.sunset, index),
+      windMax: num(daily.wind_speed_10m_max, index),
+    }));
   }
 
   async searchCities(
