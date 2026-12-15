@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.21.0] - 2026-12-15
+
+### Added
+
+- Split a trip's expenses between travelers: split groups, shared or "ours" expenses (equal, by weights or by amounts), BRL balances per group and expenses paid by guests (`GET /travel/trips/:id/split`, `PUT .../split/shares`, `POST .../guest-expenses`) (spec 159).
+- Expenses linked to a trip get the default share while the split is on, and removing a traveler who is in a split answers `409 TRAVELER_HAS_SHARES` until the client confirms (spec 159).
+
 ## [9.20.0] - 2026-12-14
 
 ### Added

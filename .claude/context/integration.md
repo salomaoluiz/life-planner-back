@@ -275,3 +275,7 @@ Additive: two routes, five preference types plus `groups`, `kind: "REMINDER"` an
 ## Travel weather (spec 158)
 
 Additive: `destinations[].geoStatus|geoLabel` on trip payloads, `GET trips/:id/weather`, `GET .../city-candidates`, `PUT .../city`, Home line kind `WEATHER { destinationId, min, max, rainDays, cities }`, notice snapshot `event: 'EVE'` + `weather`. The app does not send `Accept-Language` on native, so city labels default to English there.
+
+## Travel split (spec 159)
+
+New routes under `/travel` (see `api.md`), error codes `SPLIT_NOT_AVAILABLE`, `SPLIT_GROUP_INVALID`, `SHARE_*`, `GUEST_EXPENSE_*`, `FX_RATE_REQUIRED`, `409 TRAVELER_HAS_SHARES { travelers: [{ id, name, shareCount, paidCount }] }` on the trip PATCH (resend with `redistributeShares: true`). Money is BRL cents; a guest expense keeps its own currency and the rate of the day (`fxRateSource` `AWESOMEAPI|PTAX|MANUAL`).
