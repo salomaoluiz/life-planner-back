@@ -69,6 +69,17 @@ const AfterSchema = z.strictObject({
   budget: z.strictObject({ total: z.number().int(), usedBp: z.number().int() }).nullable(),
   daysSinceEnd: z.number().int(),
   estimatedCount: z.number().int(),
+  // Spec 160 FR 24: the settlement line first, only while something is left to settle.
+  lines: z.array(
+    z.strictObject({
+      amount: z.number().int(),
+      debtor: z.string(),
+      debtorName: z.string(),
+      householdOwes: z.boolean(),
+      kind: z.literal('SETTLEMENT'),
+      moreCount: z.number().int(),
+    }),
+  ),
   totalApproxBrl: z.number().int(),
 });
 const CardSchema = z.strictObject({

@@ -125,6 +125,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/settlements/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/trips/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -536,13 +545,31 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/settlements": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 160): GET settlements <= 4 queries (trip access + split context, the page, the rows' accounts), keyset pages of 50, payload <= 40 KB.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/settlements/link-candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 160): GET link candidates <= 3 queries (trip access, candidate rows with account and category names), at most 50 rows.",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/split": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET split <= 7 queries (trip access + travelers, settings + groups, shares + people, ONE read of the trip's finance rows, guest expenses, batched rates only for foreign rows), payload <= 40 KB.",
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET split <= 8 queries, spec 160 adds ONE read of the settlements (trip access + travelers, settings + groups, shares + people, ONE read of the trip's finance rows, guest expenses, batched rates only for foreign rows), payload <= 40 KB.",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/split/items": {
@@ -654,6 +681,15 @@
     "scenario": ""
   },
   "PATCH /api/v1/travel/places/:placeId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/travel/settlements/:id": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -870,6 +906,24 @@
     "scenario": ""
   },
   "POST /api/v1/travel/trips/:id/places": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/settlements": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/settlements/waive": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

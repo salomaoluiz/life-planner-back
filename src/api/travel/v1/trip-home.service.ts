@@ -6,6 +6,7 @@ import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
+import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
@@ -44,6 +45,7 @@ export class TripHomeService {
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getStoredTripWeatherLinesUseCase: GetStoredTripWeatherLinesUseCase,
+    private readonly tripSettlementService: TripSettlementService,
   ) {}
 
   private async after(
@@ -52,7 +54,7 @@ export class TripHomeService {
     trip: TripView,
     today: string,
   ): Promise<NonNullable<HomeCardApiType['after']>> {
-    const [rows, budget, bookings] = await Promise.all([
+    const [rows, budget, bookings, lines] = await Promise.all([
       this.findTripRowsUseCase.execute({
         accessibleOwners,
         actorUserId: userId,
@@ -68,6 +70,7 @@ export class TripHomeService {
       }),
       this.tripBudgetService.get(userId, trip.id, today),
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
+      this.tripSettlementService.homeLines(accessibleOwners, trip.id),
     ]);
 
     return {
@@ -78,6 +81,7 @@ export class TripHomeService {
         : null,
       daysSinceEnd: Math.max(0, daysBetween(trip.endDate, today)),
       estimatedCount: rows.approx.estimatedCount,
+      lines,
       totalApproxBrl: rows.approx.approxBrl,
     };
   }

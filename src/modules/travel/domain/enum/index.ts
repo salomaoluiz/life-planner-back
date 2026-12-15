@@ -244,3 +244,16 @@ export const MAX_SPLIT_GROUPS = 20;
 export const MAX_GUEST_EXPENSES = 500;
 export const MAX_BULK_TARGETS = 200;
 export const SPLIT_ITEMS_PAGE = 50;
+
+// Spec 160.
+export enum TripSettlementFinanceMode {
+  CREATE = 'CREATE',
+  LINK = 'LINK',
+  NONE = 'NONE',
+}
+export enum TripSettlementKind {
+  PAYMENT = 'PAYMENT',
+  WAIVED = 'WAIVED',
+}
+export const MAX_SETTLEMENTS = 500;
+export const SETTLEMENTS_PAGE = 50;

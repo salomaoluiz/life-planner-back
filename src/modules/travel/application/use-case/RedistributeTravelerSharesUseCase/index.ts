@@ -4,7 +4,12 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { loadReadableTrip } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripTravelerEntity } from '@travel/domain/entity/TripEntity';
-import { ITripRepository, ITripSplitRepository, NewTripTraveler } from '@travel/domain/repository';
+import {
+  ITripRepository,
+  ITripSettlementRepository,
+  ITripSplitRepository,
+  NewTripTraveler,
+} from '@travel/domain/repository';
 import { dissolveSmallGroups } from '@travel/domain/service/SplitGroups';
 import { reconcileTravelers } from '@travel/domain/service/TripRules';
 
@@ -24,6 +29,8 @@ export interface TravelerUsageConflict {
   id: string;
   name: string;
   paidCount: number;
+  // Spec 160 FR 28: settlements the traveler is on; any blocks the removal even when confirmed.
+  settlementCount: number;
   shareCount: number;
 }
 
@@ -36,26 +43,41 @@ export class RedistributeTravelerSharesUseCase implements UseCaseWithParams<
   constructor(
     @Inject('ITripRepository') private readonly trips: ITripRepository,
     @Inject('ITripSplitRepository') private readonly split: ITripSplitRepository,
+    @Inject('ITripSettlementRepository') private readonly settlements: ITripSettlementRepository,
   ) {}
 
   async execute(params: RedistributeTravelerSharesInput): Promise<RedistributeResult> {
     const trip = await loadReadableTrip(this.trips, params.accessibleOwners, params.tripId);
     const leaving = params.travelerIds ?? this.removedBy(trip.travelers, params.travelers ?? []);
-    const usage = (await this.split.findUsage(params.tripId, leaving)).filter(
-      (item) => item.shareCount > 0 || item.paidCount > 0,
-    );
+    const settlementCounts = await this.settlements.countByTravelers(params.tripId, leaving);
+    const usage = (await this.split.findUsage(params.tripId, leaving))
+      .map((item) => ({ ...item, settlementCount: settlementCounts.get(item.travelerId) ?? 0 }))
+      .filter((item) => item.shareCount > 0 || item.paidCount > 0);
+    const onlySettlements = leaving
+      .filter(
+        (id) =>
+          (settlementCounts.get(id) ?? 0) > 0 && !usage.some((item) => item.travelerId === id),
+      )
+      .map((id) => ({
+        paidCount: 0,
+        settlementCount: settlementCounts.get(id) ?? 0,
+        shareCount: 0,
+        travelerId: id,
+      }));
+    const all = [...usage, ...onlySettlements];
 
-    if (usage.length === 0) {
+    if (all.length === 0) {
       return { deletedGuestExpenses: 0, redistributed: true };
     }
-    if (!params.confirm) {
+    if (!params.confirm || all.some((item) => item.settlementCount > 0)) {
       const names = new Map(trip.travelers.map((traveler) => [traveler.id, traveler.name]));
 
       return {
-        conflicts: usage.map((item) => ({
+        conflicts: all.map((item) => ({
           id: item.travelerId,
           name: names.get(item.travelerId) ?? '',
           paidCount: item.paidCount,
+          settlementCount: item.settlementCount,
           shareCount: item.shareCount,
         })),
         redistributed: false,

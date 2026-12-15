@@ -6,6 +6,7 @@ import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
+import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
@@ -29,6 +30,7 @@ const spies = {
   itinerary: jest.fn(),
   places: jest.fn(),
   rows: jest.fn(),
+  settlementLines: jest.fn(),
   weather: jest.fn(),
 };
 const today = '2027-04-14';
@@ -61,6 +63,7 @@ beforeEach(async () => {
   jest.resetAllMocks();
   spies.checklist.mockResolvedValue(new Map());
   spies.weather.mockResolvedValue(new Map());
+  spies.settlementLines.mockResolvedValue([]);
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.bookings.mockResolvedValue({ totals: { leftToPayBrl: 124000, toBook: 2 } });
   spies.budget.mockResolvedValue({ budget: { total: { amount: 1800000, usedBp: 3500 } } });
@@ -86,6 +89,7 @@ beforeEach(async () => {
       { provide: TripBookingService, useValue: { list: spies.bookings } },
       { provide: PlaceService, useValue: { listPlaces: spies.places } },
       { provide: TripBudgetService, useValue: { get: spies.budget } },
+      { provide: TripSettlementService, useValue: { homeLines: spies.settlementLines } },
     ],
   }).compile();
 
@@ -319,9 +323,32 @@ describe('TripHomeService (spec 154)', () => {
       budget: { total: 1800000, usedBp: 3500 },
       daysSinceEnd: 2,
       estimatedCount: 3,
+      lines: [],
       totalApproxBrl: 642000,
     });
     expect(card.trip.canWrite).toBe(false);
+  });
+
+  it('SHOULD carry the settlement line the settlement service answers (spec 160 FR 24)', async () => {
+    const line = {
+      amount: 89000,
+      debtor: 'TRAVELER:t5',
+      debtorName: 'Bia',
+      householdOwes: false,
+      kind: 'SETTLEMENT',
+      moreCount: 1,
+    };
+
+    spies.settlementLines.mockResolvedValue([line]);
+    spies.find.mockResolvedValue({
+      cards: [{ moment: HomeMoment.AFTER, trip: view(TripStatus.DONE, { endDate: '2027-04-12' }) }],
+      moreCount: 0,
+      placement: HomePlacement.AFTER_INVESTMENTS,
+    });
+
+    const card = (await setup.get('user-1', { today })).cards[0];
+
+    expect(card.after?.lines).toEqual([line]);
   });
 
   it('SHOULD report no budget on an AFTER card WHEN there is none', async () => {

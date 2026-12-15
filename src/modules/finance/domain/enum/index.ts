@@ -53,9 +53,12 @@ export enum SystemCategoryKey {
   TRANSFER_FEE = 'TRANSFER_FEE',
   TRANSFER_IN = 'TRANSFER_IN',
   TRANSFER_OUT = 'TRANSFER_OUT',
+  TRIP_SETTLEMENT_IN = 'TRIP_SETTLEMENT_IN',
+  TRIP_SETTLEMENT_OUT = 'TRIP_SETTLEMENT_OUT',
 }
 export enum TransactionExternalLock {
   INVESTMENT = 'INVESTMENT',
+  TRIP_SETTLEMENT = 'TRIP_SETTLEMENT',
 }
 export enum TransactionSource {
   ACCOUNT = 'ACCOUNT',

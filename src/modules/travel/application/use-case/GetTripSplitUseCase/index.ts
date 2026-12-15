@@ -3,13 +3,20 @@ import { Inject } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { SplitBaseInput, SplitFinanceInput } from '@travel/application/dto/Split';
 import { loadSplitContext, SplitContext } from '@travel/application/service/TripSplitContext';
-import { ITripRepository, ITripSplitRepository } from '@travel/domain/repository';
+import {
+  ITripRepository,
+  ITripSettlementRepository,
+  ITripSplitRepository,
+} from '@travel/domain/repository';
+import { buildSettlementView, SettlementView } from '@travel/domain/service/TripSettlementView';
 import { buildSplitView, SplitView } from '@travel/domain/service/TripSplitView';
 
 export interface GetTripSplitInput extends SplitBaseInput, SplitFinanceInput {}
 export interface TripSplitResult {
   context: SplitContext;
   missingRate: string[];
+  // Spec 160: balances after settlements, the suggestion and the settled flags (null with the view).
+  settlement: null | SettlementView;
   // Null while the split is not available (fewer than two groups).
   view: null | SplitView;
 }
@@ -20,6 +27,7 @@ export class GetTripSplitUseCase implements UseCaseWithParams<GetTripSplitInput,
   constructor(
     @Inject('ITripRepository') private readonly trips: ITripRepository,
     @Inject('ITripSplitRepository') private readonly split: ITripSplitRepository,
+    @Inject('ITripSettlementRepository') private readonly settlements: ITripSettlementRepository,
   ) {}
 
   async execute(params: GetTripSplitInput): Promise<TripSplitResult> {
@@ -31,24 +39,32 @@ export class GetTripSplitUseCase implements UseCaseWithParams<GetTripSplitInput,
     );
 
     if (!context.available) {
-      return { context, missingRate: [], view: null };
+      return { context, missingRate: [], settlement: null, view: null };
     }
 
-    const [shares, guestExpenses] = await Promise.all([
+    const [shares, guestExpenses, settlements] = await Promise.all([
       this.split.findShares(params.tripId),
       this.split.listGuestExpenses(params.tripId),
+      this.settlements.findAll(params.tripId),
     ]);
+    const view = buildSplitView({
+      groups: context.groups,
+      guestExpenses,
+      positions: context.positions,
+      shares,
+      targets: params.targets,
+    });
 
     return {
       context,
       missingRate: params.missingRate,
-      view: buildSplitView({
+      settlement: buildSettlementView({
+        balances: view.balance.groups,
         groups: context.groups,
-        guestExpenses,
-        positions: context.positions,
-        shares,
-        targets: params.targets,
+        hasSplitData: view.counts.shared + view.counts.guestExpenses > 0,
+        settlements,
       }),
+      view,
     };
   }
 }

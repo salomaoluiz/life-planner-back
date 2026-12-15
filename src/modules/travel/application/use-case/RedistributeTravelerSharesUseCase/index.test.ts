@@ -1,4 +1,4 @@
-import { owners, setup, splitSpies } from './index.mocks';
+import { owners, settlementSpies, setup, splitSpies } from './index.mocks';
 
 const base = { accessibleOwners: owners, travelerIds: ['tr-2'], tripId: 'trip-1' };
 
@@ -17,7 +17,9 @@ describe('execute', () => {
     splitSpies.findUsage.mockResolvedValue([{ paidCount: 1, shareCount: 3, travelerId: 'tr-2' }]);
 
     await expect(setup.execute({ ...base, confirm: false })).resolves.toEqual({
-      conflicts: [{ id: 'tr-2', name: 'Guest One', paidCount: 1, shareCount: 3 }],
+      conflicts: [
+        { id: 'tr-2', name: 'Guest One', paidCount: 1, settlementCount: 0, shareCount: 3 },
+      ],
       redistributed: false,
     });
     expect(splitSpies.redistribute).not.toHaveBeenCalled();
@@ -61,5 +63,18 @@ describe('execute', () => {
     await setup.execute({ ...base, confirm: true });
 
     expect(splitSpies.replaceGroups).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse the removal of a traveler on a settlement even when confirmed (spec 160 FR 28)', async () => {
+    settlementSpies.countByTravelers.mockResolvedValue(new Map([['tr-2', 2]]));
+    splitSpies.findUsage.mockResolvedValue([]);
+
+    await expect(setup.execute({ ...base, confirm: true })).resolves.toEqual({
+      conflicts: [
+        { id: 'tr-2', name: 'Guest One', paidCount: 0, settlementCount: 2, shareCount: 0 },
+      ],
+      redistributed: false,
+    });
+    expect(splitSpies.redistribute).not.toHaveBeenCalled();
   });
 });

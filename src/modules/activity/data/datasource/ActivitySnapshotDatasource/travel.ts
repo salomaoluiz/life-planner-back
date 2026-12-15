@@ -513,6 +513,47 @@ async function tripSplitGroups(client: PrismaClient, id: string): Promise<Activi
   };
 }
 
+// Spec 160 FR 31: who paid whom, how much and the finance mode; the finance row is part of the same entry.
+async function tripSettlement(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripSettlement.findUnique({
+    include: { trip: { select: { name: true, owner: true, owner_id: true } } },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  const account = row.transaction_id
+    ? await client.financialTransaction.findUnique({
+        select: { account: { select: { name: true } }, paid: true, value: true },
+        where: { id: row.transaction_id },
+      })
+    : null;
+
+  return {
+    amountCents: Number(row.amount_brl),
+    bookingDate: day(row.date),
+    currency: 'BRL',
+    entityId: row.id,
+    entityType: ActivityEntityType.TRIP_SETTLEMENT,
+    fields: {
+      account: account?.account?.name ?? null,
+      amount: Number(row.amount),
+      currency: row.currency,
+      date: day(row.date),
+      financeMode: row.finance_mode,
+      kind: row.kind,
+      note: row.note,
+      trip: row.trip.name,
+    },
+    label: row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.TRIP]: trip,
   [ActivityEntityType.TRIP_BOOKING]: tripBooking,
@@ -528,5 +569,6 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_PACKING_TEMPLATE]: tripPackingTemplate,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,
   [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
+  [ActivityEntityType.TRIP_SETTLEMENT]: tripSettlement,
   [ActivityEntityType.TRIP_SPLIT_GROUP]: tripSplitGroups,
 };

@@ -9,6 +9,7 @@ import {
   TripsApiType,
 } from '@api/travel/v1/dto/trip.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
@@ -87,6 +88,7 @@ export class TripService {
     private readonly attachmentFilesService: AttachmentFilesService,
     private readonly resolveDestinationGeoUseCase: ResolveDestinationGeoUseCase,
     private readonly redistributeTravelerSharesUseCase: RedistributeTravelerSharesUseCase,
+    private readonly tripSettlementService: TripSettlementService,
   ) {}
 
   async create(userId: string, body: Body, today = utcToday()): Promise<TripItemApiType> {
@@ -104,6 +106,8 @@ export class TripService {
   }
 
   async delete(userId: string, id: string): Promise<void> {
+    await this.tripSettlementService.releaseTripRows(userId, id);
+
     const { storageKeys } = await this.deleteTripUseCase.execute({
       accessibleOwners: await this.getAccessibleOwners(userId),
       id,

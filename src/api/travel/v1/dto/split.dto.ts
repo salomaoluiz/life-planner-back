@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { SettlementSummaryOutputSchema } from '@api/travel/v1/dto/settlement.dto';
 import {
   MAX_BULK_TARGETS,
   MAX_SPLIT_GROUPS,
@@ -114,7 +115,11 @@ const GroupOutputSchema = z.strictObject({
   name: z.string().nullable(),
   net: z.number().int(),
   paid: z.number().int(),
+  paidOut: z.number().int(),
+  received: z.number().int(),
+  settled: z.boolean(),
   share: z.number().int(),
+  splitNet: z.number().int(),
   travelerIds: z.array(z.string()),
 });
 const ItemOutputSchema = z.strictObject({
@@ -160,6 +165,7 @@ export const SplitOutputSchema = z.strictObject({
       }),
     )
     .optional(),
+  settlement: SettlementSummaryOutputSchema.optional(),
   totals: z
     .strictObject({
       divided: z.number().int(),

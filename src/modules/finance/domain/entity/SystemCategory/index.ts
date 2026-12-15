@@ -14,6 +14,8 @@ export const SYSTEM_CATEGORY_IDS: Record<SystemCategoryKey, string> = {
   [SystemCategoryKey.TRANSFER_FEE]: '00000000-0000-4000-8000-000000000008',
   [SystemCategoryKey.TRANSFER_IN]: '00000000-0000-4000-8000-000000000007',
   [SystemCategoryKey.TRANSFER_OUT]: '00000000-0000-4000-8000-000000000006',
+  [SystemCategoryKey.TRIP_SETTLEMENT_IN]: '00000000-0000-4000-8000-00000000000c',
+  [SystemCategoryKey.TRIP_SETTLEMENT_OUT]: '00000000-0000-4000-8000-00000000000d',
 };
 
 // The only INCOME categories a card row may have (spec 032 FR 3).
@@ -95,3 +97,11 @@ export const SPLIT_ROW_USE_SPLIT = 'SPLIT_ROW_USE_SPLIT';
 // Spec 120 FR 40: a split or transaction created by a stock purchase changes only through the purchase.
 export const SPLIT_FROM_STOCK_PURCHASE = 'SPLIT_FROM_STOCK_PURCHASE';
 export const TRANSACTION_FROM_STOCK_PURCHASE = 'TRANSACTION_FROM_STOCK_PURCHASE';
+
+// Spec 160: the rows of a trip settlement stay out of every total and change only through the trip.
+export function isTripSettlementCategoryId(id: string): boolean {
+  return (
+    id === SYSTEM_CATEGORY_IDS[SystemCategoryKey.TRIP_SETTLEMENT_IN] ||
+    id === SYSTEM_CATEGORY_IDS[SystemCategoryKey.TRIP_SETTLEMENT_OUT]
+  );
+}

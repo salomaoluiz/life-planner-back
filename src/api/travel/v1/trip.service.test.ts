@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -34,6 +35,7 @@ const spies = {
   members: jest.fn(),
   mode: jest.fn(),
   redistribute: jest.fn(),
+  releaseRows: jest.fn(),
   removeFiles: jest.fn(),
   resolveGeo: jest.fn(),
   setMode: jest.fn(),
@@ -79,6 +81,7 @@ beforeEach(async () => {
       provide(ResolveDestinationGeoUseCase, spies.resolveGeo),
       provide(RedistributeTravelerSharesUseCase, spies.redistribute),
       { provide: TripBudgetService, useValue: { keptCategoriesForMove: spies.keptCategories } },
+      { provide: TripSettlementService, useValue: { releaseTripRows: spies.releaseRows } },
       { provide: AttachmentFilesService, useValue: { removeAfterCommit: spies.removeFiles } },
     ],
   }).compile();
