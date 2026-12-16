@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 
+import { TravelFxAlertSource } from '@api/notification/v1/collectors/TravelFxAlertSource';
 import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
 import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
@@ -91,7 +92,7 @@ import { UserModule } from '@user/user.module';
     UserModule,
   ],
   // Spec 157: the notification tick reads travel through these two (the notification module stays generic).
-  exports: [TravelNoticeCollector, TravelReminderSource],
+  exports: [TravelFxAlertSource, TravelNoticeCollector, TravelReminderSource],
   providers: [
     AttachmentFilesService,
     BookingPaymentsService,
@@ -109,6 +110,7 @@ import { UserModule } from '@user/user.module';
     TripExpenseService,
     TripHomeService,
     TripNoticeService,
+    TravelFxAlertSource,
     TravelNoticeCollector,
     TravelReminderSource,
     TripReportService,

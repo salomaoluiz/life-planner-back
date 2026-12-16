@@ -4,7 +4,6 @@ import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceN
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
-import { TravelFxAlertSource } from '@api/notification/v1/collectors/TravelFxAlertSource';
 import { NotificationTickJob } from '@api/notification/v1/job/NotificationTickJob';
 import { NotificationDeliveryController } from '@api/notification/v1/notification-delivery.controller';
 import { NotificationDeliveryService } from '@api/notification/v1/notification-delivery.service';
@@ -46,7 +45,6 @@ import { StockModule } from '@stock/stock.module';
     NotificationTickJob,
     NotificationTickService,
     StockNoticeCollector,
-    TravelFxAlertSource,
   ],
 })
 export class NotificationAPIModule {}
