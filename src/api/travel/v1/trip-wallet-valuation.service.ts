@@ -17,6 +17,7 @@ import { TripEntity } from '@travel/domain/entity/TripEntity';
 import {
   averageCost,
   ExchangeBack,
+  exchangeResult,
   tripAverage,
   WalletCostInput,
 } from '@travel/domain/service/TripWalletMath';
@@ -78,6 +79,23 @@ function emptyFigures(currency: string): WalletFigures {
 }
 function isForeign(currency: null | string): currency is string {
   return !!currency && currency !== 'BRL';
+}
+
+// Spec 162 FR 23: the exchange result of the trip, or null while nothing was exchanged back.
+export function exchangeResultOf(
+  figures: null | WalletFigures,
+): { brl: number; exchanges: number } | null {
+  if (!figures) {
+    return null;
+  }
+
+  const result = exchangeResult(figures.exchanges, figures.averages, figures.factor);
+
+  return result.exchanges > 0 ? result : null;
+}
+// The valuation only exists while the trip has a wallet with the data to value it.
+export function valuationOfFigures(figures: null | WalletFigures): TripWalletValuation | undefined {
+  return figures && figures.marks.size > 0 ? figures.valuation : undefined;
 }
 
 // Spec 162 FR 9-15: reads the wallets of a trip the caller can read (marks, accounts, the transfers linked to the trip,
@@ -254,8 +272,31 @@ export class TripWalletValuationService {
     trip: Pick<TripEntity, 'currency' | 'id' | 'startDate'>,
     today: string,
   ): Promise<TripWalletValuation | undefined> {
-    const figures = await this.figures(accessibleOwners, trip, today);
+    return valuationOfFigures(await this.figures(accessibleOwners, trip, today));
+  }
 
-    return figures && figures.marks.size > 0 ? figures.valuation : undefined;
+  // Spec 162 FR 20: the readable wallets of the trip (the expense form lists them first), marks and accounts only.
+  async accountIdsOf(
+    accessibleOwners: OwnerAccess[],
+    trip: Pick<TripEntity, 'currency' | 'id'>,
+  ): Promise<string[]> {
+    if (!isForeign(trip.currency)) {
+      return [];
+    }
+
+    const stored = await this.findTripWalletMarksUseCase.execute({ tripId: trip.id });
+
+    if (stored.length === 0) {
+      return [];
+    }
+
+    const readable = await this.getAccountsByIdsUseCase.execute({
+      accessibleOwners,
+      ids: stored.map((mark) => mark.accountId),
+    });
+
+    return readable
+      .filter((account) => account.currency === trip.currency)
+      .map((account) => account.id);
   }
 }

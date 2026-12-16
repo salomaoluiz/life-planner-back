@@ -22,6 +22,7 @@ const mocks = {
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
   travel: { collect: jest.fn() },
+  travelFxAlert: { collect: jest.fn() },
   travelReminders: { candidateUserIds: jest.fn(), remind: jest.fn() },
 };
 function setup() {
@@ -41,6 +42,7 @@ function setup() {
     mocks.resend as never,
     mocks.sendPending as never,
     mocks.stock as never,
+    mocks.travelFxAlert as never,
     mocks.travel as never,
     mocks.travelReminders as never,
   );
@@ -82,6 +84,7 @@ beforeEach(() => {
   mocks.marketData.collect.mockResolvedValue([]);
   mocks.investmentReview.collect.mockResolvedValue([]);
   mocks.travel.collect.mockResolvedValue([]);
+  mocks.travelFxAlert.collect.mockResolvedValue([]);
   mocks.travelReminders.candidateUserIds.mockResolvedValue([]);
   mocks.travelReminders.remind.mockResolvedValue([]);
   mocks.findUsers.execute.mockResolvedValue([]);

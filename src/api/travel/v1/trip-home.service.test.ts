@@ -4,10 +4,12 @@ import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
 import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
@@ -79,6 +81,18 @@ beforeEach(async () => {
 
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: TripWalletValuationService,
+        useValue: {
+          accountIdsOf: jest.fn().mockResolvedValue([]),
+          figures: jest.fn().mockResolvedValue(null),
+          valuationOf: jest.fn().mockResolvedValue(undefined),
+        },
+      },
+      {
+        provide: TripCurrencyService,
+        useValue: { homeLines: jest.fn().mockResolvedValue(new Map()) },
+      },
       TripHomeService,
       provide(FindHomeTripsUseCase, spies.find),
       provide(SetHomeDismissalUseCase, spies.dismissal),

@@ -4,6 +4,7 @@ import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceN
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
+import { TravelFxAlertSource } from '@api/notification/v1/collectors/TravelFxAlertSource';
 import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
 import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
 import { INoticeCollector, ReminderInput } from '@api/notification/v1/collectors/types';
@@ -82,6 +83,7 @@ export class NotificationTickService {
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
+    private readonly travelFxAlertSource: TravelFxAlertSource,
     private readonly travelNoticeCollector: TravelNoticeCollector,
     private readonly travelReminderSource: TravelReminderSource,
   ) {}
@@ -365,6 +367,7 @@ export class NotificationTickService {
       this.marketDataNoticeCollector,
       this.investmentReviewNoticeCollector,
       this.travelNoticeCollector,
+      this.travelFxAlertSource,
     ];
 
     try {

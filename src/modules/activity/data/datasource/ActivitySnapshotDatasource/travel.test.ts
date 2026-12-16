@@ -3,11 +3,12 @@ import { Database } from '@shared/infra/db/Database';
 
 import { ActivitySnapshotDatasource } from './index';
 
-function reader(trip: unknown, budget: unknown = null) {
+function reader(trip: unknown, budget: unknown = null, plan: unknown = null) {
   const client = {
     family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
     trip: { findUnique: jest.fn().mockResolvedValue(trip) },
     tripBudget: { findUnique: jest.fn().mockResolvedValue(budget) },
+    tripCurrencyPlan: { findUnique: jest.fn().mockResolvedValue(plan) },
     user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
   };
 
@@ -30,6 +31,10 @@ describe('travel snapshots', () => {
         { kind: 'MEMBER', name: null, user: { name: 'Test User' } },
         { kind: 'GUEST', name: 'Guest One', user: null },
       ],
+      wallets: [
+        { account: { name: 'Dollars' }, opening_rate: { toString: () => '5.4' } },
+        { account: { name: 'Global card' }, opening_rate: null },
+      ],
     }).read(ActivityEntityType.TRIP, 't-1');
 
     expect(snapshot).toMatchObject({
@@ -40,6 +45,7 @@ describe('travel snapshots', () => {
         destinations: ['Lisbon (PT)'],
         status: 'PLANNING',
         travelers: ['Test User', 'Guest One'],
+        wallets: ['Dollars · opening 5.4', 'Global card'],
       },
       label: 'Portugal',
       modules: [ActivityModule.TRAVEL],
@@ -79,6 +85,33 @@ describe('travel snapshots', () => {
       modules: [ActivityModule.TRAVEL],
     });
     await expect(reader(null).read(ActivityEntityType.TRIP_BUDGET, 't-1')).resolves.toBeNull();
+  });
+});
+
+describe('trip currency plan snapshot (spec 162)', () => {
+  it('SHOULD describe the plan with its currency, amount AND alert rate, or answer null', async () => {
+    const snapshot = await reader(null, null, {
+      alert_rate: { toString: () => '5.5' },
+      currency: 'USD',
+      target_amount: 150000,
+      trip: {
+        name: 'New York',
+        owner: 'USER',
+        owner_id: 'u-1',
+        start_date: new Date('2027-05-10T00:00:00.000Z'),
+      },
+      trip_id: 't-1',
+    }).read(ActivityEntityType.TRIP_CURRENCY_PLAN, 't-1');
+
+    expect(snapshot).toMatchObject({
+      bookingDate: '2027-05-10',
+      entityId: 't-1',
+      fields: { alertRate: '5.5', currency: 'USD', targetAmount: 150000 },
+      label: 'New York',
+    });
+    await expect(
+      reader(null).read(ActivityEntityType.TRIP_CURRENCY_PLAN, 't-1'),
+    ).resolves.toBeNull();
   });
 });
 

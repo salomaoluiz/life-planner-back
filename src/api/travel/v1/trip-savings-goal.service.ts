@@ -6,6 +6,7 @@ import {
   GoalResponseApiType,
   SourceApiType,
 } from '@api/travel/v1/dto/savings-goal.dto';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import {
@@ -93,6 +94,7 @@ export class TripSavingsGoalService {
     private readonly getAssetsUseCase: GetAssetsUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly tripWalletValuationService: TripWalletValuationService,
   ) {}
 
   async candidates(userId: string, id: string, today = utcToday()): Promise<CandidatesApiType> {
@@ -190,6 +192,7 @@ export class TripSavingsGoalService {
     };
     const asked = [today, ...Object.values(dates).filter((date): date is string => date !== null)];
     const figures = await this.figures({
+      accessibleOwners,
       asked: [...new Set(asked)],
       goal,
       inflowFrom: thisMonth,
@@ -257,13 +260,14 @@ export class TripSavingsGoalService {
   }
 
   private async figures(params: {
+    accessibleOwners: OwnerAccess[];
     asked: string[];
     goal: TripSavingsGoalEntity;
     inflowFrom: string;
     today: string;
     trip: TripEntity;
   }): Promise<Figures> {
-    const { asked, goal, inflowFrom, today, trip } = params;
+    const { accessibleOwners, asked, goal, inflowFrom, today, trip } = params;
     const accountIds = goal.sources.flatMap((source) =>
       source.accountId ? [source.accountId] : [],
     );
@@ -285,6 +289,7 @@ export class TripSavingsGoalService {
         cutoffs: asked,
         resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
         tripId: trip.id,
+        wallet: await this.tripWalletValuationService.valuationOf(accessibleOwners, trip, today),
       }),
     ]);
     // ONE batched rate read for every foreign account and day, plus the origin of the monthly transfer (today).

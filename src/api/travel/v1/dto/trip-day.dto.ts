@@ -56,6 +56,16 @@ const AvailableShape = {
     .strictObject({ count: z.number().int(), rows: z.array(ExpenseApiSchema).optional() })
     .optional(),
   totalDays: z.number().int(),
+  wallets: z
+    .array(
+      z.strictObject({
+        accountId: z.string(),
+        approxBrl: z.number().int(),
+        balance: z.number().int(),
+        name: z.string(),
+      }),
+    )
+    .optional(),
 };
 // `available: false` carries only `reason`; the figures exist only when it is true.
 export const DayApiSchema = z.strictObject({

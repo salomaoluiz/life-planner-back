@@ -63,6 +63,8 @@ const ReportApiSchema = z.strictObject({
     }),
   ),
   days: z.array(z.strictObject({ amount: z.number().int(), date: DaySchema })),
+  // Spec 162 FR 23: gain positive, loss negative; null while nothing was exchanged back.
+  exchangeResult: z.strictObject({ brl: z.number().int(), exchanges: z.number().int() }).nullable(),
   lookups: z.strictObject({
     categories: z.array(
       z.strictObject({

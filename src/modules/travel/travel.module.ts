@@ -5,6 +5,7 @@ import { ApplyDefaultTripShareUseCase } from '@travel/application/use-case/Apply
 import { ApplyPackingTemplatesUseCase } from '@travel/application/use-case/ApplyPackingTemplatesUseCase';
 import { AssertBookingLinkableUseCase } from '@travel/application/use-case/AssertBookingLinkableUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
+import { AssertTripWalletWritableUseCase } from '@travel/application/use-case/AssertTripWalletWritableUseCase';
 import { BuildBookingCalendarUseCase } from '@travel/application/use-case/BuildBookingCalendarUseCase';
 import { BuildTripCalendarUseCase } from '@travel/application/use-case/BuildTripCalendarUseCase';
 import { BulkTripSharesUseCase } from '@travel/application/use-case/BulkTripSharesUseCase';
@@ -211,6 +212,7 @@ const useCases = [
   ResolveDestinationGeoUseCase,
   SearchDestinationCitiesUseCase,
   SetDestinationCityUseCase,
+  AssertTripWalletWritableUseCase,
   CheckTripBudgetNoticesUseCase,
   FindTripNoticeDataUseCase,
   FindTripReminderUsersUseCase,

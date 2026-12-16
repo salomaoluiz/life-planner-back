@@ -161,6 +161,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/trips/:id/currency/plan": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/trips/:id/home-dismissal": {
     "indexes": null,
     "kind": "unmeasured",
@@ -198,6 +207,15 @@
     "scenario": ""
   },
   "DELETE /api/v1/travel/trips/:id/split/shares": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "DELETE /api/v1/travel/trips/:id/wallets/:accountId": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
@@ -446,6 +464,15 @@
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 155): GET checklist <= 3 queries (trip access, items, user names), `summary=true` <= 3; the checklist is bounded (200 small rows), no pagination.",
     "scenario": ""
   },
+  "GET /api/v1/travel/trips/:id/currency": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 162): GET currency <= 12 queries whatever the number of wallets and purchases (trip, marks and plan, wallet accounts, the trip transfers, balances (accounts and paid rows), the opening rate, today's rate, the origin account names, family names).",
+    "scenario": ""
+  },
   "GET /api/v1/travel/trips/:id/day": {
     "indexes": null,
     "kind": "unmeasured",
@@ -615,6 +642,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 159): GET split items <= 7 queries (same reads as the balance), keyset pages of 50, payload <= 60 KB.",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/wallets/candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 162): candidates <= 6 queries (trip and marks, wallet accounts, accounts with balances, the trip transfers).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/weather": {
@@ -878,6 +914,24 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/travel/trips/:id/currency/exchange-back": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/currency/purchases": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "POST /api/v1/travel/trips/:id/guest-expenses": {
     "indexes": null,
     "kind": "unmeasured",
@@ -977,6 +1031,24 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/travel/trips/:id/wallets": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/travel/trips/:id/wallets/:accountId/count": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PUT /api/v1/travel/bookings/:bookingId/attachments/order": {
     "indexes": null,
     "kind": "unmeasured",
@@ -1020,6 +1092,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): save <= 12 queries (reads, allowed categories, one transaction, response build).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/currency/plan": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/destinations/:destinationId/city": {
@@ -1113,6 +1194,15 @@
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/travel-mode": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/wallets/:accountId": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

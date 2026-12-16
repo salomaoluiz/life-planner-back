@@ -25,6 +25,8 @@ import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripCalendarFeedController } from '@api/travel/v1/trip-calendar-feed.controller';
 import { TripCalendarController } from '@api/travel/v1/trip-calendar.controller';
 import { TripCalendarService } from '@api/travel/v1/trip-calendar.service';
+import { TripCurrencyController } from '@api/travel/v1/trip-currency.controller';
+import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripExpenseService } from '@api/travel/v1/trip-expense.service';
 import { TripGeoInterceptor } from '@api/travel/v1/trip-geo.interceptor';
@@ -39,6 +41,7 @@ import { TripSettlementController } from '@api/travel/v1/trip-settlement.control
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { TripSplitController } from '@api/travel/v1/trip-split.controller';
 import { TripSplitService } from '@api/travel/v1/trip-split.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { TripWeatherService } from '@api/travel/v1/trip-weather.service';
 import { TripController } from '@api/travel/v1/trip.controller';
 import { TripService } from '@api/travel/v1/trip.service';
@@ -53,6 +56,7 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   controllers: [
+    TripCurrencyController,
     TripSavingsGoalController,
     TripSplitController,
     TripSettlementController,
@@ -110,7 +114,9 @@ import { UserModule } from '@user/user.module';
     TripReportService,
     TripService,
     TripSplitService,
+    TripCurrencyService,
     TripSavingsGoalService,
+    TripWalletValuationService,
     TripSettlementService,
     TripWeatherService,
     TripGeoInterceptor,

@@ -92,3 +92,5 @@ Spec 116: `@shared/infra/embeddings` (`IEmbeddings`, token `'IEmbeddings'`): `em
 ## Weather wrapper (spec 158)
 
 `@shared/infra/weather/open-meteo`: `OpenMeteo` (geocoding, forecast, archive; 5 s timeout; `WeatherProviderError`) and `FakeOpenMeteo` (deterministic, no network), bound to `'IOpenMeteo'` by `WEATHER_PROVIDER=open-meteo|fake`; env `WEATHER_ENABLED`, `WEATHER_DAILY_CALL_LIMIT` (2000), `WEATHER_CIRCUIT_MINUTES` (15).
+
+- **Spec 162:** `TravelFxAlertSource` (`src/api/notification`) asks `GetFxRateForDateUseCase` for today's rate of every pair of an active alert other than USD-BRL (the quotes job stores USD itself), once per day per pair (the stored row answers the later ticks); every provider read counts in `market_data_usage` like any other.

@@ -153,17 +153,11 @@ export function countDifference(
 ): { aboveBalance: boolean; difference: number } {
   return { aboveBalance: counted > balance, difference: balance - counted };
 }
-// FR 22: from the end date, the balances and their value at each wallet's average cost.
-export function leftover(
+// FR 24: the balances and their value at each wallet's average cost (a wallet without average counts zero reais).
+export function heldValue(
   wallets: WalletBalance[],
-  today: string,
-  endDate: string,
   factor: number,
-): { amount: number; brl: number } | null {
-  if (today < endDate) {
-    return null;
-  }
-
+): { amount: number; brl: number } {
   let amount = 0;
   let brl = 0;
 
@@ -173,6 +167,15 @@ export function leftover(
   }
 
   return { amount, brl };
+}
+// FR 22: from the end date, the balances and their value at each wallet's average cost.
+export function leftover(
+  wallets: WalletBalance[],
+  today: string,
+  endDate: string,
+  factor: number,
+): { amount: number; brl: number } | null {
+  return today < endDate ? null : heldValue(wallets, factor);
 }
 // FR 23: Σ (BRL received − fee − foreign × the wallet average); wallets without average are left out.
 export function exchangeResult(

@@ -103,6 +103,25 @@ describe('urgentTravelText', () => {
   });
 });
 
+describe('urgentTravelText rate alert (spec 162 FR 17)', () => {
+  const snapshot = { currency: 'USD', left: 'USD 600', rate: '5.480000', tripName: 'Nova York' };
+
+  it('SHOULD write the dollar rate, the trip and what is left in the locale', () => {
+    expect(urgentTravelText(item('TRAVEL_FX_ALERT', snapshot), 'pt-BR').title).toBe(
+      'Dólar a R$ 5,48 · Nova York: faltam USD 600',
+    );
+    expect(urgentTravelText(item('TRAVEL_FX_ALERT', snapshot), 'en-US').title).toBe(
+      'Dollar at R$ 5.48 · Nova York: USD 600 left',
+    );
+  });
+
+  it('SHOULD fall back to the currency code for a currency without a name', () => {
+    expect(
+      urgentTravelText(item('TRAVEL_FX_ALERT', { ...snapshot, currency: 'GBP' }), 'en-US').title,
+    ).toContain('GBP at R$ 5.48');
+  });
+});
+
 describe('travelLine', () => {
   it('SHOULD write the eve line with the weather sentence (spec 158 FR 27)', () => {
     const weather = { city: 'Lisbon', max: 18, min: 11, rain: 'UNLIKELY' as const };

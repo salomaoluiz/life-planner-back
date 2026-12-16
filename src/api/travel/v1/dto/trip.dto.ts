@@ -93,6 +93,8 @@ const TravelModeApiSchema = z.strictObject({
       startDate: DaySchema,
     }),
   ),
+  // Spec 162 FR 20: the readable wallets of the default trip (the expense form lists them first).
+  walletAccountIds: z.array(z.uuid()),
 });
 export const TravelModeBodySchema = z.strictObject({ enabled: z.boolean() });
 

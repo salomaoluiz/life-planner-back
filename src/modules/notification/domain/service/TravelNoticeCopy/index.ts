@@ -14,6 +14,12 @@ const RAIN = {
   'pt-BR': { LIKELY: 'provável', POSSIBLE: 'possível', UNLIKELY: 'pouco provável' },
 } as const;
 
+// Spec 162 FR 17: "Dólar a R$ 5,48 · Nova York: faltam USD 600".
+const CURRENCY_NAMES: Record<NotificationLocale, Record<string, string>> = {
+  'en-US': { EUR: 'Euro', USD: 'Dollar' },
+  'pt-BR': { EUR: 'Euro', USD: 'Dólar' },
+};
+
 const COPY = {
   'en-US': {
     activity: (title: string, time: string) => `${title} at ${time}`,
@@ -164,9 +170,16 @@ export function urgentTravelText(
   const trip = item.snapshot.tripName ?? '';
 
   if (item.type === 'TRAVEL_FX_ALERT') {
-    const { currencyName = '', left = '', rate = '' } = item.snapshot;
+    const { currency = '', left = '', rate = '' } = item.snapshot;
+    const name = CURRENCY_NAMES[locale][currency] ?? currency;
+    const text = Number(rate).toFixed(2);
 
-    return copy.fxAlert(currencyName, rate, trip, left);
+    return copy.fxAlert(
+      name,
+      `R$ ${locale === 'en-US' ? text : text.replace('.', ',')}`,
+      trip,
+      left,
+    );
   }
 
   if (item.type === 'TRAVEL_DAY_EXPENSES') {

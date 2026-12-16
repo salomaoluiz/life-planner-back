@@ -5,9 +5,11 @@ import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
@@ -29,6 +31,7 @@ type HomeSavings = { percentBp: number; perMonth: number; state: 'BEHIND' | 'ON_
 
 const ITEMS_TODAY = 3;
 const HOME_WEATHER_DAYS = 16;
+type HomeCurrency = { currency: string; left: number; todayRate: null | string };
 const EMPTY_CHECKLIST: HomeChecklistCounts = { done: 0, late: 0, nextDue: null, total: 0 };
 
 // Spec 154: the API aggregates the numbers the trip screens already compute (day, itinerary, bookings, places,
@@ -50,6 +53,8 @@ export class TripHomeService {
     private readonly getStoredTripWeatherLinesUseCase: GetStoredTripWeatherLinesUseCase,
     private readonly tripSettlementService: TripSettlementService,
     private readonly tripSavingsGoalService: TripSavingsGoalService,
+    private readonly tripWalletValuationService: TripWalletValuationService,
+    private readonly tripCurrencyService: TripCurrencyService,
   ) {}
 
   private async after(
@@ -71,6 +76,7 @@ export class TripHomeService {
           ownerId: trip.ownerId,
           startDate: trip.startDate,
         },
+        wallet: await this.tripWalletValuationService.valuationOf(accessibleOwners, trip, today),
       }),
       this.tripBudgetService.get(userId, trip.id, today),
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
@@ -97,6 +103,7 @@ export class TripHomeService {
     checklist: HomeChecklistCounts,
     weather: StoredWeatherLine['line'],
     savings: HomeSavings | null,
+    currency: HomeCurrency | null,
   ): Promise<NonNullable<HomeCardApiType['before']>> {
     const [bookings, budget, itinerary, places] = await Promise.all([
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
@@ -112,6 +119,7 @@ export class TripHomeService {
           ? { total: budget.budget.total.amount, usedBp: budget.budget.total.usedBp ?? 0 }
           : null,
         checklist,
+        currency,
         leftToPay: bookings.totals.leftToPayBrl,
         mustCount: places.counts.must,
         placesCount: places.counts.total,
@@ -208,6 +216,15 @@ export class TripHomeService {
             today,
           )
         : new Map<string, HomeSavings>();
+    // Spec 162 FR 27: the buy-currency line of the BEFORE trips with a plan.
+    const currency =
+      beforeIds.length > 0
+        ? await this.tripCurrencyService.homeLines(
+            accessibleOwners,
+            found.cards.filter((card) => card.moment === HomeMoment.BEFORE).map(({ trip }) => trip),
+            today,
+          )
+        : new Map<string, HomeCurrency>();
     const cards = await Promise.all(
       found.cards.map(async ({ moment, trip }): Promise<HomeCardApiType> => {
         const base = { moment, trip: toHomeTrip(trip) };
@@ -225,6 +242,7 @@ export class TripHomeService {
               checklist.get(trip.id) ?? EMPTY_CHECKLIST,
               weather.get(trip.id)?.line ?? null,
               savings.get(trip.id) ?? null,
+              currency.get(trip.id) ?? null,
             ),
           };
         }

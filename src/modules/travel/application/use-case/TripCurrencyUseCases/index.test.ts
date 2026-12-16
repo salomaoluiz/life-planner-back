@@ -9,6 +9,7 @@ import {
 import { tripFixture, tripRepositorySpies } from '@travel/domain/entity/mocks/trip.fixture';
 import { TripStatus } from '@travel/domain/enum';
 
+import { AssertTripWalletWritableUseCase } from '../AssertTripWalletWritableUseCase';
 import { DeleteTripCurrencyPlanUseCase } from '../DeleteTripCurrencyPlanUseCase';
 import { FindActiveFxAlertsUseCase } from '../FindActiveFxAlertsUseCase';
 import { FindTripCurrencyPlansUseCase } from '../FindTripCurrencyPlansUseCase';
@@ -221,5 +222,31 @@ describe('internal reads', () => {
       tripId: 'trip-1',
     });
     expect(currency.markAlertSent).toHaveBeenCalledWith('trip-1', '2026-12-16');
+  });
+});
+
+describe('AssertTripWalletWritableUseCase', () => {
+  const useCase = new AssertTripWalletWritableUseCase(trips as never, currency as never);
+
+  it('SHOULD answer the trip and its currency for a marked account', async () => {
+    currency.findWallets.mockResolvedValue([walletFixture()]);
+
+    await expect(useCase.execute({ ...base, accountId: 'wallet-1' })).resolves.toMatchObject({
+      currency: 'USD',
+    });
+  });
+
+  it('SHOULD answer WALLET_NOT_FOUND for an unmarked account AND refuse a cancelled trip', async () => {
+    currency.findWallets.mockResolvedValue([]);
+    await expect(codeOf(useCase.execute({ ...base, accountId: 'x' }))).resolves.toMatchObject({
+      code: 'WALLET_NOT_FOUND',
+    });
+
+    trips.findById.mockResolvedValue(
+      tripFixture({ currency: 'USD', status: TripStatus.CANCELLED }),
+    );
+    await expect(codeOf(useCase.execute({ ...base, accountId: 'x' }))).resolves.toMatchObject({
+      code: 'TRIP_CANCELLED_READ_ONLY',
+    });
   });
 });

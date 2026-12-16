@@ -3,6 +3,7 @@ import {
   countDifference,
   diffBp,
   exchangeResult,
+  heldValue,
   leftover,
   planProgress,
   purchaseRate,
@@ -168,6 +169,20 @@ describe('TripWalletMath', () => {
         amount: 500,
         brl: 0,
       });
+    });
+  });
+
+  describe('heldValue', () => {
+    it('values the balances at each average and counts a wallet without average as zero reais', () => {
+      expect(
+        heldValue(
+          [
+            { average: '5.593333', balance: 90000 },
+            { average: null, balance: 500 },
+          ],
+          USD,
+        ),
+      ).toEqual({ amount: 90500, brl: 503400 });
     });
   });
 

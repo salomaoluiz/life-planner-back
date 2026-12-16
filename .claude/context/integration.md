@@ -287,3 +287,5 @@ New routes in `api.md`; the client keeps the split `net` meaning ("after settlem
 ## Travel savings goal (spec 161)
 
 New routes in `api.md`. The client sends its calendar `today` to the goal GET and PUT routes, hides Create/Edit/Adjust when `readOnly`, opens the 098 transfer modal prefilled for "Create monthly transfer" and then links the series with `PUT .../savings-goal/transfer`, and shows the Home `SAVINGS` line (an older client ignores the kind). The 146 move preview gains two optional fields.
+
+- **Spec 162 (frontend contract):** `GET /travel/trips/:id/currency`, `POST .../currency/purchases|exchange-back`, `PUT|DELETE .../currency/plan`, `POST|PUT|DELETE .../wallets[...]`, `POST .../wallets/:accountId/count`; `TripHomeLineKind.CURRENCY`; `NotificationType.TRAVEL_FX_ALERT` (group TRAVEL); extra fields `wallets` on the day, `walletAccountIds` on travel-mode and `exchangeResult` on the report; `createdId` on the purchase and exchange-back responses. Enums stay identical in both repos.

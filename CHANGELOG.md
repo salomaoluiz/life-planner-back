@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.24.0] - 2026-12-16
+
+### Added
+
+- Planned currency exchange for a trip with a destination currency: wallets (accounts in that currency marked on the trip), currency purchases recorded as transfers, the average cost of each wallet against today's rate, a plan with the amount to buy per month and the amount still to buy (`GET /travel/trips/:id/currency`, `POST .../currency/purchases`, `PUT|DELETE .../currency/plan`, `POST|PUT|DELETE .../wallets`) (spec 162).
+- Spending paid from a trip wallet counts at the wallet's average cost in the trip total, budget, day panel, report and savings goal (spec 162).
+- Cash count during the trip (`POST .../wallets/:accountId/count`), leftover after the trip, exchange back to reais and its result in the report (spec 162).
+- Rate alert: an urgent push when the currency reaches the rate you set, once a day (spec 162).
+- The Home card of a trip still to come shows how much currency is left to buy (spec 162).
+
 ## [9.23.0] - 2026-12-15
 
 ### Added

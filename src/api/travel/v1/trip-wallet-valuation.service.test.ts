@@ -1,6 +1,6 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { TripWalletValuationService } from './trip-wallet-valuation.service';
+import { exchangeResultOf, TripWalletValuationService } from './trip-wallet-valuation.service';
 
 const marks = { execute: jest.fn() };
 const accounts = { execute: jest.fn() };
@@ -137,5 +137,35 @@ describe('TripWalletValuationService', () => {
     ]);
     expect(figures?.averages['wallet-1']).toBeNull();
     expect(figures?.valuation.walletRates).toEqual({});
+  });
+
+  it('SHOULD list the readable wallet ids of a trip with currency (the travel mode) at the cost of two reads', async () => {
+    await expect(service.accountIdsOf(owners, { ...trip, currency: null })).resolves.toEqual([]);
+    expect(marks.execute).not.toHaveBeenCalled();
+
+    await expect(service.accountIdsOf(owners, trip)).resolves.toEqual(['wallet-1']);
+
+    marks.execute.mockResolvedValue([]);
+    await expect(service.accountIdsOf(owners, trip)).resolves.toEqual([]);
+  });
+
+  it('SHOULD reduce the exchange back result to null while nothing was exchanged', () => {
+    expect(exchangeResultOf(null)).toBeNull();
+    expect(exchangeResultOf({ averages: {}, exchanges: [], factor: 100 } as never)).toBeNull();
+    expect(
+      exchangeResultOf({
+        averages: { 'wallet-1': '5.593333' },
+        exchanges: [
+          {
+            brlReceived: 63000,
+            fee: 0,
+            foreign: 12000,
+            transferId: 'x',
+            walletAccountId: 'wallet-1',
+          },
+        ],
+        factor: 100,
+      } as never),
+    ).toEqual({ brl: -4120, exchanges: 1 });
   });
 });
