@@ -71,6 +71,7 @@ export interface IFinanceTransferDatasource {
   deleteSeriesFrom(params: DeleteTransferSeriesFromDatasourceParams): Promise<void>;
   findById(id: string): Promise<FinancialTransferRecord | null>;
   findByIds(ids: string[]): Promise<FinancialTransferRecord[]>;
+  findByTripAndAccounts(tripId: string, accountIds: string[]): Promise<FinancialTransferRecord[]>;
   findSeriesFrom(recurrenceId: string, fromNumber: number): Promise<FinancialTransferRecord[]>;
   materializeSeries(params: MaterializeTransferSeriesDatasourceParams): Promise<void>;
   update(id: string, params: WriteTransferDatasourceParams): Promise<FinancialTransferRecord>;

@@ -96,6 +96,22 @@ describe('TripDatasource', () => {
     });
   });
 
+  it('SHOULD clear a currency plan kept in another currency WHEN the trip has a currency (spec 162 FR 1)', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1' });
+
+    await datasource.update('t-1', { ...write, currency: 'EUR' }, false);
+
+    expect(spies.currencyPlanDeleteMany).toHaveBeenCalledWith({
+      where: { currency: { not: 'EUR' }, trip_id: 't-1' },
+    });
+
+    spies.currencyPlanDeleteMany.mockClear();
+    await datasource.update('t-1', { ...write, currency: null }, false);
+    expect(spies.currencyPlanDeleteMany).not.toHaveBeenCalled();
+  });
+
   it('SHOULD clear the Home dismissal of every traveler WHEN the status changes to IN_PROGRESS or PLANNING (spec 154 FR 16)', async () => {
     const datasource = await setup();
 

@@ -1,5 +1,10 @@
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { TripGroupRef, TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
+import {
+  TripGroupRef,
+  TripGroupType,
+  TripUnlinkScope,
+  TripWalletValuation,
+} from '@finance/domain/entity/TripLink';
 import { FxNeed } from '@finance/domain/service/TripTotals';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -32,6 +37,8 @@ export interface FindTripRowsInput extends TripLinkBaseInput {
   estimatedOnly?: boolean;
   resolveRates?: (needs: FxNeed[]) => Promise<FxRateEntry[]>;
   today: string;
+  // Spec 162 FR 12, 14, 15: average cost of the trip wallets and the purchase transfers whose fee row is outside.
+  wallet?: TripWalletValuation;
 }
 export interface FxRateEntry extends FxNeed {
   rate: string;

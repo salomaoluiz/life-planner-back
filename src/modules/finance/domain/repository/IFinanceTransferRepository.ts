@@ -63,7 +63,9 @@ export interface IFinanceTransferRepository {
   deleteTransferSeriesFrom(params: DeleteTransferSeriesFromRepositoryParams): Promise<void>;
   findSeriesTransfersFrom(recurrenceId: string, fromNumber: number): Promise<TransferEntity[]>;
   findTransferById(id: string): Promise<TransferEntity | undefined>;
+  // Spec 162 FR 6: the transfers of a trip that leave or enter one of the accounts (the caller filtered the readable ones).
   findTransfersByIds(ids: string[]): Promise<TransferEntity[]>;
+  findTripTransfers(tripId: string, accountIds: string[]): Promise<TransferEntity[]>;
   materializeTransferSeries(params: MaterializeTransferSeriesRepositoryParams): Promise<void>;
   updateSeriesTemplate(recurrenceId: string, patch: TransferSeriesTemplatePatch): Promise<void>;
   updateTransfer(id: string, params: WriteTransferRepositoryParams): Promise<TransferEntity>;

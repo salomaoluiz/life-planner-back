@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 
 import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import { GetAccountsSavingsValuesUseCase } from '@finance/application/use-case/GetAccountsSavingsValuesUseCase';
@@ -128,6 +129,14 @@ beforeEach(async () => {
 
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: TripWalletValuationService,
+        useValue: {
+          accountIdsOf: jest.fn().mockResolvedValue([]),
+          figures: jest.fn().mockResolvedValue(null),
+          valuationOf: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       TripSavingsGoalService,
       provide(GetTripSavingsGoalUseCase, spies.get),
       provide(SetTripSavingsGoalUseCase, spies.set),

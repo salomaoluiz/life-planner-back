@@ -6,6 +6,7 @@ import { buildTripExpenseItems, cursorOf, pageTripExpenseItems } from './index';
 
 function row(overrides: Partial<TripRow>): TripRow {
   return {
+    accountId: null,
     accountName: null,
     amountEstimated: false,
     bookingId: null,

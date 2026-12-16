@@ -142,7 +142,11 @@ export function composeUrgent(
     return composeMarketData(input, locale);
   }
 
-  if (input.type === 'TRAVEL_DAY_EXPENSES' || input.type === 'TRAVEL_BUDGET') {
+  if (
+    input.type === 'TRAVEL_DAY_EXPENSES' ||
+    input.type === 'TRAVEL_BUDGET' ||
+    input.type === 'TRAVEL_FX_ALERT'
+  ) {
     const text = urgentTravelText(input, locale);
 
     return {
@@ -165,7 +169,7 @@ export function composeUrgent(
   }[
     input.type as Exclude<
       NotificationItemInput['type'],
-      'MARKET_DATA_SOURCE' | 'TRAVEL_BUDGET' | 'TRAVEL_DAY_EXPENSES'
+      'MARKET_DATA_SOURCE' | 'TRAVEL_BUDGET' | 'TRAVEL_DAY_EXPENSES' | 'TRAVEL_FX_ALERT'
     >
   ](name);
   const { accountName, cardName, location, ownerName } = input.snapshot;

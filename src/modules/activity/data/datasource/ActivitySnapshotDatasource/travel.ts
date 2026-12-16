@@ -14,6 +14,10 @@ async function trip(client: PrismaClient, id: string): Promise<ActivitySnapshot 
     include: {
       destinations: { orderBy: { position: 'asc' } },
       travelers: { include: { user: { select: { name: true } } }, orderBy: { position: 'asc' } },
+      wallets: {
+        include: { account: { select: { name: true } } },
+        orderBy: { created_at: 'asc' },
+      },
     },
     relationLoadStrategy: 'join',
     where: { id },
@@ -36,6 +40,11 @@ async function trip(client: PrismaClient, id: string): Promise<ActivitySnapshot 
       status: row.status,
       travelers: row.travelers.map((item) =>
         item.kind === 'MEMBER' ? item.user?.name : item.name,
+      ),
+      // Spec 162 FR 29: marking, unmarking and the opening rate record an UPDATE of the trip.
+      wallets: row.wallets.map(
+        (wallet) =>
+          `${wallet.account.name}${wallet.opening_rate === null ? '' : ` · opening ${wallet.opening_rate.toString()}`}`,
       ),
     },
     label: row.name,
@@ -70,6 +79,36 @@ async function tripBudget(client: PrismaClient, id: string): Promise<ActivitySna
       ),
       otherAmount: row.other_amount === null ? null : Number(row.other_amount),
       otherInDaily: row.other_in_daily,
+    },
+    label: row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
+// Spec 162 FR 29: the plan amount, the currency and the alert rate; keyed by the trip id.
+async function tripCurrencyPlan(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.tripCurrencyPlan.findUnique({
+    include: { trip: { select: { name: true, owner: true, owner_id: true, start_date: true } } },
+    relationLoadStrategy: 'join',
+    where: { trip_id: id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.trip_id,
+    entityType: ActivityEntityType.TRIP_CURRENCY_PLAN,
+    fields: {
+      alertRate: row.alert_rate === null ? null : row.alert_rate.toString(),
+      currency: row.currency,
+      targetAmount: row.target_amount,
     },
     label: row.trip.name,
     modules: TRAVEL,
@@ -601,6 +640,7 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_BUDGET]: tripBudget,
   [ActivityEntityType.TRIP_CHECKLIST_ITEM]: tripChecklistItem,
   [ActivityEntityType.TRIP_CHECKLIST_TEMPLATE]: tripChecklistTemplate,
+  [ActivityEntityType.TRIP_CURRENCY_PLAN]: tripCurrencyPlan,
   [ActivityEntityType.TRIP_EXPENSE_SHARE]: tripExpenseShare,
   [ActivityEntityType.TRIP_GUEST_EXPENSE]: tripGuestExpense,
   [ActivityEntityType.TRIP_ITINERARY_DAY]: tripItineraryDay,

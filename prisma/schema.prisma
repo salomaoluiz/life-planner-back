@@ -62,6 +62,8 @@ model User {
   tripSettlementsCreated          TripSettlement[]               @relation("SettlementCreatedBy")
   tripSettlementsUpdated          TripSettlement[]               @relation("SettlementUpdatedBy")
   tripSavingsGoalsCreated         TripSavingsGoal[]
+  tripWalletsMarked               TripWallet[]
+  tripCurrencyPlansCreated        TripCurrencyPlan[]
   tripExpenseSharesUpdated        TripExpenseShare[]
   tripBudgetNoticeStates          TripBudgetNoticeState[]
 }
@@ -170,6 +172,7 @@ model FinancialAccount {
   favorites             FinancialAccountFavorite[]
   investment_operations InvestmentOperation[]
   savingsGoalSources    TripSavingsGoalSource[]
+  tripWallets           TripWallet[]
 
   @@index([owner, owner_id])
   @@map("financial_accounts")
@@ -1808,6 +1811,7 @@ enum NotificationType {
   TRAVEL_PREPARATION
   TRAVEL_STATUS
   TRAVEL_DAY_EXPENSES
+  TRAVEL_FX_ALERT
   TRAVEL_BUDGET
 }
 
@@ -2021,6 +2025,7 @@ enum ActivityEntityType {
   TRIP_SPLIT_GROUP
   TRIP_SETTLEMENT
   TRIP_SAVINGS_GOAL
+  TRIP_CURRENCY_PLAN
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2333,6 +2338,8 @@ model Trip {
   guestExpenses  TripGuestExpense[]
   settlements    TripSettlement[]
   savingsGoal    TripSavingsGoal?
+  wallets        TripWallet[]
+  currencyPlan   TripCurrencyPlan?
   expenseShares  TripExpenseShare[]
 
   @@index([owner, owner_id, status, start_date, id])
@@ -3090,4 +3097,40 @@ model TripSavingsGoalSource {
   @@index([account_id])
   @@index([asset_id])
   @@map("trip_savings_goal_sources")
+}
+
+// Spec 162: an account marked as a wallet of a trip (the trip currency); the average cost is computed on read.
+model TripWallet {
+  id           String   @id @default(uuid())
+  trip_id      String
+  account_id   String
+  opening_rate Decimal? @db.Decimal(14, 6)
+  marked_by    String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+
+  trip    Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  account FinancialAccount @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  marker  User?            @relation(fields: [marked_by], references: [id], onDelete: SetNull)
+
+  @@unique([trip_id, account_id])
+  @@index([account_id])
+  @@map("trip_wallets")
+}
+
+// Spec 162: the optional plan "take N in the trip currency" of a trip, with the rate alert.
+model TripCurrencyPlan {
+  trip_id            String    @id
+  currency           String    @db.Char(3)
+  target_amount      Int
+  alert_rate         Decimal?  @db.Decimal(14, 6)
+  alert_last_sent_on DateTime? @db.Date
+  created_by         String?
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @updatedAt @db.Timestamptz(6)
+
+  trip    Trip  @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  creator User? @relation(fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@map("trip_currency_plans")
 }

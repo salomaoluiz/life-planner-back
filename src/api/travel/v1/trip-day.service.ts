@@ -3,6 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { DayApiType } from '@api/travel/v1/dto/trip-day.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { toExpenseOutput } from '@api/travel/v1/trip-expense.service';
+import {
+  TripWalletValuationService,
+  valuationOfFigures,
+} from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
@@ -14,6 +18,7 @@ import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudget
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { computeDailyAllowance } from '@travel/domain/service/TripDailyAllowance';
 import { dayWindowOf } from '@travel/domain/service/TripDayWindow';
+import { heldValue } from '@travel/domain/service/TripWalletMath';
 
 type Access = FinanceOwnerAccess & OwnerAccess;
 
@@ -31,6 +36,7 @@ export class TripDayService {
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly tripBudgetService: TripBudgetService,
+    private readonly tripWalletValuationService: TripWalletValuationService,
   ) {}
 
   async get(
@@ -57,6 +63,8 @@ export class TripDayService {
       ownerId: trip.ownerId,
       startDate: trip.startDate,
     };
+    const figures = await this.tripWalletValuationService.figures(accessibleOwners, trip, today);
+    const wallet = valuationOfFigures(figures);
     const rows = await this.getTripBudgetRowsUseCase.execute({
       accessibleOwners,
       actorUserId: userId,
@@ -65,6 +73,7 @@ export class TripDayService {
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today,
       trip: tripRef,
+      wallet,
     });
     const dated = rows.dated ?? [];
     const lines = budget?.lines ?? [];
@@ -118,6 +127,7 @@ export class TripDayService {
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today,
       trip: tripRef,
+      wallet,
     });
     const names = new Map<string, string>();
 
@@ -154,6 +164,25 @@ export class TripDayService {
         ),
       },
       outsideDaily: result.outsideDaily,
+      // Spec 162 FR 19: the wallets of the trip the caller can read, valued at their average cost.
+      ...(figures && figures.marks.size > 0
+        ? {
+            wallets: [...figures.marks.keys()].map((accountId) => ({
+              accountId,
+              approxBrl: heldValue(
+                [
+                  {
+                    average: figures.averages[accountId] ?? null,
+                    balance: figures.balances[accountId] ?? 0,
+                  },
+                ],
+                figures.factor,
+              ).brl,
+              balance: figures.balances[accountId] ?? 0,
+              name: figures.accounts.get(accountId)?.name ?? '',
+            })),
+          }
+        : {}),
       today: {
         count: todayRows.count,
         rows: todayRows.items.slice(0, PANEL_ROWS).map((item) => toExpenseOutput(item, names)),

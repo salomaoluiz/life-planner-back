@@ -14,6 +14,12 @@ const RAIN = {
   'pt-BR': { LIKELY: 'provável', POSSIBLE: 'possível', UNLIKELY: 'pouco provável' },
 } as const;
 
+// Spec 162 FR 17: "Dólar a R$ 5,48 · Nova York: faltam USD 600".
+const CURRENCY_NAMES: Record<NotificationLocale, Record<string, string>> = {
+  'en-US': { EUR: 'Euro', USD: 'Dollar' },
+  'pt-BR': { EUR: 'Euro', USD: 'Dólar' },
+};
+
 const COPY = {
   'en-US': {
     activity: (title: string, time: string) => `${title} at ${time}`,
@@ -38,6 +44,10 @@ const COPY = {
     flight24hBody: (route: string, time: string) =>
       `Usually opens 24 h before · ${[route, time].filter(Boolean).join(' ')}`,
     flight3h: (route: string) => `Flight in 3 hours${route ? `: ${route}` : ''}`,
+    fxAlert: (currency: string, rate: string, trip: string, left: string) => ({
+      body: trip,
+      title: `${currency} at ${rate} · ${trip}: ${left} left`,
+    }),
     late: 'late',
     leftToPay: (booking: string) => `${booking}: left to pay`,
     noExpenses: 'No trip expenses today',
@@ -73,6 +83,10 @@ const COPY = {
     flight24hBody: (route: string, time: string) =>
       `Costuma abrir 24 h antes · ${[route, time].filter(Boolean).join(' ')}`,
     flight3h: (route: string) => `Voo em 3 horas${route ? `: ${route}` : ''}`,
+    fxAlert: (currency: string, rate: string, trip: string, left: string) => ({
+      body: trip,
+      title: `${currency} a ${rate} · ${trip}: faltam ${left}`,
+    }),
     late: 'atrasado',
     leftToPay: (booking: string) => `${booking}: falta pagar`,
     noExpenses: 'Nenhum gasto da viagem hoje',
@@ -154,6 +168,19 @@ export function urgentTravelText(
 ): TravelText {
   const copy = COPY[locale];
   const trip = item.snapshot.tripName ?? '';
+
+  if (item.type === 'TRAVEL_FX_ALERT') {
+    const { currency = '', left = '', rate = '' } = item.snapshot;
+    const name = CURRENCY_NAMES[locale][currency] ?? currency;
+    const text = Number(rate).toFixed(2);
+
+    return copy.fxAlert(
+      name,
+      `R$ ${locale === 'en-US' ? text : text.replace('.', ',')}`,
+      trip,
+      left,
+    );
+  }
 
   if (item.type === 'TRAVEL_DAY_EXPENSES') {
     return { body: copy.noExpensesBody(trip), title: copy.noExpenses };

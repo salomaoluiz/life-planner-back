@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
@@ -88,6 +89,14 @@ beforeEach(async () => {
 
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: TripWalletValuationService,
+        useValue: {
+          accountIdsOf: jest.fn().mockResolvedValue([]),
+          figures: walletFigures,
+          valuationOf: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       TripDayService,
       provide(GetTripBudgetUseCase, spies.budget),
       provide(GetTripBudgetRowsUseCase, spies.rows),
@@ -104,6 +113,8 @@ beforeEach(async () => {
 
   setup = module.get(TripDayService);
 });
+
+const walletFigures = jest.fn().mockResolvedValue(null);
 
 describe('get', () => {
   it('SHOULD answer available false WITHOUT reading the finance rows WHEN the trip is not in progress', async () => {
@@ -138,6 +149,31 @@ describe('get', () => {
     expect(result.today?.rows).toHaveLength(5);
     expect(result.days).toHaveLength(3);
     expect(result.lookups?.categories.map((item) => item.id).sort()).toEqual(['food', 'hotel']);
+  });
+
+  it('SHOULD list the wallets of the trip with their balance and value at the average cost (spec 162)', async () => {
+    walletFigures.mockResolvedValueOnce({
+      accounts: new Map([['w1', { name: 'Dollars' }]]),
+      averages: { w1: '5.593333' },
+      balances: { w1: 50000 },
+      factor: 100,
+      marks: new Map([['w1', {}]]),
+      valuation: { purchaseTransferIds: [], walletRates: { w1: '5.593333' } },
+    });
+
+    const result = await setup.get('user-1', 'trip-1', query);
+
+    expect(result.wallets).toEqual([
+      { accountId: 'w1', approxBrl: 279667, balance: 50000, name: 'Dollars' },
+    ]);
+    expect(spies.rows).toHaveBeenCalledWith(
+      expect.objectContaining({
+        wallet: expect.objectContaining({ walletRates: { w1: '5.593333' } }),
+      }),
+    );
+
+    walletFigures.mockResolvedValueOnce({ marks: new Map() });
+    expect(await setup.get('user-1', 'trip-1', query)).not.toHaveProperty('wallets');
   });
 
   it('SHOULD leave the rows, the strip AND the lookups out WHEN summary is asked', async () => {

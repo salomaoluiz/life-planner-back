@@ -276,3 +276,5 @@ export enum TripSavingsTransferReason {
   NOT_TRANSFER = 'NOT_TRANSFER',
 }
 export const MAX_SAVINGS_SOURCES = 10;
+// Spec 162 FR 2: wallets of one trip.
+export const MAX_TRIP_WALLETS = 10;

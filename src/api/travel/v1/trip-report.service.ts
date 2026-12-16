@@ -6,12 +6,17 @@ import {
   ReportApiType,
 } from '@api/travel/v1/dto/trip-report.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import {
+  exchangeResultOf,
+  TripWalletValuationService,
+  valuationOfFigures,
+} from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { TripDetailRow } from '@finance/domain/entity/TripLink';
+import { TripDetailRow, TripWalletValuation } from '@finance/domain/entity/TripLink';
 import { minorUnitFactor } from '@finance/domain/service/CurrencyMinorUnits';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -70,6 +75,7 @@ export class TripReportService {
     private readonly compareTripsUseCase: CompareTripsUseCase,
     private readonly listCompareCandidatesUseCase: ListCompareCandidatesUseCase,
     private readonly getTripBudgetRowsUseCase: GetTripBudgetRowsUseCase,
+    private readonly tripWalletValuationService: TripWalletValuationService,
     private readonly getTripsDetailRowsUseCase: GetTripsDetailRowsUseCase,
     private readonly getCategoryAncestorsUseCase: GetCategoryAncestorsUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
@@ -104,9 +110,24 @@ export class TripReportService {
       accessibleOwners,
       ids: query.ids,
     });
+    const wallets: Record<string, TripWalletValuation> = {};
+
+    for (const trip of trips) {
+      const wallet = await this.tripWalletValuationService.valuationOf(
+        accessibleOwners,
+        trip,
+        today,
+      );
+
+      if (wallet) {
+        wallets[trip.id] = wallet;
+      }
+    }
+
     const detail = await this.getTripsDetailRowsUseCase.execute({
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       tripIds: trips.map((trip) => trip.id),
+      wallets,
     });
     const parents = await this.getCategoryAncestorsUseCase.execute({
       categoryIds: Object.values(detail.rows).flatMap((rows) =>
@@ -194,6 +215,7 @@ export class TripReportService {
       });
     }
 
+    const figures = await this.tripWalletValuationService.figures(accessibleOwners, trip, today);
     const rows = await this.getTripBudgetRowsUseCase.execute({
       accessibleOwners,
       actorUserId: userId,
@@ -201,6 +223,7 @@ export class TripReportService {
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today,
       trip: tripRef(trip),
+      wallet: valuationOfFigures(figures),
     });
     const detail = rows.detail ?? [];
     const lines = budget?.lines ?? [];
@@ -236,6 +259,8 @@ export class TripReportService {
       categories: report.categories,
       currencies: report.currencies,
       days: report.days,
+      // Spec 162 FR 23: shown beside the totals, never added to them.
+      exchangeResult: exchangeResultOf(figures),
       lookups: {
         categories: categories.map((category) => ({
           color: category.color,

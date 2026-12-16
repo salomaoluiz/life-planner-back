@@ -275,10 +275,25 @@ export class FinanceTransferDatasource implements IFinanceTransferDatasource {
     });
   }
 
+  // Spec 162 FR 6: the transfers linked to a trip that leave or enter one of the accounts, newest first, ONE read.
   async findByIds(ids: string[]): Promise<FinancialTransferRecord[]> {
     return this.db.client.financialTransfer.findMany({
       include: TRANSFER_INCLUDE,
       where: { id: { in: ids } },
+    }) as Promise<FinancialTransferRecord[]>;
+  }
+
+  async findByTripAndAccounts(
+    tripId: string,
+    accountIds: string[],
+  ): Promise<FinancialTransferRecord[]> {
+    return this.db.client.financialTransfer.findMany({
+      include: TRANSFER_INCLUDE,
+      orderBy: [{ date_out: 'desc' }, { id: 'desc' }],
+      where: {
+        OR: [{ from_account_id: { in: accountIds } }, { to_account_id: { in: accountIds } }],
+        trip_id: tripId,
+      },
     }) as Promise<FinancialTransferRecord[]>;
   }
 

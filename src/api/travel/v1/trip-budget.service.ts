@@ -6,6 +6,7 @@ import {
   MovePreviewApiType,
   SuggestionsApiType,
 } from '@api/travel/v1/dto/trip-budget.dto';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetAllowedBudgetCategoriesUseCase } from '@finance/application/use-case/GetAllowedBudgetCategoriesUseCase';
 import { GetCategoriesUseCase } from '@finance/application/use-case/GetCategoriesUseCase';
@@ -62,6 +63,7 @@ export class TripBudgetService {
     private readonly setTripBudgetUseCase: SetTripBudgetUseCase,
     private readonly deleteTripBudgetUseCase: DeleteTripBudgetUseCase,
     private readonly getTripBudgetRowsUseCase: GetTripBudgetRowsUseCase,
+    private readonly tripWalletValuationService: TripWalletValuationService,
     private readonly getCategoryAncestorsUseCase: GetCategoryAncestorsUseCase,
     private readonly getAllowedBudgetCategoriesUseCase: GetAllowedBudgetCategoriesUseCase,
     private readonly getPopularTripCategoriesUseCase: GetPopularTripCategoriesUseCase,
@@ -417,6 +419,7 @@ export class TripBudgetService {
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today,
       trip: tripRef(trip),
+      wallet: await this.tripWalletValuationService.valuationOf(accessibleOwners, trip, today),
     });
   }
 }

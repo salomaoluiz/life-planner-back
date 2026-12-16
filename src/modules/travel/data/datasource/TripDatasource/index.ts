@@ -413,6 +413,12 @@ export class TripDatasource implements ITripDatasource {
         await this.remapPlaceCategories(tx, id, trip.ownerId);
         await this.cleanSavingsGoalForFamily(tx, id, trip.ownerId);
       }
+      // Spec 162 FR 1: a plan in another currency than the new one is cleared (its amount was in the old currency).
+      if (trip.currency) {
+        await tx.tripCurrencyPlan.deleteMany({
+          where: { currency: { not: trip.currency }, trip_id: id },
+        });
+      }
       // Spec 161 FR 5: the deadline never stays after the (new) departure.
       await tx.$executeRaw(
         Prisma.sql`UPDATE "trip_savings_goals" SET "deadline" = ${trip.startDate}::date - 1, "updated_at" = now()

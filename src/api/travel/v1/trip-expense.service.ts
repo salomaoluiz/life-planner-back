@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { CandidatesApiType, ExpensesApiType, LinkedApiType } from '@api/travel/v1/dto/trip.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import {
@@ -70,6 +71,7 @@ export class TripExpenseService {
     private readonly tripBudgetService: TripBudgetService,
     private readonly getTripBookingsUseCase: GetTripBookingsUseCase,
     private readonly applyDefaultTripShareUseCase: ApplyDefaultTripShareUseCase,
+    private readonly tripWalletValuationService: TripWalletValuationService,
   ) {}
 
   async candidates(
@@ -141,6 +143,11 @@ export class TripExpenseService {
       resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
       today: query.today ?? utcToday(),
       trip: tripRef(trip),
+      wallet: await this.tripWalletValuationService.valuationOf(
+        accessibleOwners,
+        trip,
+        query.today ?? utcToday(),
+      ),
     });
     const names = new Map<string, string>();
 

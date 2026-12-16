@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { AttachmentFilesService } from '@api/travel/v1/attachment-files.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { TripService } from '@api/travel/v1/trip.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -65,6 +66,14 @@ beforeEach(async () => {
 
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: TripWalletValuationService,
+        useValue: {
+          accountIdsOf: jest.fn().mockResolvedValue([]),
+          figures: jest.fn().mockResolvedValue(null),
+          valuationOf: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       TripService,
       provide(ListTripsUseCase, spies.list),
       provide(GetTripByIdUseCase, spies.get),
@@ -411,7 +420,11 @@ describe('TripService', () => {
   it('SHOULD read the active trips of the caller AND forward the mode switch (spec 145)', async () => {
     spies.mode.mockResolvedValue({ defaultTripId: null, trips: [] });
 
-    expect(await setup.getTravelMode('user-1')).toEqual({ defaultTripId: null, trips: [] });
+    expect(await setup.getTravelMode('user-1')).toEqual({
+      defaultTripId: null,
+      trips: [],
+      walletAccountIds: [],
+    });
     expect(spies.mode).toHaveBeenCalledWith({ accessibleOwners: owners, userId: 'user-1' });
 
     await setup.setTravelMode('user-1', 'trip-1', false);

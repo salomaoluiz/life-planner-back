@@ -120,17 +120,22 @@ export class FindTripRowsUseCase implements UseCaseWithParams<
           currency: item.currency,
           value: (item.type === TransactionType.EXPENSE ? 1 : -1) * item.value,
         })),
+        params.wallet,
       ),
     };
   }
 
   // Spec 145 rule 21: the stored rate of each foreign (currency, date) comes from ONE batched read, only when needed.
   private async approxOf(rows: TripRow[], params: FindTripRowsInput): Promise<TripApproxTotals> {
-    const needs = fxNeedsOf(rows);
+    const needs = fxNeedsOf(rows, params.wallet);
     const found = needs.length > 0 && params.resolveRates ? await params.resolveRates(needs) : [];
     const rates = new Map(found.map((entry) => [`${entry.currency}|${entry.date}`, entry.rate]));
 
-    return computeApproxTotals(rows, (currency, date) => rates.get(`${currency}|${date}`) ?? null);
+    return computeApproxTotals(
+      rows,
+      (currency, date) => rates.get(`${currency}|${date}`) ?? null,
+      params.wallet,
+    );
   }
 }
 

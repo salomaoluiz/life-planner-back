@@ -8,6 +8,7 @@ const spies = {
   budgetDeleteMany: jest.fn(),
   budgetLineDeleteMany: jest.fn(),
   calendarFeedDeleteMany: jest.fn(),
+  currencyPlanDeleteMany: jest.fn(),
   destinationCreate: jest.fn(),
   destinationDeleteMany: jest.fn(),
   destinationFindMany: jest.fn(),
@@ -53,6 +54,7 @@ const client = {
   tripBudget: { deleteMany: spies.budgetDeleteMany },
   tripBudgetLine: { deleteMany: spies.budgetLineDeleteMany },
   tripCalendarFeed: { deleteMany: spies.calendarFeedDeleteMany },
+  tripCurrencyPlan: { deleteMany: spies.currencyPlanDeleteMany },
   tripDestination: {
     create: spies.destinationCreate,
     deleteMany: spies.destinationDeleteMany,

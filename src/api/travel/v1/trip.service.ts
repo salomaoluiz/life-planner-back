@@ -10,6 +10,7 @@ import {
 } from '@api/travel/v1/dto/trip.dto';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
+import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
@@ -83,6 +84,7 @@ export class TripService {
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
     private readonly countTripRowsUseCase: CountTripRowsUseCase,
     private readonly getActiveTravelModeTripsUseCase: GetActiveTravelModeTripsUseCase,
+    private readonly tripWalletValuationService: TripWalletValuationService,
     private readonly setTravelModeUseCase: SetTravelModeUseCase,
     private readonly tripBudgetService: TripBudgetService,
     private readonly attachmentFilesService: AttachmentFilesService,
@@ -130,10 +132,16 @@ export class TripService {
 
   // Spec 145 FR 4: the trips whose travel mode is on for the caller (the finance forms default to the first).
   async getTravelMode(userId: string): Promise<TravelModeApiType> {
-    return this.getActiveTravelModeTripsUseCase.execute({
-      accessibleOwners: await this.getAccessibleOwners(userId),
-      userId,
-    });
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const active = await this.getActiveTravelModeTripsUseCase.execute({ accessibleOwners, userId });
+    const current = active.trips.find((trip) => trip.id === active.defaultTripId);
+
+    return {
+      ...active,
+      walletAccountIds: current
+        ? await this.tripWalletValuationService.accountIdsOf(accessibleOwners, current)
+        : [],
+    };
   }
 
   // Spec 145 FR 2: turn the caller's mode on a trip off or on.
