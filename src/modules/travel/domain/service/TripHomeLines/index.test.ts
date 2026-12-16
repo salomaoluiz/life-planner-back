@@ -25,6 +25,28 @@ describe('buildHomeLines', () => {
     ).toBe(false);
   });
 
+  it('SHOULD put the currency line right after savings, within the cap, AND hide it without a rate or nothing left (spec 162)', () => {
+    const savings = { percentBp: 4133, perMonth: 80000, state: 'ON_TRACK' as const };
+    const currency = { currency: 'USD', left: 60000, todayRate: '5.710000' };
+    const open = { done: 1, late: 0, nextDue: null, total: 3 };
+    const lines = buildHomeLines({ ...empty, checklist: open, currency, savings, toBook: 1 });
+
+    expect(lines.map((line) => line.kind)).toEqual([
+      'CHECKLIST',
+      'SAVINGS',
+      'CURRENCY',
+      'BOOKINGS',
+    ]);
+    expect(lines[2]).toEqual({ kind: TripHomeLineKind.CURRENCY, ...currency });
+    for (const hidden of [{ ...currency, todayRate: null }, { ...currency, left: 0 }, null]) {
+      expect(
+        buildHomeLines({ ...empty, currency: hidden }).some(
+          (line) => line.kind === TripHomeLineKind.CURRENCY,
+        ),
+      ).toBe(false);
+    }
+  });
+
   it('SHOULD add the stored weather line after the budget AND leave it out WITHOUT data (spec 158)', () => {
     const weather = { cities: 2, destinationId: 'lis', max: 18, min: 15, rainDays: 2 };
     const lines = buildHomeLines({ ...empty, plannedDays: 5, weather });

@@ -37,6 +37,7 @@ const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
   'MARKET_DATA_SOURCE',
   'TRAVEL_BUDGET',
   'TRAVEL_DAY_EXPENSES',
+  'TRAVEL_FX_ALERT',
 ]);
 const URGENT_EXCLUDED = new Set<NotificationItemInput['type']>([
   'INVESTMENT_REVIEW_DUE',

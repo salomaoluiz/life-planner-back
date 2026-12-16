@@ -37,6 +37,10 @@ export interface NotificationSnapshot {
   offsetKey?: string;
   tripId?: string;
   tripName?: string;
+  // Spec 162 FR 17: the rate alert text parts (the left amount is formatted by the source, never another person's).
+  currencyName?: string;
+  left?: string;
+  rate?: string;
   // Spec 158 FR 27: the weather sentence of the eve of the trip.
   weather?: { city: string; max: number; min: number; rain: 'LIKELY' | 'POSSIBLE' | 'UNLIKELY' };
 }

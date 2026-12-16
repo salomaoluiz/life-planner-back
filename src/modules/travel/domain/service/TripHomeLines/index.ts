@@ -4,6 +4,7 @@ export enum TripHomeLineKind {
   BOOKINGS = 'BOOKINGS',
   BUDGET = 'BUDGET',
   CHECKLIST = 'CHECKLIST',
+  CURRENCY = 'CURRENCY',
   ITINERARY = 'ITINERARY',
   PLACES = 'PLACES',
   SAVINGS = 'SAVINGS',
@@ -20,6 +21,7 @@ export type TripHomeLine =
       rainDays: number;
     }
   | { count: number; kind: TripHomeLineKind.PLACES; mustCount: number }
+  | { currency: string; kind: TripHomeLineKind.CURRENCY; left: number; todayRate: string }
   | {
       done: number;
       kind: TripHomeLineKind.CHECKLIST;
@@ -53,6 +55,8 @@ export interface TripHomeLinesInput {
   mustCount: number;
   placesCount: number;
   plannedDays: number;
+  // Spec 162 FR 27: a plan with something left to buy and a rate of today.
+  currency?: { currency: string; left: number; todayRate: null | string } | null;
   // Spec 161 FR 22: only for an ON_TRACK or BEHIND goal that still asks for money.
   savings?: { percentBp: number; perMonth: number; state: 'BEHIND' | 'ON_TRACK' } | null;
   toBook: number;
@@ -76,6 +80,16 @@ export function buildHomeLines(input: TripHomeLinesInput): TripHomeLine[] {
   // Spec 161 FR 22: right after the checklist.
   if (input.savings) {
     lines.push({ kind: TripHomeLineKind.SAVINGS, ...input.savings });
+  }
+
+  // Spec 162 FR 27: right after the savings line, before every other kind.
+  if (input.currency && input.currency.left > 0 && input.currency.todayRate) {
+    lines.push({
+      currency: input.currency.currency,
+      kind: TripHomeLineKind.CURRENCY,
+      left: input.currency.left,
+      todayRate: input.currency.todayRate,
+    });
   }
 
   if (input.toBook > 0 || input.leftToPay > 0) {

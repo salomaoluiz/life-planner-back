@@ -97,6 +97,7 @@ const TypesApiSchema = z.object({
   TRAVEL_BOOKING: z.boolean(),
   TRAVEL_BUDGET: z.boolean(),
   TRAVEL_DAY_EXPENSES: z.boolean(),
+  TRAVEL_FX_ALERT: z.boolean(),
   TRAVEL_PREPARATION: z.boolean(),
   TRAVEL_STATUS: z.boolean(),
 });

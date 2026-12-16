@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   'TRAVEL_STATUS',
   'TRAVEL_DAY_EXPENSES',
   'TRAVEL_BUDGET',
+  'TRAVEL_FX_ALERT',
 ] as const;
 
 // Spec 157 FR 24: the settings screen groups the travel types.
@@ -21,6 +22,7 @@ export const NOTIFICATION_TYPE_GROUPS = {
     'TRAVEL_STATUS',
     'TRAVEL_DAY_EXPENSES',
     'TRAVEL_BUDGET',
+    'TRAVEL_FX_ALERT',
   ],
 } as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
