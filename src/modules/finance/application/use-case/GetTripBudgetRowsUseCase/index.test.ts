@@ -55,6 +55,30 @@ describe('execute', () => {
     expect(resolveRates).toHaveBeenCalledTimes(1);
   });
 
+  it('SHOULD value a wallet row at its average AND drop the purchase fee row (spec 162)', async () => {
+    mocks.tripRepository.findRows.mockResolvedValue([
+      mocks.row({ accountId: 'wallet-1', currency: 'USD', value: 5000 }),
+      mocks.row({
+        categoryId: 'cat-fee',
+        systemKey: mocks.SystemCategoryKey.TRANSFER_FEE,
+        transferId: 'tr-buy',
+        value: 3000,
+      }),
+    ]);
+
+    const resolveRates = jest.fn();
+    const result = await setup.execute({
+      ...mocks.input,
+      resolveRates,
+      wallet: { purchaseTransferIds: ['tr-buy'], walletRates: { 'wallet-1': '5.593333' } },
+    });
+
+    expect(resolveRates).not.toHaveBeenCalled();
+    expect(result.sums).toEqual([
+      { categoryId: 'cat-food', estimated: 0, planned: 0, spent: 27967, system: false },
+    ]);
+  });
+
   it('SHOULD add projected card purchases and recurrence projections to planned', async () => {
     mocks.tripRepository.findRows.mockResolvedValue([mocks.row({ projected: true, value: 700 })]);
     mocks.projections.execute.mockResolvedValue([

@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 
 import { FxRateEntry } from '@finance/application/dto/TripLink';
 import { detailRowsOf, effectiveNeeds, rateMap } from '@finance/application/service/TripDetailRow';
-import { TripDetailRow, TripRow } from '@finance/domain/entity/TripLink';
+import { TripDetailRow, TripRow, TripWalletValuation } from '@finance/domain/entity/TripLink';
 import { IFinanceTripRepository } from '@finance/domain/repository';
 import { FxNeed } from '@finance/domain/service/TripTotals';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -10,6 +10,8 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 export interface GetTripsDetailRowsInput {
   resolveRates?: (needs: FxNeed[]) => Promise<FxRateEntry[]>;
   tripIds: string[];
+  // Spec 162 FR 12, 14: the wallet valuation of each trip that has wallets.
+  wallets?: Record<string, TripWalletValuation>;
 }
 export interface TripsDetailRows {
   approxMissing: Record<string, number>;
@@ -37,8 +39,10 @@ export class GetTripsDetailRowsUseCase implements UseCaseWithParams<
 
     const needs = new Map<string, FxNeed>();
 
-    for (const need of effectiveNeeds(stored.map((entry) => entry.row))) {
-      needs.set(`${need.currency}|${need.date}`, need);
+    for (const [tripId, rows] of byTrip) {
+      for (const need of effectiveNeeds(rows, params.wallets?.[tripId])) {
+        needs.set(`${need.currency}|${need.date}`, need);
+      }
     }
 
     const found =
@@ -47,7 +51,7 @@ export class GetTripsDetailRowsUseCase implements UseCaseWithParams<
     const result: TripsDetailRows = { approxMissing: {}, rows: {} };
 
     for (const [tripId, rows] of byTrip) {
-      const { approxMissing, detail } = detailRowsOf(rows, rates);
+      const { approxMissing, detail } = detailRowsOf(rows, rates, params.wallets?.[tripId]);
 
       result.approxMissing[tripId] = approxMissing;
       result.rows[tripId] = detail;

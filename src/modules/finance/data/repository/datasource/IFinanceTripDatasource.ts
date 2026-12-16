@@ -53,6 +53,7 @@ export interface TripLinkRefs {
 }
 export interface TripRowRecord {
   account: { name: string } | null;
+  account_id: null | string;
   amount_estimated: boolean;
   category: { icon: string; icon_color: string; name: string; system_key: null | string };
   category_id: string;

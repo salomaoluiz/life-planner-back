@@ -2,10 +2,11 @@ import { Inject } from '@nestjs/common';
 
 import { FxRateEntry } from '@finance/application/dto/TripLink';
 import { toBrl } from '@finance/application/service/TripDetailRow';
+import { TripWalletValuation } from '@finance/domain/entity/TripLink';
 import { TransactionType } from '@finance/domain/enum';
 import { IFinanceTripRepository } from '@finance/domain/repository';
 import { BookingPaymentState, bookingPaymentState } from '@finance/domain/service/BookingLinkRules';
-import { FxNeed, isOutsideTotal } from '@finance/domain/service/TripTotals';
+import { FxNeed, isOutsideTotal, walletRateOf } from '@finance/domain/service/TripTotals';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
 export interface GetTripPaidExpenseInput {
@@ -13,6 +14,8 @@ export interface GetTripPaidExpenseInput {
   cutoffs: string[];
   resolveRates?: (needs: FxNeed[]) => Promise<FxRateEntry[]>;
   tripId: string;
+  // Spec 162 FR 12: wallet rows count at the wallet average; purchase fee rows are outside.
+  wallet?: TripWalletValuation;
 }
 export interface TripPaidExpense {
   // Rows in another currency with no stored rate (they count 0).
@@ -37,14 +40,14 @@ export class GetTripPaidExpenseUseCase implements UseCaseWithParams<
   async execute(params: GetTripPaidExpenseInput): Promise<TripPaidExpense> {
     const rows = (await this.tripRepository.findRows(params.tripId)).filter(
       (row) =>
-        !isOutsideTotal(row) &&
+        !isOutsideTotal(row, params.wallet) &&
         !row.projected &&
         bookingPaymentState(row) === BookingPaymentState.PAID,
     );
     const needs = new Map<string, FxNeed>();
 
     for (const row of rows) {
-      if (row.currency !== 'BRL' && !row.local?.fxRate) {
+      if (row.currency !== 'BRL' && !row.local?.fxRate && !walletRateOf(row, params.wallet)) {
         needs.set(`${row.currency}|${row.date}`, { currency: row.currency, date: row.date });
       }
     }
@@ -58,7 +61,11 @@ export class GetTripPaidExpenseUseCase implements UseCaseWithParams<
     let approxMissing = 0;
 
     for (const row of rows) {
-      const rate = row.local?.fxRate ?? rates.get(`${row.currency}|${row.date}`) ?? null;
+      const rate =
+        walletRateOf(row, params.wallet) ??
+        row.local?.fxRate ??
+        rates.get(`${row.currency}|${row.date}`) ??
+        null;
       const brl = toBrl(row.value, row.currency, rate);
 
       if (brl === null) {

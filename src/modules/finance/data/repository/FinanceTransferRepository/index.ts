@@ -115,6 +115,16 @@ export class FinanceTransferRepository implements IFinanceTransferRepository {
     return records.map((record) => FinanceTransferMapper.toDomain(record));
   }
 
+  async findTripTransfers(tripId: string, accountIds: string[]): Promise<TransferEntity[]> {
+    if (accountIds.length === 0) {
+      return [];
+    }
+
+    const records = await this.transferDatasource.findByTripAndAccounts(tripId, accountIds);
+
+    return records.map((record) => FinanceTransferMapper.toDomain(record));
+  }
+
   async materializeTransferSeries(
     params: MaterializeTransferSeriesRepositoryParams,
   ): Promise<void> {

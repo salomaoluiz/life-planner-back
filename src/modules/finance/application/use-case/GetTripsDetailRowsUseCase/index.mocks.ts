@@ -12,6 +12,7 @@ const tripRepositoryMock = { findRowsByTrips: jest.fn() };
 
 function row(overrides: Partial<TripRow> = {}): TripRow {
   return {
+    accountId: null,
     accountName: null,
     amountEstimated: false,
     bookingId: null,

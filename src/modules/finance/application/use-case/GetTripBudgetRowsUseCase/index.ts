@@ -12,7 +12,12 @@ import {
 } from '@finance/domain/entity/TripLink';
 import { TransactionType } from '@finance/domain/enum';
 import { IFinanceTripRepository } from '@finance/domain/repository';
-import { FxNeed, fxNeedsOf, isOutsideTotal } from '@finance/domain/service/TripTotals';
+import {
+  FxNeed,
+  fxNeedsOf,
+  isOutsideTotal,
+  walletRateOf,
+} from '@finance/domain/service/TripTotals';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
 // Spec 146 FR 9, 10: spent (estimated rows included), estimated and planned per category in BRL, the same rows and the
@@ -31,12 +36,12 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
 
   async execute(params: FindTripRowsInput): Promise<TripBudgetRows> {
     const rows = (await this.tripRepository.findRows(params.trip.id)).filter(
-      (row) => !isOutsideTotal(row),
+      (row) => !isOutsideTotal(row, params.wallet),
     );
     const projections = await findTripProjections(this.getProjectionsUseCase, params);
     const needs = new Map<string, FxNeed>();
 
-    for (const need of fxNeedsOf(rows)) {
+    for (const need of fxNeedsOf(rows, params.wallet)) {
       needs.set(`${need.currency}|${need.date}`, need);
     }
     // Planned amounts in another currency use the latest rate on or before today.
@@ -75,7 +80,10 @@ export class GetTripBudgetRowsUseCase implements UseCaseWithParams<
       const sign = row.type === TransactionType.EXPENSE ? 1 : -1;
       const rate = row.projected
         ? (rates.get(`${row.currency}|${params.today}`) ?? null)
-        : (row.local?.fxRate ?? rates.get(`${row.currency}|${row.date}`) ?? null);
+        : (walletRateOf(row, params.wallet) ??
+          row.local?.fxRate ??
+          rates.get(`${row.currency}|${row.date}`) ??
+          null);
       const brl = toBrl(row.value, row.currency, rate);
 
       if (brl === null) {

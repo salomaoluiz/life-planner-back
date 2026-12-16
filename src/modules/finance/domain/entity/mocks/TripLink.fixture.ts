@@ -47,6 +47,7 @@ export function tripRepositorySpies(): Record<keyof IFinanceTripRepository, jest
 }
 export function tripRow(overrides: Partial<TripRow> = {}): TripRow {
   return {
+    accountId: null,
     accountName: null,
     amountEstimated: false,
     bookingId: null,

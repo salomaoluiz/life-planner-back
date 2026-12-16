@@ -53,4 +53,33 @@ describe('GetTripPaidExpenseUseCase', () => {
     expect(result.approxMissing).toBe(1);
     expect(result.paidByCutoff['2026-12-31']).toBeGreaterThan(0);
   });
+
+  it('SHOULD value a wallet row at the wallet average AND leave the purchase fee out (spec 162)', async () => {
+    const { useCase } = setup([
+      tripRow({
+        accountId: 'wallet-1',
+        currency: 'USD',
+        date: '2026-12-01',
+        paid: true,
+        value: 5000,
+      }),
+      tripRow({
+        date: '2026-12-01',
+        paid: true,
+        systemKey: SystemCategoryKey.TRANSFER_FEE,
+        transferId: 'tr-buy',
+        value: 3000,
+      }),
+    ]);
+    const resolveRates = jest.fn();
+    const result = await useCase.execute({
+      cutoffs: ['2026-12-31'],
+      resolveRates,
+      tripId: 'trip-1',
+      wallet: { purchaseTransferIds: ['tr-buy'], walletRates: { 'wallet-1': '5.593333' } },
+    });
+
+    expect(resolveRates).not.toHaveBeenCalled();
+    expect(result.paidByCutoff['2026-12-31']).toBe(27967);
+  });
 });

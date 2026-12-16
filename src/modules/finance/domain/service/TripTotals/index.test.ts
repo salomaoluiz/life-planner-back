@@ -6,6 +6,7 @@ import { computeApproxTotals, computeTripTotals, fxNeedsOf, isOutsideTotal } fro
 
 function row(overrides: Partial<TripRow>): TripRow {
   return {
+    accountId: null,
     accountName: null,
     amountEstimated: false,
     bookingId: null,
@@ -182,6 +183,54 @@ describe('computeApproxTotals (spec 145 rule 21)', () => {
     expect(
       computeApproxTotals([row({ currency: 'EUR', local: own, value: 1000 })], rateOf).approxBrl,
     ).toBe(7000);
+  });
+
+  describe('wallet valuation (spec 162)', () => {
+    const valuation = { purchaseTransferIds: ['tr-buy'], walletRates: { 'wallet-1': '5.593333' } };
+
+    it('SHOULD count a row on a wallet at its average, not at the rate of the day (USD 50 = R$ 279.67)', () => {
+      const walletRow = row({ accountId: 'wallet-1', currency: 'USD', value: 5000 });
+      const totals = computeApproxTotals([walletRow], () => '5.710000', valuation);
+
+      expect(totals.approxBrl).toBe(27967);
+      expect(computeApproxTotals([walletRow], () => '5.710000').approxBrl).toBe(28550);
+    });
+
+    it('SHOULD keep the rate of the day for an account that is not a wallet', () => {
+      const other = row({ accountId: 'acc-9', currency: 'USD', value: 5000 });
+
+      expect(computeApproxTotals([other], () => '5.710000', valuation).approxBrl).toBe(28550);
+    });
+
+    it('SHOULD leave the fee row of a purchase out of the totals AND keep other fee rows', () => {
+      const fee = row({
+        id: 'fee',
+        systemKey: SystemCategoryKey.TRANSFER_FEE,
+        transferId: 'tr-buy',
+        value: 3000,
+      });
+      const otherFee = row({
+        id: 'fee2',
+        systemKey: SystemCategoryKey.TRANSFER_FEE,
+        transferId: 'tr-x',
+        value: 500,
+      });
+
+      expect(isOutsideTotal(fee, valuation)).toBe(true);
+      expect(isOutsideTotal(fee)).toBe(false);
+      expect(isOutsideTotal(otherFee, valuation)).toBe(false);
+      expect(computeTripTotals([fee, otherFee], null, [], valuation)).toEqual([
+        { currency: 'BRL', planned: 0, spent: 500 },
+      ]);
+      expect(computeApproxTotals([fee, otherFee], rateOf, valuation).approxBrl).toBe(500);
+    });
+
+    it('SHOULD not ask for the rate of the day of a wallet row', () => {
+      const walletRow = row({ accountId: 'wallet-1', currency: 'USD', value: 5000 });
+
+      expect(fxNeedsOf([walletRow], valuation)).toEqual([]);
+      expect(fxNeedsOf([walletRow])).toHaveLength(1);
+    });
   });
 
   it('fxNeedsOf SHOULD list each foreign (currency, date) once and ignore BRL, projected and transfers', () => {

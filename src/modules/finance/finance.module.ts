@@ -88,6 +88,7 @@ import { GetTransferSeriesUseCase } from '@finance/application/use-case/GetTrans
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
 import { GetTripPaidExpenseUseCase } from '@finance/application/use-case/GetTripPaidExpenseUseCase';
+import { GetTripPurchasesUseCase } from '@finance/application/use-case/GetTripPurchasesUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { GetTripShareTargetsUseCase } from '@finance/application/use-case/GetTripShareTargetsUseCase';
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
@@ -280,6 +281,7 @@ const useCases = [
   GetPopularTripCategoriesUseCase,
   GetTripBudgetRowsUseCase,
   GetTripPaidExpenseUseCase,
+  GetTripPurchasesUseCase,
   GetAccountsSavingsValuesUseCase,
   GetTransferSeriesUseCase,
   GetTripShareTargetsUseCase,

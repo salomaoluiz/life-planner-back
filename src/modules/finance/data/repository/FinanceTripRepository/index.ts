@@ -20,6 +20,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 function toRow(record: TripRowRecord): TripRow {
   return {
+    accountId: record.account_id,
     accountName: record.account?.name ?? null,
     amountEstimated: record.amount_estimated,
     bookingId: record.trip_booking_id,

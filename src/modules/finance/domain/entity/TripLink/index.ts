@@ -47,6 +47,12 @@ export interface TripCurrencyTotal {
   planned: number;
   spent: number;
 }
+// Spec 162 FR 12, 14, 15: rows on a wallet of the trip count at the wallet's average cost, and the fee row of a
+// purchase transfer leaves the trip totals (it is already inside the average cost).
+export interface TripWalletValuation {
+  purchaseTransferIds: string[];
+  walletRates: Record<string, string>;
+}
 // Spec 145 rule 22: the BRL totals of the trip beside the per-currency tiles.
 export interface TripApproxTotals {
   approxBrl: number;
@@ -92,6 +98,8 @@ export interface TripLinkCandidate {
   value: number;
 }
 export interface TripRow {
+  // Spec 162 FR 12: the account the row sits on (null on card rows).
+  accountId: null | string;
   accountName: null | string;
   amountEstimated: boolean;
   // Spec 151: the booking the row pays, and what the paid / scheduled rule needs.

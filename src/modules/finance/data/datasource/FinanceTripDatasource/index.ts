@@ -18,6 +18,7 @@ const GROUP_SYSTEM_KEYS = ['TRANSFER_OUT', 'TRANSFER_IN', 'TRANSFER_FEE', 'SPLIT
 
 const ROW_SELECT = {
   account: { select: { name: true } },
+  account_id: true,
   amount_estimated: true,
   category: { select: { icon: true, icon_color: true, name: true, system_key: true } },
   category_id: true,
