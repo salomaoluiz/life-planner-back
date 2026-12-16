@@ -246,6 +246,7 @@ export class TripSavingsGoalService {
               dayOfMonth: series.dayOfMonth,
               endDate: series.endDate,
               fromAccountName: series.fromAccountName,
+              nextTransferId: series.nextTransferId,
               recurrenceId: series.id,
               toAccountName: series.toAccountName ?? '',
             }

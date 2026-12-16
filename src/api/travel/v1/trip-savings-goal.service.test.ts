@@ -120,6 +120,7 @@ beforeEach(async () => {
     fromAccountName: 'Checking',
     id: 'rec-1',
     isTransfer: true,
+    nextTransferId: 'tr-1',
     toAccountId: 'acc-1',
     toAccountName: 'Trip piggy bank',
   });
@@ -193,6 +194,7 @@ describe('get', () => {
       amount: 60000,
       belowNeed: true,
       fromAccountName: 'Checking',
+      nextTransferId: 'tr-1',
       recurrenceId: 'rec-1',
     });
 

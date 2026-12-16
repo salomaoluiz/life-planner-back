@@ -1,9 +1,9 @@
-import { RecurrenceStatus } from '@finance/domain/enum';
+import { RecurrenceStatus, TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { GetTransferSeriesUseCase } from './index';
 
-const repository = { findById: jest.fn() };
+const repository = { findById: jest.fn(), findOccurrences: jest.fn() };
 const useCase = new GetTransferSeriesUseCase(repository as never);
 const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
 const series = {
@@ -23,6 +23,12 @@ const series = {
 beforeEach(() => {
   jest.resetAllMocks();
   repository.findById.mockResolvedValue(series);
+  repository.findOccurrences.mockResolvedValue([
+    { date: '2026-12-05', paid: true, transferId: 't-dec', type: TransactionType.EXPENSE },
+    { date: '2026-12-05', paid: true, transferId: 't-dec', type: TransactionType.INCOME },
+    { date: '2027-01-05', paid: false, transferId: 't-jan', type: TransactionType.EXPENSE },
+    { date: '2027-02-05', paid: false, transferId: 't-feb', type: TransactionType.EXPENSE },
+  ]);
 });
 
 describe('GetTransferSeriesUseCase', () => {

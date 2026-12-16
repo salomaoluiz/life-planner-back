@@ -32,6 +32,7 @@ const TransferApiSchema = z.strictObject({
   dayOfMonth: z.number().int(),
   endDate: z.string().nullable(),
   fromAccountName: z.string(),
+  nextTransferId: z.uuid().nullable(),
   recurrenceId: z.uuid(),
   toAccountName: z.string(),
 });

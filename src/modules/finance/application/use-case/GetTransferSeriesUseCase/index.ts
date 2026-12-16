@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { hasOwnerAccess, OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { RecurrenceStatus } from '@finance/domain/enum';
+import { RecurrenceStatus, TransactionType } from '@finance/domain/enum';
 import { IFinanceRecurrenceRepository } from '@finance/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
@@ -19,6 +19,8 @@ export interface TransferSeriesSummary {
   fromAccountName: string;
   id: string;
   isTransfer: boolean;
+  // The transfer of the next unpaid occurrence (else the latest one) the "Adjust" edit opens with scope THIS_AND_NEXT.
+  nextTransferId: null | string;
   owner: { owner: OwnerAccess['owner']; ownerId: string };
   startDate: string;
   toAccountId: null | string;
@@ -43,6 +45,11 @@ export class GetTransferSeriesUseCase implements UseCaseWithParams<
       return undefined;
     }
 
+    const occurrences = (await this.recurrenceRepository.findOccurrences(series.id))
+      .filter((row) => row.transferId !== null && row.type === TransactionType.EXPENSE)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const next = occurrences.find((row) => !row.paid) ?? occurrences[occurrences.length - 1];
+
     return {
       amount: series.value,
       currency: series.currency,
@@ -52,6 +59,7 @@ export class GetTransferSeriesUseCase implements UseCaseWithParams<
       fromAccountName: series.account?.name ?? '',
       id: series.id,
       isTransfer: series.toAccountId !== null,
+      nextTransferId: next?.transferId ?? null,
       owner: { owner: series.owner, ownerId: series.ownerId },
       startDate: series.startDate,
       toAccountId: series.toAccountId,
