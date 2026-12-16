@@ -6,6 +6,7 @@ import AccountEntity from '@finance/domain/entity/AccountEntity';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import {
   CreateAccountRepositoryParams,
+  FindPaidInflowsRepositoryParams,
   FindPaidSumsFromRepositoryParams,
   FindUnpaidSumsRepositoryParams,
   FindUnpaidSumsUntilRepositoryParams,
@@ -62,6 +63,18 @@ export class FinanceAccountRepository implements IFinanceAccountRepository {
     const result = await this.accountDatasource.findByIds(ids);
 
     return result.map((row) => FinanceAccountMapper.toDomain(row));
+  }
+
+  async findPaidInflows(
+    params: FindPaidInflowsRepositoryParams,
+  ): Promise<{ accountId: string; amount: number }[]> {
+    const rows = await this.accountDatasource.findPaidInflows({
+      account_ids: params.accountIds,
+      from: params.from,
+      to: params.to,
+    });
+
+    return rows.map((row) => ({ accountId: row.account_id, amount: row.amount }));
   }
 
   async findPaidSumsFrom(params: FindPaidSumsFromRepositoryParams): Promise<DatedAmount[]> {

@@ -183,6 +183,31 @@ describe('Method findPaidSumsFrom', () => {
   });
 });
 
+describe('Method findPaidInflows', () => {
+  it('SHOULD run ONE grouped query over the paid INCOME rows of the period without balance adjustments', async () => {
+    spies.queryRaw.mockResolvedValue([{ account_id: 'acc-1', amount: BigInt(45000) }]);
+
+    const result = await setup.findPaidInflows({
+      account_ids: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+
+    expect(result).toEqual([{ account_id: 'acc-1', amount: 45000 }]);
+    const query = spies.queryRaw.mock.calls[0][0];
+    expect(query.sql).toContain(`t."type" = 'INCOME'`);
+    expect(query.sql).toContain('BALANCE_ADJUSTMENT');
+    expect(query.values).toEqual(expect.arrayContaining(['acc-1', '2026-12-01', '2026-12-11']));
+  });
+
+  it('SHOULD not query WHEN there are no accounts', async () => {
+    expect(
+      await setup.findPaidInflows({ account_ids: [], from: '2026-12-01', to: '2026-12-11' }),
+    ).toEqual([]);
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});
+
 describe('Method findUnpaidSumsUntil', () => {
   it('SHOULD run ONE grouped query over the unpaid rows up to the date', async () => {
     spies.queryRaw.mockResolvedValue([

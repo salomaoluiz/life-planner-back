@@ -12,10 +12,33 @@ import { TripBudgetInput } from '@travel/domain/entity/TripBudgetEntity';
 export class TripBudgetDatasource implements ITripBudgetDatasource {
   constructor(private readonly db: Database) {}
 
+  // Spec 161 FR 3: a goal that follows the budget keeps the total just before the delete as a fixed target, in the
+  // same transaction, so it never ends up without a target.
   async delete(tripId: string): Promise<boolean> {
-    const { count } = await this.db.client.tripBudget.deleteMany({ where: { trip_id: tripId } });
+    return this.db.client.$transaction(async (tx) => {
+      const budget = await tx.tripBudget.findUnique({
+        include: { lines: { select: { amount: true } } },
+        where: { trip_id: tripId },
+      });
 
-    return count > 0;
+      if (!budget) {
+        return false;
+      }
+
+      const total =
+        budget.lines.reduce((sum, line) => sum + line.amount, 0n) + (budget.other_amount ?? 0n);
+
+      if (total > 0n) {
+        await tx.tripSavingsGoal.updateMany({
+          data: { follow_budget: false, target_amount: total },
+          where: { follow_budget: true, trip_id: tripId },
+        });
+      }
+
+      const { count } = await tx.tripBudget.deleteMany({ where: { trip_id: tripId } });
+
+      return count > 0;
+    });
   }
 
   async findByTripId(tripId: string): Promise<null | TripBudgetRow> {

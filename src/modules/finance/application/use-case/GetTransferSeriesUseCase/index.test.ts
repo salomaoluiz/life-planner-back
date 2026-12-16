@@ -1,0 +1,73 @@
+import { RecurrenceStatus } from '@finance/domain/enum';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+import { GetTransferSeriesUseCase } from './index';
+
+const repository = { findById: jest.fn() };
+const useCase = new GetTransferSeriesUseCase(repository as never);
+const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
+const series = {
+  account: { id: 'acc-2', name: 'Checking' },
+  currency: 'BRL',
+  endDate: '2027-10-05',
+  id: 'rec-1',
+  owner: OwnerType.USER,
+  ownerId: 'user-1',
+  startDate: '2026-12-05',
+  status: RecurrenceStatus.ACTIVE,
+  toAccount: { id: 'acc-1', name: 'Trip piggy bank' },
+  toAccountId: 'acc-1',
+  value: 60000,
+};
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  repository.findById.mockResolvedValue(series);
+});
+
+describe('GetTransferSeriesUseCase', () => {
+  it('SHOULD summarize a transfer series the caller can read', async () => {
+    await expect(useCase.execute({ accessibleOwners: owners, id: 'rec-1' })).resolves.toMatchObject(
+      {
+        amount: 60000,
+        dayOfMonth: 5,
+        ended: false,
+        fromAccountName: 'Checking',
+        isTransfer: true,
+        toAccountId: 'acc-1',
+        toAccountName: 'Trip piggy bank',
+      },
+    );
+  });
+
+  it('SHOULD flag an ended series AND an ordinary (non transfer) series', async () => {
+    repository.findById.mockResolvedValue({
+      ...series,
+      account: null,
+      status: RecurrenceStatus.ENDED,
+      toAccount: null,
+      toAccountId: null,
+    });
+
+    await expect(useCase.execute({ accessibleOwners: owners, id: 'rec-1' })).resolves.toMatchObject(
+      {
+        ended: true,
+        fromAccountName: '',
+        isTransfer: false,
+        toAccountName: null,
+      },
+    );
+  });
+
+  it('SHOULD answer undefined WHEN missing or not readable', async () => {
+    repository.findById.mockResolvedValueOnce(undefined);
+    await expect(useCase.execute({ accessibleOwners: owners, id: 'x' })).resolves.toBeUndefined();
+
+    await expect(
+      useCase.execute({
+        accessibleOwners: [{ owner: OwnerType.USER, ownerId: 'other' }],
+        id: 'rec-1',
+      }),
+    ).resolves.toBeUndefined();
+  });
+});

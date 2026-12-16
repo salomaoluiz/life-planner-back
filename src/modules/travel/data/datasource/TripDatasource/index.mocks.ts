@@ -18,6 +18,10 @@ const spies = {
   placeFindMany: jest.fn(),
   placeUpdateMany: jest.fn(),
   queryRaw: jest.fn(),
+  savingsGoalFindUnique: jest.fn(),
+  savingsGoalUpdate: jest.fn(),
+  savingsSourceCount: jest.fn(),
+  savingsSourceDeleteMany: jest.fn(),
   travelerCreate: jest.fn(),
   travelerDeleteMany: jest.fn(),
   travelerFindMany: jest.fn(),
@@ -57,6 +61,14 @@ const client = {
   },
   tripPlace: { findMany: spies.placeFindMany, updateMany: spies.placeUpdateMany },
   tripPlaceCategory: { create: spies.placeCategoryCreate, findFirst: spies.placeCategoryFindFirst },
+  tripSavingsGoal: {
+    findUnique: spies.savingsGoalFindUnique,
+    update: spies.savingsGoalUpdate,
+  },
+  tripSavingsGoalSource: {
+    count: spies.savingsSourceCount,
+    deleteMany: spies.savingsSourceDeleteMany,
+  },
   tripTraveler: {
     create: spies.travelerCreate,
     deleteMany: spies.travelerDeleteMany,

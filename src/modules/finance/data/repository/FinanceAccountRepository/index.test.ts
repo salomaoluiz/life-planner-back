@@ -148,3 +148,24 @@ describe('findPaidSumsFrom / findUnpaidSumsUntil', () => {
     });
   });
 });
+
+describe('findPaidInflows', () => {
+  it('SHOULD translate the params AND map the rows to camelCase', async () => {
+    mocks.accountDatasource.findPaidInflows.mockResolvedValue([
+      { account_id: 'acc-1', amount: 900 },
+    ]);
+
+    const result = await setup.findPaidInflows({
+      accountIds: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+
+    expect(mocks.accountDatasource.findPaidInflows).toHaveBeenCalledWith({
+      account_ids: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+    expect(result).toEqual([{ accountId: 'acc-1', amount: 900 }]);
+  });
+});

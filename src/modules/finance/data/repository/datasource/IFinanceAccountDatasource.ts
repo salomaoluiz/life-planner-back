@@ -23,6 +23,11 @@ export interface ExistsAccountDatasourceParams {
   owner: OwnerType;
   owner_id: string;
 }
+export interface FindPaidInflowsDatasourceParams {
+  account_ids: string[];
+  from: string;
+  to: string;
+}
 export interface FindPaidSumsDatasourceParams {
   account_ids: string[];
   from: string;
@@ -42,10 +47,15 @@ export interface IFinanceAccountDatasource {
   findById(id: string): Promise<FinancialAccount | null>;
   findByIds(ids: string[]): Promise<FinancialAccount[]>;
   findByOwners(owners: OwnerAccess[]): Promise<FinancialAccount[]>;
+  findPaidInflows(params: FindPaidInflowsDatasourceParams): Promise<InflowSumRow[]>;
   findPaidSumsFrom(params: FindPaidSumsDatasourceParams): Promise<DatedSumRow[]>;
   findUnpaidSums(params: FindUnpaidSumsDatasourceParams): Promise<UnpaidSumsRow[]>;
   findUnpaidSumsUntil(params: FindUnpaidSumsUntilDatasourceParams): Promise<DatedSumRow[]>;
   update(params: UpdateAccountDatasourceParams): Promise<FinancialAccount>;
+}
+export interface InflowSumRow {
+  account_id: string;
+  amount: number;
 }
 export interface UnpaidSumsRow {
   account_id: string;

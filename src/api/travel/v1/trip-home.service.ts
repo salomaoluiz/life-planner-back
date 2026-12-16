@@ -6,6 +6,7 @@ import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
+import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
@@ -23,6 +24,8 @@ import { HomeChecklistCounts } from '@travel/domain/entity/TripChecklistItemEnti
 import { TripView } from '@travel/domain/entity/TripEntity';
 import { buildHomeLines } from '@travel/domain/service/TripHomeLines';
 import { daysBetween, HomeMoment } from '@travel/domain/service/TripHomeMoment';
+
+type HomeSavings = { percentBp: number; perMonth: number; state: 'BEHIND' | 'ON_TRACK' };
 
 const ITEMS_TODAY = 3;
 const HOME_WEATHER_DAYS = 16;
@@ -46,6 +49,7 @@ export class TripHomeService {
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getStoredTripWeatherLinesUseCase: GetStoredTripWeatherLinesUseCase,
     private readonly tripSettlementService: TripSettlementService,
+    private readonly tripSavingsGoalService: TripSavingsGoalService,
   ) {}
 
   private async after(
@@ -92,6 +96,7 @@ export class TripHomeService {
     today: string,
     checklist: HomeChecklistCounts,
     weather: StoredWeatherLine['line'],
+    savings: HomeSavings | null,
   ): Promise<NonNullable<HomeCardApiType['before']>> {
     const [bookings, budget, itinerary, places] = await Promise.all([
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
@@ -111,6 +116,7 @@ export class TripHomeService {
         mustCount: places.counts.must,
         placesCount: places.counts.total,
         plannedDays: itinerary.counts.planned,
+        savings,
         toBook: bookings.totals.toBook,
         totalDays: itinerary.counts.days,
         weather,
@@ -193,6 +199,15 @@ export class TripHomeService {
             trips: weatherTrips,
           })
         : new Map<string, StoredWeatherLine>();
+    // Spec 161 FR 22: the savings line of the BEFORE trips, the goals read in ONE batch.
+    const savings =
+      beforeIds.length > 0
+        ? await this.tripSavingsGoalService.homeLines(
+            accessibleOwners,
+            found.cards.filter((card) => card.moment === HomeMoment.BEFORE).map(({ trip }) => trip),
+            today,
+          )
+        : new Map<string, HomeSavings>();
     const cards = await Promise.all(
       found.cards.map(async ({ moment, trip }): Promise<HomeCardApiType> => {
         const base = { moment, trip: toHomeTrip(trip) };
@@ -209,6 +224,7 @@ export class TripHomeService {
               today,
               checklist.get(trip.id) ?? EMPTY_CHECKLIST,
               weather.get(trip.id)?.line ?? null,
+              savings.get(trip.id) ?? null,
             ),
           };
         }

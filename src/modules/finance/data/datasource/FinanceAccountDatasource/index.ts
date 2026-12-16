@@ -6,10 +6,12 @@ import {
   CreateAccountDatasourceParams,
   DatedSumRow,
   ExistsAccountDatasourceParams,
+  FindPaidInflowsDatasourceParams,
   FindPaidSumsDatasourceParams,
   FindUnpaidSumsDatasourceParams,
   FindUnpaidSumsUntilDatasourceParams,
   IFinanceAccountDatasource,
+  InflowSumRow,
   UnpaidSumsRow,
   UpdateAccountDatasourceParams,
 } from '@finance/data/repository/datasource/IFinanceAccountDatasource';
@@ -51,6 +53,27 @@ export class FinanceAccountDatasource implements IFinanceAccountDatasource {
 
   async findByOwners(owners: OwnerAccess[]): Promise<FinancialAccount[]> {
     return this.db.client.financialAccount.findMany({ where: toOwnerWhere(owners) });
+  }
+
+  // Spec 161 FR 12: what came INTO each account between two days: paid INCOME rows (income and transfer in), balance
+  // adjustments excluded; ONE grouped query served by the (account_id, date) index.
+  async findPaidInflows(params: FindPaidInflowsDatasourceParams): Promise<InflowSumRow[]> {
+    if (params.account_ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db.client.$queryRaw<{ account_id: string; amount: bigint }[]>(
+      Prisma.sql`
+        SELECT t."account_id", COALESCE(SUM(t."value"), 0) AS "amount"
+        FROM "financial_transactions" t
+        JOIN "financial_categories" c ON c."id" = t."category_id"
+        WHERE t."account_id" IN (${Prisma.join(params.account_ids)}) AND t."paid" = true
+          AND t."type" = 'INCOME' AND c."system_key" IS DISTINCT FROM 'BALANCE_ADJUSTMENT'
+          AND t."date" >= ${params.from}::date AND t."date" <= ${params.to}::date
+        GROUP BY t."account_id"`,
+    );
+
+    return rows.map((row) => ({ account_id: row.account_id, amount: Number(row.amount) }));
   }
 
   // Signed sums per account and day of the PAID rows dated from `from` on (spec 035 FR 15), ONE grouped query

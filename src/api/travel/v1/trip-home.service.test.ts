@@ -6,6 +6,7 @@ import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
+import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
 import { TripSettlementService } from '@api/travel/v1/trip-settlement.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
@@ -30,6 +31,7 @@ const spies = {
   itinerary: jest.fn(),
   places: jest.fn(),
   rows: jest.fn(),
+  savingsLines: jest.fn(),
   settlementLines: jest.fn(),
   weather: jest.fn(),
 };
@@ -64,6 +66,7 @@ beforeEach(async () => {
   spies.checklist.mockResolvedValue(new Map());
   spies.weather.mockResolvedValue(new Map());
   spies.settlementLines.mockResolvedValue([]);
+  spies.savingsLines.mockResolvedValue(new Map());
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.bookings.mockResolvedValue({ totals: { leftToPayBrl: 124000, toBook: 2 } });
   spies.budget.mockResolvedValue({ budget: { total: { amount: 1800000, usedBp: 3500 } } });
@@ -90,6 +93,7 @@ beforeEach(async () => {
       { provide: PlaceService, useValue: { listPlaces: spies.places } },
       { provide: TripBudgetService, useValue: { get: spies.budget } },
       { provide: TripSettlementService, useValue: { homeLines: spies.settlementLines } },
+      { provide: TripSavingsGoalService, useValue: { homeLines: spies.savingsLines } },
     ],
   }).compile();
 
@@ -180,6 +184,40 @@ describe('TripHomeService (spec 154)', () => {
         { kind: 'ITINERARY', plannedDays: 5, totalDays: 15 },
       ],
       started: false,
+    });
+  });
+
+  it('SHOULD add the savings line right after the checklist, reading the goals of the BEFORE trips once (spec 161)', async () => {
+    spies.find.mockResolvedValue({
+      cards: [
+        { moment: HomeMoment.BEFORE, trip: view(TripStatus.PLANNING, { startDate: '2027-05-30' }) },
+        { moment: HomeMoment.DURING, trip: view(TripStatus.IN_PROGRESS, { id: 'trip-2' }) },
+      ],
+      moreCount: 0,
+      placement: HomePlacement.AFTER_INVESTMENTS,
+    });
+    spies.checklist.mockResolvedValue(
+      new Map([['trip-1', { done: 5, late: 0, nextDue: null, total: 12 }]]),
+    );
+    spies.savingsLines.mockResolvedValue(
+      new Map([['trip-1', { percentBp: 4133, perMonth: 80000, state: 'ON_TRACK' }]]),
+    );
+
+    const result = await setup.get('user-1', { today });
+
+    expect(spies.savingsLines).toHaveBeenCalledTimes(1);
+    expect(spies.savingsLines.mock.calls[0][1]).toHaveLength(1);
+    expect(result.cards[0].before?.lines.map((line) => line.kind)).toEqual([
+      'CHECKLIST',
+      'SAVINGS',
+      'BOOKINGS',
+      'BUDGET',
+    ]);
+    expect(result.cards[0].before?.lines[1]).toEqual({
+      kind: 'SAVINGS',
+      percentBp: 4133,
+      perMonth: 80000,
+      state: 'ON_TRACK',
     });
   });
 

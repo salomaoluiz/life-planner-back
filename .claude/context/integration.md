@@ -283,3 +283,7 @@ New routes under `/travel` (see `api.md`), error codes `SPLIT_NOT_AVAILABLE`, `S
 ## Travel settlements (spec 160)
 
 New routes in `api.md`; the client keeps the split `net` meaning ("after settlements"), reads `settlement` from the split summary, shows the AFTER-card `SETTLEMENT` line and "Edit in the trip" for rows with `tripSettlement`. Group keys are the 159 keys (`HOUSEHOLD`, `GROUP:<id>`, `TRAVELER:<id>`).
+
+## Travel savings goal (spec 161)
+
+New routes in `api.md`. The client sends its calendar `today` to the goal GET and PUT routes, hides Create/Edit/Adjust when `readOnly`, opens the 098 transfer modal prefilled for "Create monthly transfer" and then links the series with `PUT .../savings-goal/transfer`, and shows the Home `SAVINGS` line (an older client ignores the kind). The 146 move preview gains two optional fields.

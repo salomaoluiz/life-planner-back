@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { InvestmentAsset } from '@db/client';
 import { InvestmentMapper } from '@investment/data/datasource/mapper/InvestmentMapper';
 import {
   IInvestmentDatasource,
@@ -171,6 +172,14 @@ export class InvestmentRepository implements IInvestmentRepository {
     }));
   }
 
+  async findAssetRowsByIds(ids: string[]): Promise<AssetListRow[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.withOperations(await this.datasource.findAssetRowsByIds(ids));
+  }
+
   async findAssetsByOwners(
     owners: OwnerAccess[],
     status: InvestmentAssetStatus,
@@ -179,25 +188,7 @@ export class InvestmentRepository implements IInvestmentRepository {
       return [];
     }
 
-    const assets = await this.datasource.findAssets(owners, status);
-
-    if (assets.length === 0) {
-      return [];
-    }
-
-    const ids = assets.map((asset) => asset.id);
-    const [operations, valuations] = await Promise.all([
-      this.datasource.findOperationsByAssetIds(ids),
-      this.datasource.findLatestValuations(ids),
-    ]);
-
-    return assets.map((asset) => ({
-      ...InvestmentMapper.toAsset(asset),
-      latestValuation: toLatest(valuations.find((row) => row.asset_id === asset.id)),
-      operations: operations
-        .filter((row) => row.asset_id === asset.id)
-        .map((row) => InvestmentMapper.toOperation(row)),
-    }));
+    return this.withOperations(await this.datasource.findAssets(owners, status));
   }
 
   async findConversionById(id: string): Promise<ConversionDetail | undefined> {
@@ -330,6 +321,26 @@ export class InvestmentRepository implements IInvestmentRepository {
     );
 
     return InvestmentMapper.toValuation(row);
+  }
+
+  private async withOperations(assets: InvestmentAsset[]): Promise<AssetListRow[]> {
+    if (assets.length === 0) {
+      return [];
+    }
+
+    const ids = assets.map((asset) => asset.id);
+    const [operations, valuations] = await Promise.all([
+      this.datasource.findOperationsByAssetIds(ids),
+      this.datasource.findLatestValuations(ids),
+    ]);
+
+    return assets.map((asset) => ({
+      ...InvestmentMapper.toAsset(asset),
+      latestValuation: toLatest(valuations.find((row) => row.asset_id === asset.id)),
+      operations: operations
+        .filter((row) => row.asset_id === asset.id)
+        .map((row) => InvestmentMapper.toOperation(row)),
+    }));
   }
 
   async writeConversion(params: WriteConversionRepositoryParams): Promise<string> {

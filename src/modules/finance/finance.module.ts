@@ -51,6 +51,7 @@ import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/Fin
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
+import { GetAccountsSavingsValuesUseCase } from '@finance/application/use-case/GetAccountsSavingsValuesUseCase';
 import { GetAccountsUseCase } from '@finance/application/use-case/GetAccountsUseCase';
 import { GetAllowedBudgetCategoriesUseCase } from '@finance/application/use-case/GetAllowedBudgetCategoriesUseCase';
 import { GetBalanceSeriesUseCase } from '@finance/application/use-case/GetBalanceSeriesUseCase';
@@ -83,8 +84,10 @@ import { GetTagsUseCase } from '@finance/application/use-case/GetTagsUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
 import { GetTransactionsUseCase } from '@finance/application/use-case/GetTransactionsUseCase';
 import { GetTransferLookupsUseCase } from '@finance/application/use-case/GetTransferLookupsUseCase';
+import { GetTransferSeriesUseCase } from '@finance/application/use-case/GetTransferSeriesUseCase';
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
+import { GetTripPaidExpenseUseCase } from '@finance/application/use-case/GetTripPaidExpenseUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { GetTripShareTargetsUseCase } from '@finance/application/use-case/GetTripShareTargetsUseCase';
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
@@ -276,6 +279,9 @@ const useCases = [
   GetCategoryAncestorsUseCase,
   GetPopularTripCategoriesUseCase,
   GetTripBudgetRowsUseCase,
+  GetTripPaidExpenseUseCase,
+  GetAccountsSavingsValuesUseCase,
+  GetTransferSeriesUseCase,
   GetTripShareTargetsUseCase,
   GetTripsDetailRowsUseCase,
   CreateSettlementRowUseCase,

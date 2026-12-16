@@ -70,6 +70,8 @@ export interface IInvestmentDatasource {
     ticker: string,
   ): Promise<InvestmentAsset | null>;
   findAssets(owners: OwnerAccess[], status: InvestmentAssetStatus): Promise<InvestmentAsset[]>;
+  // Spec 161: the whole rows of the assets, any status.
+  findAssetRowsByIds(ids: string[]): Promise<InvestmentAsset[]>;
   findAssetsByIds(
     ids: string[],
   ): Promise<Pick<InvestmentAsset, 'asset_class' | 'id' | 'name' | 'ticker'>[]>;

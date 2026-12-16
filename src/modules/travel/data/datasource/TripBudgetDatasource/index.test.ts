@@ -10,6 +10,7 @@ const spies = {
   budgetFindUnique: jest.fn(),
   budgetFindUniqueOrThrow: jest.fn(),
   budgetUpsert: jest.fn(),
+  goalUpdateMany: jest.fn(),
   lineCreateMany: jest.fn(),
   lineDeleteMany: jest.fn(),
 };
@@ -23,6 +24,7 @@ const client = {
     upsert: spies.budgetUpsert,
   },
   tripBudgetLine: { createMany: spies.lineCreateMany, deleteMany: spies.lineDeleteMany },
+  tripSavingsGoal: { updateMany: spies.goalUpdateMany },
 };
 
 let setup: TripBudgetDatasource;
@@ -40,18 +42,48 @@ beforeEach(async () => {
   setup = module.get(TripBudgetDatasource);
 });
 
-describe('findByTripId / delete', () => {
-  it('SHOULD read the budget with its lines in order AND tell whether a delete removed one', async () => {
+describe('findByTripId', () => {
+  it('SHOULD read the budget with its lines in order', async () => {
     spies.budgetFindUnique.mockResolvedValue({ trip_id: 't1' });
-    spies.budgetDeleteMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
 
     await expect(setup.findByTripId('t1')).resolves.toEqual({ trip_id: 't1' });
     expect(spies.budgetFindUnique).toHaveBeenCalledWith({
       include: { lines: { orderBy: { position: 'asc' } } },
       where: { trip_id: 't1' },
     });
+  });
+});
+
+describe('delete', () => {
+  it('SHOULD freeze the target of a goal that follows the budget with the total before the delete (spec 161 FR 3)', async () => {
+    spies.budgetFindUnique.mockResolvedValue({
+      lines: [{ amount: 1000n }, { amount: 500n }],
+      other_amount: 250n,
+    });
+    spies.budgetDeleteMany.mockResolvedValue({ count: 1 });
+
     await expect(setup.delete('t1')).resolves.toBe(true);
+    expect(spies.goalUpdateMany).toHaveBeenCalledWith({
+      data: { follow_budget: false, target_amount: 1750n },
+      where: { follow_budget: true, trip_id: 't1' },
+    });
+  });
+
+  it('SHOULD answer false WHEN there is no budget AND not touch the goal', async () => {
+    spies.budgetFindUnique.mockResolvedValue(null);
+
     await expect(setup.delete('t1')).resolves.toBe(false);
+    expect(spies.goalUpdateMany).not.toHaveBeenCalled();
+    expect(spies.budgetDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD not freeze a zero total', async () => {
+    spies.budgetFindUnique.mockResolvedValue({ lines: [], other_amount: null });
+    spies.budgetDeleteMany.mockResolvedValue({ count: 1 });
+
+    await setup.delete('t1');
+
+    expect(spies.goalUpdateMany).not.toHaveBeenCalled();
   });
 });
 

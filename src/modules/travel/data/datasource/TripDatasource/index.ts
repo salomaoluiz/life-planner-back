@@ -411,13 +411,65 @@ export class TripDatasource implements ITripDatasource {
       }
       if (before?.owner === 'USER' && trip.owner === 'FAMILY') {
         await this.remapPlaceCategories(tx, id, trip.ownerId);
+        await this.cleanSavingsGoalForFamily(tx, id, trip.ownerId);
       }
+      // Spec 161 FR 5: the deadline never stays after the (new) departure.
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE "trip_savings_goals" SET "deadline" = ${trip.startDate}::date - 1, "updated_at" = now()
+          WHERE "trip_id" = ${id} AND "deadline" > ${trip.startDate}::date`,
+      );
       if (trip.shiftItineraryDays) {
         await this.shiftItinerary(tx, id, trip.shiftItineraryDays);
       }
 
       return tx.trip.findUniqueOrThrow({ include: TRIP_INCLUDE, where: { id } });
     });
+  }
+
+  // Spec 161 section 4: on a move to a family the sources that are not the family's go and a personal transfer series
+  // is unlinked, in the same transaction.
+  private async cleanSavingsGoalForFamily(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    familyId: string,
+  ): Promise<void> {
+    const goal = await tx.tripSavingsGoal.findUnique({
+      select: {
+        id: true,
+        recurrence: { select: { owner: true, owner_id: true, to_account_id: true } },
+      },
+      where: { trip_id: tripId },
+    });
+
+    if (!goal) {
+      return;
+    }
+
+    await tx.tripSavingsGoalSource.deleteMany({
+      where: {
+        goal_id: goal.id,
+        NOT: {
+          OR: [
+            { account: { owner: 'FAMILY', owner_id: familyId } },
+            { asset: { owner: 'FAMILY', owner_id: familyId } },
+          ],
+        },
+      },
+    });
+
+    const series = goal.recurrence;
+    const destinationKept = series?.to_account_id
+      ? (await tx.tripSavingsGoalSource.count({
+          where: { account_id: series.to_account_id, goal_id: goal.id },
+        })) > 0
+      : false;
+
+    if (series && (series.owner !== 'FAMILY' || series.owner_id !== familyId || !destinationKept)) {
+      await tx.tripSavingsGoal.update({
+        data: { transfer_recurrence_id: null },
+        where: { id: goal.id },
+      });
+    }
   }
 
   // Spec 150 FR 22 (151 FR 17: booking items never shift, they follow the booking dates): two passes through a far offset, so the unique (trip, date) of the day settings never collides.

@@ -255,3 +255,7 @@ Migration `20261218100000_travel_trip_weather` (not applied in cloud sessions): 
 ## Travel settlements (spec 160)
 
 `trip_settlements` (sides as `from/to_traveler_ids` + household flags, amount in `currency` and `amount_brl`, `finance_mode`, `transaction_id` FK SET NULL, `linked_previous_category_id`); enums `TripSettlementKind`/`TripSettlementFinanceMode`; `SystemCategoryKey` + `TRIP_SETTLEMENT_IN|OUT` (seeded, excluded from totals), `TransactionExternalLock` + `TRIP_SETTLEMENT`, activity `TRIP_SETTLEMENT`. Migrations `20261220100000_activity_trip_settlement_enum`, `20261220100100_system_category_trip_settlement`, `20261220100200_external_lock_trip_settlement`, `20261220100300_travel_trip_settlements` (not applied here: no database).
+
+## Travel savings goal (spec 161)
+
+`trip_savings_goals` (unique `trip_id`, `follow_budget`, `target_amount` with CHECKs, `deadline`, `transfer_recurrence_id` FK SET NULL to `financial_recurrences`) and `trip_savings_goal_sources` (kind `TripSavingsSourceKind`, `account_id`/`asset_id` FK cascade, `cap_amount`, `position`; CHECK on the kind, partial unique per goal and account or asset); activity entity `TRIP_SAVINGS_GOAL`. Migrations `20261221100000_activity_trip_savings_goal_enum`, `20261221100100_travel_trip_savings_goals`. The budget delete freezes the target of a following goal and the trip update moves the deadline and cleans the sources on a move to a family, both in the same transaction.

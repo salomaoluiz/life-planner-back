@@ -133,6 +133,7 @@ export function repositorySpies(): Record<keyof IInvestmentRepository, jest.Mock
     findAssetById: jest.fn(),
     findAssetByTicker: jest.fn(),
     findAssetLookups: jest.fn(),
+    findAssetRowsByIds: jest.fn(),
     findAssetsByOwners: jest.fn(),
     findConversionById: jest.fn(),
     findConversionsByAssetIds: jest.fn(),

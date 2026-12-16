@@ -13,6 +13,7 @@ import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/Ge
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
+import { PreviewTripSavingsMoveUseCase } from '@travel/application/use-case/PreviewTripSavingsMoveUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
 import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { BudgetCategoryRefusal } from '@travel/domain/enum';
@@ -28,6 +29,7 @@ const spies = {
   popular: jest.fn(),
   remove: jest.fn(),
   rows: jest.fn(),
+  savingsMove: jest.fn(),
   set: jest.fn(),
 };
 const trip = tripFixture({ currency: 'EUR', endDate: '2027-04-26', id: 'trip-1' });
@@ -59,6 +61,7 @@ function provide(token: unknown, execute: jest.Mock) {
 beforeEach(async () => {
   jest.resetAllMocks();
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
+  spies.savingsMove.mockResolvedValue({ sourcesRemoved: 2, transferUnlinked: true });
   spies.get.mockResolvedValue({ budget, readOnly: false, trip });
   spies.rows.mockResolvedValue({ approxMissing: 1, sums });
   spies.ancestors.mockResolvedValue(
@@ -90,6 +93,7 @@ beforeEach(async () => {
       provide(GetFxRateForDateUseCase, spies.fxRate),
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
       provide(GetUserFamilyAccessUseCase, spies.families),
+      provide(PreviewTripSavingsMoveUseCase, spies.savingsMove),
     ],
   }).compile();
 
@@ -238,6 +242,8 @@ describe('move', () => {
 
     await expect(setup.movePreview('user-1', 'trip-1', 'fam-1')).resolves.toEqual({
       budgetLinesRemoved: 0,
+      savingsSourcesRemoved: 2,
+      savingsTransferUnlinked: true,
     });
 
     spies.allowed.mockResolvedValue({
@@ -250,6 +256,8 @@ describe('move', () => {
 
     await expect(setup.movePreview('user-1', 'trip-1', 'fam-1')).resolves.toEqual({
       budgetLinesRemoved: 2,
+      savingsSourcesRemoved: 2,
+      savingsTransferUnlinked: true,
     });
     await expect(setup.keptCategoriesForMove([], 'trip-1', 'fam-1')).resolves.toEqual([]);
   });
