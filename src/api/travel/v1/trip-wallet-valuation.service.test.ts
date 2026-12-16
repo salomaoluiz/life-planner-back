@@ -168,4 +168,25 @@ describe('TripWalletValuationService', () => {
       } as never),
     ).toEqual({ brl: -4120, exchanges: 1 });
   });
+
+  it('SHOULD open a wallet without purchase at its marking day, clamped to today, AND read the rate at the start when it is past', async () => {
+    purchases.execute.mockResolvedValue([]);
+    marks.execute.mockResolvedValue([
+      { accountId: 'wallet-1', createdAt: new Date('2027-01-01T10:00:00Z'), openingRate: null },
+    ]);
+    values.execute.mockResolvedValue([{ balances: { '2026-12-16': 30000 }, id: 'wallet-1' }]);
+    rates.execute.mockResolvedValue([{ currency: 'USD', date: '2026-12-16', rate: '5.400000' }]);
+
+    const figures = await service.figures(
+      owners,
+      { ...trip, startDate: '2026-12-01' },
+      '2026-12-16',
+    );
+
+    expect(rates.execute).toHaveBeenCalledWith({
+      needs: [{ currency: 'USD', date: '2026-12-01' }],
+    });
+    expect(figures?.openings['wallet-1']).toMatchObject({ amount: 30000, rate: '5.400000' });
+    expect(figures?.averages['wallet-1']).toBe('5.400000');
+  });
 });

@@ -383,6 +383,28 @@ describe('count', () => {
   });
 });
 
+describe('family access and plan of another currency', () => {
+  it('SHOULD read the families of the caller AND skip a plan stored in another currency', async () => {
+    mocks.familyAccess.execute.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
+    mocks.findPlans.execute.mockResolvedValue(
+      new Map([['trip-1', { currency: 'EUR', targetAmount: 150000 }]]),
+    );
+
+    const before = tripFixture({ currency: 'USD', id: 'trip-1', startDate: '2027-05-10' });
+
+    await expect(service.homeLines([], [before], '2026-12-16')).resolves.toEqual(new Map());
+    await service.view('user-1', trip.id, '2026-12-16');
+    expect(mocks.getCurrency.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accessibleOwners: [
+          { owner: 'USER', ownerId: 'user-1' },
+          { archived: false, owner: 'FAMILY', ownerId: 'fam-1' },
+        ],
+      }),
+    );
+  });
+});
+
 describe('candidates and home lines', () => {
   it('SHOULD list unmarked active accounts of the trip currency, purchase receivers first, then CASH', async () => {
     function make(id: string, name: string, type: string, extra = {}) {
