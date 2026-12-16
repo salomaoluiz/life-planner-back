@@ -245,6 +245,8 @@ interface UpdateTransactionRepositoryParams {
   description?: string;
   id: string;
   invoiceMonth?: null | string;
+  // Spec 163: the IOF embedded in the confirmed value.
+  iofAmount?: number;
   local?: { fxRate?: string; originalAmount?: number };
   notes?: null | string;
   owner?: OwnerType;

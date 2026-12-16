@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 
+import { TravelClosingSource } from '@api/notification/v1/collectors/TravelClosingSource';
 import { TravelFxAlertSource } from '@api/notification/v1/collectors/TravelFxAlertSource';
 import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
 import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
@@ -26,6 +27,8 @@ import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
 import { TripCalendarFeedController } from '@api/travel/v1/trip-calendar-feed.controller';
 import { TripCalendarController } from '@api/travel/v1/trip-calendar.controller';
 import { TripCalendarService } from '@api/travel/v1/trip-calendar.service';
+import { TripClosingController } from '@api/travel/v1/trip-closing.controller';
+import { TripClosingService } from '@api/travel/v1/trip-closing.service';
 import { TripCurrencyController } from '@api/travel/v1/trip-currency.controller';
 import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
@@ -57,6 +60,7 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   controllers: [
+    TripClosingController,
     TripCurrencyController,
     TripSavingsGoalController,
     TripSplitController,
@@ -92,7 +96,7 @@ import { UserModule } from '@user/user.module';
     UserModule,
   ],
   // Spec 157: the notification tick reads travel through these two (the notification module stays generic).
-  exports: [TravelFxAlertSource, TravelNoticeCollector, TravelReminderSource],
+  exports: [TravelClosingSource, TravelFxAlertSource, TravelNoticeCollector, TravelReminderSource],
   providers: [
     AttachmentFilesService,
     BookingPaymentsService,
@@ -110,12 +114,14 @@ import { UserModule } from '@user/user.module';
     TripExpenseService,
     TripHomeService,
     TripNoticeService,
+    TravelClosingSource,
     TravelFxAlertSource,
     TravelNoticeCollector,
     TravelReminderSource,
     TripReportService,
     TripService,
     TripSplitService,
+    TripClosingService,
     TripCurrencyService,
     TripSavingsGoalService,
     TripWalletValuationService,

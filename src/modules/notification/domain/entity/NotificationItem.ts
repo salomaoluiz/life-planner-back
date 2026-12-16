@@ -38,7 +38,9 @@ export interface NotificationSnapshot {
   tripId?: string;
   tripName?: string;
   // Spec 162 FR 17: the rate alert text parts (the left amount is formatted by the source, never another person's).
+  // Spec 163 FR 24: the due day of the invoice in a `TRAVEL_CLOSING` due notice.
   currencyName?: string;
+  dueDay?: string;
   left?: string;
   rate?: string;
   // Spec 158 FR 27: the weather sentence of the eve of the trip.

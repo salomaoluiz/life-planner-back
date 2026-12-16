@@ -4,6 +4,7 @@ import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripClosingService } from '@api/travel/v1/trip-closing.service';
 import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
@@ -25,6 +26,7 @@ const spies = {
   bookings: jest.fn(),
   budget: jest.fn(),
   checklist: jest.fn(),
+  closingPending: jest.fn(),
   day: jest.fn(),
   dismissal: jest.fn(),
   families: jest.fn(),
@@ -68,6 +70,7 @@ beforeEach(async () => {
   spies.checklist.mockResolvedValue(new Map());
   spies.weather.mockResolvedValue(new Map());
   spies.settlementLines.mockResolvedValue([]);
+  spies.closingPending.mockResolvedValue(0);
   spies.savingsLines.mockResolvedValue(new Map());
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
   spies.bookings.mockResolvedValue({ totals: { leftToPayBrl: 124000, toBook: 2 } });
@@ -107,6 +110,7 @@ beforeEach(async () => {
       { provide: PlaceService, useValue: { listPlaces: spies.places } },
       { provide: TripBudgetService, useValue: { get: spies.budget } },
       { provide: TripSettlementService, useValue: { homeLines: spies.settlementLines } },
+      { provide: TripClosingService, useValue: { pendingTotal: spies.closingPending } },
       { provide: TripSavingsGoalService, useValue: { homeLines: spies.savingsLines } },
     ],
   }).compile();

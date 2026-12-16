@@ -3,6 +3,8 @@ export interface TripWalletEntity {
   accountId: string;
   createdAt: Date;
   id: string;
+  // Spec 163 FR 17: the owner kept the leftover for the next trip (it leaves the closing pending list).
+  leftoverKeptAt: Date | null;
   markedBy: null | string;
   // BRL per unit of the trip currency, 6 places; null = computed from the stored rates (FR 9).
   openingRate: null | string;

@@ -4,6 +4,7 @@ import { ARCHIVED_FAMILY_MESSAGE } from '@shared/domain/error/FamilyArchived';
 import { hasOwnerAccess, OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity, TripView } from '@travel/domain/entity/TripEntity';
 import { ITripRepository } from '@travel/domain/repository';
+import { isClosingAvailable } from '@travel/domain/service/TripClosing';
 import { suggestTripStatus } from '@travel/domain/service/TripStatusSuggestion';
 
 export function tripRefusal(code: string, message: string): UnprocessableEntityException {
@@ -53,5 +54,9 @@ export function toTripView(
   const readOnly = isArchived(accessibleOwners, trip);
   const suggestedStatus = readOnly ? undefined : suggestTripStatus({ ...trip, today });
 
-  return suggestedStatus ? { ...trip, readOnly, suggestedStatus } : { ...trip, readOnly };
+  const closingAvailable = isClosingAvailable({ ...trip, today });
+
+  return suggestedStatus
+    ? { ...trip, closingAvailable, readOnly, suggestedStatus }
+    : { ...trip, closingAvailable, readOnly };
 }

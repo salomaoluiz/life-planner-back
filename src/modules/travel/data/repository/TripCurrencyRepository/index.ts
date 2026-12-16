@@ -47,6 +47,7 @@ function toWallet(row: TripWalletRow): TripWalletEntity {
     accountId: row.account_id,
     createdAt: row.created_at,
     id: row.id,
+    leftoverKeptAt: row.leftover_kept_at,
     markedBy: row.marked_by,
     openingRate: row.opening_rate ? row.opening_rate.toFixed(6) : null,
     tripId: row.trip_id,
@@ -107,6 +108,16 @@ export class TripCurrencyRepository implements ITripCurrencyRepository {
     const { created, row } = await this.datasource.savePlan(tripId, input, userId);
 
     return { created, plan: toPlan(row) };
+  }
+
+  async setLeftoverKept(
+    tripId: string,
+    accountId: string,
+    userId: null | string,
+  ): Promise<null | TripWalletEntity> {
+    const row = await this.datasource.setLeftoverKept(tripId, accountId, userId);
+
+    return row ? toWallet(row) : null;
   }
 
   async setOpeningRate(

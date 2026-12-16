@@ -270,6 +270,7 @@ export interface UpdateTransactionDatasourceParams {
   fx_rate_source?: string;
   id: string;
   invoice_month?: null | string;
+  iof_amount?: number;
   notes?: null | string;
   original_amount?: number;
   owner?: OwnerType;

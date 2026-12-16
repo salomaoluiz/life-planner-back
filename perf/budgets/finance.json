@@ -887,6 +887,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/finance/transactions/confirm-amounts": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 163: the bulk confirm of 50 rows across 2 cards has a fixed query count (<= 12: row read, card locks, row locks, invoice payment read, one UPDATE, ledger increments, one totals refresh)."
+  },
   "POST /api/v1/finance/transactions/import": {
     "indexes": null,
     "kind": "unmeasured",

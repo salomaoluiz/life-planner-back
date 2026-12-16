@@ -75,6 +75,7 @@ import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudget
 import { GetTripByIdUseCase } from '@travel/application/use-case/GetTripByIdUseCase';
 import { GetTripCalendarFeedUseCase } from '@travel/application/use-case/GetTripCalendarFeedUseCase';
 import { GetTripChecklistUseCase } from '@travel/application/use-case/GetTripChecklistUseCase';
+import { GetTripClosingBaseUseCase } from '@travel/application/use-case/GetTripClosingBaseUseCase';
 import { GetTripCurrencyUseCase } from '@travel/application/use-case/GetTripCurrencyUseCase';
 import { GetTripFileBytesByOwnerUseCase } from '@travel/application/use-case/GetTripFileBytesByOwnerUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
@@ -120,6 +121,7 @@ import { SetPackingItemPackedUseCase } from '@travel/application/use-case/SetPac
 import { SetPlaceVisitedUseCase } from '@travel/application/use-case/SetPlaceVisitedUseCase';
 import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelModeUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
+import { SetTripClosingPreferenceUseCase } from '@travel/application/use-case/SetTripClosingPreferenceUseCase';
 import { SetTripCurrencyPlanUseCase } from '@travel/application/use-case/SetTripCurrencyPlanUseCase';
 import { SetTripNoticesMutedUseCase } from '@travel/application/use-case/SetTripNoticesMutedUseCase';
 import { SetTripSavingsGoalUseCase } from '@travel/application/use-case/SetTripSavingsGoalUseCase';
@@ -127,9 +129,11 @@ import { SetTripSavingsTransferUseCase } from '@travel/application/use-case/SetT
 import { SetTripShareUseCase } from '@travel/application/use-case/SetTripShareUseCase';
 import { SetTripSplitGroupsUseCase } from '@travel/application/use-case/SetTripSplitGroupsUseCase';
 import { SetTripSplitSettingsUseCase } from '@travel/application/use-case/SetTripSplitSettingsUseCase';
+import { SetTripWalletLeftoverKeptUseCase } from '@travel/application/use-case/SetTripWalletLeftoverKeptUseCase';
 import { SetTripWalletOpeningRateUseCase } from '@travel/application/use-case/SetTripWalletOpeningRateUseCase';
 import { SignAttachmentLinkUseCase } from '@travel/application/use-case/SignAttachmentLinkUseCase';
 import { SweepTripAttachmentFilesUseCase } from '@travel/application/use-case/SweepTripAttachmentFilesUseCase';
+import { SyncTripClosedUseCase } from '@travel/application/use-case/SyncTripClosedUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { UnmarkTripWalletUseCase } from '@travel/application/use-case/UnmarkTripWalletUseCase';
 import { UnpackTripItemsUseCase } from '@travel/application/use-case/UnpackTripItemsUseCase';
@@ -171,6 +175,7 @@ import { TripBudgetRepository } from '@travel/data/repository/TripBudgetReposito
 import { TripCalendarFeedRepository } from '@travel/data/repository/TripCalendarFeedRepository';
 import { TripChecklistRepository } from '@travel/data/repository/TripChecklistRepository';
 import { TripChecklistTemplateRepository } from '@travel/data/repository/TripChecklistTemplateRepository';
+import { TripClosingRepository } from '@travel/data/repository/TripClosingRepository';
 import { TripCurrencyRepository } from '@travel/data/repository/TripCurrencyRepository';
 import { TripItineraryRepository } from '@travel/data/repository/TripItineraryRepository';
 import { TripNoticeRepository } from '@travel/data/repository/TripNoticeRepository';
@@ -291,6 +296,10 @@ const useCases = [
   GetActiveTravelModeTripsUseCase,
   GetGuestSuggestionsUseCase,
   GetTripBudgetUseCase,
+  GetTripClosingBaseUseCase,
+  SetTripClosingPreferenceUseCase,
+  SetTripWalletLeftoverKeptUseCase,
+  SyncTripClosedUseCase,
   GetTripByIdUseCase,
   GetTripLookupsUseCase,
   ListCompareCandidatesUseCase,
@@ -356,6 +365,7 @@ const useCases = [
     { provide: 'ITripSplitDatasource', useClass: TripSplitDatasource },
     { provide: 'ITripBudgetRepository', useClass: TripBudgetRepository },
     { provide: 'ITripCurrencyRepository', useClass: TripCurrencyRepository },
+    { provide: 'ITripClosingRepository', useClass: TripClosingRepository },
     { provide: 'ITripCurrencyDatasource', useClass: TripCurrencyDatasource },
     { provide: 'ITripBudgetDatasource', useClass: TripBudgetDatasource },
     { provide: 'ITripSavingsGoalRepository', useClass: TripSavingsGoalRepository },

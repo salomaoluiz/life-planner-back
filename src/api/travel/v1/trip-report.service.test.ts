@@ -7,6 +7,7 @@ import { TripWalletValuationService } from '@api/travel/v1/trip-wallet-valuation
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
+import { GetTripIofPaidUseCase } from '@finance/application/use-case/GetTripIofPaidUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -24,6 +25,7 @@ const spies = {
   detail: jest.fn(),
   families: jest.fn(),
   fxRates: jest.fn(),
+  iof: jest.fn(),
   lookups: jest.fn(),
   rows: jest.fn(),
 };
@@ -56,6 +58,7 @@ function provide(token: unknown, execute: jest.Mock) {
 beforeEach(async () => {
   jest.resetAllMocks();
   spies.families.mockResolvedValue([{ archived: false, familyId: 'fam-1' }]);
+  spies.iof.mockResolvedValue(3500);
   spies.budget.mockResolvedValue({ budget: null, readOnly: false, trip });
   spies.rows.mockResolvedValue({
     approxMissing: 1,
@@ -99,6 +102,7 @@ beforeEach(async () => {
       provide(GetFxRatesOnOrBeforeUseCase, spies.fxRates),
       provide(GetUserFamilyAccessUseCase, spies.families),
       { provide: TripBudgetService, useValue: { lookups: spies.lookups } },
+      provide(GetTripIofPaidUseCase, spies.iof),
     ],
   }).compile();
 

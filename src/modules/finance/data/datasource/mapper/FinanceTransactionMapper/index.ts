@@ -58,6 +58,7 @@ export class FinanceTransactionMapper {
       installmentNumber: raw.installment_number,
       installmentPlanId: raw.installment_plan_id,
       invoiceMonth: raw.invoice_month,
+      iofAmount: raw.iof_amount,
       local:
         raw.original_amount !== null &&
         raw.original_currency !== null &&

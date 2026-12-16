@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.25.0] - 2026-12-16
+
+### Added
+
+- Trip closing: `GET /travel/trips/:id/closing` lists what is still open after a trip (estimated expenses by card invoice or account, bookings with an amount left to pay, pending settlements, wallet leftover, unpaid expenses) with a money summary, and `closedAt` is set once a completed trip has nothing pending (spec 163).
+- Invoice check: `POST /finance/transactions/confirm-amounts` confirms the estimates of one invoice at once (value per row, one bank rate or accept as it is), adds the IOF to each row and stores it apart (`iofAmount`); the remembered IOF % lives in `PUT /travel/closing-preferences` (spec 163).
+- "Keep for the next trip" for a wallet leftover (`PUT|DELETE /travel/trips/:id/wallets/:accountId/leftover-kept`) (spec 163).
+- The trip report shows the IOF paid and the closing date, the CSV export has an `IOF` column and the Home card of a finished trip gets a "Closing" line (spec 163).
+- Daily summary lines when a card invoice with estimated trip expenses closes or is about to be due (`TRAVEL_CLOSING`) (spec 163).
+
 ## [9.24.0] - 2026-12-16
 
 ### Added

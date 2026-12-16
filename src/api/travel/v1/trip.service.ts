@@ -36,6 +36,8 @@ type Body = Record<string, unknown>;
 
 function toTripOutput(trip: TripView, userId: string): TripApiType {
   return {
+    ...(trip.closedAt ? { closedAt: trip.closedAt.toISOString() } : {}),
+    closingAvailable: trip.closingAvailable,
     color: trip.color,
     ...(trip.currency ? { currency: trip.currency } : {}),
     destinations: trip.destinations.map((destination) => ({

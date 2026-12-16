@@ -10,6 +10,8 @@ import {
 export const ConfirmTransactionAmountSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
   id: z.string().min(1),
+  // Spec 163 FR 10: the IOF embedded in `value` (BRL cents).
+  iofAmount: z.number().int().min(0).optional(),
   today: CalendarDateSchema,
   value: ValueSchema,
 });

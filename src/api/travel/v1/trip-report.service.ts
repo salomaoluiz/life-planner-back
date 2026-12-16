@@ -14,6 +14,7 @@ import {
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoryAncestorsUseCase } from '@finance/application/use-case/GetCategoryAncestorsUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
+import { GetTripIofPaidUseCase } from '@finance/application/use-case/GetTripIofPaidUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TripDetailRow, TripWalletValuation } from '@finance/domain/entity/TripLink';
@@ -81,6 +82,7 @@ export class TripReportService {
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly tripBudgetService: TripBudgetService,
+    private readonly getTripIofPaidUseCase: GetTripIofPaidUseCase,
   ) {}
 
   async candidates(userId: string, query: { cursor?: string }): Promise<CompareCandidatesApiType> {
@@ -225,6 +227,7 @@ export class TripReportService {
       trip: tripRef(trip),
       wallet: valuationOfFigures(figures),
     });
+    const iofPaid = await this.getTripIofPaidUseCase.execute({ accessibleOwners, tripId: trip.id });
     const detail = rows.detail ?? [];
     const lines = budget?.lines ?? [];
     const parents = await this.getCategoryAncestorsUseCase.execute({
@@ -257,10 +260,12 @@ export class TripReportService {
     return {
       budget: budget ? this.budgetOf(budget, parents, rows.sums) : null,
       categories: report.categories,
+      closedAt: trip.closedAt ? trip.closedAt.toISOString() : null,
       currencies: report.currencies,
       days: report.days,
       // Spec 162 FR 23: shown beside the totals, never added to them.
       exchangeResult: exchangeResultOf(figures),
+      iofPaid,
       lookups: {
         categories: categories.map((category) => ({
           color: category.color,

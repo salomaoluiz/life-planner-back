@@ -5,6 +5,7 @@ import { ITripRepository } from '@travel/domain/repository';
 
 export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
   return {
+    closedAt: null,
     color: '#4F5BD5',
     creatorId: 'user-1',
     currency: null,

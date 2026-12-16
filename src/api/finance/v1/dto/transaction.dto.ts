@@ -83,7 +83,36 @@ export const ConfirmTransactionApiSchema = z.strictObject({
 });
 
 // Spec 145 rule 17: the real BRL amount of an estimated row.
-export const ConfirmAmountApiSchema = z.strictObject({ value: ValueApiSchema });
+export const ConfirmAmountApiSchema = z.strictObject({
+  // Spec 163 FR 10: the IOF embedded in `value` (BRL cents), stored apart.
+  iofAmount: z.number().int().min(0).optional(),
+  value: ValueApiSchema,
+});
+
+// Spec 163 FR 11: one invoice at once; exactly one of `base` / `rate` / `accept` per item.
+export const ConfirmAmountsApiSchema = z.strictObject({
+  iofBp: z.number().int().min(0).max(2000).optional(),
+  items: z
+    .array(
+      z
+        .strictObject({
+          accept: z.literal(true).optional(),
+          base: z.number().int().positive().optional(),
+          id: z.uuid(),
+          rate: z
+            .string()
+            .regex(/^\d{1,6}(\.\d{1,6})?$/)
+            .optional(),
+        })
+        .refine(
+          (item) =>
+            [item.accept, item.base, item.rate].filter((field) => field !== undefined).length === 1,
+          { message: 'Send exactly one of base, rate or accept' },
+        ),
+    )
+    .min(1)
+    .max(200),
+});
 
 export const UpdateTransactionApiSchema = TransactionFieldsSchema.partial()
   .extend({
@@ -151,11 +180,13 @@ export const TransactionApiSchema = z.object({
 });
 
 export type ConfirmAmountApiInput = z.infer<typeof ConfirmAmountApiSchema>;
+export type ConfirmAmountsApiInput = z.infer<typeof ConfirmAmountsApiSchema>;
 export type ConfirmTransactionApiInput = z.infer<typeof ConfirmTransactionApiSchema>;
 export type CreateTransactionApiInput = z.infer<typeof CreateTransactionApiSchema>;
 export type UpdateTransactionApiInput = z.infer<typeof UpdateTransactionApiSchema>;
 
 export class ConfirmAmountBody extends createZodDto(ConfirmAmountApiSchema) {}
+export class ConfirmAmountsBody extends createZodDto(ConfirmAmountsApiSchema) {}
 export class ConfirmTransactionBody extends createZodDto(ConfirmTransactionApiSchema) {}
 export class CreateTransactionBody extends createZodDto(CreateTransactionApiSchema) {}
 // Spec 079: a row carries ids only; the entities it references come once in `lookups`. Null and empty
@@ -177,6 +208,8 @@ export const TransactionItemApiSchema = z.strictObject({
   installmentNumber: z.number().int().optional(),
   installmentPlanId: z.uuid().optional(),
   invoiceMonth: z.string().optional(),
+  // Spec 163: the IOF embedded in `value` of a confirmed estimate (absent when not stored).
+  iofAmount: z.number().int().optional(),
   // Spec 145: the original amount in the trip currency and the entry rate.
   local: z
     .strictObject({
@@ -209,6 +242,20 @@ export const TransactionItemApiSchema = z.strictObject({
   type: TransactionTypeApiSchema,
   value: z.number().int(),
 });
+
+// Spec 163 FR 11: what the bulk confirm answers (the 079 lookups of the changed rows come with the next read).
+export const ConfirmAmountsOutputSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      amountEstimated: z.literal(false),
+      id: z.uuid(),
+      iofAmount: z.number().int().nullable(),
+      value: z.number().int(),
+    }),
+  ),
+  lookups: z.strictObject({}),
+});
+export class ConfirmAmountsOutput extends createZodDto(ConfirmAmountsOutputSchema) {}
 
 export const TransactionLookupsApiSchema = z.strictObject({
   accounts: z.record(z.uuid(), z.strictObject({ icon: z.string(), name: z.string() })),

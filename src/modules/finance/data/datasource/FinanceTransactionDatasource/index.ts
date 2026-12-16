@@ -638,6 +638,7 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
           fx_rate: params.fx_rate,
           fx_rate_source: params.fx_rate_source,
           invoice_month: params.invoice_month,
+          iof_amount: params.iof_amount,
           notes: params.notes,
           original_amount: params.original_amount,
           owner: params.owner,
@@ -970,7 +971,8 @@ function isTextOnly(params: UpdateTransactionDatasourceParams): boolean {
     params.type === undefined &&
     params.value === undefined &&
     params.original_amount === undefined &&
-    params.amount_estimated === undefined
+    params.amount_estimated === undefined &&
+    params.iof_amount === undefined
   );
 }
 // Resolves every tag name once in the owner and links them to the new rows (position = index in the row).

@@ -32,9 +32,9 @@ describe('formatCsvDate', () => {
 });
 
 describe('headers and labels', () => {
-  it('SHOULD have 22 headers per language and a label for every system category', () => {
-    expect(TRANSACTION_CSV_HEADERS['pt-BR']).toHaveLength(22);
-    expect(TRANSACTION_CSV_HEADERS['en-US']).toHaveLength(22);
+  it('SHOULD have 23 headers per language and a label for every system category', () => {
+    expect(TRANSACTION_CSV_HEADERS['pt-BR']).toHaveLength(23);
+    expect(TRANSACTION_CSV_HEADERS['en-US']).toHaveLength(23);
     expect(Object.keys(SYSTEM_CATEGORY_LABELS['pt-BR'])).toHaveLength(13);
   });
 
@@ -90,6 +90,7 @@ describe('toCsvRow', () => {
       '',
       '',
       '',
+      '',
     ]);
   });
 
@@ -128,14 +129,15 @@ describe('toCsvRow', () => {
       '',
       '',
       '',
+      '',
     ]);
   });
 });
 
 describe('notes column (spec 059)', () => {
   it('SHOULD put Notes / Notas right before the Transfer ID column', () => {
-    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-8)[0]).toBe('Notes');
-    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-8)[0]).toBe('Notas');
+    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-9)[0]).toBe('Notes');
+    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-9)[0]).toBe('Notas');
   });
 
   it('SHOULD write the notes before the transfer id, with line breaks, and leave it empty when null', () => {
@@ -143,17 +145,17 @@ describe('notes column (spec 059)', () => {
     const plain = make({ notes: null });
     const args = { belongsTo: 'Pessoal', categoryPath: 'X' };
 
-    expect(toCsvRow({ ...args, transaction: noted }, 'BR', 'pt-BR').slice(-8)[0]).toBe(
+    expect(toCsvRow({ ...args, transaction: noted }, 'BR', 'pt-BR').slice(-9)[0]).toBe(
       'Casa\nAeroporto',
     );
-    expect(toCsvRow({ ...args, transaction: plain }, 'BR', 'pt-BR').slice(-8)[0]).toBe('');
+    expect(toCsvRow({ ...args, transaction: plain }, 'BR', 'pt-BR').slice(-9)[0]).toBe('');
   });
 });
 
 describe('transfer id column (spec 098)', () => {
   it('SHOULD put Transfer ID / ID da transferência right before the Split group column', () => {
-    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-7)[0]).toBe('Transfer ID');
-    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-7)[0]).toBe('ID da transferência');
+    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-8)[0]).toBe('Transfer ID');
+    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-8)[0]).toBe('ID da transferência');
   });
 
   it('SHOULD write the transfer id of a transfer row AND leave it empty for the others', () => {
@@ -161,11 +163,11 @@ describe('transfer id column (spec 098)', () => {
 
     expect(
       toCsvRow({ ...args, transaction: make({ transferId: 'transfer-1' }) }, 'BR', 'pt-BR').slice(
-        -7,
+        -8,
       )[0],
     ).toBe('transfer-1');
     expect(
-      toCsvRow({ ...args, transaction: make({ transferId: null }) }, 'BR', 'pt-BR').slice(-6)[0],
+      toCsvRow({ ...args, transaction: make({ transferId: null }) }, 'BR', 'pt-BR').slice(-8)[0],
     ).toBe('');
   });
 });
@@ -174,15 +176,15 @@ describe('split group column (spec 119 FR 37)', () => {
   const args = { belongsTo: 'Pessoal', categoryPath: 'X' };
 
   it('SHOULD put Split group / Grupo right before the Trip column', () => {
-    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-6)[0]).toBe('Split group');
-    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-6)[0]).toBe('Grupo');
+    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-7)[0]).toBe('Split group');
+    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-7)[0]).toBe('Grupo');
   });
 
   it('SHOULD write the group code of a part AND leave it empty for an ordinary row', () => {
     expect(
-      toCsvRow({ ...args, splitGroup: 'G2', transaction: make({}) }, 'BR', 'pt-BR').slice(-6)[0],
+      toCsvRow({ ...args, splitGroup: 'G2', transaction: make({}) }, 'BR', 'pt-BR').slice(-7)[0],
     ).toBe('G2');
-    expect(toCsvRow({ ...args, transaction: make({}) }, 'BR', 'pt-BR').slice(-6)[0]).toBe('');
+    expect(toCsvRow({ ...args, transaction: make({}) }, 'BR', 'pt-BR').slice(-7)[0]).toBe('');
   });
 
   it('SHOULD write the negative adjustment with its sign (R$ 4,40 discount)', () => {
@@ -199,14 +201,15 @@ describe('trip column (spec 144 rule 22)', () => {
   const args = { belongsTo: 'Pessoal', categoryPath: 'X' };
 
   it('SHOULD put Trip / Viagem before the local-currency columns', () => {
-    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-5)).toEqual([
+    expect(TRANSACTION_CSV_HEADERS['en-US'].slice(-6)).toEqual([
       'Trip',
       'Original amount',
       'Original currency',
       'Rate',
       'Estimated',
+      'IOF',
     ]);
-    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-5)[0]).toBe('Viagem');
+    expect(TRANSACTION_CSV_HEADERS['pt-BR'].slice(-6)[0]).toBe('Viagem');
   });
 
   it('SHOULD write the trip name of a linked row AND leave it empty for the others', () => {
@@ -231,7 +234,7 @@ describe('trip column (spec 144 rule 22)', () => {
         { ...args, transaction: make({ amountEstimated: true, local }) },
         'BR',
         'pt-BR',
-      ).slice(-4),
+      ).slice(-5, -1),
     ).toEqual(['38,50', 'EUR', '6,123400', 'Sim']);
     expect(
       toCsvRow(
@@ -244,9 +247,9 @@ describe('trip column (spec 144 rule 22)', () => {
         },
         'INTL',
         'en-US',
-      ).slice(-4),
+      ).slice(-5, -1),
     ).toEqual(['1500', 'JPY', '6.123400', 'No']);
-    expect(toCsvRow({ ...args, transaction: make({}) }, 'INTL', 'en-US').slice(-4)).toEqual([
+    expect(toCsvRow({ ...args, transaction: make({}) }, 'INTL', 'en-US').slice(-5, -1)).toEqual([
       '',
       '',
       '',

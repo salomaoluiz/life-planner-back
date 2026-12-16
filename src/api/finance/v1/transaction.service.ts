@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   ConfirmAmountApiInput,
+  ConfirmAmountsApiInput,
   ConfirmTransactionApiInput,
   CreateTransactionApiInput,
   TransactionItem,
@@ -15,6 +16,7 @@ import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
+import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/ConfirmEstimatedAmountsUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
@@ -114,6 +116,7 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     installmentNumber: transaction.installmentNumber ?? undefined,
     installmentPlanId: transaction.installmentPlanId ?? undefined,
     invoiceMonth: transaction.invoiceMonth ?? undefined,
+    iofAmount: transaction.iofAmount ?? undefined,
     local: transaction.local
       ? {
           fxRate: transaction.local.fxRate,
@@ -200,6 +203,7 @@ export { toTransactionItem, toTransactionLookups, toTransactionOutput };
 export class TransactionService {
   constructor(
     private readonly tripLinkService: TripLinkService,
+    private readonly confirmEstimatedAmountsUseCase: ConfirmEstimatedAmountsUseCase,
     private readonly confirmProjectedTransactionUseCase: ConfirmProjectedTransactionUseCase,
     private readonly confirmTransactionAmountUseCase: ConfirmTransactionAmountUseCase,
     private readonly createTransactionUseCase: CreateTransactionUseCase,
@@ -217,6 +221,21 @@ export class TransactionService {
     private readonly tripLookupsService: TripLookupsService,
     private readonly updateTransactionUseCase: UpdateTransactionUseCase,
   ) {}
+
+  // Spec 163 FR 11: all or nothing; the changed rows come with the next read of the trip.
+  async confirmAmounts(userId: string, input: ConfirmAmountsApiInput) {
+    const accessibleOwners = await this.financeAccessService.resolve(userId);
+    const confirmed = await this.confirmEstimatedAmountsUseCase.execute({
+      accessibleOwners,
+      iofBp: input.iofBp,
+      items: input.items,
+    });
+
+    return {
+      items: confirmed.map((item) => ({ ...item, amountEstimated: false as const })),
+      lookups: {},
+    };
+  }
 
   // Spec 145 rule 17: the real BRL amount of an estimated row.
   async confirm(
@@ -260,6 +279,7 @@ export class TransactionService {
       await this.confirmTransactionAmountUseCase.execute({
         accessibleOwners,
         id,
+        iofAmount: input.iofAmount,
         today: resolveToday(today),
         value: input.value,
       });

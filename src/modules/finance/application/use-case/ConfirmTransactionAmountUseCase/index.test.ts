@@ -38,4 +38,20 @@ describe('ConfirmTransactionAmountUseCase', () => {
   it('SHOULD refuse a value that is not a positive integer', async () => {
     await expect(setup.execute({ ...mocks.input, value: 0 })).rejects.toThrow();
   });
+
+  it('SHOULD store the IOF embedded in the value AND refuse one larger than the value (spec 163)', async () => {
+    await setup.execute({ ...mocks.input, iofAmount: 810 });
+
+    expect(mocks.transactionRepository.updateTransaction).toHaveBeenCalledWith({
+      amountEstimated: false,
+      id: mocks.input.id,
+      iofAmount: 810,
+      value: 24810,
+    });
+    mocks.transactionRepository.updateTransaction.mockClear();
+    await expect(setup.execute({ ...mocks.input, iofAmount: 30000 })).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    expect(mocks.transactionRepository.updateTransaction).not.toHaveBeenCalled();
+  });
 });

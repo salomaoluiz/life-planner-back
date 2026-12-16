@@ -5,6 +5,7 @@ import { ItineraryService } from '@api/travel/v1/itinerary.service';
 import { PlaceService } from '@api/travel/v1/place.service';
 import { TripBookingService } from '@api/travel/v1/trip-booking.service';
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
+import { TripClosingService } from '@api/travel/v1/trip-closing.service';
 import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { TripDayService } from '@api/travel/v1/trip-day.service';
 import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
@@ -55,6 +56,7 @@ export class TripHomeService {
     private readonly tripSavingsGoalService: TripSavingsGoalService,
     private readonly tripWalletValuationService: TripWalletValuationService,
     private readonly tripCurrencyService: TripCurrencyService,
+    private readonly tripClosingService: TripClosingService,
   ) {}
 
   private async after(
@@ -63,7 +65,7 @@ export class TripHomeService {
     trip: TripView,
     today: string,
   ): Promise<NonNullable<HomeCardApiType['after']>> {
-    const [rows, budget, bookings, lines] = await Promise.all([
+    const [rows, budget, bookings, settlementLines, pendingTotal] = await Promise.all([
       this.findTripRowsUseCase.execute({
         accessibleOwners,
         actorUserId: userId,
@@ -81,7 +83,12 @@ export class TripHomeService {
       this.tripBudgetService.get(userId, trip.id, today),
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
       this.tripSettlementService.homeLines(accessibleOwners, trip.id),
+      this.tripClosingService.pendingTotal(userId, accessibleOwners, trip.id, today),
     ]);
+    const lines = [
+      ...(pendingTotal ? [{ kind: 'CLOSING' as const, pendingTotal }] : []),
+      ...settlementLines,
+    ];
 
     return {
       approxMissing: rows.approx.approxMissing,

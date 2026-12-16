@@ -16,13 +16,16 @@ import { ApiBearerAuth, ApiNoContentResponse } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import { z } from 'zod';
 
-import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
+import { ActivityAction, ActivityEntityType, ActivityGroupKind } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromResponse, seriesGroup } from '@api/activity/descriptors';
 import { CalendarDateApiSchema, CurrencyApiSchema } from '@api/finance/v1/dto/finance-fields';
 import {
   ConfirmAmountApiSchema,
   ConfirmAmountBody,
+  ConfirmAmountsApiSchema,
+  ConfirmAmountsBody,
+  ConfirmAmountsOutput,
   ConfirmTransactionApiSchema,
   ConfirmTransactionBody,
   CreateTransactionApiSchema,
@@ -95,6 +98,7 @@ const DeleteTransactionQuerySchema = z.object({ scope: z.enum(InstallmentEditSco
 export class TransactionController {
   constructor(private readonly transactionService: TransactionService) {}
 
+  // Spec 163 FR 11: the estimates of one invoice at once; one finance group entry in the history (FR 25).
   @HttpCode(HttpStatus.OK)
   @Post(':id/confirm')
   @RecordsActivity({ action: ActivityAction.UPDATE, entityType: ActivityEntityType.TRANSACTION })
@@ -125,6 +129,25 @@ export class TransactionController {
     const { today } = validate(TodayQuerySchema, query);
 
     return this.transactionService.confirmAmount(req.user.id, id, input, today);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('confirm-amounts')
+  @RecordsActivity({
+    action: ActivityAction.UPDATE,
+    entityType: ActivityEntityType.TRANSACTION,
+    group: (context) => ({
+      id: ((context.body as { items?: { id: string }[] } | undefined)?.items ?? [])
+        .map((item) => item.id)
+        .join(','),
+      kind: ActivityGroupKind.TRANSACTION_IDS,
+    }),
+  })
+  @ZodResponse({ status: 200, type: ConfirmAmountsOutput })
+  async confirmAmounts(@Request() req: JwtPayload & Request, @Body() body: ConfirmAmountsBody) {
+    const input = validate(ConfirmAmountsApiSchema, body);
+
+    return this.transactionService.confirmAmounts(req.user.id, input);
   }
 
   @Post()

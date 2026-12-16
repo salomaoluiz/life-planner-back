@@ -70,15 +70,19 @@ const AfterSchema = z.strictObject({
   daysSinceEnd: z.number().int(),
   estimatedCount: z.number().int(),
   // Spec 160 FR 24: the settlement line first, only while something is left to settle.
+  // Spec 163 FR 21: the closing line comes before it while the closing has pending items.
   lines: z.array(
-    z.strictObject({
-      amount: z.number().int(),
-      debtor: z.string(),
-      debtorName: z.string(),
-      householdOwes: z.boolean(),
-      kind: z.literal('SETTLEMENT'),
-      moreCount: z.number().int(),
-    }),
+    z.union([
+      z.strictObject({ kind: z.literal('CLOSING'), pendingTotal: z.number().int() }),
+      z.strictObject({
+        amount: z.number().int(),
+        debtor: z.string(),
+        debtorName: z.string(),
+        householdOwes: z.boolean(),
+        kind: z.literal('SETTLEMENT'),
+        moreCount: z.number().int(),
+      }),
+    ]),
   ),
   totalApproxBrl: z.number().int(),
 });

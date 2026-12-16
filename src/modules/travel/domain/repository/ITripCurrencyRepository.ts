@@ -30,5 +30,11 @@ export interface ITripCurrencyRepository {
     accountId: string,
     rate: null | string,
   ): Promise<null | TripWalletEntity>;
+  // Spec 163 FR 17: `userId` keeps the leftover, `null` brings it back; null when the account is not a wallet.
+  setLeftoverKept(
+    tripId: string,
+    accountId: string,
+    userId: null | string,
+  ): Promise<null | TripWalletEntity>;
   unmarkWallet(tripId: string, accountId: string): Promise<boolean>;
 }

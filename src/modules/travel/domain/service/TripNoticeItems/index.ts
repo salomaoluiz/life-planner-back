@@ -108,7 +108,7 @@ export function summaryItemsOf(params: {
       description: trip.name,
       dueDate: today,
       event: status,
-      route: tripPath(trip.id),
+      route: status === 'END' ? closingPath(trip.id) : tripPath(trip.id),
       sourceId: `${trip.id}:${status}`,
       state: 'DUE_TODAY',
       type: 'TRAVEL_STATUS',
@@ -193,6 +193,10 @@ export function summaryItemsOf(params: {
   }
 
   return items;
+}
+// Spec 163 FR 2: the closing screen of a trip ("ended yesterday: Complete" and the invoice notices open it).
+export function closingPath(tripId: string): string {
+  return `${tripPath(tripId)}/closing`;
 }
 export function tripPath(tripId: string): string {
   return `/travel/trip/${tripId}`;

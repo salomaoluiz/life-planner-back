@@ -121,3 +121,18 @@ describe('plan', () => {
     });
   });
 });
+
+describe('leftover kept (spec 163)', () => {
+  it('SHOULD set and clear the mark AND answer null for an account that is not a wallet', async () => {
+    wallet.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    wallet.findUnique.mockResolvedValue({ id: 'w1' });
+
+    await expect(setup.setLeftoverKept('t1', 'a1', 'u1')).resolves.toEqual({ id: 'w1' });
+    expect(wallet.updateMany.mock.calls[0][0].data).toMatchObject({ leftover_kept_by: 'u1' });
+    await expect(setup.setLeftoverKept('t1', 'a1', null)).resolves.toBeNull();
+    expect(wallet.updateMany.mock.calls[1][0].data).toEqual({
+      leftover_kept_at: null,
+      leftover_kept_by: null,
+    });
+  });
+});

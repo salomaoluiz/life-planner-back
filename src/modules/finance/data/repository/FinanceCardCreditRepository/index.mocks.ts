@@ -35,6 +35,7 @@ const rawMock: FinancialTransactionWithRelations = {
   installment_plan: null,
   installment_plan_id: null,
   invoice_month: '2026-10',
+  iof_amount: null,
   notes: null,
   occurrence_number: null,
   original_amount: null,

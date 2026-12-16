@@ -54,6 +54,8 @@ const ReportApiSchema = z.strictObject({
       children: z.array(z.strictObject({ amount: z.number().int(), categoryId: z.string() })),
     }),
   ),
+  // Spec 163 FR 22: "Closed on" under the title.
+  closedAt: z.string().nullable(),
   currencies: z.array(
     z.strictObject({
       brl: z.number().int(),
@@ -65,6 +67,8 @@ const ReportApiSchema = z.strictObject({
   days: z.array(z.strictObject({ amount: z.number().int(), date: DaySchema })),
   // Spec 162 FR 23: gain positive, loss negative; null while nothing was exchanged back.
   exchangeResult: z.strictObject({ brl: z.number().int(), exchanges: z.number().int() }).nullable(),
+  // Spec 163 FR 22: Σ IOF of the rows the user reads (BRL cents), 0 while none was stored.
+  iofPaid: z.number().int(),
   lookups: z.strictObject({
     categories: z.array(
       z.strictObject({

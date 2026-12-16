@@ -18,6 +18,11 @@ export interface ITripCurrencyDatasource {
     data: { alertRate: null | string; currency: string; target: number },
     userId: string,
   ): Promise<{ created: boolean; row: TripPlanRow }>;
+  setLeftoverKept(
+    tripId: string,
+    accountId: string,
+    userId: null | string,
+  ): Promise<null | TripWalletRow>;
   setOpeningRate(
     tripId: string,
     accountId: string,
