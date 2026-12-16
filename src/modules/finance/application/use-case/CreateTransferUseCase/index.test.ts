@@ -113,6 +113,23 @@ describe('recurrence (spec 098 FR 8)', () => {
     });
   });
 
+  it('SHOULD write the first occurrence WHEN the series starts in a later month than today (spec 161)', async () => {
+    await setup.execute({
+      ...mocks.input,
+      dateOut: '2027-01-05',
+      recurrence: monthly,
+      today: '2026-12-16',
+    });
+
+    expect(spies.transferRepository.createTransferSeries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastGeneratedNumber: 1,
+        nextOccurrenceDate: '2027-02-05',
+        occurrences: [expect.objectContaining({ occurrenceNumber: 1 })],
+      }),
+    );
+  });
+
   it('SHOULD number the occurrences due this month AND leave the later ones unpaid with the series amounts', async () => {
     await setup.execute({
       ...mocks.input,

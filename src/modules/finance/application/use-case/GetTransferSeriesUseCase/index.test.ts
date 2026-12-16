@@ -1,10 +1,11 @@
-import { RecurrenceStatus, TransactionType } from '@finance/domain/enum';
+import { RecurrenceStatus } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { GetTransferSeriesUseCase } from './index';
 
-const repository = { findById: jest.fn(), findOccurrences: jest.fn() };
-const useCase = new GetTransferSeriesUseCase(repository as never);
+const repository = { findById: jest.fn() };
+const transfers = { findSeriesTransfersFrom: jest.fn() };
+const useCase = new GetTransferSeriesUseCase(repository as never, transfers as never);
 const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
 const series = {
   account: { id: 'acc-2', name: 'Checking' },
@@ -23,11 +24,10 @@ const series = {
 beforeEach(() => {
   jest.resetAllMocks();
   repository.findById.mockResolvedValue(series);
-  repository.findOccurrences.mockResolvedValue([
-    { date: '2026-12-05', paid: true, transferId: 't-dec', type: TransactionType.EXPENSE },
-    { date: '2026-12-05', paid: true, transferId: 't-dec', type: TransactionType.INCOME },
-    { date: '2027-01-05', paid: false, transferId: 't-jan', type: TransactionType.EXPENSE },
-    { date: '2027-02-05', paid: false, transferId: 't-feb', type: TransactionType.EXPENSE },
+  transfers.findSeriesTransfersFrom.mockResolvedValue([
+    { dateOut: '2027-01-05', id: 't-jan', paid: false },
+    { dateOut: '2026-12-05', id: 't-dec', paid: true },
+    { dateOut: '2027-02-05', id: 't-feb', paid: false },
   ]);
 });
 
@@ -44,6 +44,22 @@ describe('GetTransferSeriesUseCase', () => {
         toAccountName: 'Trip piggy bank',
       },
     );
+  });
+
+  it('SHOULD point at the next unpaid transfer of the series, else the latest, else none', async () => {
+    async function run() {
+      return useCase.execute({ accessibleOwners: owners, id: 'rec-1' });
+    }
+
+    await expect(run()).resolves.toMatchObject({ nextTransferId: 't-jan' });
+
+    transfers.findSeriesTransfersFrom.mockResolvedValue([
+      { dateOut: '2026-12-05', id: 't-dec', paid: true },
+    ]);
+    await expect(run()).resolves.toMatchObject({ nextTransferId: 't-dec' });
+
+    transfers.findSeriesTransfersFrom.mockResolvedValue([]);
+    await expect(run()).resolves.toMatchObject({ nextTransferId: null });
   });
 
   it('SHOULD flag an ended series AND an ordinary (non transfer) series', async () => {

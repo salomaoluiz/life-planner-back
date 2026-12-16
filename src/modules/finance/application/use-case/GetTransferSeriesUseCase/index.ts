@@ -1,8 +1,11 @@
 import { Inject } from '@nestjs/common';
 
 import { hasOwnerAccess, OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { RecurrenceStatus, TransactionType } from '@finance/domain/enum';
-import { IFinanceRecurrenceRepository } from '@finance/domain/repository';
+import { RecurrenceStatus } from '@finance/domain/enum';
+import {
+  IFinanceRecurrenceRepository,
+  IFinanceTransferRepository,
+} from '@finance/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
 export interface GetTransferSeriesInput {
@@ -36,6 +39,8 @@ export class GetTransferSeriesUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IFinanceRecurrenceRepository')
     private readonly recurrenceRepository: IFinanceRecurrenceRepository,
+    @Inject('IFinanceTransferRepository')
+    private readonly transferRepository: IFinanceTransferRepository,
   ) {}
 
   async execute(params: GetTransferSeriesInput): Promise<TransferSeriesSummary | undefined> {
@@ -45,9 +50,12 @@ export class GetTransferSeriesUseCase implements UseCaseWithParams<
       return undefined;
     }
 
-    const occurrences = (await this.recurrenceRepository.findOccurrences(series.id))
-      .filter((row) => row.transferId !== null && row.type === TransactionType.EXPENSE)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    // The transfers of the series (a transfer row carries the series id, the finance rows of its sides do not).
+    const occurrences = series.toAccountId
+      ? [...(await this.transferRepository.findSeriesTransfersFrom(series.id, 1))].sort((a, b) =>
+          a.dateOut.localeCompare(b.dateOut),
+        )
+      : [];
     const next = occurrences.find((row) => !row.paid) ?? occurrences[occurrences.length - 1];
 
     return {
@@ -59,7 +67,7 @@ export class GetTransferSeriesUseCase implements UseCaseWithParams<
       fromAccountName: series.account?.name ?? '',
       id: series.id,
       isTransfer: series.toAccountId !== null,
-      nextTransferId: next?.transferId ?? null,
+      nextTransferId: next?.id ?? null,
       owner: { owner: series.owner, ownerId: series.ownerId },
       startDate: series.startDate,
       toAccountId: series.toAccountId,

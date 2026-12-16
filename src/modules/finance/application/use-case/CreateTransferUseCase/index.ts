@@ -76,7 +76,8 @@ export class CreateTransferUseCase implements UseCaseWithParams<
     // fixed amount in for the same currency and none for different ones (it is typed when each is paid).
     const plan = planMaterialization({
       firstNumber: 1,
-      horizon: lastDayOfMonth(input.today ?? input.dateOut),
+      // Occurrence 1 is always written, even when the series starts in a later month than today (spec 161).
+      horizon: lastDayOfMonth(laterOf(input.today, input.dateOut)),
       lastGeneratedNumber: 0,
       rule: {
         endDate: input.recurrence.endDate,
@@ -107,4 +108,8 @@ export class CreateTransferUseCase implements UseCaseWithParams<
       status: plan.status as RecurrenceStatus,
     });
   }
+}
+
+function laterOf(today: string | undefined, dateOut: string): string {
+  return today !== undefined && today > dateOut ? today : dateOut;
 }
