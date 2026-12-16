@@ -21,6 +21,7 @@ import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/Ge
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
+import { PreviewTripSavingsMoveUseCase } from '@travel/application/use-case/PreviewTripSavingsMoveUseCase';
 import { SetTripBudgetUseCase } from '@travel/application/use-case/SetTripBudgetUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripBudgetEntity } from '@travel/domain/entity/TripBudgetEntity';
@@ -68,6 +69,7 @@ export class TripBudgetService {
     private readonly getFxRateForDateUseCase: GetFxRateForDateUseCase,
     private readonly getFxRatesOnOrBeforeUseCase: GetFxRatesOnOrBeforeUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
+    private readonly previewTripSavingsMoveUseCase: PreviewTripSavingsMoveUseCase,
   ) {}
 
   async get(userId: string, id: string, today = utcToday()): Promise<BudgetResponseApiType> {
@@ -181,9 +183,16 @@ export class TripBudgetService {
     const accessibleOwners = await this.getAccessibleOwners(userId);
     const { budget } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
     const kept = await this.categoriesKeptByMove(budget, familyId);
+    const savings = await this.previewTripSavingsMoveUseCase.execute({
+      accessibleOwners,
+      familyId,
+      id,
+    });
 
     return {
       budgetLinesRemoved: (budget?.lines ?? []).filter((line) => !kept.has(line.categoryId)).length,
+      savingsSourcesRemoved: savings.sourcesRemoved,
+      savingsTransferUnlinked: savings.transferUnlinked,
     };
   }
 

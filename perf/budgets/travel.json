@@ -179,6 +179,24 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/travel/trips/:id/savings-goal": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "DELETE /api/v1/travel/trips/:id/savings-goal/transfer": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/travel/trips/:id/split/shares": {
     "indexes": null,
     "kind": "unmeasured",
@@ -302,7 +320,7 @@
     "maxQueries": 0,
     "p50Ms": null,
     "scenario": "",
-    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 154): GET home <= 25 queries (+1 with spec 155: ONE grouped checklist count for the BEFORE trips) with a DURING and a BEFORE card (candidates, the two trips, then per card the day, itinerary, bookings, budget and places reads, no rate fetch when cached), <= 2 queries with no qualifying trip. No include in the list read; the response is bounded by two cards. Spec 158: the BEFORE cards starting within 16 days add ONE read of the stored forecasts by location key (no provider call)."
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 154): GET home <= 25 queries (+1 with spec 155: ONE grouped checklist count for the BEFORE trips) with a DURING and a BEFORE card (candidates, the two trips, then per card the day, itinerary, bookings, budget and places reads, no rate fetch when cached), <= 2 queries with no qualifying trip. No include in the list read; the response is bounded by two cards. Spec 158: the BEFORE cards starting within 16 days add ONE read of the stored forecasts by location key (no provider call). Spec 161: the BEFORE cards add ONE read of their savings goals plus the figures of each goal (at most 3 more queries per goal, the Home shows at most two)."
   },
   "GET /api/v1/travel/packing-templates": {
     "indexes": null,
@@ -389,7 +407,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): preview <= 4 queries.",
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 146): preview <= 5 queries (spec 161 adds ONE read of the goal sources and the transfer owner).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/budget/suggestions": {
@@ -543,6 +561,24 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 148): GET report <= 8 queries (trip, budget, ONE grouped finance read, projections, ancestors, categories, family access).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/savings-goal": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 161): GET goal <= 12 queries whatever the number of sources (trip, goal with sources, budget, ONE grouped read of the accounts, the paid rows after the earliest date and the inflows, assets with operations, quotes, valuations and closes once, the trip rows, one batched rate read, the transfer series).",
+    "scenario": ""
+  },
+  "GET /api/v1/travel/trips/:id/savings-goal/source-candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The pinned perf dataset has no trips and the seed does not create any (spec 143); budget when measured (spec 161): candidates <= 8 queries (trip, accounts with the unpaid sums, assets with operations, quotes and valuations once).",
     "scenario": ""
   },
   "GET /api/v1/travel/trips/:id/settlements": {
@@ -1023,6 +1059,24 @@
     "scenario": ""
   },
   "PUT /api/v1/travel/trips/:id/notices": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/savings-goal": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PUT /api/v1/travel/trips/:id/savings-goal/transfer": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

@@ -87,6 +87,8 @@ export type IInvestmentRepository = {
   // Spec 134: id, ticker, name and class of each asset, one query (none for no ids).
   findAssetLookups(ids: string[]): Promise<AssetLookup[]>;
   findAssetsByOwners(owners: OwnerAccess[], status: InvestmentAssetStatus): Promise<AssetListRow[]>;
+  // Spec 161: the assets (any status) with their operations and latest valuation, ids that do not exist are skipped.
+  findAssetRowsByIds(ids: string[]): Promise<AssetListRow[]>;
   findOperationById(id: string): Promise<OperationEntity | undefined>;
   findOperationByTransactionId(
     transactionId: string,

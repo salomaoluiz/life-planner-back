@@ -190,3 +190,7 @@ Pure services in `travel/domain/service`: `ShareAllocation` (`allocate`: largest
 
 - Pure travel services: `SettlementSides` (`resolveSide`, `isInternal`: sides are stored as travelers and resolve to the CURRENT group), `TripSettlementBalance` (`applySettlements`: net = splitNet + paidOut − received), `SettlementSuggestion` (`suggest`: greedy largest debtor against largest creditor, listed by debtor position; `planWaive`), `TripSettlementView` (`buildSettlementView`: groups after settlements, summary, `allSettled`), `SettlementRowPlan`. Enums `TripSettlementKind`, `TripSettlementFinanceMode`; `MAX_SETTLEMENTS` 500.
 - Finance: `SettlementLinkRules.checkSettlementLink`, entities in `SettlementRow`, system categories `TRIP_SETTLEMENT_IN|OUT` (ids `…00000c`/`…00000d`, `exclude_from_totals`), `isTripSettlementCategoryId`, `TransactionExternalLock.TRIP_SETTLEMENT`.
+
+## Travel savings goal (spec 161)
+
+Pure `TripSavingsPlan` (`computeTripSavingsPlan`, `countedValue`, `monthsLeftBetween`, `perMonthOf`, `percentBpOf`): caps and negative values, months left (both months counted), per month rounded up to whole reais, percent in basis points, state order `FINISHED` > `DONE` > `PLAN_ONLY` > `BEHIND` > `ON_TRACK` (never `BEHIND` in the goal's first month), `transferBelowNeed`. Enums `TripSavingsSourceKind`, `TripSavingsGoalState`, `TripSavingsTransferReason`; `TripHomeLineKind.SAVINGS` (after `CHECKLIST` in `buildHomeLines`).

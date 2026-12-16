@@ -257,3 +257,22 @@ export enum TripSettlementKind {
 }
 export const MAX_SETTLEMENTS = 500;
 export const SETTLEMENTS_PAGE = 50;
+
+// Spec 161: which kind of money a savings goal source is, and the state of a goal (computed on read, never stored).
+export enum TripSavingsGoalState {
+  BEHIND = 'BEHIND',
+  DONE = 'DONE',
+  FINISHED = 'FINISHED',
+  ON_TRACK = 'ON_TRACK',
+  PLAN_ONLY = 'PLAN_ONLY',
+}
+export enum TripSavingsSourceKind {
+  ACCOUNT = 'ACCOUNT',
+  ASSET = 'ASSET',
+}
+export enum TripSavingsTransferReason {
+  DESTINATION_NOT_SOURCE = 'DESTINATION_NOT_SOURCE',
+  ENDED = 'ENDED',
+  NOT_TRANSFER = 'NOT_TRANSFER',
+}
+export const MAX_SAVINGS_SOURCES = 10;

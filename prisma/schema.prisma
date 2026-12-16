@@ -61,6 +61,7 @@ model User {
   tripGuestExpensesUpdated        TripGuestExpense[]             @relation("GuestExpenseUpdatedBy")
   tripSettlementsCreated          TripSettlement[]               @relation("SettlementCreatedBy")
   tripSettlementsUpdated          TripSettlement[]               @relation("SettlementUpdatedBy")
+  tripSavingsGoalsCreated         TripSavingsGoal[]
   tripExpenseSharesUpdated        TripExpenseShare[]
   tripBudgetNoticeStates          TripBudgetNoticeState[]
 }
@@ -168,6 +169,7 @@ model FinancialAccount {
   payment_cards         FinancialCreditCard[]      @relation("CardPaymentAccount")
   favorites             FinancialAccountFavorite[]
   investment_operations InvestmentOperation[]
+  savingsGoalSources    TripSavingsGoalSource[]
 
   @@index([owner, owner_id])
   @@map("financial_accounts")
@@ -774,8 +776,9 @@ model FinancialRecurrence {
   parts        FinancialRecurrencePart[]
   tags         FinancialRecurrenceTag[]
 
-  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
-  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
+  trip         Trip?             @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking  TripBooking?      @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
+  savingsGoals TripSavingsGoal[]
 
   @@index([owner, owner_id, status, next_occurrence_date])
   @@index([account_id])
@@ -1184,6 +1187,7 @@ model InvestmentAsset {
   event_suggestions        InvestmentEventSuggestion[]
   conversion_out           InvestmentConversion?             @relation("ConversionFrom")
   conversions_in           InvestmentConversion[]            @relation("ConversionTo")
+  savingsGoalSources       TripSavingsGoalSource[]
 
   @@index([owner, owner_id])
   @@index([owner, owner_id, next_review_on], map: "investment_assets_owner_next_review_idx")
@@ -2016,6 +2020,7 @@ enum ActivityEntityType {
   TRIP_GUEST_EXPENSE
   TRIP_SPLIT_GROUP
   TRIP_SETTLEMENT
+  TRIP_SAVINGS_GOAL
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -2327,6 +2332,7 @@ model Trip {
   splitGroups    TripSplitGroup[]
   guestExpenses  TripGuestExpense[]
   settlements    TripSettlement[]
+  savingsGoal    TripSavingsGoal?
   expenseShares  TripExpenseShare[]
 
   @@index([owner, owner_id, status, start_date, id])
@@ -3041,4 +3047,47 @@ model TripSettlement {
 
   @@index([trip_id, date(sort: Desc), id])
   @@map("trip_settlements")
+}
+
+enum TripSavingsSourceKind {
+  ACCOUNT
+  ASSET
+}
+
+// Spec 161: one savings goal per trip, in BRL cents. `follow_budget` reads the target from the trip budget.
+model TripSavingsGoal {
+  id                     String   @id @default(uuid())
+  trip_id                String   @unique
+  follow_budget          Boolean  @default(false)
+  target_amount          BigInt?
+  deadline               DateTime @db.Date
+  transfer_recurrence_id String?
+  created_by             String?
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @updatedAt @db.Timestamptz(6)
+
+  trip       Trip                    @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  creator    User?                   @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  recurrence FinancialRecurrence?    @relation(fields: [transfer_recurrence_id], references: [id], onDelete: SetNull)
+  sources    TripSavingsGoalSource[]
+
+  @@map("trip_savings_goals")
+}
+
+model TripSavingsGoalSource {
+  id         String                @id @default(uuid())
+  goal_id    String
+  kind       TripSavingsSourceKind
+  account_id String?
+  asset_id   String?
+  cap_amount BigInt?
+  position   Int
+
+  goal    TripSavingsGoal   @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  account FinancialAccount? @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  asset   InvestmentAsset?  @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id])
+  @@index([asset_id])
+  @@map("trip_savings_goal_sources")
 }

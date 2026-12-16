@@ -77,6 +77,46 @@ async function tripBudget(client: PrismaClient, id: string): Promise<ActivitySna
   };
 }
 
+// Spec 161 FR 26: target mode, deadline, the sources with their caps and the transfer link; keyed by the trip id.
+async function tripSavingsGoal(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.tripSavingsGoal.findUnique({
+    include: {
+      sources: {
+        include: { account: { select: { name: true } }, asset: { select: { name: true } } },
+        orderBy: { position: 'asc' },
+      },
+      trip: { select: { name: true, owner: true, owner_id: true, start_date: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { trip_id: id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.trip.start_date),
+    entityId: row.trip_id,
+    entityType: ActivityEntityType.TRIP_SAVINGS_GOAL,
+    fields: {
+      deadline: day(row.deadline),
+      followBudget: row.follow_budget,
+      sources: row.sources.map(
+        (source) =>
+          `${source.account?.name ?? source.asset?.name ?? ''}${
+            source.cap_amount === null ? '' : ` · cap ${source.cap_amount}`
+          }`,
+      ),
+      targetAmount: row.target_amount === null ? null : Number(row.target_amount),
+      transferLinked: row.transfer_recurrence_id !== null,
+    },
+    label: row.trip.name,
+    modules: TRAVEL,
+    owners: [await ownerRef(client, row.trip.owner, row.trip.owner_id)],
+  };
+}
+
 // Spec 149 FR 21: name, trip, category, destination, priority, cost and the visit.
 async function tripPlace(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.tripPlace.findUnique({
@@ -569,6 +609,7 @@ export const TRAVEL_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader
   [ActivityEntityType.TRIP_PACKING_TEMPLATE]: tripPackingTemplate,
   [ActivityEntityType.TRIP_PLACE]: tripPlace,
   [ActivityEntityType.TRIP_PLACE_CATEGORY]: tripPlaceCategory,
+  [ActivityEntityType.TRIP_SAVINGS_GOAL]: tripSavingsGoal,
   [ActivityEntityType.TRIP_SETTLEMENT]: tripSettlement,
   [ActivityEntityType.TRIP_SPLIT_GROUP]: tripSplitGroups,
 };

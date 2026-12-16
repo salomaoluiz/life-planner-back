@@ -13,6 +13,10 @@ export type IFinanceAccountRepository = {
   findAccountById(id: string): Promise<AccountEntity | undefined>;
   findAccounts(owners: OwnerAccess[]): Promise<AccountEntity[]>;
   findAccountsByIds(ids: string[]): Promise<AccountEntity[]>;
+  // Spec 161 FR 12: ONE grouped query: what came into each account (paid INCOME rows, adjustments out) between two days.
+  findPaidInflows(
+    params: FindPaidInflowsRepositoryParams,
+  ): Promise<{ accountId: string; amount: number }[]>;
   // ONE grouped query: signed PAID rows dated `from` or later, per account and day.
   findPaidSumsFrom(params: FindPaidSumsFromRepositoryParams): Promise<DatedAmount[]>;
   // ONE grouped query over the unpaid rows dated up to the end of `today`'s month; accounts without such rows are not returned.
@@ -32,6 +36,12 @@ interface CreateAccountRepositoryParams {
   ownerId: string;
   status: AccountStatus;
   type: AccountType;
+}
+interface FindPaidInflowsRepositoryParams {
+  accountIds: string[];
+  // `YYYY-MM-DD`, inclusive
+  from: string;
+  to: string;
 }
 interface FindPaidSumsFromRepositoryParams {
   accountIds: string[];
@@ -61,6 +71,7 @@ interface UpdateAccountRepositoryParams {
 
 export {
   CreateAccountRepositoryParams,
+  FindPaidInflowsRepositoryParams,
   FindPaidSumsFromRepositoryParams,
   FindUnpaidSumsRepositoryParams,
   FindUnpaidSumsUntilRepositoryParams,

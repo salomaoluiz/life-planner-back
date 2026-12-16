@@ -248,6 +248,10 @@ export class InvestmentDatasource implements IInvestmentDatasource {
     });
   }
 
+  async findAssetRowsByIds(ids: string[]): Promise<InvestmentAsset[]> {
+    return this.db.client.investmentAsset.findMany({ where: { id: { in: ids } } });
+  }
+
   async findAssets(
     owners: OwnerAccess[],
     status: InvestmentAssetStatus,

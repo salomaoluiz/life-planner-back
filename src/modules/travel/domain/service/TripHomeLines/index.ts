@@ -6,6 +6,7 @@ export enum TripHomeLineKind {
   CHECKLIST = 'CHECKLIST',
   ITINERARY = 'ITINERARY',
   PLACES = 'PLACES',
+  SAVINGS = 'SAVINGS',
   WEATHER = 'WEATHER',
 }
 
@@ -30,7 +31,13 @@ export type TripHomeLine =
   | { kind: TripHomeLineKind.BUDGET; total: null }
   | { kind: TripHomeLineKind.BUDGET; total: number; usedBp: number }
   | { kind: TripHomeLineKind.CHECKLIST; total: 0 }
-  | { kind: TripHomeLineKind.ITINERARY; plannedDays: number; totalDays: number };
+  | { kind: TripHomeLineKind.ITINERARY; plannedDays: number; totalDays: number }
+  | {
+      kind: TripHomeLineKind.SAVINGS;
+      percentBp: number;
+      perMonth: number;
+      state: 'BEHIND' | 'ON_TRACK';
+    };
 // Spec 158 FR 24: the stored forecast over the trip days of the next 16 days (`cities` > 1: several cities folded).
 export interface HomeWeather {
   cities: number;
@@ -46,6 +53,8 @@ export interface TripHomeLinesInput {
   mustCount: number;
   placesCount: number;
   plannedDays: number;
+  // Spec 161 FR 22: only for an ON_TRACK or BEHIND goal that still asks for money.
+  savings?: { percentBp: number; perMonth: number; state: 'BEHIND' | 'ON_TRACK' } | null;
   toBook: number;
   totalDays: number;
   weather?: HomeWeather | null;
@@ -62,6 +71,11 @@ export function buildHomeLines(input: TripHomeLinesInput): TripHomeLine[] {
     lines.push({ kind: TripHomeLineKind.CHECKLIST, total: 0 });
   } else if (checklist.done < checklist.total) {
     lines.push({ kind: TripHomeLineKind.CHECKLIST, ...checklist });
+  }
+
+  // Spec 161 FR 22: right after the checklist.
+  if (input.savings) {
+    lines.push({ kind: TripHomeLineKind.SAVINGS, ...input.savings });
   }
 
   if (input.toBook > 0 || input.leftToPay > 0) {

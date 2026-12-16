@@ -13,6 +13,18 @@ const empty = {
 };
 
 describe('buildHomeLines', () => {
+  it('SHOULD put the savings line right after the checklist AND drop it within the cap of four (spec 161)', () => {
+    const savings = { percentBp: 4133, perMonth: 80000, state: 'ON_TRACK' as const };
+    const open = { done: 1, late: 0, nextDue: null, total: 3 };
+    const lines = buildHomeLines({ ...empty, checklist: open, plannedDays: 5, savings, toBook: 1 });
+
+    expect(lines.map((line) => line.kind)).toEqual(['CHECKLIST', 'SAVINGS', 'BOOKINGS', 'BUDGET']);
+    expect(lines[1]).toEqual({ kind: TripHomeLineKind.SAVINGS, ...savings });
+    expect(
+      buildHomeLines({ ...empty, savings: null }).some((line) => line.kind === 'SAVINGS'),
+    ).toBe(false);
+  });
+
   it('SHOULD add the stored weather line after the budget AND leave it out WITHOUT data (spec 158)', () => {
     const weather = { cities: 2, destinationId: 'lis', max: 18, min: 15, rainDays: 2 };
     const lines = buildHomeLines({ ...empty, plannedDays: 5, weather });

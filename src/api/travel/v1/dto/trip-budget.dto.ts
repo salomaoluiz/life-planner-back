@@ -78,7 +78,12 @@ const SuggestionsApiSchema = z.strictObject({
   pastTrips: z.array(z.uuid()),
   usedInTrip: z.array(z.uuid()),
 });
-const MovePreviewApiSchema = z.strictObject({ budgetLinesRemoved: z.number().int() });
+const MovePreviewApiSchema = z.strictObject({
+  budgetLinesRemoved: z.number().int(),
+  // Spec 161: what the move does to the savings goal.
+  savingsSourcesRemoved: z.number().int(),
+  savingsTransferUnlinked: z.boolean(),
+});
 
 export const BudgetQuerySchema = z.object({ today: z.iso.date().optional() });
 export const BudgetBodySchema = z.strictObject({

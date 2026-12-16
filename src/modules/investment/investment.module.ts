@@ -46,6 +46,7 @@ import { GetAssetAnalysisUseCase } from '@investment/application/use-case/GetAss
 import { GetAssetByIdUseCase } from '@investment/application/use-case/GetAssetByIdUseCase';
 import { GetAssetReviewsUseCase } from '@investment/application/use-case/GetAssetReviewsUseCase';
 import { GetAssetsUseCase } from '@investment/application/use-case/GetAssetsUseCase';
+import { GetAssetValuesAtUseCase } from '@investment/application/use-case/GetAssetValuesAtUseCase';
 import { GetConversionByIdUseCase } from '@investment/application/use-case/GetConversionByIdUseCase';
 import { GetDataSourcesUseCase } from '@investment/application/use-case/GetDataSourcesUseCase';
 import { GetEventSuggestionsUseCase } from '@investment/application/use-case/GetEventSuggestionsUseCase';
@@ -178,6 +179,7 @@ const useCases = [
   GetIncomeSuggestionsUseCase,
   GetIncomesUseCase,
   GetInvestmentsDashboardUseCase,
+  GetAssetValuesAtUseCase,
   GetInvestmentsHomeSummaryUseCase,
   GetMarketIndexesUseCase,
   GetMarketIndexHistoryUseCase,

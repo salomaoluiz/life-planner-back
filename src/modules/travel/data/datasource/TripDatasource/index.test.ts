@@ -552,13 +552,102 @@ describe('TripDatasource', () => {
 
     await datasource.update('t-1', { ...write, shiftItineraryDays: 2 }, false);
 
-    expect(spies.executeRaw).toHaveBeenCalledTimes(4);
-    expect(spies.executeRaw.mock.calls[0][0].values).toEqual([100_002, 't-1']);
-    expect(spies.executeRaw.mock.calls[2][0].values).toEqual([-100_000, 't-1']);
+    // The first statement keeps the savings goal deadline before the departure (spec 161 FR 5).
+    expect(spies.executeRaw).toHaveBeenCalledTimes(5);
+    expect(spies.executeRaw.mock.calls[1][0].values).toEqual([100_002, 't-1']);
+    expect(spies.executeRaw.mock.calls[3][0].values).toEqual([-100_000, 't-1']);
 
     spies.executeRaw.mockClear();
     await datasource.update('t-1', write, false);
 
-    expect(spies.executeRaw).not.toHaveBeenCalled();
+    expect(spies.executeRaw).toHaveBeenCalledTimes(1);
+    expect(spies.executeRaw.mock.calls[0][0].sql).toContain('trip_savings_goals');
+  });
+});
+
+describe('savings goal on a trip edit (spec 161)', () => {
+  const move = {
+    color: '#4F5BD5',
+    currency: null,
+    destinations: [],
+    endDate: '2027-04-26',
+    icon: 'airplane',
+    name: 'Trip',
+    owner: OwnerType.FAMILY,
+    ownerId: 'fam-1',
+    startDate: '2027-04-12',
+    status: TripStatus.PLANNING,
+    travelers: [],
+  } as unknown as TripWrite;
+
+  it('SHOULD move the deadline to the day before the new departure when it is after it', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'FAMILY' });
+    spies.travelerFindMany.mockResolvedValue([]);
+    spies.destinationFindMany.mockResolvedValue([]);
+
+    await datasource.update('t-1', move, false);
+
+    const query = spies.executeRaw.mock.calls[0][0];
+
+    expect(query.sql).toContain('"deadline" > ');
+    expect(query.values).toEqual(['2027-04-12', 't-1', '2027-04-12']);
+  });
+
+  it('SHOULD drop the sources that are not the family AND unlink a personal series on the move', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+    spies.travelerFindMany.mockResolvedValue([]);
+    spies.destinationFindMany.mockResolvedValue([]);
+    spies.placeFindMany.mockResolvedValue([]);
+    spies.savingsGoalFindUnique.mockResolvedValue({
+      id: 'g-1',
+      recurrence: { owner: 'USER', owner_id: 'user-1', to_account_id: 'acc-1' },
+    });
+    spies.savingsSourceCount.mockResolvedValue(1);
+
+    await datasource.update('t-1', move, false);
+
+    expect(spies.savingsSourceDeleteMany).toHaveBeenCalledWith({
+      where: {
+        goal_id: 'g-1',
+        NOT: {
+          OR: [
+            { account: { owner: 'FAMILY', owner_id: 'fam-1' } },
+            { asset: { owner: 'FAMILY', owner_id: 'fam-1' } },
+          ],
+        },
+      },
+    });
+    expect(spies.savingsGoalUpdate).toHaveBeenCalledWith({
+      data: { transfer_recurrence_id: null },
+      where: { id: 'g-1' },
+    });
+  });
+
+  it('SHOULD keep a family series whose destination is still a source AND ignore a trip without goal', async () => {
+    const datasource = await setup();
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+    spies.travelerFindMany.mockResolvedValue([]);
+    spies.destinationFindMany.mockResolvedValue([]);
+    spies.placeFindMany.mockResolvedValue([]);
+    spies.savingsGoalFindUnique.mockResolvedValue({
+      id: 'g-1',
+      recurrence: { owner: 'FAMILY', owner_id: 'fam-1', to_account_id: 'acc-1' },
+    });
+    spies.savingsSourceCount.mockResolvedValue(1);
+
+    await datasource.update('t-1', move, false);
+
+    expect(spies.savingsGoalUpdate).not.toHaveBeenCalled();
+
+    spies.savingsGoalFindUnique.mockResolvedValue(null);
+    spies.savingsSourceDeleteMany.mockClear();
+    await datasource.update('t-1', move, false);
+
+    expect(spies.savingsSourceDeleteMany).not.toHaveBeenCalled();
   });
 });

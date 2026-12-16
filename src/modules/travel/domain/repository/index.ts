@@ -11,6 +11,7 @@ export * from './ITripPackingTemplateRepository';
 export * from './ITripPlaceCategoryRepository';
 export * from './ITripPlaceRepository';
 export * from './ITripRepository';
+export * from './ITripSavingsGoalRepository';
 export * from './ITripSettlementRepository';
 export * from './ITripSplitRepository';
 export * from './ITripWeatherRepository';
