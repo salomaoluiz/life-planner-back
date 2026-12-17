@@ -2,14 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { fromCalendarDate } from '@finance/data/datasource/mapper/CalendarDate';
 import { FinanceInboxMapper } from '@finance/data/datasource/mapper/FinanceInboxMapper';
+import { ReinvestmentSettingsMapper } from '@finance/data/datasource/mapper/ReinvestmentSettingsMapper';
 import { IFinanceInboxDatasource } from '@finance/data/repository/datasource/IFinanceInboxDatasource';
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
+import { FinanceInboxStatus } from '@finance/domain/enum';
 import {
   CreateInboxItemRepositoryParams,
   FindReinvestmentMonthRepositoryParams,
   IFinanceInboxRepository,
   RecentApiItemRepositoryParams,
+  ReinvestmentSyncState,
   UpdateInboxItemRepositoryParams,
 } from '@finance/domain/repository';
 
@@ -83,6 +86,44 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
     return row ? FinanceInboxMapper.toDomain(row) : undefined;
   }
 
+  async findReinvestmentForSync(
+    params: FindReinvestmentMonthRepositoryParams,
+  ): Promise<ReinvestmentSyncState> {
+    const rows = await this.inboxDatasource.findReinvestmentForSync({
+      month: fromCalendarDate(params.month),
+      owner: params.owner,
+      owner_id: params.ownerId,
+    });
+    const first = rows[0];
+
+    if (!first) {
+      return { items: [], settings: undefined };
+    }
+
+    return {
+      items: rows.flatMap((row) =>
+        row.id !== null
+          ? [
+              {
+                amount: row.amount ?? 0,
+                discardedAmount: row.discarded_amount,
+                id: row.id,
+                status: FinanceInboxStatus[row.status as keyof typeof FinanceInboxStatus],
+              },
+            ]
+          : [],
+      ),
+      settings: ReinvestmentSettingsMapper.toDomain({
+        account_id: first.settings_account_id,
+        category_id: first.settings_category_id,
+        enabled: first.settings_enabled,
+        owner: params.owner,
+        owner_id: params.ownerId,
+        updated_at: first.settings_updated_at,
+      }),
+    };
+  }
+
   async findReinvestmentMonthItems(
     params: FindReinvestmentMonthRepositoryParams,
   ): Promise<FinanceInboxItemEntity[]> {
@@ -108,6 +149,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       discarded_amount: params.discardedAmount,
       discarded_at: params.discardedAt,
       discarded_by: params.discardedBy,
+      missing_fx_count: params.missingFxCount,
       recorded_at: params.recordedAt,
       recorded_by: params.recordedBy,
       source_text: params.sourceText,

@@ -24,10 +24,14 @@ import { RefreshMarketIndexesJob } from '@api/investment/v1/job/RefreshMarketInd
 import { RefreshQuotesJob } from '@api/investment/v1/job/RefreshQuotesJob';
 import { MarketIndexController } from '@api/investment/v1/market-index.controller';
 import { MarketIndexService } from '@api/investment/v1/market-index.service';
+import { ReinvestmentSettingsController } from '@api/investment/v1/reinvestment-settings.controller';
+import { ReinvestmentSettingsService } from '@api/investment/v1/reinvestment-settings.service';
 import { ReviewController } from '@api/investment/v1/review.controller';
 import { ReviewService } from '@api/investment/v1/review.service';
 import { FamilyModule } from '@family/family.module';
+import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
+import { NotificationModule } from '@notification/notification.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
@@ -42,12 +46,14 @@ import { UserModule } from '@user/user.module';
     CorporateEventController,
     ConversionController,
     MarketIndexController,
+    ReinvestmentSettingsController,
     DataSourceController,
   ],
-  imports: [FamilyModule, InvestmentModule, UserModule],
+  imports: [FamilyModule, FinanceModule, InvestmentModule, NotificationModule, UserModule],
   providers: [
     AllocationService,
     AnalysisService,
+    ReinvestmentSettingsService,
     ReviewService,
     ConversionService,
     CorporateEventService,

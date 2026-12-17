@@ -46,6 +46,85 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD map the sync state with its settings AND month items, or no settings WHEN the owner has no row', async () => {
+    mocks.inboxDatasource.findReinvestmentForSync.mockResolvedValueOnce([
+      {
+        amount: 15000,
+        discarded_amount: null,
+        id: 'inbox-1',
+        settings_account_id: 'account-1',
+        settings_category_id: 'category-1',
+        settings_enabled: true,
+        settings_updated_at: new Date('2026-12-01T00:00:00.000Z'),
+        status: 'OPEN',
+      },
+      {
+        amount: 5000,
+        discarded_amount: 5000,
+        id: 'inbox-2',
+        settings_account_id: 'account-1',
+        settings_category_id: 'category-1',
+        settings_enabled: true,
+        settings_updated_at: new Date('2026-12-01T00:00:00.000Z'),
+        status: 'DISCARDED',
+      },
+    ]);
+
+    const state = await setup.findReinvestmentForSync({
+      month: '2026-12-01',
+      owner: OwnerType.USER,
+      ownerId: 'user-1',
+    });
+
+    expect(mocks.inboxDatasource.findReinvestmentForSync).toHaveBeenCalledWith({
+      month: new Date('2026-12-01T00:00:00.000Z'),
+      owner: 'USER',
+      owner_id: 'user-1',
+    });
+    expect(state.settings).toMatchObject({
+      accountId: 'account-1',
+      categoryId: 'category-1',
+      enabled: true,
+      owner: OwnerType.USER,
+      ownerId: 'user-1',
+    });
+    expect(state.items).toEqual([
+      { amount: 15000, discardedAmount: null, id: 'inbox-1', status: FinanceInboxStatus.OPEN },
+      { amount: 5000, discardedAmount: 5000, id: 'inbox-2', status: FinanceInboxStatus.DISCARDED },
+    ]);
+
+    mocks.inboxDatasource.findReinvestmentForSync.mockResolvedValueOnce([
+      {
+        amount: null,
+        discarded_amount: null,
+        id: null,
+        settings_account_id: null,
+        settings_category_id: null,
+        settings_enabled: false,
+        settings_updated_at: new Date('2026-12-01T00:00:00.000Z'),
+        status: null,
+      },
+    ]);
+
+    const disabled = await setup.findReinvestmentForSync({
+      month: '2026-12-01',
+      owner: OwnerType.USER,
+      ownerId: 'user-1',
+    });
+
+    expect(disabled.items).toEqual([]);
+    expect(disabled.settings?.enabled).toBe(false);
+
+    mocks.inboxDatasource.findReinvestmentForSync.mockResolvedValueOnce([]);
+    await expect(
+      setup.findReinvestmentForSync({
+        month: '2026-12-01',
+        owner: OwnerType.USER,
+        ownerId: 'user-1',
+      }),
+    ).resolves.toEqual({ items: [], settings: undefined });
+  });
+
   it('SHOULD read the recent API item of a token, or undefined WHEN none', async () => {
     const since = new Date('2026-12-16T15:00:00.000Z');
 
@@ -148,6 +227,7 @@ describe('writes', () => {
       discarded_amount: 1234,
       discarded_at: at,
       discarded_by: 'user-1',
+      missing_fx_count: undefined,
       recorded_at: undefined,
       recorded_by: undefined,
       source_text: undefined,

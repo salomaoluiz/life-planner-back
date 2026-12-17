@@ -21,3 +21,4 @@ export * from './IFinanceTripClosingRepository';
 export * from './IFinanceTripRepository';
 export * from './IInboxVersionRepository';
 export * from './IReinvestmentSettingsRepository';
+export * from './IReinvestmentTotalsSource';

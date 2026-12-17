@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 
 import {
   FinancialAccount,
@@ -38,7 +38,12 @@ import {
 } from '@investment/data/datasource/fixedIncome';
 import { recomputeSuggestions } from '@investment/data/datasource/income';
 import { syncIncomeSeries } from '@investment/data/datasource/incomeSeries';
+import { InvestmentMapper } from '@investment/data/datasource/mapper/InvestmentMapper';
 import { toOwnerWhere } from '@investment/data/datasource/mapper/OwnerWhere';
+import {
+  ReinvestmentMonthRef,
+  syncReinvestmentMonths,
+} from '@investment/data/datasource/reinvestment';
 import {
   ConversionRow,
   CreateAssetDatasourceParams,
@@ -56,6 +61,8 @@ import { FixedIncomeRateWrite } from '@investment/domain/entity/FixedIncomeEntit
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { categoryIdOf } from '@investment/domain/entity/SystemCategories';
 import { InvestmentOperationType } from '@investment/domain/enum';
+import { IReinvestmentSync, REINVESTMENT_SYNC } from '@investment/domain/repository';
+import { OwnerType as SharedOwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
 
 const CONVERSION_INCLUDE = {
@@ -66,7 +73,12 @@ const OPERATION_ORDER = [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' 
 
 @Injectable()
 export class InvestmentDatasource implements IInvestmentDatasource {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    @Optional()
+    @Inject(REINVESTMENT_SYNC)
+    private readonly reinvestmentSync?: IReinvestmentSync,
+  ) {}
 
   async createAsset(params: CreateAssetDatasourceParams): Promise<InvestmentAsset> {
     const { valuation, ...data } = params;
@@ -117,13 +129,17 @@ export class InvestmentDatasource implements IInvestmentDatasource {
   }
 
   async deleteAsset(id: string): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
-      await removeAssets(tx, [id]);
+    await this.db.runInTransaction(async () => {
+      // Spec 165 FR 15: assets with received incomes recalculate their months inside the delete transaction.
+      await removeAssets(this.db.client, [id], this.reinvestmentSync);
     });
   }
 
+  // Owner purge (account deletion / family delete): finance already purges the reinvestment settings and inbox items
+  // in its own purge, so nothing is recalculated here.
   async deleteAssetsByOwner(owner: OwnerType, ownerId: string): Promise<number> {
-    return this.db.client.$transaction(async (tx) => {
+    return this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const assets = await tx.investmentAsset.findMany({
         select: { id: true },
         where: { owner, owner_id: ownerId },
@@ -381,7 +397,60 @@ export class InvestmentDatasource implements IInvestmentDatasource {
   async updateAsset(params: UpdateAssetDatasourceParams): Promise<InvestmentAsset> {
     const { id, ...data } = params;
 
-    return this.db.client.investmentAsset.update({ data, where: { id } });
+    if (params.owner === undefined && params.owner_id === undefined) {
+      return this.db.client.investmentAsset.update({ data, where: { id } });
+    }
+
+    // Spec 165 FR 15: moving an asset to another owner moves its received incomes too, so both owners' months change.
+    return this.db.runInTransaction(async () => {
+      const tx = this.db.client;
+      const before = await tx.investmentAsset.findUnique({
+        select: { owner: true, owner_id: true },
+        where: { id },
+      });
+      const updated = await tx.investmentAsset.update({ data, where: { id } });
+      const nextOwner = params.owner ?? before?.owner;
+      const nextOwnerId = params.owner_id ?? before?.owner_id;
+
+      if (
+        !before ||
+        !nextOwner ||
+        !nextOwnerId ||
+        (before.owner === nextOwner && before.owner_id === nextOwnerId)
+      ) {
+        return updated;
+      }
+
+      const incomes = await tx.investmentIncome.findMany({
+        select: { payment_date: true },
+        where: { asset_id: id, received: true },
+      });
+
+      if (incomes.length === 0) {
+        return updated;
+      }
+
+      const months = incomes.map((income) =>
+        InvestmentMapper.toCalendarDate(income.payment_date).slice(0, 7),
+      );
+      const oldOwner = {
+        owner: SharedOwnerType[before.owner as keyof typeof SharedOwnerType],
+        ownerId: before.owner_id,
+      };
+      const newOwner = {
+        owner: SharedOwnerType[nextOwner as keyof typeof SharedOwnerType],
+        ownerId: nextOwnerId,
+      };
+
+      await syncReinvestmentMonths(this.reinvestmentSync, {
+        refs: months.flatMap((month) => [
+          { month, owner: oldOwner },
+          { month, owner: newOwner },
+        ]),
+      });
+
+      return updated;
+    });
   }
 
   async updateFixedIncomeRate(
@@ -602,14 +671,24 @@ async function writeOperationIn(
   return operation.id;
 }
 
-// Asset delete / owner purge: the linked rows go with the assets and the accounts get their balance back.
-async function removeAssets(tx: Prisma.TransactionClient, assetIds: string[]): Promise<void> {
+// Asset delete: the linked rows go with the assets and the accounts get their balance back.
+async function removeAssets(
+  tx: Prisma.TransactionClient,
+  assetIds: string[],
+  reinvestmentSync?: IReinvestmentSync,
+): Promise<void> {
   if (assetIds.length === 0) {
     return;
   }
 
+  const owners = new Map<string, NonNullable<Awaited<ReturnType<typeof lockAsset>>>>();
+
   for (const id of [...assetIds].sort()) {
-    await lockAsset(tx, id);
+    const owner = await lockAsset(tx, id);
+
+    if (owner) {
+      owners.set(id, owner);
+    }
   }
 
   const operations = await tx.investmentOperation.findMany({
@@ -618,8 +697,14 @@ async function removeAssets(tx: Prisma.TransactionClient, assetIds: string[]): P
   });
   // Spec 107 FR 22: the finance rows of the incomes go too; only the received ones moved the ledger.
   const incomes = await tx.investmentIncome.findMany({
-    select: { transaction: { select: LINKED_SELECT }, transaction_id: true },
-    where: { asset_id: { in: assetIds }, transaction_id: { not: null } },
+    select: {
+      asset_id: true,
+      payment_date: true,
+      received: true,
+      transaction: { select: LINKED_SELECT },
+      transaction_id: true,
+    },
+    where: { asset_id: { in: assetIds } },
   });
   const rows = [
     ...operations.map((operation) => toLinkedRow(operation.transaction)),
@@ -642,4 +727,20 @@ async function removeAssets(tx: Prisma.TransactionClient, assetIds: string[]): P
 
   await applyDeltas(tx, reversalDeltas(rows));
   await tx.investmentAsset.deleteMany({ where: { id: { in: assetIds } } });
+
+  // Spec 165 FR 15: the received incomes removed with the assets recalculate their months.
+  const refs: ReinvestmentMonthRef[] = [];
+
+  for (const income of incomes) {
+    const owner = owners.get(income.asset_id);
+
+    if (income.received && owner) {
+      refs.push({
+        month: InvestmentMapper.toCalendarDate(income.payment_date).slice(0, 7),
+        owner,
+      });
+    }
+  }
+
+  await syncReinvestmentMonths(reinvestmentSync, { refs });
 }

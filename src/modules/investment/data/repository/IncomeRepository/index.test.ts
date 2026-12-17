@@ -8,6 +8,31 @@ it('SHOULD map an income AND answer undefined WHEN it does not exist', async () 
   expect(await setup.findIncomeById('x')).toBeUndefined();
 });
 
+it('SHOULD read the received income groups of the requested months with ONE query (spec 165 FR 11)', async () => {
+  spies.findReceivedIncomeGroups.mockResolvedValue([
+    { count: 2, currency: 'USD', net_amount: 1000, payment_date: '2026-12-10' },
+  ]);
+
+  expect(
+    await setup.findReceivedIncomeGroups({
+      months: ['2026-12', '2026-10', '2026-12'],
+      owner: 'USER' as never,
+      ownerId: 'user-1',
+    }),
+  ).toEqual([{ count: 2, currency: 'USD', netAmount: 1000, paymentDate: '2026-12-10' }]);
+  expect(spies.findReceivedIncomeGroups).toHaveBeenCalledWith({
+    from: '2026-10-01',
+    owner: 'USER',
+    ownerId: 'user-1',
+    to: '2026-12-31',
+  });
+
+  expect(
+    await setup.findReceivedIncomeGroups({ months: [], owner: 'USER' as never, ownerId: 'u' }),
+  ).toEqual([]);
+  expect(spies.findReceivedIncomeGroups).toHaveBeenCalledTimes(1);
+});
+
 it('SHOULD map the list AND pass the filter through', async () => {
   spies.findIncomes.mockResolvedValue([mocks.incomeRow]);
   const filter = { limit: 51, owners: [] };

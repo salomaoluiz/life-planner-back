@@ -275,6 +275,14 @@
     "reason": "Path parameter and period; the perf dataset has no stored indexes (spec 113). Reads stored values only: followers, one or two history queries and the family access.",
     "scenario": ""
   },
+  "GET /api/v1/investments/reinvestment-settings": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 5,
+    "p50Ms": null,
+    "scenario": "ownerId={userId}"
+  },
   "GET /api/v1/investments/reviews": {
     "indexes": null,
     "kind": "unmeasured",
@@ -678,6 +686,15 @@
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
+  },
+  "PUT /api/v1/investments/reinvestment-settings": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Writes are not measured: perf tests only read (spec 093)."
   },
   "PUT /api/v1/investments/reviews/settings": {
     "indexes": null,

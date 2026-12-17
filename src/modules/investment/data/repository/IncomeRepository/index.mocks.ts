@@ -20,6 +20,7 @@ const names = [
   'findLastIncomeCategoryId',
   'findMonthIncomesByOwners',
   'findPendingSuggestions',
+  'findReceivedIncomeGroups',
   'findSuggestionById',
   'findSuggestionInputs',
   'incomeTotals',

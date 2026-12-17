@@ -20,6 +20,7 @@ const inboxDatasourceMock = {
   findById: jest.fn().mockResolvedValue(inboxPersistenceMock),
   findOpen: jest.fn().mockResolvedValue([inboxPersistenceMock]),
   findRecentApiItem: jest.fn().mockResolvedValue(inboxPersistenceMock),
+  findReinvestmentForSync: jest.fn().mockResolvedValue([]),
   findReinvestmentMonth: jest.fn().mockResolvedValue([inboxPersistenceMock]),
   update: jest.fn().mockResolvedValue(inboxPersistenceMock),
 };
@@ -44,6 +45,7 @@ beforeEach(async () => {
   inboxDatasourceMock.findOpen.mockResolvedValue([inboxPersistenceMock]);
   inboxDatasourceMock.findRecentApiItem.mockResolvedValue(inboxPersistenceMock);
   inboxDatasourceMock.findReinvestmentMonth.mockResolvedValue([inboxPersistenceMock]);
+  inboxDatasourceMock.findReinvestmentForSync.mockResolvedValue([]);
   inboxDatasourceMock.update.mockResolvedValue(inboxPersistenceMock);
 
   const module = await Test.createTestingModule({

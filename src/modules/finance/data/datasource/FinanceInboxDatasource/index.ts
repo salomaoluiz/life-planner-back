@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
+import { Prisma } from '@db/client';
 import {
   CreateInboxItemDatasourceParams,
   FindReinvestmentMonthDatasourceParams,
   IFinanceInboxDatasource,
   InboxOwnerRow,
   RecentApiItemDatasourceParams,
+  ReinvestmentForSyncRow,
   UpdateInboxItemDatasourceParams,
 } from '@finance/data/repository/datasource/IFinanceInboxDatasource';
 import { Database } from '@shared/infra/db/Database';
@@ -104,6 +106,30 @@ export class FinanceInboxDatasource implements IFinanceInboxDatasource {
         source: 'REINVESTMENT',
       },
     });
+  }
+
+  // Spec 165 FR 15: one statement locks the settings row (serializing concurrent syncs of the owner) and reads the
+  // REINVESTMENT items of that month. No settings row = reinvestment off, no lock needed.
+  async findReinvestmentForSync(
+    params: FindReinvestmentMonthDatasourceParams,
+  ): Promise<ReinvestmentForSyncRow[]> {
+    return this.db.client.$queryRaw<ReinvestmentForSyncRow[]>(
+      Prisma.sql`
+        SELECT s."enabled" AS "settings_enabled",
+          s."category_id" AS "settings_category_id",
+          s."account_id" AS "settings_account_id",
+          s."updated_at" AS "settings_updated_at",
+          i."id" AS "id",
+          i."status"::text AS "status",
+          i."amount" AS "amount",
+          i."discarded_amount" AS "discarded_amount"
+        FROM "investment_reinvestment_settings" s
+        LEFT JOIN "finance_inbox_items" i
+          ON i."owner" = s."owner" AND i."owner_id" = s."owner_id"
+          AND i."source" = 'REINVESTMENT' AND i."month" = ${params.month}::date
+        WHERE s."owner" = ${params.owner}::"OwnerType" AND s."owner_id" = ${params.owner_id}
+        FOR UPDATE OF s`,
+    );
   }
 
   async update(id: string, params: UpdateInboxItemDatasourceParams) {

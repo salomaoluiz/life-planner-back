@@ -31,8 +31,12 @@ export class IncomeSeriesRepository implements IIncomeSeriesRepository {
     return this.datasource.createSeries(params);
   }
 
-  async deleteSeries(id: string): Promise<void> {
-    await this.datasource.deleteSeries(id);
+  async deleteSeries(id: string, actorUserId?: string): Promise<void> {
+    if (actorUserId) {
+      await this.datasource.deleteSeries(id, actorUserId);
+    } else {
+      await this.datasource.deleteSeries(id);
+    }
   }
 
   async endSeries(params: {

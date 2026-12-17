@@ -86,6 +86,8 @@ export const IncomeAccessSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
   id: IdSchema,
   scope: IncomeScopeSchema.optional(),
+  // Spec 165: the acting user (locale of the reinvestment description); optional for direct callers.
+  userId: IdSchema.optional(),
 });
 export type IncomeAccessInput = z.input<typeof IncomeAccessSchema>;
 

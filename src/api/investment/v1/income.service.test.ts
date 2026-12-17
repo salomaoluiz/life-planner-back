@@ -72,7 +72,12 @@ describe('writes', () => {
     await setup.deleteIncome(userId, id);
     await setup.rejectSuggestion(userId, id);
 
-    expect(useCases.delete.execute).toHaveBeenCalledWith({ accessibleOwners: owners, id });
+    expect(useCases.delete.execute).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      id,
+      scope: undefined,
+      userId,
+    });
     expect(useCases.reject.execute).toHaveBeenCalledWith({ accessibleOwners: owners, id, userId });
   });
 });

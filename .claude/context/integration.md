@@ -244,6 +244,10 @@ New routes under `/api/v1/travel` (see `api.md`); `destinations[].id` is new on 
 
 New routes listed in `api.md`. Contract points for the app: `scheduledOn` on place items, `shiftItinerary` on the trip PATCH, `PUT .../days/:date` answers `{}` when both fields were cleared, history entity types `TRIP_ITINERARY_ITEM` and `TRIP_ITINERARY_DAY`.
 
+## Finance inbox, reinvestment and API tokens (spec 165)
+
+Additive backend contract: `GET|PUT /investments/reinvestment-settings?ownerId=` (JWT; `GET` returns `{ ownerId, owner, enabled, categoryId, accountId, preview }`, `PUT` body `{ enabled, categoryId?, accountId? }` recalculates the current month only when turning on; errors `422 INVALID_CATEGORY`, `422 INVALID_ACCOUNT`, archived family 422, unreadable owner 403). `GetReinvestmentTotalsUseCase` and the `REINVESTMENT_SYNC` port are internal; income reads/writes keep their existing payloads, and the recalculation of the monthly item records no activity (a recorded reinvestment transaction is never changed when its incomes are unmarked or deleted).
+
 ## Trip bookings (spec 151)
 
 New enums `TripBookingKind` (`FLIGHT|LODGING|CAR_RENTAL|TRANSPORT|ACTIVITY|INSURANCE|OTHER`), `TripBookingStatus` (`TO_BOOK|CONFIRMED|CANCELLED`), `TripBookingEvent` (`START|END`), itinerary item kind `BOOKING`, activity entity `TRIP_BOOKING`. The app consumes `/travel/trips/:id/bookings`, `/travel/bookings/:bookingId[...]`, `tripBookingId` on the finance creates, `bookingId` + `lookups.bookings` on the trip expenses and the booking items/lookups/`nextBooking` of the itinerary (see `api.md`). Money amounts are minor units of the booking currency (BRL or the trip currency); `totals.*Brl` are BRL cents (`approx` when a rate was used).

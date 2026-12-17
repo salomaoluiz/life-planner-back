@@ -43,7 +43,11 @@ export class DeleteIncomeUseCase implements UseCaseWithParams<IncomeAccessInput,
         input.accessibleOwners,
         income.accountId,
       );
-      await this.incomes.deleteIncome(income.id);
+      if (input.userId) {
+        await this.incomes.deleteIncome(income.id, input.userId);
+      } else {
+        await this.incomes.deleteIncome(income.id);
+      }
 
       return;
     }
@@ -55,7 +59,11 @@ export class DeleteIncomeUseCase implements UseCaseWithParams<IncomeAccessInput,
 
     if (input.scope === 'ONLY_THIS') {
       // The number is skipped for good: the cursor of the series is already past it (034 skipped numbers).
-      await this.incomes.deleteIncome(income.id);
+      if (input.userId) {
+        await this.incomes.deleteIncome(income.id, input.userId);
+      } else {
+        await this.incomes.deleteIncome(income.id);
+      }
     } else if (input.scope === 'THIS_AND_NEXT') {
       await this.seriesRepository.endSeries({
         deleteFromNumber: income.occurrenceNumber ?? 0,
@@ -64,7 +72,11 @@ export class DeleteIncomeUseCase implements UseCaseWithParams<IncomeAccessInput,
         id: income.seriesId,
       });
     } else {
-      await this.seriesRepository.deleteSeries(income.seriesId);
+      if (input.userId) {
+        await this.seriesRepository.deleteSeries(income.seriesId, input.userId);
+      } else {
+        await this.seriesRepository.deleteSeries(income.seriesId);
+      }
     }
 
     this.gate.invalidate(input.accessibleOwners.map((access) => access.ownerId));

@@ -51,12 +51,14 @@ const deleteManySpy = jest.fn();
 const findFirstSpy = jest.fn();
 const findManySpy = jest.fn();
 const findUniqueSpy = jest.fn();
+const queryRawSpy = jest.fn();
 const updateSpy = jest.fn();
 
 // endregion Spies
 
 const databaseMock = {
   client: {
+    $queryRaw: queryRawSpy,
     financeInboxItem: {
       count: countSpy,
       create: createSpy,
@@ -89,6 +91,7 @@ const spies = {
   findFirst: findFirstSpy,
   findMany: findManySpy,
   findUnique: findUniqueSpy,
+  queryRaw: queryRawSpy,
   update: updateSpy,
 };
 

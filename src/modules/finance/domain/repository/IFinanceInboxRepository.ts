@@ -1,4 +1,5 @@
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
+import InvestmentReinvestmentSettingsEntity from '@finance/domain/entity/InvestmentReinvestmentSettingsEntity';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { FinanceInboxKind, FinanceInboxSource, FinanceInboxStatus } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
@@ -33,6 +34,17 @@ export interface RecentApiItemRepositoryParams {
   since: Date;
   tokenId: string;
 }
+export interface ReinvestmentSyncItem {
+  amount: number;
+  discardedAmount: null | number;
+  id: string;
+  status: FinanceInboxStatus;
+}
+export interface ReinvestmentSyncState {
+  items: ReinvestmentSyncItem[];
+  // Undefined when the owner has no settings row (reinvestment off).
+  settings: InvestmentReinvestmentSettingsEntity | undefined;
+}
 // `undefined` keeps the column, `null` clears it.
 export interface UpdateInboxItemRepositoryParams {
   accountId?: null | string;
@@ -43,6 +55,7 @@ export interface UpdateInboxItemRepositoryParams {
   discardedAmount?: null | number;
   discardedAt?: Date | null;
   discardedBy?: null | string;
+  missingFxCount?: number;
   recordedAt?: Date | null;
   recordedBy?: null | string;
   sourceText?: null | string;
@@ -63,6 +76,10 @@ export type IFinanceInboxRepository = {
   findReinvestmentMonthItems(
     params: FindReinvestmentMonthRepositoryParams,
   ): Promise<FinanceInboxItemEntity[]>;
+  // Spec 165 FR 15: locks the settings row FOR UPDATE and reads the settings with the month's items in one statement.
+  findReinvestmentForSync(
+    params: FindReinvestmentMonthRepositoryParams,
+  ): Promise<ReinvestmentSyncState>;
   // Dedup of external creates (FR 28): same token and dedup key created at or after `since`.
   findRecentApiItem(
     params: RecentApiItemRepositoryParams,

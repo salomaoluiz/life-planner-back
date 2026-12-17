@@ -49,6 +49,7 @@ import { FindBookingLinkCandidatesUseCase } from '@finance/application/use-case/
 import { FindBookingPaymentRowsUseCase } from '@finance/application/use-case/FindBookingPaymentRowsUseCase';
 import { FindEstimatedInvoiceNoticesUseCase } from '@finance/application/use-case/FindEstimatedInvoiceNoticesUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
+import { FindReinvestmentSettingsUseCase } from '@finance/application/use-case/FindReinvestmentSettingsUseCase';
 import { FindSettlementLinkCandidatesUseCase } from '@finance/application/use-case/FindSettlementLinkCandidatesUseCase';
 import { FindSettlementRowsUseCase } from '@finance/application/use-case/FindSettlementRowsUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
@@ -86,6 +87,7 @@ import { GetPrepaymentPreviewUseCase } from '@finance/application/use-case/GetPr
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import { GetRecurrencesUseCase } from '@finance/application/use-case/GetRecurrencesUseCase';
 import { GetRecurrenceUseCase } from '@finance/application/use-case/GetRecurrenceUseCase';
+import { GetReinvestmentSettingsUseCase } from '@finance/application/use-case/GetReinvestmentSettingsUseCase';
 import { GetSplitLookupsUseCase } from '@finance/application/use-case/GetSplitLookupsUseCase';
 import { GetSplitUseCase } from '@finance/application/use-case/GetSplitUseCase';
 import { GetTagsUseCase } from '@finance/application/use-case/GetTagsUseCase';
@@ -120,7 +122,9 @@ import { ResolveCardRowsPaidUseCase } from '@finance/application/use-case/Resolv
 import { ResolveRefundLinkUseCase } from '@finance/application/use-case/ResolveRefundLinkUseCase';
 import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/ResolveSearchCategoryIdsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
+import { SetReinvestmentSettingsUseCase } from '@finance/application/use-case/SetReinvestmentSettingsUseCase';
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
+import { SyncReinvestmentUseCase } from '@finance/application/use-case/SyncReinvestmentUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
 import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/UnlinkRowsFromBookingUseCase';
@@ -159,6 +163,7 @@ import { FinanceTagDatasource } from '@finance/data/datasource/FinanceTagDatasou
 import { FinanceTransactionDatasource } from '@finance/data/datasource/FinanceTransactionDatasource';
 import { FinanceTransferDatasource } from '@finance/data/datasource/FinanceTransferDatasource';
 import { FinanceTripDatasource } from '@finance/data/datasource/FinanceTripDatasource';
+import { ReinvestmentSettingsDatasource } from '@finance/data/datasource/ReinvestmentSettingsDatasource';
 import { FinanceAccountFavoriteRepository } from '@finance/data/repository/FinanceAccountFavoriteRepository';
 import { FinanceAccountRepository } from '@finance/data/repository/FinanceAccountRepository';
 import { FinanceCardCreditRepository } from '@finance/data/repository/FinanceCardCreditRepository';
@@ -180,6 +185,7 @@ import { FinanceTransactionRepository } from '@finance/data/repository/FinanceTr
 import { FinanceTransferRepository } from '@finance/data/repository/FinanceTransferRepository';
 import { FinanceTripClosingRepository } from '@finance/data/repository/FinanceTripClosingRepository';
 import { FinanceTripRepository } from '@finance/data/repository/FinanceTripRepository';
+import { ReinvestmentSettingsRepository } from '@finance/data/repository/ReinvestmentSettingsRepository';
 
 const useCases = [
   EndRecurrencesBySourceUseCase,
@@ -320,6 +326,10 @@ const useCases = [
   RestoreInboxItemUseCase,
   CleanupInboxUseCase,
   GetInboxVersionsUseCase,
+  FindReinvestmentSettingsUseCase,
+  GetReinvestmentSettingsUseCase,
+  SetReinvestmentSettingsUseCase,
+  SyncReinvestmentUseCase,
 ];
 
 @Module({
@@ -353,6 +363,8 @@ const useCases = [
     { provide: 'IFinanceOwnerVersionDatasource', useClass: FinanceOwnerVersionDatasource },
     { provide: 'IFinancePrepaymentRepository', useClass: FinancePrepaymentRepository },
     { provide: 'IFinancePrepaymentDatasource', useClass: FinancePrepaymentDatasource },
+    { provide: 'IReinvestmentSettingsRepository', useClass: ReinvestmentSettingsRepository },
+    { provide: 'IReinvestmentSettingsDatasource', useClass: ReinvestmentSettingsDatasource },
     { provide: 'IFinanceRecurrenceRepository', useClass: FinanceRecurrenceRepository },
     { provide: 'IFinanceRecurrenceDatasource', useClass: FinanceRecurrenceDatasource },
     { provide: 'IFinanceTagRepository', useClass: FinanceTagRepository },

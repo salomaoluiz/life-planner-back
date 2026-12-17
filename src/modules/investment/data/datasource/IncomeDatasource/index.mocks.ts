@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 
 import { Prisma } from '@db/client';
 import { InvestmentIncomeType } from '@investment/domain/enum';
+import { REINVESTMENT_SYNC } from '@investment/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
 import { IncomeDatasource } from './index';
@@ -24,6 +25,7 @@ const spies = {
   incomeUpdate: jest.fn(),
   operationFindFirst: jest.fn(),
   queryRaw: jest.fn(),
+  reinvestmentSync: jest.fn(),
   seriesFindMany: jest.fn(),
   suggestionCount: jest.fn(),
   suggestionCreateMany: jest.fn(),
@@ -75,6 +77,7 @@ const tx = {
 
 const databaseMock = {
   client: { ...tx, $transaction: (fn: (client: unknown) => unknown) => fn(tx) },
+  runInTransaction: async (work: () => Promise<unknown>) => work(),
 } as unknown as Database;
 
 export const mocks = {
@@ -104,7 +107,11 @@ beforeEach(async () => {
   jest.resetAllMocks();
 
   const module = await Test.createTestingModule({
-    providers: [IncomeDatasource, { provide: Database, useValue: databaseMock }],
+    providers: [
+      IncomeDatasource,
+      { provide: Database, useValue: databaseMock },
+      { provide: REINVESTMENT_SYNC, useValue: { sync: spies.reinvestmentSync } },
+    ],
   }).compile();
 
   setup = module.get(IncomeDatasource);

@@ -59,6 +59,32 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD lock the settings row AND read the month items with ONE statement (spec 165 FR 15)', async () => {
+    const rows = [
+      {
+        amount: 15000,
+        discarded_amount: null,
+        id: 'inbox-1',
+        settings_account_id: null,
+        settings_category_id: 'cat-1',
+        settings_enabled: true,
+        settings_updated_at: new Date('2026-12-01T00:00:00.000Z'),
+        status: 'OPEN',
+      },
+    ];
+
+    spies.queryRaw.mockResolvedValue(rows);
+
+    await expect(
+      setup.findReinvestmentForSync({
+        month: mocks.date,
+        owner: 'USER',
+        owner_id: 'user-1',
+      }),
+    ).resolves.toEqual(rows);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD find the most recent API item of a token with the same dedup key', async () => {
     const since = new Date('2026-12-16T15:00:00.000Z');
 

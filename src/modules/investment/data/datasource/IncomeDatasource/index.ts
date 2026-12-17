@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 
 import { InvestmentIncomeEvent, OwnerType, Prisma } from '@db/client';
 import {
@@ -14,9 +14,15 @@ import {
 } from '@investment/data/datasource/mapper/InvestmentMapper';
 import { toOwnerWhere } from '@investment/data/datasource/mapper/OwnerWhere';
 import {
+  lockedOwnerOf,
+  ReinvestmentMonthRef,
+  syncReinvestmentMonths,
+} from '@investment/data/datasource/reinvestment';
+import {
   CategoryRow,
   IIncomeDatasource,
   IncomeRow,
+  ReceivedIncomeGroupRow,
   SuggestionInputsRow,
   SuggestionRow,
 } from '@investment/data/repository/datasource/IIncomeDatasource';
@@ -26,6 +32,7 @@ import {
   WriteIncomeParams,
 } from '@investment/domain/entity/IncomeEntity';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
+import { IReinvestmentSync, REINVESTMENT_SYNC } from '@investment/domain/repository';
 import { mayOverwrite, priorityOf } from '@investment/domain/service/EventSourcePriority';
 import { Database } from '@shared/infra/db/Database';
 
@@ -38,7 +45,12 @@ const INCOME_INCLUDE = {
 
 @Injectable()
 export class IncomeDatasource implements IIncomeDatasource {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    @Optional()
+    @Inject(REINVESTMENT_SYNC)
+    private readonly reinvestmentSync?: IReinvestmentSync,
+  ) {}
 
   async countPendingSuggestions(assetId: string, today: string): Promise<number> {
     return this.db.client.investmentIncomeSuggestion.count({
@@ -72,10 +84,14 @@ export class IncomeDatasource implements IIncomeDatasource {
   }
 
   // fix-8: pending suggestions without a payment date, or with one before `today`, do not stay in the database.
-  async deleteIncome(id: string): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
+  async deleteIncome(id: string, actorUserId?: string): Promise<void> {
+    await this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const existing = await tx.investmentIncome.findUnique({
-        include: { transaction: { select: LINKED_SELECT } },
+        include: {
+          asset: { select: { owner: true, owner_id: true } },
+          transaction: { select: LINKED_SELECT },
+        },
         where: { id },
       });
 
@@ -105,6 +121,19 @@ export class IncomeDatasource implements IIncomeDatasource {
         await tx.investmentIncomeSuggestion.update({
           data: { status: 'DISMISSED' },
           where: { id: existing.suggestion_id },
+        });
+      }
+
+      // Spec 165 FR 15: deleting a received income recalculates its month inside this transaction.
+      if (existing.received && existing.asset) {
+        await syncReinvestmentMonths(this.reinvestmentSync, {
+          actorUserId,
+          refs: [
+            {
+              month: InvestmentMapper.toCalendarDate(existing.payment_date).slice(0, 7),
+              owner: lockedOwnerOf(existing.asset),
+            },
+          ],
         });
       }
     });
@@ -254,12 +283,41 @@ export class IncomeDatasource implements IIncomeDatasource {
     });
   }
 
+  // Spec 165 FR 11: one grouped query for all requested months (the owner filter joins `investment_assets`). `count`
+  // lets a group without FX count its incomes in `missingFxCount`.
   async findPendingSuggestions(assetIds: string[], today: string): Promise<SuggestionRow[]> {
     return this.db.client.investmentIncomeSuggestion.findMany({
       include: { event: true },
       orderBy: [{ event: { payment_date: 'asc' } }, { asset: { ticker: 'asc' } }, { id: 'asc' }],
       where: { asset_id: { in: assetIds }, event: upcomingEvent(today), status: 'PENDING' },
     });
+  }
+
+  async findReceivedIncomeGroups(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<ReceivedIncomeGroupRow[]> {
+    const rows = await this.db.client.$queryRaw<
+      { count: number; currency: string; net_amount: number; payment_date: string }[]
+    >(
+      Prisma.sql`
+        SELECT to_char(i."payment_date", 'YYYY-MM-DD') AS "payment_date",
+          i."currency" AS "currency",
+          i."net_amount" AS "net_amount",
+          COUNT(*)::int AS "count"
+        FROM "investment_incomes" i
+        JOIN "investment_assets" a ON a."id" = i."asset_id"
+        WHERE a."owner" = ${params.owner}::"OwnerType"
+          AND a."owner_id" = ${params.ownerId}
+          AND i."received" = true
+          AND i."payment_date" >= ${params.from}::date
+          AND i."payment_date" <= ${params.to}::date
+        GROUP BY i."payment_date", i."currency", i."net_amount"`,
+    );
+
+    return rows;
   }
 
   async findSuggestionById(id: string): Promise<null | SuggestionRow> {
@@ -434,7 +492,9 @@ export class IncomeDatasource implements IIncomeDatasource {
   }
 
   async writeIncome(params: WriteIncomeParams): Promise<string> {
-    return this.db.client.$transaction(async (tx) => writeIncomeIn(tx, params));
+    return this.db.runInTransaction(async () =>
+      writeIncomeIn(this.db.client, params, this.reinvestmentSync),
+    );
   }
 }
 
@@ -455,12 +515,16 @@ export function toLinkedRow(
 export async function writeIncomeIn(
   tx: Prisma.TransactionClient,
   params: WriteIncomeParams,
+  reinvestmentSync?: IReinvestmentSync,
 ): Promise<string> {
-  await lockAsset(tx, params.assetId);
+  const assetOwner = await lockAsset(tx, params.assetId);
 
   const existing = params.incomeId
     ? await tx.investmentIncome.findUnique({
-        include: { transaction: { select: LINKED_SELECT } },
+        include: {
+          asset: { select: { owner: true, owner_id: true } },
+          transaction: { select: LINKED_SELECT },
+        },
         where: { id: params.incomeId },
       })
     : null;
@@ -553,6 +617,21 @@ export async function writeIncomeIn(
 
   // Only a received row moves the ledger (spec 033): the reversal of the old one, then the new one.
   await applyDeltas(tx, ledgerDeltasFor(before, after));
+
+  // Spec 165 FR 15: recalculation of the affected months (old and new when a received income moves) inside this tx.
+  const refs: ReinvestmentMonthRef[] = [];
+
+  if (existing?.received && existing.payment_date && existing.asset) {
+    refs.push({
+      month: InvestmentMapper.toCalendarDate(existing.payment_date).slice(0, 7),
+      owner: lockedOwnerOf(existing.asset),
+    });
+  }
+  if (params.paid && assetOwner) {
+    refs.push({ month: params.paymentDate.slice(0, 7), owner: assetOwner });
+  }
+
+  await syncReinvestmentMonths(reinvestmentSync, { actorUserId: params.createdBy, refs });
 
   return income.id;
 }
