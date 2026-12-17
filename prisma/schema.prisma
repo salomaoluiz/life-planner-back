@@ -63,6 +63,8 @@ model User {
   tripSettlementsUpdated          TripSettlement[]               @relation("SettlementUpdatedBy")
   tripSavingsGoalsCreated         TripSavingsGoal[]
   tripWalletsMarked               TripWallet[]
+  tripWalletLeftoversKept         TripWallet[]                   @relation("TripWalletLeftoverKeeper")
+  tripClosingPreference           TripClosingPreference?
   tripCurrencyPlansCreated        TripCurrencyPlan[]
   tripExpenseSharesUpdated        TripExpenseShare[]
   tripBudgetNoticeStates          TripBudgetNoticeState[]
@@ -345,6 +347,8 @@ model FinancialTransaction {
   fx_rate                  Decimal?                 @db.Decimal(14, 6)
   fx_rate_source           String?
   amount_estimated         Boolean                  @default(false)
+  // Spec 163: the IOF embedded in `value` when an estimate was confirmed with it (BRL cents); CHECKs live in the migration.
+  iof_amount               Int?
   created_at               DateTime                 @default(now()) @db.Timestamptz(3)
   updated_at               DateTime                 @updatedAt @db.Timestamptz(6)
 
@@ -1812,6 +1816,7 @@ enum NotificationType {
   TRAVEL_STATUS
   TRAVEL_DAY_EXPENSES
   TRAVEL_FX_ALERT
+  TRAVEL_CLOSING
   TRAVEL_BUDGET
 }
 
@@ -2309,6 +2314,8 @@ model Trip {
   end_date          DateTime   @db.Date
   status            TripStatus @default(PLANNING)
   status_changed_at DateTime   @default(now()) @db.Timestamptz(6)
+  // Spec 163: set while the trip is DONE and nothing is pending (see TripClosing.shouldBeClosed).
+  closed_at         DateTime?  @db.Timestamptz(6)
   currency          String?    @db.Char(3)
   color             String     @db.VarChar(7)
   icon              String     @db.VarChar(64)
@@ -3101,17 +3108,21 @@ model TripSavingsGoalSource {
 
 // Spec 162: an account marked as a wallet of a trip (the trip currency); the average cost is computed on read.
 model TripWallet {
-  id           String   @id @default(uuid())
-  trip_id      String
-  account_id   String
-  opening_rate Decimal? @db.Decimal(14, 6)
-  marked_by    String?
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
-  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  id               String    @id @default(uuid())
+  trip_id          String
+  account_id       String
+  opening_rate     Decimal?  @db.Decimal(14, 6)
+  marked_by        String?
+  // Spec 163: the owner kept the leftover for the next trip, so it leaves the closing pending list.
+  leftover_kept_at DateTime? @db.Timestamptz(6)
+  leftover_kept_by String?
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @updatedAt @db.Timestamptz(6)
 
-  trip    Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
-  account FinancialAccount @relation(fields: [account_id], references: [id], onDelete: Cascade)
-  marker  User?            @relation(fields: [marked_by], references: [id], onDelete: SetNull)
+  trip           Trip             @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  account        FinancialAccount @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  marker         User?            @relation(fields: [marked_by], references: [id], onDelete: SetNull)
+  leftoverKeeper User?            @relation("TripWalletLeftoverKeeper", fields: [leftover_kept_by], references: [id], onDelete: SetNull)
 
   @@unique([trip_id, account_id])
   @@index([account_id])
@@ -3133,4 +3144,15 @@ model TripCurrencyPlan {
   creator User? @relation(fields: [created_by], references: [id], onDelete: SetNull)
 
   @@map("trip_currency_plans")
+}
+
+// Spec 163: the IOF % a user typed in the last invoice check, remembered for the next one.
+model TripClosingPreference {
+  user_id    String   @id
+  iof_bp     Int      @default(350)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("trip_closing_preferences")
 }

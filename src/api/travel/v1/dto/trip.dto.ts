@@ -40,6 +40,9 @@ const TravelerApiSchema = z.strictObject({
   userId: z.string().optional(),
 });
 const TripApiSchema = z.strictObject({
+  // Spec 163 FR 1, 20: the closing exists today for this trip; `closedAt` once DONE with nothing pending.
+  closedAt: z.string().optional(),
+  closingAvailable: z.boolean().optional(),
   color: z.string(),
   currency: z.string().optional(),
   destinations: z.array(

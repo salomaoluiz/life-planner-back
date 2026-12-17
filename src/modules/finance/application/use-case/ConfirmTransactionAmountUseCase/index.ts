@@ -48,9 +48,18 @@ export class ConfirmTransactionAmountUseCase implements UseCaseWithParams<
       });
     }
 
+    if (input.iofAmount !== undefined && input.iofAmount > input.value) {
+      throw new UnprocessableEntityException({
+        code: 'IOF_TOO_LARGE',
+        message: 'The IOF cannot be larger than the amount',
+        statusCode: 422,
+      });
+    }
+
     const updated = await this.transactionRepository.updateTransaction({
       amountEstimated: false,
       id: input.id,
+      iofAmount: input.iofAmount,
       value: input.value,
     });
 

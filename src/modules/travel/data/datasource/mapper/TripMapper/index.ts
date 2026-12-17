@@ -28,6 +28,7 @@ export function toDestinationEntity(
 }
 export function toTripEntity(row: TripRow): TripEntity {
   return {
+    closedAt: row.closed_at,
     color: row.color,
     creatorId: row.creator_id,
     currency: row.currency,

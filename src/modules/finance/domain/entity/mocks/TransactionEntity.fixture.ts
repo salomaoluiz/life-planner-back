@@ -110,6 +110,7 @@ class TransactionEntityFixture {
       installmentNumber: null,
       installmentPlanId: null,
       invoiceMonth: null,
+      iofAmount: null,
       local: null,
       notes: null,
       occurrenceCount: null,

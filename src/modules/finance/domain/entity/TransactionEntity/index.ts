@@ -54,6 +54,8 @@ interface ITransactionEntity {
   description: string;
   earlyPayment?: null | TransactionEarlyPaymentSummary;
   id: string;
+  // Spec 163: the IOF embedded in `value` of a confirmed estimate (BRL cents), null when not stored.
+  iofAmount?: null | number;
   notes?: null | string;
   // Total installments of the plan (join), the number of this row and the plan id; all null outside a plan.
   installmentCount: null | number;
@@ -117,6 +119,7 @@ class TransactionEntity {
   // Calendar date `YYYY-MM-DD` (no time, no timezone).
   date: string;
   description: string;
+  iofAmount: null | number;
   notes: null | string;
   // Set on the INVOICE_PAYMENT debit row of an early payment.
   earlyPayment: null | TransactionEarlyPaymentSummary;
@@ -167,6 +170,7 @@ class TransactionEntity {
     this.account = params.account;
     this.accountId = params.accountId;
     this.amountEstimated = params.amountEstimated ?? false;
+    this.iofAmount = params.iofAmount ?? null;
     this.category = params.category;
     this.categoryId = params.categoryId;
     this.createdAt = params.createdAt;

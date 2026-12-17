@@ -113,6 +113,25 @@ export class TripCurrencyDatasource implements ITripCurrencyDatasource {
     return { created: !existing, row };
   }
 
+  async setLeftoverKept(
+    tripId: string,
+    accountId: string,
+    userId: null | string,
+  ): Promise<null | TripWalletRow> {
+    const { count } = await this.db.client.tripWallet.updateMany({
+      data: { leftover_kept_at: userId ? new Date() : null, leftover_kept_by: userId },
+      where: { account_id: accountId, trip_id: tripId },
+    });
+
+    if (count === 0) {
+      return null;
+    }
+
+    return this.db.client.tripWallet.findUnique({
+      where: { trip_id_account_id: { account_id: accountId, trip_id: tripId } },
+    });
+  }
+
   async setOpeningRate(
     tripId: string,
     accountId: string,

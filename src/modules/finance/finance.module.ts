@@ -6,6 +6,7 @@ import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFa
 import { AdjustAccountBalanceUseCase } from '@finance/application/use-case/AdjustAccountBalanceUseCase';
 import { AttachAccountBalancesUseCase } from '@finance/application/use-case/AttachAccountBalancesUseCase';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
+import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/ConfirmEstimatedAmountsUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CountExportTransactionsUseCase } from '@finance/application/use-case/CountExportTransactionsUseCase';
@@ -44,11 +45,13 @@ import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCa
 import { ExportTransactionsUseCase } from '@finance/application/use-case/ExportTransactionsUseCase';
 import { FindBookingLinkCandidatesUseCase } from '@finance/application/use-case/FindBookingLinkCandidatesUseCase';
 import { FindBookingPaymentRowsUseCase } from '@finance/application/use-case/FindBookingPaymentRowsUseCase';
+import { FindEstimatedInvoiceNoticesUseCase } from '@finance/application/use-case/FindEstimatedInvoiceNoticesUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
 import { FindSettlementLinkCandidatesUseCase } from '@finance/application/use-case/FindSettlementLinkCandidatesUseCase';
 import { FindSettlementRowsUseCase } from '@finance/application/use-case/FindSettlementRowsUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
+import { FindTripUnpaidRowsUseCase } from '@finance/application/use-case/FindTripUnpaidRowsUseCase';
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import { GetAccountsSavingsValuesUseCase } from '@finance/application/use-case/GetAccountsSavingsValuesUseCase';
@@ -87,6 +90,8 @@ import { GetTransferLookupsUseCase } from '@finance/application/use-case/GetTran
 import { GetTransferSeriesUseCase } from '@finance/application/use-case/GetTransferSeriesUseCase';
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
 import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripBudgetRowsUseCase';
+import { GetTripEstimatedGroupsUseCase } from '@finance/application/use-case/GetTripEstimatedGroupsUseCase';
+import { GetTripIofPaidUseCase } from '@finance/application/use-case/GetTripIofPaidUseCase';
 import { GetTripPaidExpenseUseCase } from '@finance/application/use-case/GetTripPaidExpenseUseCase';
 import { GetTripPurchasesUseCase } from '@finance/application/use-case/GetTripPurchasesUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
@@ -163,6 +168,7 @@ import { FinanceSplitRepository } from '@finance/data/repository/FinanceSplitRep
 import { FinanceTagRepository } from '@finance/data/repository/FinanceTagRepository';
 import { FinanceTransactionRepository } from '@finance/data/repository/FinanceTransactionRepository';
 import { FinanceTransferRepository } from '@finance/data/repository/FinanceTransferRepository';
+import { FinanceTripClosingRepository } from '@finance/data/repository/FinanceTripClosingRepository';
 import { FinanceTripRepository } from '@finance/data/repository/FinanceTripRepository';
 
 const useCases = [
@@ -193,7 +199,12 @@ const useCases = [
   AttachAccountBalancesUseCase,
   ComputeCardInvoicesUseCase,
   ConfirmProjectedTransactionUseCase,
+  ConfirmEstimatedAmountsUseCase,
   ConfirmTransactionAmountUseCase,
+  FindEstimatedInvoiceNoticesUseCase,
+  FindTripUnpaidRowsUseCase,
+  GetTripEstimatedGroupsUseCase,
+  GetTripIofPaidUseCase,
   CreateAccountUseCase,
   CreateCategoryUseCase,
   CreateCreditCardUseCase,
@@ -333,6 +344,7 @@ const useCases = [
     { provide: 'IFinanceSettlementRepository', useClass: FinanceSettlementRepository },
     { provide: 'IFinanceSettlementDatasource', useClass: FinanceSettlementDatasource },
     { provide: 'IFinanceTripRepository', useClass: FinanceTripRepository },
+    { provide: 'IFinanceTripClosingRepository', useClass: FinanceTripClosingRepository },
     { provide: 'IFinanceTripDatasource', useClass: FinanceTripDatasource },
     { provide: 'IFinanceTransferRepository', useClass: FinanceTransferRepository },
     { provide: 'IFinanceTransferDatasource', useClass: FinanceTransferDatasource },

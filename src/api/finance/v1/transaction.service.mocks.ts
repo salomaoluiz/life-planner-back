@@ -7,6 +7,7 @@ import { TransactionService } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
+import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/ConfirmEstimatedAmountsUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
@@ -97,6 +98,9 @@ const transactionLookupsMock = {
 };
 const transactionApiMock = { item: transactionItemMock, lookups: transactionLookupsMock };
 
+const confirmEstimatedAmountsUseCaseMock = {
+  execute: jest.fn().mockResolvedValue([{ id: 'row-1', iofAmount: 35, value: 1035 }]),
+};
 const confirmTransactionAmountUseCaseMock = { execute: jest.fn() };
 const confirmProjectedTransactionUseCaseMock = {
   execute: jest.fn().mockResolvedValue({ overLimit: false, transaction: transactionResultMock }),
@@ -146,6 +150,7 @@ beforeEach(async () => {
         provide: ConfirmProjectedTransactionUseCase,
         useValue: confirmProjectedTransactionUseCaseMock,
       },
+      { provide: ConfirmEstimatedAmountsUseCase, useValue: confirmEstimatedAmountsUseCaseMock },
       { provide: ConfirmTransactionAmountUseCase, useValue: confirmTransactionAmountUseCaseMock },
       { provide: CreateTransactionUseCase, useValue: createTransactionUseCaseMock },
       { provide: DeleteTransactionUseCase, useValue: deleteTransactionUseCaseMock },
@@ -171,6 +176,7 @@ beforeEach(async () => {
 
 const mocks = {
   accessibleOwners,
+  confirmEstimatedAmountsUseCase: confirmEstimatedAmountsUseCaseMock,
   confirmProjectedTransactionUseCase: confirmProjectedTransactionUseCaseMock,
   confirmTransactionAmountUseCase: confirmTransactionAmountUseCaseMock,
   createTransactionUseCase: createTransactionUseCaseMock,

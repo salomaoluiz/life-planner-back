@@ -316,6 +316,7 @@ export class FinanceTransactionRepository implements IFinanceTransactionReposito
       fx_rate_source: params.local?.fxRate === undefined ? undefined : 'MANUAL',
       id: params.id,
       invoice_month: params.invoiceMonth,
+      iof_amount: params.iofAmount,
       notes: params.notes,
       original_amount: params.local?.originalAmount,
       owner: params.owner,

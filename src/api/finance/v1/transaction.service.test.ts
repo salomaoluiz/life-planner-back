@@ -493,3 +493,22 @@ describe('invoices computed once (spec 083)', () => {
     );
   });
 });
+
+describe('confirmAmounts (spec 163)', () => {
+  it('SHOULD resolve the owners, confirm the items AND answer them as not estimated', async () => {
+    const result = await setup.confirmAmounts(mocks.userId, {
+      iofBp: 350,
+      items: [{ base: 1000, id: 'row-1' }],
+    });
+
+    expect(mocks.confirmEstimatedAmountsUseCase.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      iofBp: 350,
+      items: [{ base: 1000, id: 'row-1' }],
+    });
+    expect(result).toEqual({
+      items: [{ amountEstimated: false, id: 'row-1', iofAmount: 35, value: 1035 }],
+      lookups: {},
+    });
+  });
+});

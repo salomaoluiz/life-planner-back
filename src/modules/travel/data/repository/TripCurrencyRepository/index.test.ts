@@ -10,6 +10,7 @@ const datasource = {
   markAlertSent: jest.fn(),
   markWallet: jest.fn(),
   savePlan: jest.fn(),
+  setLeftoverKept: jest.fn(),
   setOpeningRate: jest.fn(),
   unmarkWallet: jest.fn(),
 };
@@ -28,6 +29,7 @@ const walletRow = {
   account_id: 'a1',
   created_at: new Date('2026-12-15T10:00:00.000Z'),
   id: 'w1',
+  leftover_kept_at: null,
   marked_by: 'u1',
   opening_rate: decimal('5.400000'),
   trip_id: 't1',
@@ -111,5 +113,17 @@ describe('TripCurrencyRepository', () => {
     await expect(setup.unmarkWallet('t1', 'a1')).resolves.toBe(true);
     await setup.markAlertSent('t1', '2026-12-16');
     expect(datasource.markAlertSent).toHaveBeenCalledWith('t1', '2026-12-16');
+  });
+});
+
+describe('setLeftoverKept (spec 163)', () => {
+  it('SHOULD map the wallet or answer null', async () => {
+    datasource.setLeftoverKept.mockResolvedValueOnce(walletRow).mockResolvedValueOnce(null);
+
+    await expect(setup.setLeftoverKept('t1', 'a1', 'u1')).resolves.toMatchObject({
+      accountId: 'a1',
+      leftoverKeptAt: null,
+    });
+    await expect(setup.setLeftoverKept('t1', 'a1', null)).resolves.toBeNull();
   });
 });

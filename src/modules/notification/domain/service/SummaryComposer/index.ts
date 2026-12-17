@@ -164,6 +164,7 @@ export function composeUrgent(
     STOCK_EXPIRING: copy.urgentStock,
     STOCK_OPENED_EXPIRING: copy.urgentStock,
     TRAVEL_BOOKING: copy.urgentStock,
+    TRAVEL_CLOSING: copy.urgentStock,
     TRAVEL_PREPARATION: copy.urgentStock,
     TRAVEL_STATUS: copy.urgentStock,
   }[

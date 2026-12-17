@@ -16,4 +16,5 @@ export * from './IFinanceSplitRepository';
 export * from './IFinanceTagRepository';
 export * from './IFinanceTransactionRepository';
 export * from './IFinanceTransferRepository';
+export * from './IFinanceTripClosingRepository';
 export * from './IFinanceTripRepository';

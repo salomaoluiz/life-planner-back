@@ -20,6 +20,8 @@ export interface TripDestinationGeo {
   timezone: string;
 }
 export interface TripEntity {
+  // Spec 163 FR 20: when the trip was DONE with nothing pending; null otherwise.
+  closedAt: Date | null;
   color: string;
   creatorId: null | string;
   currency: null | string;
@@ -78,6 +80,8 @@ export interface TripCounts {
   upcoming: number;
 }
 export interface TripView extends TripEntity {
+  // Spec 163 FR 1: the closing exists for this trip today (pure from status and dates).
+  closingAvailable: boolean;
   readOnly: boolean;
   suggestedStatus?: TripStatus;
 }

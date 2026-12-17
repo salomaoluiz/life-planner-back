@@ -65,6 +65,13 @@ describe('TripAccess', () => {
       startDate: '2027-04-01',
     });
 
-    expect(toTripView(archived, owners, '2027-04-05')).toEqual({ ...archived, readOnly: true });
+    expect(toTripView(archived, owners, '2027-04-05')).toEqual({
+      ...archived,
+      closingAvailable: false,
+      readOnly: true,
+    });
+    expect(
+      toTripView(tripFixture({ endDate: '2027-04-05' }), owners, '2027-04-05').closingAvailable,
+    ).toBe(true);
   });
 });

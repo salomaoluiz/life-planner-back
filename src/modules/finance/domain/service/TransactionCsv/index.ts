@@ -41,6 +41,7 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'Original currency',
     'Rate',
     'Estimated',
+    'IOF',
   ],
   'pt-BR': [
     'Data',
@@ -65,6 +66,7 @@ export const TRANSACTION_CSV_HEADERS: Record<CsvLanguage, string[]> = {
     'Moeda original',
     'Cotação',
     'Estimado',
+    'IOF',
   ],
 };
 
@@ -163,9 +165,20 @@ export function toCsvRow(row: ExportRow, format: CsvFormat, lang: CsvLanguage): 
     row.splitGroup ?? '',
     row.tripName ?? '',
     ...localColumns(transaction, format, yesNo),
+    iofColumn(transaction, format),
   ];
 }
 
+// Spec 163 FR 26: the IOF stored with a confirmed estimate (BRL), empty when null; the import ignores it.
+function iofColumn(transaction: TransactionEntity, format: CsvFormat): string {
+  if (transaction.iofAmount === null) {
+    return '';
+  }
+
+  const text = (transaction.iofAmount / 100).toFixed(2);
+
+  return format === 'BR' ? text.replace('.', ',') : text;
+}
 function localColumns(
   transaction: TransactionEntity,
   format: CsvFormat,

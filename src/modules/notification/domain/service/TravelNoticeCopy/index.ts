@@ -32,6 +32,10 @@ const COPY = {
     carReturn: (time: string) => `Car return at ${time}`,
     checkin: (time: string) => `Check-in at ${time}`,
     checkout: (time: string) => `Check-out at ${time}`,
+    closingClosed: (card: string, count: number, trip: string) =>
+      `${card} invoice closed: check ${count} expenses of the trip ${trip}`,
+    closingDue: (card: string, count: number, trip: string, day: string) =>
+      `${card} invoice is due on ${day}: ${count} expenses of ${trip} still estimated`,
     dayOver: "Today's spending passed the day amount",
     events: {
       CAR_PICKUP: 'Car pickup',
@@ -71,6 +75,10 @@ const COPY = {
     carReturn: (time: string) => `Devolução do carro às ${time}`,
     checkin: (time: string) => `Check-in às ${time}`,
     checkout: (time: string) => `Check-out às ${time}`,
+    closingClosed: (card: string, count: number, trip: string) =>
+      `Fatura do ${card} fechou: confira ${count} gastos da viagem ${trip}`,
+    closingDue: (card: string, count: number, trip: string, day: string) =>
+      `Fatura do ${card} vence dia ${day}: ${count} gastos de ${trip} ainda estimados`,
     dayOver: 'Gastos de hoje passaram do valor do dia',
     events: {
       CAR_PICKUP: 'Retirada do carro',
@@ -215,6 +223,14 @@ export function travelLine(item: NotificationItemInput, locale: NotificationLoca
     }
 
     return item.snapshot.event === 'END' ? copy.statusEnd(tripName) : copy.statusStart(tripName);
+  }
+
+  if (item.type === 'TRAVEL_CLOSING') {
+    const { cardName = '', count = 0, dueDay = '' } = item.snapshot;
+
+    return offsetKey === 'DUE'
+      ? copy.closingDue(cardName, count, tripName, dueDay)
+      : copy.closingClosed(cardName, count, tripName);
   }
 
   if (item.type === 'TRAVEL_PREPARATION') {
