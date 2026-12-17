@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 
 import { INT4_MAX } from '@finance/application/dto/FinanceCommon';
+import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
+import FinanceInboxItemEntityFixture from '@finance/domain/entity/mocks/FinanceInboxItemEntity.fixture';
 import { TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ValidationError } from '@shared/domain/error/ValidationError';
@@ -372,6 +374,69 @@ it('SHOULD turn whitespace-only notes into null (spec 059)', async () => {
   expect(mocks.transactionRepository.createTransaction).toHaveBeenCalledWith(
     expect.objectContaining({ notes: null }),
   );
+});
+
+describe('inbox recording (spec 165)', () => {
+  function inboxItem(owner: OwnerType = OwnerType.USER, ownerId = mocks.input.ownerId) {
+    return new FinanceInboxItemEntity({
+      ...new FinanceInboxItemEntityFixture().build(),
+      owner,
+      ownerId,
+    });
+  }
+
+  it('SHOULD verify the item is readable AND pass its id and the recorder to the repository', async () => {
+    mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce(inboxItem());
+
+    await setup.execute({ ...mocks.input, inboxItemId: 'inbox-1', recordedBy: 'user-1' });
+
+    expect(mocks.inboxRepository.findInboxItemById).toHaveBeenCalledWith('inbox-1');
+    expect(mocks.transactionRepository.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ inboxItemId: 'inbox-1', recordedBy: 'user-1' }),
+    );
+  });
+
+  it('SHOULD answer 404 AND create nothing WHEN the item is missing or belongs to another owner', async () => {
+    mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce(undefined);
+
+    await expect(
+      setup.execute({ ...mocks.input, inboxItemId: 'missing', recordedBy: 'user-1' }),
+    ).rejects.toThrow(NotFoundException);
+    expect(mocks.transactionRepository.createTransaction).not.toHaveBeenCalled();
+
+    mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce(
+      inboxItem(OwnerType.FAMILY, 'other-family'),
+    );
+
+    await expect(
+      setup.execute({ ...mocks.input, inboxItemId: 'inbox-2', recordedBy: 'user-1' }),
+    ).rejects.toThrow(NotFoundException);
+    expect(mocks.transactionRepository.createTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD answer 422 AND create nothing WHEN the item belongs to an archived family', async () => {
+    const family = { archived: true, owner: OwnerType.FAMILY, ownerId: 'archived-family' };
+
+    mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce(
+      inboxItem(OwnerType.FAMILY, 'archived-family'),
+    );
+
+    await expect(
+      setup.execute({
+        ...mocks.input,
+        accessibleOwners: [...mocks.input.accessibleOwners, family],
+        inboxItemId: 'inbox-3',
+        recordedBy: 'user-1',
+      }),
+    ).rejects.toMatchObject({ message: 'Family is archived', status: 422 });
+    expect(mocks.transactionRepository.createTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD NOT read any inbox item WHEN the input has no inboxItemId', async () => {
+    await setup.execute(mocks.input);
+
+    expect(mocks.inboxRepository.findInboxItemById).not.toHaveBeenCalled();
+  });
 });
 
 describe('local currency (spec 145)', () => {

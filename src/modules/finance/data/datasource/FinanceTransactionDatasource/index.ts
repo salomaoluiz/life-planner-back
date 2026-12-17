@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { OwnerType, Prisma } from '@db/client';
 import {
@@ -125,15 +125,24 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     return this.db.client.financialTransaction.count({ where: exportWhere(params) });
   }
 
-  // The row and the ledger of its account change in ONE database transaction (spec 028); the response row is read
-  // after the commit, so the locks are not held across its relation reads (spec 085).
+  // Spec 165 FR 6: records the item and the transaction in the same transaction, with the item row locked first so a
+  // second save from another device waits and then reads RECORDED → 409 INBOX_ITEM_NOT_OPEN, creating nothing.
   async create(
     params: CreateTransactionDatasourceParams,
   ): Promise<FinancialTransactionWithRelations> {
     const id = await this.db.client.$transaction(async (tx) => {
       await lockCards(tx, params.credit_card_id ? [params.credit_card_id] : []);
       await assertInvoiceNotPaid(tx, params.credit_card_id, params.invoice_month);
-      const { local, tag_names: tagNames, ...rest } = params;
+      if (params.inbox_item_id) {
+        await assertInboxItemOpen(tx, params.inbox_item_id);
+      }
+      const {
+        inbox_item_id: inboxItemId,
+        local,
+        recorded_by: recordedBy,
+        tag_names: tagNames,
+        ...rest
+      } = params;
       const data = local
         ? {
             ...rest,
@@ -153,6 +162,18 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
           owner: created.owner,
           ownerId: created.owner_id,
           where: { id: created.id },
+        });
+      }
+      if (inboxItemId) {
+        await tx.financeInboxItem.update({
+          data: {
+            amount: created.value,
+            recorded_at: new Date(),
+            recorded_by: recordedBy ?? null,
+            status: 'RECORDED',
+            transaction_id: created.id,
+          },
+          where: { id: inboxItemId },
         });
       }
 
@@ -687,6 +708,21 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     return row;
   }
 }
+// Spec 165 FR 6: locks the inbox item until commit and refuses anything that is no longer OPEN.
+async function assertInboxItemOpen(tx: Prisma.TransactionClient, id: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string; status: string }[]>(
+    Prisma.sql`SELECT "id", "status"::text AS "status" FROM "finance_inbox_items" WHERE "id" = ${id} FOR UPDATE`,
+  );
+
+  if (rows.length === 0 || rows[0].status !== 'OPEN') {
+    throw new ConflictException({
+      code: 'INBOX_ITEM_NOT_OPEN',
+      message: 'This item was already recorded or discarded',
+      statusCode: 409,
+    });
+  }
+}
+
 const ACCENTS = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
 const PLAIN = 'aaaaaeeeeiiiiooooouuuucn';
 // Money that only moves between the user's own places is not income or expense (spec 046 FR 7).

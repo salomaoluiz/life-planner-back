@@ -58,6 +58,65 @@ describe('create', () => {
   });
 });
 
+describe('inbox recording (spec 165)', () => {
+  const before = { entityId: 'inbox-1', fields: { status: 'OPEN' } };
+  const after = { entityId: 'inbox-1', fields: { status: 'RECORDED' } };
+
+  it('SHOULD record an UPDATE INBOX_ITEM entry (OPEN -> RECORDED) in the same call WHEN the body has inboxItemId', async () => {
+    mocks.readActivitySnapshotUseCase.execute
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(after);
+    const body = {
+      accountId: mocks.transactionItem.accountId,
+      categoryId: mocks.transactionItem.categoryId,
+      date: '2026-10-03',
+      description: 'Bakery',
+      inboxItemId: 'inbox-1',
+      owner: OwnerType.USER,
+      ownerId: mocks.userId,
+      type: TransactionType.EXPENSE,
+      value: 1234,
+    };
+
+    await setup.create(mocks.userId, body, '2026-10-15');
+
+    expect(mocks.readActivitySnapshotUseCase.execute).toHaveBeenNthCalledWith(1, {
+      entityType: 'INBOX_ITEM',
+      id: 'inbox-1',
+    });
+    expect(mocks.createTransactionUseCase.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      accountId: mocks.transactionItem.accountId,
+      categoryId: mocks.transactionItem.categoryId,
+      date: '2026-10-03',
+      description: 'Bakery',
+      inboxItemId: 'inbox-1',
+      owner: OwnerType.USER,
+      ownerId: mocks.userId,
+      recordedBy: mocks.userId,
+      today: '2026-10-15',
+      type: TransactionType.EXPENSE,
+      value: 1234,
+    });
+    expect(mocks.findUserByIdUseCase.execute).toHaveBeenCalledWith({ id: mocks.userId });
+    expect(mocks.recordActivityUseCase.execute).toHaveBeenCalledWith({
+      action: 'UPDATE',
+      actor: { id: mocks.userId, name: 'Test User' },
+      after,
+      batch: false,
+      before,
+    });
+  });
+
+  it('SHOULD NOT read snapshots, the user or record anything WHEN the body has no inboxItemId', async () => {
+    await setup.create(mocks.userId, {} as never, '2026-10-15');
+
+    expect(mocks.readActivitySnapshotUseCase.execute).not.toHaveBeenCalled();
+    expect(mocks.recordActivityUseCase.execute).not.toHaveBeenCalled();
+    expect(mocks.findUserByIdUseCase.execute).not.toHaveBeenCalled();
+  });
+});
+
 describe('projected rows (spec 096)', () => {
   it('SHOULD leave projected out of an effective item AND send projected true on a projected one', async () => {
     const effective = await setup.create(mocks.userId, {} as never, '2026-10-15');

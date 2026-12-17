@@ -20,6 +20,8 @@ export interface OwnedRecordsPurgeEntry {
 export const PURGED_MODELS: Record<string, string[]> = {
   activity: ['ActivityEntry'],
   finance: [
+    'FinanceInboxItem',
+    'FinanceInboxVersion',
     'FinanceOwnerVersion',
     'FinancialAccount',
     'FinancialCategory',
@@ -32,6 +34,7 @@ export const PURGED_MODELS: Record<string, string[]> = {
     'FinancialTag',
     'FinancialTransaction',
     'FinancialTransfer',
+    'InvestmentReinvestmentSettings',
   ],
   investment: [
     'InvestmentAllocationTarget',

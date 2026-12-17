@@ -5,6 +5,7 @@ import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/
 import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFamilyToTagScopesUseCase';
 import { AdjustAccountBalanceUseCase } from '@finance/application/use-case/AdjustAccountBalanceUseCase';
 import { AttachAccountBalancesUseCase } from '@finance/application/use-case/AttachAccountBalancesUseCase';
+import { CleanupInboxUseCase } from '@finance/application/use-case/CleanupInboxUseCase';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/ConfirmEstimatedAmountsUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
@@ -39,6 +40,7 @@ import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTr
 import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTransferUseCase';
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
+import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
 import { EndRecurrencesBySourceUseCase } from '@finance/application/use-case/EndRecurrencesBySourceUseCase';
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
 import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
@@ -71,6 +73,9 @@ import { GetDashboardSummaryUseCase } from '@finance/application/use-case/GetDas
 import { GetDescriptionDictionaryUseCase } from '@finance/application/use-case/GetDescriptionDictionaryUseCase';
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
+import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
+import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { GetInboxVersionsUseCase } from '@finance/application/use-case/GetInboxVersionsUseCase';
 import { GetInstallmentPlanUseCase } from '@finance/application/use-case/GetInstallmentPlanUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetInvoiceUseCase } from '@finance/application/use-case/GetInvoiceUseCase';
@@ -114,6 +119,7 @@ import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/
 import { ResolveCardRowsPaidUseCase } from '@finance/application/use-case/ResolveCardRowsPaidUseCase';
 import { ResolveRefundLinkUseCase } from '@finance/application/use-case/ResolveRefundLinkUseCase';
 import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/ResolveSearchCategoryIdsUseCase';
+import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
@@ -139,6 +145,8 @@ import { FinanceCardCreditDatasource } from '@finance/data/datasource/FinanceCar
 import { FinanceCategoryDatasource } from '@finance/data/datasource/FinanceCategoryDatasource';
 import { FinanceCategoryIconDatasource } from '@finance/data/datasource/FinanceCategoryIconDatasource';
 import { FinanceCreditCardDatasource } from '@finance/data/datasource/FinanceCreditCardDatasource';
+import { FinanceInboxDatasource } from '@finance/data/datasource/FinanceInboxDatasource';
+import { FinanceInboxVersionDatasource } from '@finance/data/datasource/FinanceInboxVersionDatasource';
 import { FinanceInstallmentPlanDatasource } from '@finance/data/datasource/FinanceInstallmentPlanDatasource';
 import { FinanceInvoicePaymentDatasource } from '@finance/data/datasource/FinanceInvoicePaymentDatasource';
 import { FinanceOwnerDataDatasource } from '@finance/data/datasource/FinanceOwnerDataDatasource';
@@ -157,6 +165,8 @@ import { FinanceCardCreditRepository } from '@finance/data/repository/FinanceCar
 import { FinanceCategoryIconRepository } from '@finance/data/repository/FinanceCategoryIconRepository';
 import { FinanceCategoryRepository } from '@finance/data/repository/FinanceCategoryRepository';
 import { FinanceCreditCardRepository } from '@finance/data/repository/FinanceCreditCardRepository';
+import { FinanceInboxRepository } from '@finance/data/repository/FinanceInboxRepository';
+import { FinanceInboxVersionRepository } from '@finance/data/repository/FinanceInboxVersionRepository';
 import { FinanceInstallmentPlanRepository } from '@finance/data/repository/FinanceInstallmentPlanRepository';
 import { FinanceInvoicePaymentRepository } from '@finance/data/repository/FinanceInvoicePaymentRepository';
 import { FinanceOwnerDataRepository } from '@finance/data/repository/FinanceOwnerDataRepository';
@@ -304,6 +314,12 @@ const useCases = [
   DeleteSettlementRowUseCase,
   FindSettlementLinkCandidatesUseCase,
   FindSettlementRowsUseCase,
+  GetInboxItemsUseCase,
+  GetInboxCountUseCase,
+  DiscardInboxItemUseCase,
+  RestoreInboxItemUseCase,
+  CleanupInboxUseCase,
+  GetInboxVersionsUseCase,
 ];
 
 @Module({
@@ -323,6 +339,10 @@ const useCases = [
     { provide: 'IFinanceCategoryIconRepository', useClass: FinanceCategoryIconRepository },
     { provide: 'IFinanceCreditCardRepository', useClass: FinanceCreditCardRepository },
     { provide: 'IFinanceCreditCardDatasource', useClass: FinanceCreditCardDatasource },
+    { provide: 'IFinanceInboxRepository', useClass: FinanceInboxRepository },
+    { provide: 'IFinanceInboxDatasource', useClass: FinanceInboxDatasource },
+    { provide: 'IFinanceInboxVersionDatasource', useClass: FinanceInboxVersionDatasource },
+    { provide: 'IFinanceInboxVersionRepository', useClass: FinanceInboxVersionRepository },
     { provide: 'IFinanceInstallmentPlanRepository', useClass: FinanceInstallmentPlanRepository },
     { provide: 'IFinanceInstallmentPlanDatasource', useClass: FinanceInstallmentPlanDatasource },
     { provide: 'IFinanceInvoicePaymentRepository', useClass: FinanceInvoicePaymentRepository },

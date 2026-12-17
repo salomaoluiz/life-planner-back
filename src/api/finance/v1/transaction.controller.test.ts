@@ -196,12 +196,25 @@ describe('create', () => {
     expect(result).toEqual(mocks.transaction);
   });
 
+  it('SHOULD forward the inbox item of a record create (spec 165)', async () => {
+    const inboxItemId = '0b6a1e7c-3f4d-4b2a-8c9d-1e2f3a4b5c6d';
+
+    await setup.create(mocks.request, { ...validBody, inboxItemId } as never, {});
+
+    expect(mocks.transactionService.create).toHaveBeenCalledWith(
+      mocks.request.user.id,
+      { ...validBody, inboxItemId },
+      undefined,
+    );
+  });
+
   it.each([
     ['value 12.5', { value: 12.5 }],
     ['value 0', { value: 0 }],
     ['value -100', { value: -100 }],
     ['an impossible date', { date: '2026-02-30' }],
     ['an ISO timestamp date', { date: '2026-10-03T10:00:00Z' }],
+    ['an invalid inboxItemId', { inboxItemId: 'not-a-uuid' }],
   ])('SHOULD throw ValidationError (400) WHEN the body has %s', async (_label, patch) => {
     await expect(
       setup.create(mocks.request, { ...validBody, ...patch } as never, {}),

@@ -16,6 +16,8 @@ const client = {
     findMany: jest.fn(),
     groupBy: jest.fn(),
   },
+  apiToken: { findMany: jest.fn() },
+  financeInboxItem: { findMany: jest.fn() },
   financialAccount: { findMany: jest.fn() },
   financialTransaction: { findMany: jest.fn() },
   investmentFixedIncomeTerms: { findMany: jest.fn() },
@@ -69,12 +71,16 @@ describe('existing', () => {
     );
     client.financialAccount.findMany.mockResolvedValue([]);
     client.investmentFixedIncomeTerms.findMany.mockResolvedValue([{ asset_id: 'a-1' }]);
+    client.apiToken.findMany.mockResolvedValue([{ id: 'token-1' }]);
+    client.financeInboxItem.findMany.mockResolvedValue([{ id: 'inbox-1' }]);
 
     const found = await setup.existing(
       new Map([
         ['ACCOUNT', ['acc']],
+        ['API_TOKEN', ['token-1']],
         ['CARD_REFUND', ['t-3']],
         ['FIXED_INCOME_TERMS', ['a-1']],
+        ['INBOX_ITEM', ['inbox-1']],
         ['TRANSACTION_IMPORT', ['x']],
         ['TRANSACTION', ['t-1', 't-1', 't-2']],
       ]),
@@ -86,7 +92,12 @@ describe('existing', () => {
       select: { id: true },
       where: { id: { in: ['t-1', 't-2'] } },
     });
-    expect([...found].sort()).toEqual(['FIXED_INCOME_TERMS:a-1', 'TRANSACTION:t-1']);
+    expect([...found].sort()).toEqual([
+      'API_TOKEN:token-1',
+      'FIXED_INCOME_TERMS:a-1',
+      'INBOX_ITEM:inbox-1',
+      'TRANSACTION:t-1',
+    ]);
   });
 });
 

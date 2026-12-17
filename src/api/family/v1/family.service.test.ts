@@ -79,6 +79,15 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD delete the inbox items and reinvestment settings of the deleted family (spec 165)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deleteFinanceData.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+  });
+
   it('SHOULD delete the place categories of the deleted family AFTER its trips (spec 149)', async () => {
     const order: string[] = [];
 

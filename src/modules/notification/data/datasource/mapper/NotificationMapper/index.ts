@@ -20,7 +20,7 @@ import {
   NotificationSnapshot,
 } from '@notification/domain/entity/NotificationItem';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
-import { NotificationLocale } from '@notification/domain/enum';
+import { NotificationLocale, NotificationType } from '@notification/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 function day(date: Date) {
@@ -58,7 +58,7 @@ export class NotificationMapper {
       snapshot: row.snapshot as unknown as NotificationSnapshot,
       sourceId: row.source_id,
       state: row.state,
-      type: row.type,
+      type: row.type as NotificationType,
     };
   }
 
@@ -73,7 +73,7 @@ export class NotificationMapper {
         route: item.route,
         snapshot: item.snapshot as unknown as NotificationSnapshot,
         state: item.state,
-        type: item.type,
+        type: item.type as NotificationType,
       })),
       kind: row.kind,
       localDate: day(row.local_date),
@@ -119,7 +119,7 @@ export class NotificationMapper {
   static toPreferences(row: PreferenceRow): NotificationPreferences {
     return {
       billLeadDays: row.bill_lead_days,
-      disabledTypes: row.disabled_types,
+      disabledTypes: row.disabled_types as NotificationType[],
       invoiceLeadDays: row.invoice_lead_days,
       lastSummaryOn: row.last_summary_on ? day(row.last_summary_on) : null,
       locale: row.locale as NotificationLocale,

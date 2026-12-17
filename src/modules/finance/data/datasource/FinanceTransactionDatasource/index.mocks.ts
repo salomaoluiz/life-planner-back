@@ -128,6 +128,7 @@ const deleteManySpy = jest.fn();
 const findFirstSpy = jest.fn();
 const findManySpy = jest.fn();
 const groupBySpy = jest.fn();
+const inboxUpdateSpy = jest.fn();
 const invoiceTotalsFindManySpy = jest.fn();
 const findUniqueSpy = jest.fn();
 const recurrenceCountSpy = jest.fn();
@@ -147,6 +148,7 @@ const tagLinkFindManySpy = jest.fn();
 const clientMock = {
   $queryRaw: queryRawSpy,
   $transaction: transactionSpy,
+  financeInboxItem: { update: inboxUpdateSpy },
   financialAccount: { update: accountUpdateSpy },
   financialCardInvoiceTotal: { findMany: invoiceTotalsFindManySpy },
   financialInstallmentPlan: { count: planCountSpy },
@@ -202,6 +204,7 @@ const spies = {
   findUnique: findUniqueSpy,
   findUniqueOrThrow: findUniqueOrThrowSpy,
   groupBy: groupBySpy,
+  inboxUpdate: inboxUpdateSpy,
   invoiceTotalsFindMany: invoiceTotalsFindManySpy,
   invoiceTotalsKeysWhere: jest.mocked(invoiceTotalsKeysWhere),
   paymentFindFirst: paymentFindFirstSpy,

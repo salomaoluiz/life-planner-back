@@ -1,6 +1,8 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { ReadActivitySnapshotUseCase } from '@activity/application/use-case/ReadActivitySnapshotUseCase';
+import { RecordActivityUseCase } from '@activity/application/use-case/RecordActivityUseCase';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransactionService } from '@api/finance/v1/transaction.service';
@@ -22,6 +24,7 @@ import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-ca
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
+import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 const tripLinkServiceMock = {
   applyDefaultShare: jest.fn().mockResolvedValue(undefined),
@@ -112,12 +115,17 @@ const deleteTransactionUseCaseMock = { execute: jest.fn().mockResolvedValue(unde
 const financeAccessServiceMock = { resolve: jest.fn().mockResolvedValue(accessibleOwners) };
 const findIncomeByTransactionIdUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const findOperationByTransactionIdUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
+const findUserByIdUseCaseMock = {
+  execute: jest.fn().mockResolvedValue({ id: userId, name: 'Test User' }),
+};
 const getTransactionByIdUseCaseMock = {
   execute: jest.fn().mockResolvedValue(transactionResultMock),
 };
 const getTransactionsUseCaseMock = {
   execute: jest.fn().mockResolvedValue({ items: [transactionResultMock], nextCursor: null }),
 };
+const readActivitySnapshotUseCaseMock = { execute: jest.fn() };
+const recordActivityUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const resolveCardRowsPaidUseCaseMock = {
   execute: jest.fn().mockImplementation(async ({ transactions }) => transactions),
 };
@@ -161,8 +169,11 @@ beforeEach(async () => {
         provide: FindOperationByTransactionIdUseCase,
         useValue: findOperationByTransactionIdUseCaseMock,
       },
+      { provide: FindUserByIdUseCase, useValue: findUserByIdUseCaseMock },
       { provide: GetTransactionByIdUseCase, useValue: getTransactionByIdUseCaseMock },
       { provide: GetTransactionsUseCase, useValue: getTransactionsUseCaseMock },
+      { provide: ReadActivitySnapshotUseCase, useValue: readActivitySnapshotUseCaseMock },
+      { provide: RecordActivityUseCase, useValue: recordActivityUseCaseMock },
       { provide: ResolveCardRowsPaidUseCase, useValue: resolveCardRowsPaidUseCaseMock },
       { provide: UpdateTransactionUseCase, useValue: updateTransactionUseCaseMock },
       { provide: SplitLookupsService, useValue: splitLookupsServiceMock },
@@ -183,9 +194,12 @@ const mocks = {
   deleteTransactionUseCase: deleteTransactionUseCaseMock,
   findIncomeByTransactionIdUseCase: findIncomeByTransactionIdUseCaseMock,
   findOperationByTransactionIdUseCase: findOperationByTransactionIdUseCaseMock,
+  findUserByIdUseCase: findUserByIdUseCaseMock,
   getTransactionByIdUseCase: getTransactionByIdUseCaseMock,
   getTransactionsUseCase: getTransactionsUseCaseMock,
   materializeRecurrencesUseCase: materializeRecurrencesUseCaseMock,
+  readActivitySnapshotUseCase: readActivitySnapshotUseCaseMock,
+  recordActivityUseCase: recordActivityUseCaseMock,
   resolveCardRowsPaidUseCase: resolveCardRowsPaidUseCaseMock,
   transactionApi: transactionApiMock,
   transactionItem: transactionItemMock,

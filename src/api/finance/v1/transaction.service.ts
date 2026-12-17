@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
+import { ReadActivitySnapshotUseCase } from '@activity/application/use-case/ReadActivitySnapshotUseCase';
+import { RecordActivityUseCase } from '@activity/application/use-case/RecordActivityUseCase';
+import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import {
   ConfirmAmountApiInput,
   ConfirmAmountsApiInput,
@@ -39,6 +42,7 @@ import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-ca
 import { FindOperationByTransactionIdUseCase } from '@investment/application/use-case/FindOperationByTransactionIdUseCase';
 import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
 import { TripShareTargetKind } from '@travel/domain/enum';
+import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 function toTransactionOutput(
   transaction: TransactionEntity,
@@ -212,9 +216,12 @@ export class TransactionService {
     private readonly findIncomeByTransactionIdUseCase: FindIncomeByTransactionIdUseCase,
     private readonly findSettlementByTransactionUseCase: FindSettlementByTransactionUseCase,
     private readonly findOperationByTransactionIdUseCase: FindOperationByTransactionIdUseCase,
+    private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly getTransactionByIdUseCase: GetTransactionByIdUseCase,
     private readonly getTransactionsUseCase: GetTransactionsUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
+    private readonly readActivitySnapshotUseCase: ReadActivitySnapshotUseCase,
+    private readonly recordActivityUseCase: RecordActivityUseCase,
     private readonly resolveCardRowsPaidUseCase: ResolveCardRowsPaidUseCase,
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
@@ -304,13 +311,40 @@ export class TransactionService {
   ): Promise<TransactionWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
-    const { tripBookingId, tripId, ...fields } = input;
+    const { inboxItemId, tripBookingId, tripId, ...fields } = input;
+    // Spec 165 FR 6/30: the record writes a second history entry for the inbox item (OPEN -> RECORDED) in the same
+    // ambient transaction the route's `@RecordsActivity` opened. "Before" is read before the create touches the item.
+    const inboxBefore = inboxItemId
+      ? await this.readActivitySnapshotUseCase.execute({
+          entityType: ActivityEntityType.INBOX_ITEM,
+          id: inboxItemId,
+        })
+      : null;
     const { invoiceData, overLimit, transaction } = await this.createTransactionUseCase.execute({
       ...fields,
+      ...(inboxItemId ? { inboxItemId, recordedBy: userId } : {}),
       ...(await this.tripLinkService.resolve(accessibleOwners, tripId, tripBookingId)),
       accessibleOwners,
       today: resolveToday(today),
     });
+
+    if (inboxItemId) {
+      const [inboxAfter, user] = await Promise.all([
+        this.readActivitySnapshotUseCase.execute({
+          entityType: ActivityEntityType.INBOX_ITEM,
+          id: inboxItemId,
+        }),
+        this.findUserByIdUseCase.execute({ id: userId }),
+      ]);
+
+      await this.recordActivityUseCase.execute({
+        action: ActivityAction.UPDATE,
+        actor: { id: user.id, name: user.name },
+        after: inboxAfter,
+        batch: false,
+        before: inboxBefore,
+      });
+    }
 
     await this.tripLinkService.applyDefaultShare(tripId, {
       id: transaction.id,

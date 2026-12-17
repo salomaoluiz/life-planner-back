@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ActivityModule } from '@activity/activity.module';
 import { AccountController } from '@api/finance/v1/account.controller';
 import { AccountService } from '@api/finance/v1/account.service';
 import { CardCreditController } from '@api/finance/v1/card-credit.controller';
@@ -17,6 +18,8 @@ import { DescriptionDictionaryService } from '@api/finance/v1/description-dictio
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { FxRateController } from '@api/finance/v1/fx-rate.controller';
 import { FxRateService } from '@api/finance/v1/fx-rate.service';
+import { InboxController } from '@api/finance/v1/inbox.controller';
+import { InboxService } from '@api/finance/v1/inbox.service';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
@@ -46,6 +49,7 @@ import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
 import { TravelModule } from '@travel/travel.module';
+import { UserModule } from '@user/user.module';
 
 @Module({
   // InvoiceController first: its static `credit-cards/invoices` route must win over CreditCardController's `:id`;
@@ -56,6 +60,8 @@ import { TravelModule } from '@travel/travel.module';
     CategoryController,
     CategoryIconController,
     InvoiceController,
+    // Spec 165: `GET finance/inbox/count` is declared before any `:id` route of its own controller.
+    InboxController,
     FxRateController,
     MonthController,
     CreditCardController,
@@ -72,7 +78,14 @@ import { TravelModule } from '@travel/travel.module';
     TransferController,
     UpcomingController,
   ],
-  imports: [FamilyModule, FinanceModule, InvestmentModule, TravelModule],
+  imports: [
+    ActivityModule,
+    FamilyModule,
+    FinanceModule,
+    InvestmentModule,
+    TravelModule,
+    UserModule,
+  ],
   providers: [
     AccountService,
     TripLinkService,
@@ -84,6 +97,7 @@ import { TravelModule } from '@travel/travel.module';
     CreditCardService,
     DashboardService,
     FinanceAccessService,
+    InboxService,
     InstallmentPlanService,
     InvoiceService,
     MonthService,

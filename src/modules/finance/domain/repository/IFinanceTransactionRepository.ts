@@ -184,6 +184,8 @@ interface CreateTransactionRepositoryParams {
   currency: CurrencyCode;
   date: string;
   description: string;
+  // Spec 165 FR 6: the "To record" item this create records (marks RECORDED in the same transaction).
+  inboxItemId?: string;
   invoiceMonth?: string;
   local?: LocalAmount;
   notes?: null | string;
@@ -193,6 +195,8 @@ interface CreateTransactionRepositoryParams {
   paid?: boolean;
   // Spec 096: a card expense not charged yet.
   projected?: boolean;
+  // Spec 165: the user who recorded the inbox item.
+  recordedBy?: string;
   // Spec 043: tag names, resolved (or created) in the owner inside the write.
   tags?: string[];
   // Spec 151: the booking of that trip it pays.

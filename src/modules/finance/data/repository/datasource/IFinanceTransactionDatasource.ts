@@ -36,6 +36,8 @@ export interface CreateTransactionDatasourceParams {
   currency: CurrencyCode;
   date: Date;
   description: string;
+  // Spec 165 FR 6: inbox item recorded by this create (same transaction; 409 INBOX_ITEM_NOT_OPEN when not OPEN).
+  inbox_item_id?: null | string;
   invoice_month?: null | string;
   local?: LocalAmount;
   notes?: null | string;
@@ -44,6 +46,8 @@ export interface CreateTransactionDatasourceParams {
   // Account rows only (spec 033); card rows stay NULL.
   paid?: boolean | null;
   projected?: boolean;
+  // Spec 165: the user who recorded the inbox item.
+  recorded_by?: null | string;
   tag_names?: string[];
   // Spec 151: the booking of the trip this row pays.
   trip_booking_id?: null | string;

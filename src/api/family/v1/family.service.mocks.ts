@@ -14,6 +14,7 @@ import { UpdateFamilyUseCase } from '@family/application/use-case/UpdateFamilyUs
 import { FamilyStatus } from '@family/domain/enum';
 import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/AddFamilyToCategoryScopesUseCase';
 import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFamilyToTagScopesUseCase';
+import { DeleteFinanceDataByOwnerUseCase } from '@finance/application/use-case/DeleteFinanceDataByOwnerUseCase';
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
@@ -50,6 +51,7 @@ const addFamilyToCategoryScopesMock = { execute: jest.fn().mockResolvedValue(und
 const addFamilyToTagScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyAccountFavoritesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const purgeActivityMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteFinanceDataMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteTripsMock = { execute: jest.fn().mockResolvedValue(0) };
 const deletePlaceCategoriesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteChecklistTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
@@ -101,6 +103,7 @@ beforeEach(async () => {
       },
       { provide: RemoveFamilyFromTagScopesUseCase, useValue: removeFamilyFromTagScopesMock },
       { provide: PurgeActivityByOwnerUseCase, useValue: purgeActivityMock },
+      { provide: DeleteFinanceDataByOwnerUseCase, useValue: deleteFinanceDataMock },
       { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
       { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: DeletePlaceCategoriesByOwnerUseCase, useValue: deletePlaceCategoriesMock },
@@ -133,6 +136,7 @@ const mocks = {
   createFamilyUseCase: createFamilyUseCaseMock,
   deleteChecklistTemplates: deleteChecklistTemplatesMock,
   deleteFamilyUseCase: deleteFamilyUseCaseMock,
+  deleteFinanceData: deleteFinanceDataMock,
   deletePackingTemplates: deletePackingTemplatesMock,
   deletePlaceCategories: deletePlaceCategoriesMock,
   deleteTrips: deleteTripsMock,

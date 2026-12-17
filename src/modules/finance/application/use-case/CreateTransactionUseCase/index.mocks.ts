@@ -33,6 +33,7 @@ const computeMock = { execute: jest.fn() };
 
 const accountMock = new AccountEntityFixture().build();
 const ensureConsistencyMock = { execute: jest.fn().mockResolvedValue({ account: accountMock }) };
+const inboxRepositoryMock = { findInboxItemById: jest.fn() };
 const transactionRepositoryMock = {
   createTransaction: jest.fn().mockResolvedValue(transactionMock),
 };
@@ -51,6 +52,7 @@ beforeEach(async () => {
       CreateTransactionUseCase,
       { provide: ComputeCardInvoicesUseCase, useValue: computeMock },
       { provide: EnsureTransactionConsistencyUseCase, useValue: ensureConsistencyMock },
+      { provide: 'IFinanceInboxRepository', useValue: inboxRepositoryMock },
       { provide: 'IFinanceTransactionRepository', useValue: transactionRepositoryMock },
     ],
   }).compile();
@@ -63,6 +65,7 @@ const mocks = {
   card: cardMock,
   compute: computeMock,
   ensureConsistency: ensureConsistencyMock,
+  inboxRepository: inboxRepositoryMock,
   input: inputMock,
   transaction: transactionMock,
   transactionRepository: transactionRepositoryMock,

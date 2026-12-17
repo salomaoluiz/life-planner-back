@@ -66,6 +66,8 @@ export const CreateTransactionApiSchema = TransactionFieldsSchema.partial({
 })
   .extend({
     currency: CurrencyApiSchema.optional(),
+    // Spec 165 FR 6: records this "To record" item in the same transaction (409 INBOX_ITEM_NOT_OPEN when not OPEN).
+    inboxItemId: z.uuid().optional(),
     local: LocalAmountApiSchema.optional(),
     projected: z.boolean().optional(),
     tripBookingId: z.uuid().optional(),
