@@ -356,7 +356,7 @@ const useCases = [
     { provide: 'IFinanceInboxRepository', useClass: FinanceInboxRepository },
     { provide: 'IFinanceInboxDatasource', useClass: FinanceInboxDatasource },
     { provide: 'IFinanceInboxVersionDatasource', useClass: FinanceInboxVersionDatasource },
-    { provide: 'IFinanceInboxVersionRepository', useClass: FinanceInboxVersionRepository },
+    { provide: 'IInboxVersionRepository', useClass: FinanceInboxVersionRepository },
     { provide: 'IFinanceInstallmentPlanRepository', useClass: FinanceInstallmentPlanRepository },
     { provide: 'IFinanceInstallmentPlanDatasource', useClass: FinanceInstallmentPlanDatasource },
     { provide: 'IFinanceInvoicePaymentRepository', useClass: FinanceInvoicePaymentRepository },
