@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 
 import { FindReinvestmentSettingsUseCase } from '@finance/application/use-case/FindReinvestmentSettingsUseCase';
 import { SyncReinvestmentUseCase } from '@finance/application/use-case/SyncReinvestmentUseCase';
@@ -11,17 +12,18 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 // port inside their write transaction: settings off short-circuits after one read (no totals, no locale, no sync);
 // otherwise the received-income totals of the affected months are read (grouped query + batched FX) and the finance
 // sync recalculates each month in the same transaction.
+// `GetReinvestmentTotalsUseCase` depends on the income repository, which depends on the income datasource that
+// injects this port: resolved lazily through ModuleRef to keep the DI graph acyclic.
 @Injectable()
 export class ReinvestmentSyncService implements IReinvestmentSync {
   constructor(
     @Inject(FindReinvestmentSettingsUseCase)
     private readonly findSettingsUseCase: FindReinvestmentSettingsUseCase,
-    @Inject(GetReinvestmentTotalsUseCase)
-    private readonly getTotalsUseCase: GetReinvestmentTotalsUseCase,
     @Inject(SyncReinvestmentUseCase)
     private readonly syncUseCase: SyncReinvestmentUseCase,
     @Inject(GetNotificationLocaleUseCase)
     private readonly getLocaleUseCase: GetNotificationLocaleUseCase,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   async sync(params: ReinvestmentSyncParams): Promise<void> {
@@ -45,7 +47,8 @@ export class ReinvestmentSyncService implements IReinvestmentSync {
     const locale = localeUserId
       ? await this.getLocaleUseCase.execute({ userId: localeUserId })
       : 'pt-BR';
-    const totals = await this.getTotalsUseCase.execute({
+    const getTotalsUseCase = this.moduleRef.get(GetReinvestmentTotalsUseCase, { strict: false });
+    const totals = await getTotalsUseCase.execute({
       months,
       owner: params.owner,
       ownerId: params.ownerId,

@@ -6,9 +6,9 @@ const sync = { execute: jest.fn() };
 const getLocale = { execute: jest.fn() };
 const service = new ReinvestmentSyncService(
   findSettings as never,
-  getTotals as never,
   sync as never,
   getLocale as never,
+  { get: () => getTotals } as never,
 );
 const params = {
   actorUserId: 'user-1',
