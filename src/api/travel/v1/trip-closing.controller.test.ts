@@ -68,3 +68,16 @@ describe('TripClosingController (spec 163)', () => {
     await expect(setup.setPreference(request, { iofBp: 2500 })).rejects.toThrow(ValidationError);
   });
 });
+
+describe('TripClosingController without the client today', () => {
+  it('SHOULD let the service pick the day for every read and write', async () => {
+    await setup.get(request, id, {});
+    await setup.group(request, id, 'k', {});
+    await setup.keep(request, id, accountId, {});
+    await setup.clearKept(request, id, accountId, {});
+
+    expect(service.view).toHaveBeenCalledWith(userId, id, undefined);
+    expect(service.group).toHaveBeenCalledWith(userId, id, 'k', undefined);
+    expect(service.setLeftoverKept).toHaveBeenCalledTimes(2);
+  });
+});

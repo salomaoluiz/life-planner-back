@@ -99,3 +99,81 @@ describe('EstimatedGroups', () => {
     ).toEqual([]);
   });
 });
+
+describe('EstimatedGroups ordering and states', () => {
+  const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
+
+  it('SHOULD order accounts by name AND break ties by key', () => {
+    const result = buildEstimatedGroups(
+      [
+        row({ accountId: 'b', accountName: 'Zeta', card: null, id: '1', invoiceMonth: null }),
+        row({ accountId: 'a', accountName: 'Alpha', card: null, id: '2', invoiceMonth: null }),
+        row({ accountId: 'c', accountName: 'Alpha', card: null, id: '3', invoiceMonth: null }),
+      ],
+      owners,
+      'user-1',
+      '2027-03-10',
+    );
+
+    expect(result.groups.map((group) => group.key)).toEqual([
+      'ACCOUNT:a',
+      'ACCOUNT:c',
+      'ACCOUNT:b',
+    ]);
+  });
+
+  it('SHOULD order two closed invoices by closing date AND name an account without a name', () => {
+    const result = buildEstimatedGroups(
+      [
+        row({ id: '1', invoiceMonth: '2027-03' }),
+        row({ id: '2', invoiceMonth: '2027-02' }),
+        row({ accountId: 'x', accountName: null, card: null, id: '3', invoiceMonth: null }),
+      ],
+      owners,
+      'user-1',
+      '2027-03-10',
+    );
+
+    expect(result.groups.map((group) => group.key)).toEqual([
+      'CARD:card-1:2027-02',
+      'CARD:card-1:2027-03',
+      'ACCOUNT:x',
+    ]);
+    expect(result.groups[2].name).toBe('');
+  });
+
+  it('SHOULD skip a row of an owner the user does not read', () => {
+    const result = buildEstimatedGroups(
+      [row({ owner: OwnerType.FAMILY, ownerId: 'fam-1' })],
+      owners,
+      'user-1',
+      '2027-03-10',
+    );
+
+    expect(result.count).toBe(0);
+  });
+});
+
+describe('EstimatedGroups ties', () => {
+  const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
+
+  it('SHOULD break a tie of closing dates by key AND put cards before accounts in any order', () => {
+    const other = { ...CARD, id: 'card-0', title: 'Master' };
+    const result = buildEstimatedGroups(
+      [
+        row({ accountId: 'a', accountName: 'A', card: null, id: '0', invoiceMonth: null }),
+        row({ card: CARD, id: '1' }),
+        row({ card: other, id: '2' }),
+      ],
+      owners,
+      'user-1',
+      '2027-03-10',
+    );
+
+    expect(result.groups.map((group) => group.key)).toEqual([
+      'CARD:card-0:2027-03',
+      'CARD:card-1:2027-03',
+      'ACCOUNT:a',
+    ]);
+  });
+});

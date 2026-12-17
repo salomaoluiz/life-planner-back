@@ -4,10 +4,11 @@ import {
   ConfirmEstimatedAmountsInput,
   ConfirmEstimatedAmountsSchema,
 } from '@finance/application/dto/ConfirmEstimatedAmounts';
-import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
+import { hasOwnerAccess, OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import {
   ConfirmedAmount,
   ConfirmItemErrorCode,
+  ConfirmRow,
   ConfirmWrite,
 } from '@finance/domain/entity/TripClosing';
 import { IFinanceTripClosingRepository } from '@finance/domain/repository';
@@ -18,6 +19,17 @@ import { validate } from '@shared/infra/validation';
 interface ItemError {
   code: ConfirmItemErrorCode;
   id: string;
+}
+
+function refusalOf(row: ConfirmRow, owners: OwnerAccess[]): ConfirmItemErrorCode | undefined {
+  if (!hasOwnerAccess(owners, row)) {
+    return 'FORBIDDEN_ROW';
+  }
+  if (owners.find((owner) => owner.ownerId === row.ownerId)?.archived) {
+    return 'ARCHIVED_FAMILY';
+  }
+
+  return row.amountEstimated ? undefined : 'NOT_ESTIMATED';
 }
 
 // Spec 163 FR 11/12: confirms (or accepts) the estimates of one invoice in one call. Every item is checked first and
@@ -53,25 +65,15 @@ export class ConfirmEstimatedAmountsUseCase implements UseCaseWithParams<
 
     for (const item of input.items) {
       const row = rows.get(item.id);
-      const code = ((): ConfirmItemErrorCode | undefined => {
-        if (!row) {
-          return 'NOT_FOUND';
-        }
-        if (!hasOwnerAccess(input.accessibleOwners, row)) {
-          return 'FORBIDDEN_ROW';
-        }
-        if (input.accessibleOwners.find((owner) => owner.ownerId === row.ownerId)?.archived) {
-          return 'ARCHIVED_FAMILY';
-        }
-        if (!row.amountEstimated) {
-          return 'NOT_ESTIMATED';
-        }
+      if (!row) {
+        errors.push({ code: 'NOT_FOUND', id: item.id });
+        continue;
+      }
 
-        return undefined;
-      })();
+      const code = refusalOf(row, input.accessibleOwners);
 
-      if (code || !row) {
-        errors.push({ code: code ?? 'NOT_FOUND', id: item.id });
+      if (code) {
+        errors.push({ code, id: item.id });
         continue;
       }
 

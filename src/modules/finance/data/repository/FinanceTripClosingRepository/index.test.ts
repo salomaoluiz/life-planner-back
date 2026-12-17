@@ -269,3 +269,113 @@ describe('findEstimatedInvoiceNotices', () => {
     expect(await setup.findEstimatedInvoiceNotices(['u1'])).toEqual([]);
   });
 });
+
+describe('sparse reads', () => {
+  it('SHOULD list no payments WHEN no estimated row sits on a card AND skip groups of a cancelled trip or unknown card', async () => {
+    client.financialTransaction.findMany.mockResolvedValue([
+      {
+        account: null,
+        account_id: null,
+        credit_card: null,
+        credit_card_id: null,
+        date: new Date('2027-03-01T00:00:00Z'),
+        description: 'Cash',
+        fx_rate: null,
+        id: 'r1',
+        invoice_month: null,
+        original_amount: null,
+        original_currency: null,
+        owner: 'USER',
+        owner_id: 'u1',
+        value: 100,
+      },
+    ]);
+
+    expect((await setup.findEstimatedRows('t1'))[0]).toMatchObject({
+      card: null,
+      invoicePaid: false,
+    });
+    expect(client.financialInvoicePayment.findMany).not.toHaveBeenCalled();
+
+    client.financialTransaction.groupBy.mockResolvedValue([
+      {
+        _count: { _all: 1 },
+        credit_card_id: 'card-1',
+        invoice_month: '2027-03',
+        owner: 'USER',
+        owner_id: 'u1',
+        trip_id: 't1',
+      },
+      {
+        _count: { _all: 1 },
+        credit_card_id: 'ghost',
+        invoice_month: '2027-03',
+        owner: 'USER',
+        owner_id: 'u1',
+        trip_id: 't2',
+      },
+    ]);
+    client.trip.findMany.mockResolvedValue([
+      { id: 't1', name: 'Gone', status: 'CANCELLED' },
+      { id: 't2', name: 'Lisbon', status: 'DONE' },
+    ]);
+    client.financialCreditCard.findMany.mockResolvedValue([
+      { closing_day: 5, due_day: 12, id: 'card-1', title: 'Visa' },
+    ]);
+    client.tripTraveler.findMany.mockResolvedValue([]);
+    client.financialInvoicePayment.findMany.mockResolvedValue([]);
+
+    expect(await setup.findEstimatedInvoiceNotices(['u1'])).toEqual([]);
+  });
+
+  it('SHOULD answer a zero sum WHEN the aggregate has no IOF', async () => {
+    client.financialTransaction.aggregate.mockResolvedValue({ _sum: { iof_amount: null } });
+
+    expect(await setup.sumIof('t1', [{ owner: 'USER', ownerId: 'u1' }])).toBe(0);
+  });
+});
+
+describe('defensive branches', () => {
+  it('SHOULD ignore groups without trip or card AND notify nobody for a family trip without unmuted members', async () => {
+    client.financialTransaction.groupBy.mockResolvedValue([
+      {
+        _count: { _all: 1 },
+        credit_card_id: null,
+        invoice_month: '2027-03',
+        owner: 'USER',
+        owner_id: 'u1',
+        trip_id: null,
+      },
+      {
+        _count: { _all: 1 },
+        credit_card_id: 'card-1',
+        invoice_month: '2027-03',
+        owner: 'FAMILY',
+        owner_id: 'f1',
+        trip_id: 't1',
+      },
+    ]);
+    client.trip.findMany.mockResolvedValue([{ id: 't1', name: 'Lisbon', status: 'DONE' }]);
+    client.financialCreditCard.findMany.mockResolvedValue([
+      { closing_day: 5, due_day: 12, id: 'card-1', title: 'Visa' },
+    ]);
+    client.tripTraveler.findMany.mockResolvedValue([]);
+    client.financialInvoicePayment.findMany.mockResolvedValue([]);
+
+    expect(await setup.findEstimatedInvoiceNotices(['u1'])).toEqual([]);
+  });
+
+  it('SHOULD skip the payment read WHEN every item is only accepted', async () => {
+    tx.financialTransaction.findMany.mockResolvedValue([]);
+    tx.$queryRaw.mockResolvedValueOnce([
+      locked({ account_id: 'acc-1', credit_card_id: null, invoice_month: null, paid: true }),
+    ]);
+
+    const result = await setup.confirmAmounts([
+      { accept: true, id: 'r1', iofAmount: null, value: 0 },
+    ]);
+
+    expect(result).toEqual([{ id: 'r1', iofAmount: null, value: 5000 }]);
+    expect(tx.financialInvoicePayment.findMany).not.toHaveBeenCalled();
+  });
+});

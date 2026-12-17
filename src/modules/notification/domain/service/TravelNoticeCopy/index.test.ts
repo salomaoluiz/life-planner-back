@@ -202,3 +202,26 @@ describe('travelLine', () => {
     ).toBe('Check-out: Hotel X');
   });
 });
+
+describe('travelLine invoice notices (spec 163 FR 24)', () => {
+  const snapshot = { cardName: 'Visa', count: 5, dueDay: '12', tripName: 'Lisbon' };
+
+  it('SHOULD write the closed and the due lines in both locales, without amounts', () => {
+    expect(travelLine(item('TRAVEL_CLOSING', { ...snapshot, offsetKey: 'CLOSED' }), 'en-US')).toBe(
+      'Visa invoice closed: check 5 expenses of the trip Lisbon',
+    );
+    expect(travelLine(item('TRAVEL_CLOSING', { ...snapshot, offsetKey: 'DUE' }), 'en-US')).toBe(
+      'Visa invoice is due on 12: 5 expenses of Lisbon still estimated',
+    );
+    expect(travelLine(item('TRAVEL_CLOSING', { ...snapshot, offsetKey: 'CLOSED' }), 'pt-BR')).toBe(
+      'Fatura do Visa fechou: confira 5 gastos da viagem Lisbon',
+    );
+    expect(travelLine(item('TRAVEL_CLOSING', { ...snapshot, offsetKey: 'DUE' }), 'pt-BR')).toBe(
+      'Fatura do Visa vence dia 12: 5 gastos de Lisbon ainda estimados',
+    );
+  });
+
+  it('SHOULD survive a snapshot without the optional parts', () => {
+    expect(travelLine(item('TRAVEL_CLOSING', {}), 'en-US')).toContain('invoice closed');
+  });
+});

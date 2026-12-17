@@ -242,3 +242,80 @@ describe('writes and the pending total', () => {
     expect(await setup.pendingTotal('user-1', owners, 'trip-1', '2027-03-10')).toBeNull();
   });
 });
+
+describe('defaults and sparse data', () => {
+  it('SHOULD default the day AND name an unknown member and a leftover without a wallet name', async () => {
+    mocks.base.execute.mockResolvedValue({
+      iofBp: 350,
+      readOnly: false,
+      trip: { ...trip, currency: undefined, travelers: [] },
+      wallets: [],
+    });
+    mocks.wallets.figures.mockResolvedValue({
+      ...figures(),
+      accounts: new Map(),
+      averages: {},
+    });
+    mocks.bookings.list.mockResolvedValue({});
+    mocks.settlements.homeLines.mockResolvedValue([]);
+    mocks.estimated.execute.mockResolvedValue({
+      anyCount: 1,
+      count: 0,
+      estimatedBrl: 0,
+      groups: [],
+      others: [{ count: 1, userId: 'ghost' }],
+      othersCount: 1,
+    });
+
+    const view = await setup.view('user-1', 'trip-1');
+
+    expect(view.estimated.others[0].name).toBe('');
+    expect(view.leftovers[0]).toMatchObject({ brl: 0, currency: '', name: '' });
+    expect(view.bookingsLeftToPay).toEqual({ count: 0, first: null });
+    expect(view.settlements).toEqual({ pending: false, summary: null });
+  });
+
+  it('SHOULD default the day of the group and of the leftover write', async () => {
+    await setup.group('user-1', 'trip-1', 'ACCOUNT:x');
+    await setup.setLeftoverKept('user-1', 'trip-1', 'w1', false);
+
+    expect(mocks.base.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
+    );
+  });
+
+  it('SHOULD answer a group of rows without original amounts with no average rate', async () => {
+    mocks.estimated.execute.mockResolvedValue({
+      anyCount: 1,
+      count: 1,
+      estimatedBrl: 900,
+      groups: [
+        {
+          count: 1,
+          estimatedBrl: 900,
+          key: 'ACCOUNT:a',
+          kind: 'ACCOUNT',
+          name: 'Checking',
+          rows: [
+            {
+              date: '2027-03-01',
+              description: 'Taxi',
+              fxRate: null,
+              id: 'r1',
+              invoicePaid: false,
+              originalAmount: null,
+              originalCurrency: null,
+              value: 900,
+            },
+          ],
+        },
+      ],
+      others: [],
+      othersCount: 0,
+    });
+
+    expect(
+      (await setup.group('user-1', 'trip-1', 'ACCOUNT:a', '2027-03-10')).averageRate,
+    ).toBeNull();
+  });
+});

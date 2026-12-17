@@ -266,3 +266,21 @@ describe('candidates', () => {
     });
   });
 });
+
+describe('closing fields (spec 163 FR 22)', () => {
+  it('SHOULD carry the IOF paid AND the closed date, null while open', async () => {
+    const open = await setup.report('user-1', 'trip-1', { today: '2027-05-01' });
+
+    expect(open).toMatchObject({ closedAt: null, iofPaid: 3500 });
+
+    spies.budget.mockResolvedValue({
+      budget: null,
+      readOnly: false,
+      trip: { ...trip, closedAt: new Date('2027-05-02T10:00:00.000Z') },
+    });
+
+    const closed = await setup.report('user-1', 'trip-1', { today: '2027-05-01' });
+
+    expect(closed.closedAt).toBe('2027-05-02T10:00:00.000Z');
+  });
+});
