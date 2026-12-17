@@ -24,6 +24,7 @@ import { InstallmentPlanController } from '@api/finance/v1/installment-plan.cont
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
 import { InvoiceService } from '@api/finance/v1/invoice.service';
+import { FinanceInboxCleanupJob } from '@api/finance/v1/job/FinanceInboxCleanupJob';
 import { MonthController } from '@api/finance/v1/month.controller';
 import { MonthService } from '@api/finance/v1/month.service';
 import { RecurrenceProjectionController } from '@api/finance/v1/recurrence-projection.controller';
@@ -99,6 +100,7 @@ import { UserModule } from '@user/user.module';
     CreditCardService,
     DashboardService,
     FinanceAccessService,
+    FinanceInboxCleanupJob,
     InboxService,
     InstallmentPlanService,
     InvoiceService,

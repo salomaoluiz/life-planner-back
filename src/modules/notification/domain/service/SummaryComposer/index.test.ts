@@ -90,6 +90,61 @@ describe('composeSummary', () => {
   });
 });
 
+describe('composeSummary with FINANCE_INBOX (spec 165 FR 36)', () => {
+  function inboxItem(overrides: Partial<NotificationItemInput> = {}): NotificationItemInput {
+    return item({
+      module: 'FINANCE',
+      route: '/financial/inbox',
+      snapshot: { count: 2, description: 'To record' },
+      sourceId: 'USER:user-1',
+      type: 'FINANCE_INBOX',
+      ...overrides,
+    });
+  }
+
+  it('SHOULD add ONE localized line summing the open items of every owner', () => {
+    const items = [
+      inboxItem({ sourceId: 'USER:user-1' }),
+      inboxItem({
+        owner: 'FAMILY' as never,
+        ownerId: 'family-1',
+        snapshot: { count: 1, description: 'Casa' },
+        sourceId: 'FAMILY:family-1',
+      }),
+    ];
+
+    expect(composeSummary(items, 'pt-BR')?.body).toBe('3 itens para lançar');
+    expect(composeSummary(items, 'en-US')?.body).toBe('3 items to record');
+  });
+
+  it('SHOULD name the reinvestment on the last day of the month WHEN the item carries it', () => {
+    const lastDay = inboxItem({
+      dueDate: '2026-12-31',
+      snapshot: {
+        count: 1,
+        description: 'To record',
+        reinvestmentCents: 30000,
+        reinvestmentMonth: '2026-12',
+      },
+    });
+
+    expect(composeSummary([lastDay], 'pt-BR')?.body).toBe('Reinvestimento de dez: R$ 300');
+    expect(composeSummary([lastDay], 'en-US')?.body).toBe('Reinvestment Dec: R$ 300');
+  });
+
+  it('SHOULD keep the other lines next to the single inbox line', () => {
+    const notice = composeSummary(
+      [
+        inboxItem(),
+        item({ description: 'Conta de luz', module: 'FINANCE', type: 'FINANCE_BILL_DUE' }),
+      ],
+      'pt-BR',
+    );
+
+    expect(notice?.body).toBe('Conta de luz, 2 itens para lançar');
+  });
+});
+
 describe('composeUrgent', () => {
   it('SHOULD write the stock title with the location and owner in the body', () => {
     const notice = composeUrgent(item({ description: 'Creme de leite' }), 'pt-BR');

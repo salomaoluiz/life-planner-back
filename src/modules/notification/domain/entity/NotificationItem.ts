@@ -45,6 +45,9 @@ export interface NotificationSnapshot {
   rate?: string;
   // Spec 158 FR 27: the weather sentence of the eve of the trip.
   weather?: { city: string; max: number; min: number; rain: 'LIKELY' | 'POSSIBLE' | 'UNLIKELY' };
+  // Spec 165 FR 36: on the last day of the month the open reinvestment item of that month, in cents.
+  reinvestmentCents?: number;
+  reinvestmentMonth?: string;
 }
 
 // What a collector hands to the service (FR 30): the service knows nothing about stock or finance.

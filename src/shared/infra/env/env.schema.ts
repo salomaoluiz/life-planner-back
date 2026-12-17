@@ -48,6 +48,11 @@ export const envSchema = z
     DB_POOL_MAX: optionalInt(1, 20),
     DB_STATEMENT_TIMEOUT_MS: optionalInt(0, 0),
 
+    // Finance inbox (spec 165): daily cleanup of RECORDED/DISCARDED items after 30 days
+    FINANCE_INBOX_CLEANUP_JOB_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
     // Finance (spec 081): seconds-scale cache of the recurrence materialization check, 0 disables it
     FINANCE_MATERIALIZATION_GATE_TTL_MS: optionalInt(0, 60000),
 

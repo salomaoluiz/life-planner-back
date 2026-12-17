@@ -380,6 +380,10 @@ export class EnvService {
 
   // Finance
 
+  get financeInboxCleanupJobEnabled(): Env['FINANCE_INBOX_CLEANUP_JOB_ENABLED'] {
+    return this.nestConfigService.get('FINANCE_INBOX_CLEANUP_JOB_ENABLED');
+  }
+
   get financeMaterializationGateTtlMs(): Env['FINANCE_MATERIALIZATION_GATE_TTL_MS'] {
     return this.nestConfigService.get('FINANCE_MATERIALIZATION_GATE_TTL_MS');
   }

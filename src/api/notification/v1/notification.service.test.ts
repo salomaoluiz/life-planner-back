@@ -158,6 +158,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
     timeZone: 'America/Sao_Paulo',
     types: {
       FINANCE_BILL_DUE: true,
+      FINANCE_INBOX: true,
       FINANCE_INVOICE_DUE: false,
       INVESTMENT_REVIEW_DUE: true,
       MARKET_DATA_SOURCE: true,

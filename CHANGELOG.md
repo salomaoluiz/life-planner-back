@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.27.0] - 2026-12-17
+
+### Added
+
+- "To record" inbox for pending expenses and incomes: list and count with ETag, discard/restore, and recording into a normal transaction (spec 165).
+- Monthly reinvestment per owner: settings with this month's preview, and one reinvestment item rounded up to R$ 50 that follows received investment incomes (spec 165).
+- Scoped API tokens (`FINANCE_INBOX_CREATE`) and a token-only `POST /finance/inbox` endpoint for automations and Shortcuts (spec 165).
+- Daily summary line for items to record, naming the month's reinvestment on the last day (`FINANCE_INBOX`), and a daily cleanup of closed inbox items after 30 days (spec 165).
+
 ## [9.26.0] - 2026-12-17
 
 ### Added

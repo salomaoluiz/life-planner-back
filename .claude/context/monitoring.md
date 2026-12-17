@@ -46,3 +46,5 @@ The feed URL is a bearer secret: `redactSensitivePath` (exception filter) and th
 ## API tokens (spec 165)
 
 `scrub.ts` (`redactSearch` used for every string, URL, query string, breadcrumb and extra) replaces `lpt_[A-Za-z0-9_-]+` with `[redacted]`, like the calendar link. The `Authorization` header is dropped and the token value/hash are never logged or copied into activity snapshots (only `prefix` and `name`).
+
+Spec 165 B5 adds no secret: the `FINANCE_INBOX` notice snapshot holds only owner/count and, on the last day, the open reinvestment amount/`YYYY-MM`; the cleanup job logs only the deleted count (`FinanceInboxCleanupJob`, tag `job` on failures).

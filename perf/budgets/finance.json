@@ -340,20 +340,36 @@
   },
   "GET /api/v1/finance/inbox": {
     "indexes": null,
-    "kind": "unmeasured",
+    "kind": "read",
     "maxBytes": null,
-    "maxQueries": 0,
+    "maxQueries": 3,
     "p50Ms": null,
-    "reason": "Inbox reads are budgeted with the inbox ETag perf entries (spec 165).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/inbox #revalidate": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 3,
+    "p50Ms": null,
+    "revalidate": true,
     "scenario": ""
   },
   "GET /api/v1/finance/inbox/count": {
     "indexes": null,
-    "kind": "unmeasured",
+    "kind": "read",
     "maxBytes": null,
-    "maxQueries": 0,
+    "maxQueries": 3,
     "p50Ms": null,
-    "reason": "Inbox reads are budgeted with the inbox ETag perf entries (spec 165).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/inbox/count #revalidate": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 3,
+    "p50Ms": null,
+    "revalidate": true,
     "scenario": ""
   },
   "GET /api/v1/finance/installment-plans/:id": {
@@ -826,7 +842,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Token-only external create; writes are not measured (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
   "POST /api/v1/finance/inbox/:id/discard": {

@@ -40,6 +40,7 @@ const envVarsMock = {
   FILE_THUMB_URL_TTL_SECONDS: 3600,
   FILE_URL_SECRET: 'your-file-url-secret-0123456789-abcdef',
   FILE_URL_TTL_SECONDS: 300,
+  FINANCE_INBOX_CLEANUP_JOB_ENABLED: true,
   FINANCE_MATERIALIZATION_GATE_TTL_MS: 60000,
   FINNHUB_TOKEN: 'your-finnhub-token',
   GITHUB_TOKEN: 'your-token',

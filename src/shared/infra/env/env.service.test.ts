@@ -91,6 +91,7 @@ const testCases: { key: EnvVarKey; method: EnvServiceKey }[] = [
   { key: 'DB_PORT', method: 'dbPort' },
   { key: 'DB_STATEMENT_TIMEOUT_MS', method: 'dbStatementTimeoutMs' },
   { key: 'DB_USER', method: 'dbUser' },
+  { key: 'FINANCE_INBOX_CLEANUP_JOB_ENABLED', method: 'financeInboxCleanupJobEnabled' },
   { key: 'FINANCE_MATERIALIZATION_GATE_TTL_MS', method: 'financeMaterializationGateTtlMs' },
   { key: 'JWT_EXPIRES_IN', method: 'jwtExpiresIn' },
   { key: 'STOCK_FORECAST_GATE_TTL_MS', method: 'stockForecastGateTtlMs' },

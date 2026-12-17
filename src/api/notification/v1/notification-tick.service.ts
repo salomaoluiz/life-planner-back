@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { FinanceInboxNoticeCollector } from '@api/notification/v1/collectors/FinanceInboxNoticeCollector';
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
@@ -42,6 +43,7 @@ const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
   'TRAVEL_FX_ALERT',
 ]);
 const URGENT_EXCLUDED = new Set<NotificationItemInput['type']>([
+  'FINANCE_INBOX',
   'INVESTMENT_REVIEW_DUE',
   'TRAVEL_BOOKING',
   'TRAVEL_CLOSING',
@@ -75,6 +77,7 @@ export class NotificationTickService {
     private readonly createReminderNoticesUseCase: CreateReminderNoticesUseCase,
     private readonly createSummaryNoticeUseCase: CreateSummaryNoticeUseCase,
     private readonly createUrgentNoticesUseCase: CreateUrgentNoticesUseCase,
+    private readonly financeInboxNoticeCollector: FinanceInboxNoticeCollector,
     private readonly financeNoticeCollector: FinanceNoticeCollector,
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
     private readonly findNotificationUsersUseCase: FindNotificationUsersUseCase,
@@ -366,6 +369,7 @@ export class NotificationTickService {
     };
     const collectors: INoticeCollector[] = [
       this.stockNoticeCollector,
+      this.financeInboxNoticeCollector,
       this.financeNoticeCollector,
       this.marketDataNoticeCollector,
       this.investmentReviewNoticeCollector,
