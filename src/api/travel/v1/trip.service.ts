@@ -29,12 +29,14 @@ import { SetTravelModeUseCase } from '@travel/application/use-case/SetTravelMode
 import { UpdateTripUseCase } from '@travel/application/use-case/UpdateTripUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripView } from '@travel/domain/entity/TripEntity';
-import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
+import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 import { travelModeOf } from '@travel/domain/service/TravelMode';
 
 type Body = Record<string, unknown>;
 
 function toTripOutput(trip: TripView, userId: string): TripApiType {
+  const estimate = trip.estimate;
+
   return {
     ...(trip.closedAt ? { closedAt: trip.closedAt.toISOString() } : {}),
     closingAvailable: trip.closingAvailable,
@@ -47,13 +49,16 @@ function toTripOutput(trip: TripView, userId: string): TripApiType {
       id: destination.id,
       name: destination.name,
     })),
-    endDate: trip.endDate,
+    endDate: trip.endDate ?? null,
+    estimate,
     icon: trip.icon,
     id: trip.id,
+    ...(trip.idea ? { idea: { ...trip.idea, estimate } } : {}),
     name: trip.name,
+    notes: trip.notes,
     owner: { id: trip.ownerId, type: trip.owner },
     readOnly: trip.readOnly,
-    startDate: trip.startDate,
+    startDate: trip.startDate ?? null,
     status: trip.status,
     ...(trip.suggestedStatus ? { suggestedStatus: trip.suggestedStatus } : {}),
     travelers: trip.travelers.map((traveler) => ({
@@ -213,6 +218,8 @@ export class TripService {
     const trip = await this.updateTripUseCase.execute({
       ...body,
       accessibleOwners,
+      // Spec 164 FR 18: counted inside the trip lock when the trip goes back to an idea.
+      countExpenseRows: async (tripId: string) => this.countTripRowsUseCase.execute({ tripId }),
       iconCatalog: await this.iconCatalog(body.icon),
       id,
       keepBudgetCategoryIds,
@@ -257,6 +264,11 @@ export class TripService {
     language: 'en' | 'pt',
     today = utcToday(),
   ): Promise<TripItemApiType> {
+    // Spec 164 FR 24: an idea never calls the weather provider; its destinations stay PENDING until it is planned.
+    if (response.item.status === TripStatus.IDEA) {
+      return response;
+    }
+
     const destinationIds = response.item.destinations
       .filter((destination) => destination.geoStatus === 'PENDING')
       .map((destination) => destination.id);

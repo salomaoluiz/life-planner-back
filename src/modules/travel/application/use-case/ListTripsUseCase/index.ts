@@ -5,7 +5,7 @@ import { validate } from '@shared/infra/validation';
 import { ListTripsInput, ListTripsSchema } from '@travel/application/dto/Trip';
 import { toTripView } from '@travel/application/service/TripAccess';
 import { TripCounts, TripView } from '@travel/domain/entity/TripEntity';
-import { TRIPS_PAGE_SIZE } from '@travel/domain/enum';
+import { TRIPS_PAGE_SIZE, TripStatus } from '@travel/domain/enum';
 import { ITripRepository } from '@travel/domain/repository';
 import { formatCursor, parseCursor } from '@travel/domain/service/TripRules';
 
@@ -44,11 +44,17 @@ export class ListTripsUseCase implements UseCaseWithParams<ListTripsInput, ListT
       }),
       this.trips.count(owners),
     ]);
+    const ideaIds = page.items
+      .filter((trip) => trip.status === TripStatus.IDEA)
+      .map((trip) => trip.id);
+    const placeCounts = ideaIds.length > 0 ? ((await this.trips.countPlaces(ideaIds)) ?? {}) : {};
     const last = page.items[page.items.length - 1];
 
     return {
       counts,
-      items: page.items.map((trip) => toTripView(trip, input.accessibleOwners, input.today)),
+      items: page.items.map((trip) =>
+        toTripView(trip, input.accessibleOwners, input.today, placeCounts[trip.id] ?? 0),
+      ),
       nextCursor: page.hasMore && last ? formatCursor(input.group, last) : null,
     };
   }

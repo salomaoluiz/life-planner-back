@@ -14,8 +14,8 @@ import {
 } from '@travel/domain/entity/TripCurrencyEntity';
 import { ITripCurrencyRepository } from '@travel/domain/repository';
 
-function day(value: Date): string {
-  return value.toISOString().slice(0, 10);
+function day(value: Date | null): string {
+  return value ? value.toISOString().slice(0, 10) : '';
 }
 function toAlert(row: TripAlertRow): TripFxAlertCandidate {
   return {

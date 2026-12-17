@@ -3,7 +3,11 @@ import { Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetTripBookingInput, GetTripBookingSchema } from '@travel/application/dto/Booking';
-import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  isArchived,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripBookingRepository, ITripRepository } from '@travel/domain/repository';
@@ -32,7 +36,9 @@ export class GetTripBookingUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
 
     return { booking, canWrite: !isArchived(input.accessibleOwners, trip), trip };
   }

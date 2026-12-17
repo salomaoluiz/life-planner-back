@@ -15,6 +15,7 @@ import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerA
 import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { ApplyDefaultTripShareUseCase } from '@travel/application/use-case/ApplyDefaultTripShareUseCase';
 import { AssertTripLinkableUseCase } from '@travel/application/use-case/AssertTripLinkableUseCase';
 import { GetTripBookingsUseCase } from '@travel/application/use-case/GetTripBookingsUseCase';
@@ -44,12 +45,14 @@ const SHAREABLE_KINDS: Partial<Record<TripGroupType, TripShareTargetKind>> = {
 };
 
 function tripRef(trip: TripEntity) {
+  const planned = requirePlanned(trip);
+
   return {
-    endDate: trip.endDate,
-    id: trip.id,
-    owner: trip.owner,
-    ownerId: trip.ownerId,
-    startDate: trip.startDate,
+    endDate: planned.endDate,
+    id: planned.id,
+    owner: planned.owner,
+    ownerId: planned.ownerId,
+    startDate: planned.startDate,
   };
 }
 function utcToday(): string {

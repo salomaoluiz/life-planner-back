@@ -9,7 +9,7 @@ import {
   SignAttachmentLinkSchema,
 } from '@travel/application/dto/Attachment';
 import { SignedLink, signedLink } from '@travel/application/service/AttachmentLinks';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { ITripBookingAttachmentRepository, ITripRepository } from '@travel/domain/repository';
 
 // Spec 152 FR 16: the signing user must read the trip now; the link is not revoked when access is lost later.
@@ -33,7 +33,7 @@ export class SignAttachmentLinkUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    await loadReadableTrip(this.trips, input.accessibleOwners, attachment.tripId);
+    requirePlanned(await loadReadableTrip(this.trips, input.accessibleOwners, attachment.tripId));
 
     return signedLink(this.signer, {
       attachmentId: attachment.id,

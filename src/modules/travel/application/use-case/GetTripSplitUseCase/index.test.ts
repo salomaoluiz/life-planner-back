@@ -42,4 +42,14 @@ describe('execute', () => {
 
     await expect(setup.execute({ ...base, targets: [] })).rejects.toBeInstanceOf(NotFoundException);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    spies.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(setup.execute({ ...base, targets: [] })).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+  });
 });

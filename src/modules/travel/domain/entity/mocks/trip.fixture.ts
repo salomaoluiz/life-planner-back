@@ -7,6 +7,7 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
   return {
     closedAt: null,
     color: '#4F5BD5',
+    createdAt: new Date('2026-12-01T10:00:00.000Z'),
     creatorId: 'user-1',
     currency: null,
     destinations: [
@@ -25,10 +26,14 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
         name: 'Porto',
       },
     ],
+    durationDays: null,
     endDate: '2027-04-26',
+    estimateAmount: null,
+    estimateMode: null,
     icon: 'airplane',
     id: 'trip-1',
     name: 'Portugal trip',
+    notes: null,
     owner: OwnerType.USER,
     ownerId: 'user-1',
     startDate: '2027-04-12',
@@ -52,6 +57,8 @@ export function tripFixture(overrides: Partial<TripEntity> = {}): TripEntity {
         userId: null,
       },
     ],
+    whenMonth: null,
+    whenYear: null,
     ...overrides,
   };
 }
@@ -59,6 +66,8 @@ export function tripRepositorySpies(): Record<keyof ITripRepository, jest.Mock> 
   return {
     convertMembersToGuests: jest.fn(),
     count: jest.fn(),
+    countIdeaBlockers: jest.fn(),
+    countPlaces: jest.fn().mockResolvedValue({}),
     create: jest.fn(),
     deleteById: jest.fn(),
     deleteByOwner: jest.fn(),

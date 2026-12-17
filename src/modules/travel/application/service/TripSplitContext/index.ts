@@ -1,7 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 
 import { loadWritableTrip } from '@travel/application/service/ChecklistAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { StoredSplitGroup, TripSplitSettingsEntity } from '@travel/domain/entity/TripSplitEntity';
@@ -74,7 +74,10 @@ export async function loadSplitContext(
   accessibleOwners: OwnerAccess[],
   tripId: string,
 ): Promise<SplitContext> {
-  return buildContext(split, await loadReadableTrip(trips, accessibleOwners, tripId));
+  return buildContext(
+    split,
+    requirePlanned(await loadReadableTrip(trips, accessibleOwners, tripId)),
+  );
 }
 // Writes: the owner is writable, the trip is not CANCELLED and the split is available (FR 3, section 4).
 export async function loadWritableSplitContext(

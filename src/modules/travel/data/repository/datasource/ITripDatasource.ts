@@ -2,7 +2,8 @@ import { Prisma } from '@db/client';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripGroup } from '@travel/domain/enum';
-import { TripWrite } from '@travel/domain/repository';
+import { TripIdeaBlockerCounts, TripWrite } from '@travel/domain/repository';
+import { TripCursor, TripIdeasCursor } from '@travel/domain/service/TripRules';
 
 export const TRIP_INCLUDE = {
   destinations: { orderBy: { position: 'asc' } },
@@ -12,6 +13,8 @@ export const TRIP_INCLUDE = {
 export interface ITripDatasource {
   convertMembersToGuests(userId: string, familyId: string): Promise<number>;
   count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCountRow[]>;
+  countIdeaBlockers(tripId: string): Promise<TripIdeaBlockerCounts>;
+  countPlaces(tripIds: string[]): Promise<TripPlaceCountRow[]>;
   create(trip: TripWrite, creatorId: string): Promise<TripRow>;
   deleteById(id: string): Promise<string[]>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
@@ -53,16 +56,16 @@ export interface TripCountRow {
 }
 export interface TripHomeRow {
   created_at: Date;
-  end_date: Date;
+  end_date: Date | null;
   id: string;
   owner: 'FAMILY' | 'USER';
   owner_id: string;
-  start_date: Date;
+  start_date: Date | null;
   status: string;
   travelers: { home_dismissed_at: Date | null }[];
 }
 export interface TripListQuery {
-  cursor?: { date: string; id: string; rank: number };
+  cursor?: TripCursor | TripIdeasCursor;
   group: TripGroup;
   includeCancelled: boolean;
   limit: number;
@@ -75,5 +78,9 @@ export interface TripLookupRow {
   name: string;
   owner: 'FAMILY' | 'USER';
   owner_id: string;
+}
+export interface TripPlaceCountRow {
+  count: number;
+  trip_id: string;
 }
 export type TripRow = Prisma.TripGetPayload<{ include: typeof TRIP_INCLUDE }>;

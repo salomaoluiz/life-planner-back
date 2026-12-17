@@ -20,6 +20,7 @@ import { minorUnitFactor } from '@finance/domain/service/CurrencyMinorUnits';
 import { GetFxRateForDateUseCase } from '@investment/application/use-case/GetFxRateForDateUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { DeleteTripBudgetUseCase } from '@travel/application/use-case/DeleteTripBudgetUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { PreviewTripSavingsMoveUseCase } from '@travel/application/use-case/PreviewTripSavingsMoveUseCase';
@@ -42,12 +43,14 @@ function toSums(rows: TripBudgetRows): BudgetRowSum[] {
   return rows.sums.map((sum) => ({ ...sum }));
 }
 function tripRef(trip: TripEntity) {
+  const planned = requirePlanned(trip);
+
   return {
-    endDate: trip.endDate,
-    id: trip.id,
-    owner: trip.owner,
-    ownerId: trip.ownerId,
-    startDate: trip.startDate,
+    endDate: planned.endDate,
+    id: planned.id,
+    owner: planned.owner,
+    ownerId: planned.ownerId,
+    startDate: planned.startDate,
   };
 }
 function utcToday(): string {
@@ -102,7 +105,8 @@ export class TripBudgetService {
     today = utcToday(),
   ): Promise<BudgetResponseApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
-    const { trip } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    const { trip: loaded } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    const trip = requirePlanned(loaded);
     const allowed = await this.getAllowedBudgetCategoriesUseCase.execute({
       categoryIds: body.lines.map((line) => line.categoryId),
       owner: trip.owner,
@@ -137,7 +141,11 @@ export class TripBudgetService {
   // trip owner may use are suggested.
   async suggestions(userId: string, id: string): Promise<SuggestionsApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
-    const { budget, trip } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    const { budget, trip: loaded } = await this.getTripBudgetUseCase.execute({
+      accessibleOwners,
+      id,
+    });
+    const trip = requirePlanned(loaded);
     const lines = new Set(budget?.lines.map((line) => line.categoryId));
     const rows = await this.readRows(accessibleOwners, userId, trip, utcToday());
     const spent = new Map<string, number>();
@@ -183,7 +191,8 @@ export class TripBudgetService {
   // FR 6: how many budget lines a move to `familyId` would remove.
   async movePreview(userId: string, id: string, familyId: string): Promise<MovePreviewApiType> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
-    const { budget } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    const { budget, trip } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    requirePlanned(trip);
     const kept = await this.categoriesKeptByMove(budget, familyId);
     const savings = await this.previewTripSavingsMoveUseCase.execute({
       accessibleOwners,
@@ -218,7 +227,8 @@ export class TripBudgetService {
     trip: TripEntity;
     userId: string;
   }): Promise<BudgetResponseApiType> {
-    const { accessibleOwners, budget, readOnly, today, trip, userId } = params;
+    const { accessibleOwners, budget, readOnly, today, userId } = params;
+    const trip = requirePlanned(params.trip);
 
     if (!budget) {
       return { budget: null, lookups: { categories: [] }, readOnly };
@@ -304,7 +314,11 @@ export class TripBudgetService {
     budgetLineId: string,
   ): Promise<{ categoryIds?: string[]; excludeCategoryIds?: string[] }> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
-    const { budget, trip } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
+    const { budget, trip: loaded } = await this.getTripBudgetUseCase.execute({
+      accessibleOwners,
+      id,
+    });
+    const trip = requirePlanned(loaded);
     const lines = budget?.lines ?? [];
     const rows = await this.readRows(accessibleOwners, userId, trip, utcToday());
     const categoryIds = [

@@ -3,6 +3,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
@@ -51,7 +52,7 @@ export async function loadWritableTrip(
     throw tripRefusal('TRIP_CANCELLED_READ_ONLY', 'A cancelled trip is read only');
   }
 
-  return trip;
+  return requirePlanned(trip);
 }
 export function withDue(
   items: TripChecklistItemEntity[],
@@ -63,7 +64,7 @@ export function withDue(
     ...computeDue({
       daysBefore: item.daysBefore,
       doneAt: item.doneAt,
-      startDate: trip.startDate,
+      startDate: trip.startDate ?? '',
       today,
     }),
   }));

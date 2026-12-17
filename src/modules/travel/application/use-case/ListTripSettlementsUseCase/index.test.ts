@@ -1,7 +1,8 @@
 import { settlementFixture } from '@travel/domain/entity/mocks/settlement.fixture';
+import { tripFixture } from '@travel/domain/entity/mocks/trip.fixture';
 import { SETTLEMENTS_PAGE } from '@travel/domain/enum';
 
-import { owners, settlementSpies, setup } from './index.mocks';
+import { owners, settlementSpies, setup, spies } from './index.mocks';
 
 describe('execute', () => {
   it('SHOULD answer one page AND a cursor when more rows exist', async () => {
@@ -38,5 +39,18 @@ describe('execute', () => {
       limit: SETTLEMENTS_PAGE + 1,
       travelerId: 'tr-2',
     });
+  });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    spies.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(
+      setup.execute({ accessibleOwners: owners, tripId: 'trip-1' }),
+    ).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+    expect(settlementSpies.list).not.toHaveBeenCalled();
   });
 });

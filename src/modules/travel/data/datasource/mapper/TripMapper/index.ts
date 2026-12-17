@@ -1,7 +1,12 @@
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { TripRow } from '@travel/data/repository/datasource/ITripDatasource';
 import { TripDestinationEntity, TripEntity } from '@travel/domain/entity/TripEntity';
-import { TripDestinationGeoStatus, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import {
+  TripDestinationGeoStatus,
+  TripEstimateMode,
+  TripStatus,
+  TripTravelerKind,
+} from '@travel/domain/enum';
 
 export function toDestinationEntity(
   destination: TripRow['destinations'][number],
@@ -30,16 +35,21 @@ export function toTripEntity(row: TripRow): TripEntity {
   return {
     closedAt: row.closed_at,
     color: row.color,
+    createdAt: row.created_at,
     creatorId: row.creator_id,
     currency: row.currency,
     destinations: row.destinations.map(toDestinationEntity),
-    endDate: day(row.end_date),
+    durationDays: row.duration_days,
+    ...(row.end_date ? { endDate: day(row.end_date) } : {}),
+    estimateAmount: row.estimate_amount === null ? null : Number(row.estimate_amount),
+    estimateMode: row.estimate_mode as null | TripEstimateMode,
     icon: row.icon,
     id: row.id,
     name: row.name,
+    notes: row.notes,
     owner: row.owner as OwnerType,
     ownerId: row.owner_id,
-    startDate: day(row.start_date),
+    ...(row.start_date ? { startDate: day(row.start_date) } : {}),
     status: row.status as TripStatus,
     statusChangedAt: row.status_changed_at,
     // FR 16: a MEMBER's name is the user's current name, a GUEST's is stored.
@@ -51,6 +61,8 @@ export function toTripEntity(row: TripRow): TripEntity {
       travelModeOff: traveler.travel_mode_off,
       userId: traveler.user_id,
     })),
+    whenMonth: row.when_month,
+    whenYear: row.when_year,
   };
 }
 

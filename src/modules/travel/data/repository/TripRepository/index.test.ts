@@ -9,6 +9,8 @@ import { TripRepository } from './index';
 const datasource = {
   convertMembersToGuests: jest.fn(),
   count: jest.fn(),
+  countIdeaBlockers: jest.fn(),
+  countPlaces: jest.fn(),
   create: jest.fn(),
   deleteById: jest.fn(),
   deleteByOwner: jest.fn(),
@@ -28,20 +30,28 @@ const owners = [{ owner: OwnerType.USER, ownerId: 'user-1' }];
 
 function row(id: string): TripRow {
   return {
+    closed_at: null,
     color: '#4F5BD5',
+    created_at: new Date('2026-12-01T10:00:00.000Z'),
     creator_id: null,
     currency: null,
     destinations: [],
+    duration_days: null,
     end_date: new Date('2027-04-26T00:00:00.000Z'),
+    estimate_amount: null,
+    estimate_mode: null,
     icon: 'airplane',
     id,
     name: id,
+    notes: null,
     owner: 'USER',
     owner_id: 'user-1',
     start_date: new Date('2027-04-12T00:00:00.000Z'),
     status: 'PLANNING',
     status_changed_at: new Date(),
     travelers: [],
+    when_month: null,
+    when_year: null,
   } as unknown as TripRow;
 }
 
@@ -63,10 +73,12 @@ describe('TripRepository', () => {
       { count: 3, status: 'PLANNING' },
       { count: 1, status: 'IN_PROGRESS' },
       { count: 7, status: 'DONE' },
+      { count: 2, status: 'IDEA' },
     ]);
 
     await expect(setup.count(owners)).resolves.toEqual({
       cancelled: 0,
+      ideas: 2,
       inProgress: 1,
       past: 7,
       upcoming: 3,
@@ -118,6 +130,19 @@ describe('TripRepository', () => {
     await expect(setup.update('c', {} as never, true)).resolves.toMatchObject({ id: 'c' });
     expect(datasource.create).toHaveBeenCalledWith({}, 'user-1');
     expect(datasource.update).toHaveBeenCalledWith('c', {}, true, undefined);
+  });
+
+  it('SHOULD map the places per trip AND forward the blocker counts (spec 164)', async () => {
+    datasource.countPlaces.mockResolvedValue([
+      { count: 3, trip_id: 't1' },
+      { count: 1, trip_id: 't2' },
+    ]);
+    datasource.countIdeaBlockers.mockResolvedValue({ BUDGET: 1, EXPENSES: 3 });
+
+    await expect(setup.countPlaces(['t1', 't2'])).resolves.toEqual({ t1: 3, t2: 1 });
+    await expect(setup.countIdeaBlockers('t1')).resolves.toEqual({ BUDGET: 1, EXPENSES: 3 });
+    expect(datasource.countPlaces).toHaveBeenCalledWith(['t1', 't2']);
+    expect(datasource.countIdeaBlockers).toHaveBeenCalledWith('t1');
   });
 
   it('SHOULD map the lookups of the trips (spec 144)', async () => {

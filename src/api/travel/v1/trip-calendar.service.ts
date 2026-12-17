@@ -8,6 +8,7 @@ import { ICalendarTokenSigner } from '@shared/infra/calendar-token/types';
 import { EnvService } from '@shared/infra/env/env.service';
 import { serializeCalendar } from '@shared/infra/ical';
 import { sha256Hex } from '@shared/infra/storage/detectFileType';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { BuildBookingCalendarUseCase } from '@travel/application/use-case/BuildBookingCalendarUseCase';
 import { BuildTripCalendarUseCase } from '@travel/application/use-case/BuildTripCalendarUseCase';
 import { CreateTripCalendarFeedUseCase } from '@travel/application/use-case/CreateTripCalendarFeedUseCase';
@@ -19,6 +20,7 @@ import { RotateTripCalendarFeedUseCase } from '@travel/application/use-case/Rota
 import { UpdateTripCalendarFeedUseCase } from '@travel/application/use-case/UpdateTripCalendarFeedUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripCalendarFeedEntity } from '@travel/domain/entity/TripCalendarFeedEntity';
+import { isPlannedTrip } from '@travel/domain/entity/TripEntity';
 import { CalendarEvent } from '@travel/domain/service/TripCalendarEvents';
 import { CalendarLocale } from '@travel/domain/service/TripCalendarLabels';
 
@@ -105,14 +107,15 @@ export class TripCalendarService {
     tripId: string,
     options: { includeItinerary: boolean; includeTrip: boolean; locale: CalendarLocale },
   ): Promise<CalendarFile> {
-    const { events, trip } = await this.buildTripCalendarUseCase.execute({
+    const built = await this.buildTripCalendarUseCase.execute({
       ...options,
       accessibleOwners: await this.getAccessibleOwners(userId),
       maxEvents: this.env.travelCalendarFeedMaxEvents,
       tripId,
     });
+    const trip = requirePlanned(built.trip);
 
-    return this.toFile(trip.name, events, new Date());
+    return this.toFile(trip.name, built.events, new Date());
   }
 
   async get(userId: string, tripId: string): Promise<CalendarFeedStateApiType> {
@@ -173,6 +176,10 @@ export class TripCalendarService {
         maxEvents: this.env.travelCalendarFeedMaxEvents,
         tripId: feed.tripId,
       });
+      // Spec 164 FR 22: a link kept from a trip sent back to an idea answers the 153 empty 404.
+      if (!isPlannedTrip(trip)) {
+        return { kind: 'notFound' };
+      }
       // The stamp changes at every read, so the ETag hashes the file with a fixed one.
       const etag = `"${sha256Hex(Buffer.from(this.toFile(trip.name, events, new Date(0)).body))}"`;
 

@@ -14,6 +14,7 @@ import { TripGroup, TripStatus } from '@travel/domain/enum';
 import {
   ITripRepository,
   TripCandidatesParams,
+  TripIdeaBlockerCounts,
   TripListParams,
   TripPage,
   TripWrite,
@@ -37,10 +38,21 @@ export class TripRepository implements ITripRepository {
 
     return {
       cancelled: of('CANCELLED'),
+      ideas: of('IDEA'),
       inProgress: of('IN_PROGRESS'),
       past: of('DONE'),
       upcoming: of('PLANNING'),
     };
+  }
+
+  async countIdeaBlockers(tripId: string): Promise<TripIdeaBlockerCounts> {
+    return this.datasource.countIdeaBlockers(tripId);
+  }
+
+  async countPlaces(tripIds: string[]): Promise<Record<string, number>> {
+    const rows = await this.datasource.countPlaces(tripIds);
+
+    return Object.fromEntries(rows.map((row) => [row.trip_id, row.count]));
   }
 
   async create(trip: TripWrite, creatorId: string): Promise<TripEntity> {
@@ -90,11 +102,11 @@ export class TripRepository implements ITripRepository {
     return rows.map((row) => ({
       createdAt: row.created_at,
       dismissed: row.travelers.some((traveler) => traveler.home_dismissed_at !== null),
-      endDate: row.end_date.toISOString().slice(0, 10),
+      endDate: row.end_date?.toISOString().slice(0, 10) ?? '',
       id: row.id,
       owner: row.owner as OwnerType,
       ownerId: row.owner_id,
-      startDate: row.start_date.toISOString().slice(0, 10),
+      startDate: row.start_date?.toISOString().slice(0, 10) ?? '',
       status: row.status as TripStatus,
     }));
   }

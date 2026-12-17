@@ -6,6 +6,7 @@ import { SetTravelModeInput, SetTravelModeSchema } from '@travel/application/dto
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripStatus } from '@travel/domain/enum';
@@ -19,7 +20,9 @@ export class SetTravelModeUseCase implements UseCaseWithParams<SetTravelModeInpu
 
   async execute(params: SetTravelModeInput): Promise<void> {
     const input = validate(SetTravelModeSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     if (!isMemberTraveler(trip, input.userId)) {
       throw new ForbiddenException('Only a traveler of the trip can change the travel mode');

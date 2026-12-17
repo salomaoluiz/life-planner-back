@@ -52,6 +52,7 @@ import { DeleteTripsByOwnerUseCase } from '@travel/application/use-case/DeleteTr
 import { DeleteTripSettlementUseCase } from '@travel/application/use-case/DeleteTripSettlementUseCase';
 import { DeleteTripShareUseCase } from '@travel/application/use-case/DeleteTripShareUseCase';
 import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCase';
+import { EnsureTripNotIdeaUseCase } from '@travel/application/use-case/EnsureTripNotIdeaUseCase';
 import { FindActiveFxAlertsUseCase } from '@travel/application/use-case/FindActiveFxAlertsUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
@@ -78,6 +79,7 @@ import { GetTripChecklistUseCase } from '@travel/application/use-case/GetTripChe
 import { GetTripClosingBaseUseCase } from '@travel/application/use-case/GetTripClosingBaseUseCase';
 import { GetTripCurrencyUseCase } from '@travel/application/use-case/GetTripCurrencyUseCase';
 import { GetTripFileBytesByOwnerUseCase } from '@travel/application/use-case/GetTripFileBytesByOwnerUseCase';
+import { GetTripIdeaBlockersUseCase } from '@travel/application/use-case/GetTripIdeaBlockersUseCase';
 import { GetTripItineraryUseCase } from '@travel/application/use-case/GetTripItineraryUseCase';
 import { GetTripLookupsUseCase } from '@travel/application/use-case/GetTripLookupsUseCase';
 import { GetTripNoticeSettingsUseCase } from '@travel/application/use-case/GetTripNoticeSettingsUseCase';
@@ -190,6 +192,8 @@ import { TripSplitRepository } from '@travel/data/repository/TripSplitRepository
 import { TripWeatherRepository } from '@travel/data/repository/TripWeatherRepository';
 
 const useCases = [
+  EnsureTripNotIdeaUseCase,
+  GetTripIdeaBlockersUseCase,
   ApplyDefaultTripShareUseCase,
   BulkTripSharesUseCase,
   CreateGuestExpenseUseCase,

@@ -17,6 +17,7 @@ import {
 } from '@api/travel/v1/dto/packing.dto';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { ApplyPackingTemplatesUseCase } from '@travel/application/use-case/ApplyPackingTemplatesUseCase';
 import { ClearPackingItemPackedUseCase } from '@travel/application/use-case/ClearPackingItemPackedUseCase';
 import { CreatePackingItemsUseCase } from '@travel/application/use-case/CreatePackingItemsUseCase';
@@ -154,8 +155,10 @@ export class PackingService {
     return { template: toTemplateOutput(template) };
   }
 
-  private days(trip: Pick<TripEntity, 'endDate' | 'startDate'>): number {
-    return tripDays(trip.startDate, trip.endDate);
+  private days(trip: TripEntity): number {
+    const planned = requirePlanned(trip);
+
+    return tripDays(planned.startDate, planned.endDate);
   }
 
   async deleteItem(userId: string, id: string): Promise<void> {

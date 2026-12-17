@@ -8,9 +8,13 @@ interface Slot {
 export function scheduledOn(
   placeId: string,
   items: Slot[],
-  startDate: string,
-  endDate: string,
+  startDate?: string,
+  endDate?: string,
 ): string[] {
+  if (startDate === undefined || endDate === undefined) {
+    return [];
+  }
+
   const days = items
     .filter((item) => item.placeId === placeId && item.day >= startDate && item.day <= endDate)
     .map((item) => item.day);
@@ -25,6 +29,10 @@ export function toSchedulePlaceIds(
   startDate: string,
   endDate: string,
 ): string[] {
+  if (startDate === undefined || endDate === undefined) {
+    return places.map((place) => place.id);
+  }
+
   const scheduled = new Set(
     items
       .filter((item) => item.placeId !== null && item.day >= startDate && item.day <= endDate)

@@ -53,6 +53,44 @@ describe('travel snapshots', () => {
     });
   });
 
+  it('SHOULD describe an idea with its idea fields, note AND no booking date (spec 164)', async () => {
+    const snapshot = await reader({
+      currency: null,
+      destinations: [{ country_code: 'JP', name: 'Tokyo' }],
+      duration_days: 15,
+      end_date: null,
+      estimate_amount: BigInt(3800000),
+      estimate_mode: 'TOTAL',
+      id: 't-2',
+      name: 'Japan in spring',
+      notes: 'Cherry blossom',
+      owner: 'USER',
+      owner_id: 'u-1',
+      start_date: null,
+      status: 'IDEA',
+      travelers: [{ kind: 'MEMBER', name: null, user: { name: 'Ana' } }],
+      wallets: [],
+      when_month: 4,
+      when_year: 2028,
+    }).read(ActivityEntityType.TRIP, 't-2');
+
+    expect(snapshot).toMatchObject({
+      entityId: 't-2',
+      fields: {
+        durationDays: 15,
+        endDate: undefined,
+        estimate: { amount: 3800000, mode: 'TOTAL' },
+        notes: 'Cherry blossom',
+        startDate: undefined,
+        status: 'IDEA',
+        whenMonth: 4,
+        whenYear: 2028,
+      },
+      label: 'Japan in spring',
+    });
+    expect(snapshot?.bookingDate).toBeUndefined();
+  });
+
   it('SHOULD answer null for a missing trip', async () => {
     await expect(reader(null).read(ActivityEntityType.TRIP, 't-1')).resolves.toBeNull();
   });

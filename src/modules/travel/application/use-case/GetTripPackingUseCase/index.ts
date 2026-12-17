@@ -4,7 +4,7 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetTripPackingInput, GetTripPackingSchema } from '@travel/application/dto/Packing';
 import { canWriteTrip } from '@travel/application/service/PackingAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripPackingItemEntity } from '@travel/domain/entity/TripPackingItemEntity';
 import { ITripPackingRepository, ITripRepository } from '@travel/domain/repository';
@@ -35,7 +35,9 @@ export class GetTripPackingUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripPackingInput): Promise<TripPackingResult> {
     const input = validate(GetTripPackingSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId),
+    );
     const base = {
       canWrite: canWriteTrip(input.accessibleOwners, trip),
       trip,

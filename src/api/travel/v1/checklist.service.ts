@@ -316,7 +316,7 @@ export class ChecklistService {
       ...computeDue({
         daysBefore: item.daysBefore,
         doneAt: item.doneAt,
-        startDate: trip.startDate,
+        startDate: trip.startDate ?? '',
         today: day,
       }),
     }));

@@ -18,9 +18,13 @@ const write: TripWrite = {
   color: '#4F5BD5',
   currency: 'EUR',
   destinations: [{ countryCode: 'PT', name: 'Lisbon' }],
+  durationDays: null,
   endDate: '2027-04-26',
+  estimateAmount: null,
+  estimateMode: null,
   icon: 'airplane',
   name: 'Portugal',
+  notes: null,
   owner: OwnerType.USER,
   ownerId: 'user-1',
   startDate: '2027-04-12',
@@ -29,6 +33,8 @@ const write: TripWrite = {
     { kind: TripTravelerKind.MEMBER, userId: 'user-1' },
     { kind: TripTravelerKind.GUEST, name: 'Ana' },
   ],
+  whenMonth: null,
+  whenYear: null,
 };
 
 describe('TripDatasource', () => {
@@ -485,7 +491,7 @@ describe('TripDatasource', () => {
     await expect(datasource.findLookups(['t1'])).resolves.toEqual([{ id: 't1' }]);
     expect(spies.tripFindMany).toHaveBeenCalledWith({
       select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
-      where: { id: { in: ['t1'] } },
+      where: { id: { in: ['t1'] }, status: { not: 'IDEA' } },
     });
   });
 
@@ -665,5 +671,200 @@ describe('savings goal on a trip edit (spec 161)', () => {
     await datasource.update('t-1', move, false);
 
     expect(spies.savingsSourceDeleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('idea writes, list, lookups AND helpers (spec 164)', () => {
+  const idea: TripWrite = {
+    ...write,
+    currency: null,
+    durationDays: 15,
+    endDate: null,
+    estimateAmount: 900_000,
+    estimateMode: 'PER_PERSON' as never,
+    notes: 'Cherry blossom',
+    startDate: null,
+    status: TripStatus.IDEA,
+    whenMonth: 4,
+    whenYear: 2028,
+  };
+
+  it('SHOULD write the idea columns AND null dates on create and update', async () => {
+    const datasource = await setup();
+
+    spies.tripCreate.mockResolvedValue({ id: 't-1' });
+    await datasource.create(idea, 'user-1');
+
+    expect(spies.tripCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          duration_days: 15,
+          end_date: null,
+          estimate_amount: BigInt(900_000),
+          estimate_mode: 'PER_PERSON',
+          notes: 'Cherry blossom',
+          start_date: null,
+          when_month: 4,
+          when_year: 2028,
+        }),
+      }),
+    );
+
+    spies.tripFindUniqueOrThrow.mockResolvedValue({ id: 't-1', owner: 'USER' });
+    spies.destinationFindMany.mockResolvedValue([]);
+    await datasource.update('t-1', idea, false);
+
+    expect(spies.tripUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          duration_days: 15,
+          end_date: null,
+          estimate_amount: BigInt(900_000),
+          estimate_mode: 'PER_PERSON',
+          notes: 'Cherry blossom',
+          start_date: null,
+          when_month: 4,
+          when_year: 2028,
+        }),
+      }),
+    );
+    // An idea has no dates, so the savings goal deadline statement is skipped.
+    expect(spies.executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD list IDEAS ordered by when (nulls last), created_at desc, id AND apply the keyset cursor', async () => {
+    const datasource = await setup();
+    const cursor = '202804:2026-12-01T10:00:00.000Z|idea-1';
+
+    spies.tripFindMany.mockResolvedValue([]);
+    await datasource.list({
+      cursor: { createdAt: '2026-12-01T10:00:00.000Z', id: 'idea-1', whenSort: 202804 },
+      group: TripGroup.IDEAS,
+      includeCancelled: false,
+      limit: 30,
+      owners,
+    });
+
+    expect(spies.tripFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { when_sort: { nulls: 'last', sort: 'asc' } },
+          { created_at: 'desc' },
+          { id: 'asc' },
+        ],
+        where: {
+          AND: [
+            ownerWhere,
+            { status: 'IDEA' },
+            {
+              OR: [
+                { when_sort: { gt: 202804 } },
+                { created_at: { lt: new Date('2026-12-01T10:00:00.000Z') }, when_sort: 202804 },
+                {
+                  created_at: new Date('2026-12-01T10:00:00.000Z'),
+                  id: { gt: 'idea-1' },
+                  when_sort: 202804,
+                },
+                { when_sort: null },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    spies.tripFindMany.mockClear();
+    await datasource.list({
+      cursor: { createdAt: '2026-12-01T10:00:00.000Z', id: 'idea-1', whenSort: null },
+      group: TripGroup.IDEAS,
+      includeCancelled: false,
+      limit: 30,
+      owners,
+    });
+
+    expect(spies.tripFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            ownerWhere,
+            { status: 'IDEA' },
+            {
+              OR: [
+                { created_at: { lt: new Date('2026-12-01T10:00:00.000Z') } },
+                { created_at: new Date('2026-12-01T10:00:00.000Z'), id: { gt: 'idea-1' } },
+              ],
+              when_sort: null,
+            },
+          ],
+        },
+      }),
+    );
+    expect(cursor).toContain('202804');
+  });
+
+  it('SHOULD filter out ideas on findLookups', async () => {
+    const datasource = await setup();
+
+    spies.tripFindMany.mockResolvedValue([]);
+    await datasource.findLookups(['t1']);
+
+    expect(spies.tripFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['t1'] }, status: { not: 'IDEA' } } }),
+    );
+  });
+
+  it('SHOULD count places in one grouped read', async () => {
+    const datasource = await setup();
+
+    spies.placeGroupBy.mockResolvedValue([
+      { _count: { _all: 3 }, trip_id: 't1' },
+      { _count: { _all: 1 }, trip_id: 't2' },
+    ]);
+
+    await expect(datasource.countPlaces(['t1', 't2'])).resolves.toEqual([
+      { count: 3, trip_id: 't1' },
+      { count: 1, trip_id: 't2' },
+    ]);
+    expect(spies.placeGroupBy).toHaveBeenCalledWith({
+      _count: { _all: true },
+      by: ['trip_id'],
+      where: { trip_id: { in: ['t1', 't2'] } },
+    });
+    spies.placeGroupBy.mockClear();
+    await expect(datasource.countPlaces([])).resolves.toEqual([]);
+    expect(spies.placeGroupBy).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD count every travel blocker table for one trip (FR 18)', async () => {
+    const datasource = await setup();
+
+    spies.bookingCount.mockResolvedValue(1);
+    spies.itineraryItemCount.mockResolvedValue(2);
+    spies.itineraryDayCount.mockResolvedValue(1);
+    spies.checklistCount.mockResolvedValue(3);
+    spies.packingCount.mockResolvedValue(4);
+    spies.budgetCount.mockResolvedValue(1);
+    spies.savingsGoalCount.mockResolvedValue(1);
+    spies.walletCount.mockResolvedValue(2);
+    spies.currencyPlanCount.mockResolvedValue(1);
+    spies.splitSettingsCount.mockResolvedValue(1);
+    spies.guestExpenseCount.mockResolvedValue(2);
+    spies.shareCount.mockResolvedValue(3);
+    spies.settlementCount.mockResolvedValue(1);
+
+    await expect(datasource.countIdeaBlockers('t1')).resolves.toEqual({
+      BOOKINGS: 1,
+      BUDGET: 1,
+      CHECKLIST: 3,
+      CURRENCY_PLAN: 1,
+      ITINERARY: 3,
+      PACKING: 4,
+      SAVINGS_GOAL: 1,
+      SETTLEMENTS: 1,
+      SPLIT: 6,
+      WALLETS: 2,
+    });
+    expect(spies.bookingCount).toHaveBeenCalledWith({ where: { trip_id: 't1' } });
+    expect(spies.shareCount).toHaveBeenCalledWith({ where: { trip_id: 't1' } });
   });
 });

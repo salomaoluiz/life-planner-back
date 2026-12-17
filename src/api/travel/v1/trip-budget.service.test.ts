@@ -284,4 +284,45 @@ describe('expenseFilter', () => {
       categoryIds: [],
     });
   });
+  describe('idea guard (spec 164 FR 22)', () => {
+    const idea = tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never });
+
+    it('SHOULD refuse budget, suggestion, move preview AND expense filter of an idea with 422 TRIP_IS_IDEA', async () => {
+      spies.get.mockResolvedValue({ budget: null, readOnly: false, trip: idea });
+
+      await expect(setup.get('user-1', 'trip-1')).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      await expect(setup.suggestions('user-1', 'trip-1')).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      await expect(setup.movePreview('user-1', 'trip-1', 'fam-1')).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      await expect(setup.expenseFilter('user-1', 'trip-1', 'line-1')).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      await expect(
+        setup.save('user-1', 'trip-1', { lines: [], otherAmount: null, otherInDaily: true }),
+      ).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      expect(spies.rows).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD still count the categories a move to a family keeps for an idea', async () => {
+      spies.get.mockResolvedValue({ budget, readOnly: false, trip: idea });
+      spies.allowed.mockResolvedValue({ allowed: ['transport', 'food'], refused: [] });
+
+      await expect(setup.keptCategoriesForMove([], 'trip-1', 'fam-1')).resolves.toEqual([
+        'transport',
+        'food',
+      ]);
+    });
+  });
 });

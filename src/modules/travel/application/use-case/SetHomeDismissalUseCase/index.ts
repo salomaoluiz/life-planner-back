@@ -3,7 +3,11 @@ import { Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { SetHomeDismissalInput, SetHomeDismissalSchema } from '@travel/application/dto/Trip';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { ITripRepository } from '@travel/domain/repository';
 import { isMemberTraveler } from '@travel/domain/service/TravelMode';
 
@@ -16,6 +20,7 @@ export class SetHomeDismissalUseCase implements UseCaseWithParams<SetHomeDismiss
     const input = validate(SetHomeDismissalSchema, params);
     const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
 
+    requirePlanned(trip);
     if (!isMemberTraveler(trip, input.userId)) {
       throw new NotFoundException();
     }

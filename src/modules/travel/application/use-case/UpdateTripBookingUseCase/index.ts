@@ -5,7 +5,11 @@ import { validate } from '@shared/infra/validation';
 import { UpdateTripBookingInput, UpdateTripBookingSchema } from '@travel/application/dto/Booking';
 import { syncBookingItinerary } from '@travel/application/service/BookingItinerarySync';
 import { buildBookingWrite } from '@travel/application/service/BookingWrite';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
 import {
   ITripBookingRepository,
@@ -36,9 +40,10 @@ export class UpdateTripBookingUseCase implements UseCaseWithParams<
       throw new BadRequestException('The type of a booking cannot change');
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, current.tripId);
+    const loaded = await loadReadableTrip(this.trips, input.accessibleOwners, current.tripId);
 
-    ensureOwnerWritable(input.accessibleOwners, trip);
+    ensureOwnerWritable(input.accessibleOwners, loaded);
+    const trip = requirePlanned(loaded);
 
     const write = buildBookingWrite(current.kind, current, input, trip);
 

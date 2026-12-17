@@ -14,6 +14,7 @@ import { GetTripBudgetRowsUseCase } from '@finance/application/use-case/GetTripB
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { computeDailyAllowance } from '@travel/domain/service/TripDailyAllowance';
@@ -46,10 +47,12 @@ export class TripDayService {
   ): Promise<DayApiType> {
     const { summary, today } = query;
     const accessibleOwners = await this.getAccessibleOwners(userId);
-    const { budget, readOnly, trip } = await this.getTripBudgetUseCase.execute({
+    const loaded = await this.getTripBudgetUseCase.execute({
       accessibleOwners,
       id,
     });
+    const { budget, readOnly } = loaded;
+    const trip = requirePlanned(loaded.trip);
     const window = dayWindowOf(trip, today);
 
     if (!window.available) {

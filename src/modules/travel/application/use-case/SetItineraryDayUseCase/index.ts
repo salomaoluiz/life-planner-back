@@ -6,6 +6,7 @@ import { SetItineraryDayInput, SetItineraryDaySchema } from '@travel/application
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripItineraryDayEntity } from '@travel/domain/entity/TripItineraryDayEntity';
@@ -25,9 +26,10 @@ export class SetItineraryDayUseCase implements UseCaseWithParams<
 
   async execute(params: SetItineraryDayInput): Promise<null | TripItineraryDayEntity> {
     const input = validate(SetItineraryDaySchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const loaded = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
 
-    ensureOwnerWritable(input.accessibleOwners, trip);
+    ensureOwnerWritable(input.accessibleOwners, loaded);
+    const trip = requirePlanned(loaded);
 
     if (!isDayInRange(input.date, trip.startDate, trip.endDate)) {
       throw tripRefusal('ITINERARY_DAY_OUT_OF_RANGE', 'The day is outside the trip dates');

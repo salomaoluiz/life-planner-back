@@ -15,6 +15,7 @@ import { EstimatedGroup } from '@finance/domain/service/EstimatedGroups';
 import { averageEstimateRate } from '@finance/domain/service/InvoiceCheck';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import {
   GetTripClosingBaseUseCase,
   TripClosingBase,
@@ -87,7 +88,7 @@ export class TripClosingService {
     base: TripClosingBase,
     today: string,
   ): Promise<ClosingViewApiType> {
-    const { trip } = base;
+    const trip = requirePlanned(base.trip);
     const [estimated, unpaid, bookings, settlementLines, figures, iofPaid, budget, goal, rows] =
       await Promise.all([
         this.getTripEstimatedGroupsUseCase.execute({

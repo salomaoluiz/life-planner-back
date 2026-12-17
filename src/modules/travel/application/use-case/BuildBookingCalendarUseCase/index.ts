@@ -6,7 +6,11 @@ import {
   BuildBookingCalendarInput,
   BuildBookingCalendarSchema,
 } from '@travel/application/dto/Calendar';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
 import { ITripBookingRepository, ITripRepository } from '@travel/domain/repository';
 import {
@@ -37,7 +41,9 @@ export class BuildBookingCalendarUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
     const events = buildBookingCalendarEvents({ booking, locale: input.locale, trip });
 
     if (events.length === 0) {

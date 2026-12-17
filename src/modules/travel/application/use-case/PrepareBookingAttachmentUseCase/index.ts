@@ -15,6 +15,7 @@ import {
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripBookingAttachmentWrite } from '@travel/domain/entity/TripBookingAttachmentEntity';
@@ -56,7 +57,9 @@ export class PrepareBookingAttachmentUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

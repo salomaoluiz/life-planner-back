@@ -6,7 +6,11 @@ import {
   SetTripNoticesMutedInput,
   SetTripNoticesMutedSchema,
 } from '@travel/application/dto/Notice';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { ITripNoticeRepository, ITripRepository } from '@travel/domain/repository';
 
 // Spec 157 FR 20-21: the per-traveler mute. 404 for a trip the caller cannot read or does not travel on as a member, 422 on an
@@ -22,7 +26,9 @@ export class SetTripNoticesMutedUseCase implements UseCaseWithParams<
 
   async execute(params: SetTripNoticesMutedInput): Promise<void> {
     const input = validate(SetTripNoticesMutedSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     if ((await this.notices.isMuted(trip.id, input.userId)) === null) {
       throw new NotFoundException();

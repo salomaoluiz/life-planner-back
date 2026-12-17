@@ -7,7 +7,11 @@ import {
   ReorderItineraryDaySchema,
 } from '@travel/application/dto/Itinerary';
 import { dayItems, staleOrder } from '@travel/application/service/ItineraryAccess';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { ITripItineraryRepository, ITripRepository } from '@travel/domain/repository';
 import { reorder } from '@travel/domain/service/ItineraryOrder';
 
@@ -24,7 +28,9 @@ export class ReorderItineraryDayUseCase implements UseCaseWithParams<
 
   async execute(params: ReorderItineraryDayInput): Promise<{ date: string; items: string[] }> {
     const input = validate(ReorderItineraryDaySchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

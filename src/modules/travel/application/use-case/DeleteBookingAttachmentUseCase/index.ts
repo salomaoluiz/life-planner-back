@@ -3,7 +3,11 @@ import { Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetAttachmentInput, GetAttachmentSchema } from '@travel/application/dto/Attachment';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { DeletedFiles } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { ITripBookingAttachmentRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -26,7 +30,9 @@ export class DeleteBookingAttachmentUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, attachment.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, attachment.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
     await this.attachments.delete(attachment.id);

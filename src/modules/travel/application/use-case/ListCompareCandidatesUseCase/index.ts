@@ -6,7 +6,7 @@ import {
   ListCompareCandidatesInput,
   ListCompareCandidatesSchema,
 } from '@travel/application/dto/Trip';
-import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { isPlannedTrip, TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripGroup, TRIPS_PAGE_SIZE } from '@travel/domain/enum';
 import { ITripRepository } from '@travel/domain/repository';
 import { defaultSelection } from '@travel/domain/service/TripComparison';
@@ -41,7 +41,8 @@ export class ListCompareCandidatesUseCase implements UseCaseWithParams<
     const last = page.items[page.items.length - 1];
 
     return {
-      defaultIds: input.cursor === undefined ? defaultSelection(page.items) : [],
+      defaultIds:
+        input.cursor === undefined ? defaultSelection(page.items.filter(isPlannedTrip)) : [],
       items: page.items,
       nextCursor: page.hasMore && last ? formatCursor(TripGroup.PAST, last) : null,
     };

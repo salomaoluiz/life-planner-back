@@ -47,4 +47,15 @@ describe('GetTripBookingsUseCase', () => {
     expect(result.items).toEqual([]);
     expect(result.preview.map((item) => item.id)).toEqual(['b2', 'b1']);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    trips.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(setup.execute(base)).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+    expect(bookings.listByTrip).not.toHaveBeenCalled();
+  });
 });

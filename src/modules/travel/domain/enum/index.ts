@@ -11,11 +11,40 @@ export enum TripTravelerKind {
   MEMBER = 'MEMBER',
 }
 
-// FR 19: CURRENT lists IN_PROGRESS then PLANNING; PAST lists DONE (and CANCELLED when asked).
+// FR 19: CURRENT lists IN_PROGRESS then PLANNING; PAST lists DONE (and CANCELLED when asked); IDEAS lists IDEA.
 export enum TripGroup {
   CURRENT = 'CURRENT',
+  IDEAS = 'IDEAS',
   PAST = 'PAST',
 }
+
+// Spec 164: an idea's estimated cost is the trip total or per person.
+export enum TripEstimateMode {
+  PER_PERSON = 'PER_PERSON',
+  TOTAL = 'TOTAL',
+}
+
+// Spec 164 FR 18: what blocks a trip from going back to an idea.
+export enum TripIdeaBlockerKind {
+  BOOKINGS = 'BOOKINGS',
+  BUDGET = 'BUDGET',
+  CHECKLIST = 'CHECKLIST',
+  CURRENCY_PLAN = 'CURRENCY_PLAN',
+  EXPENSES = 'EXPENSES',
+  ITINERARY = 'ITINERARY',
+  PACKING = 'PACKING',
+  SAVINGS_GOAL = 'SAVINGS_GOAL',
+  SETTLEMENTS = 'SETTLEMENTS',
+  SPLIT = 'SPLIT',
+  WALLETS = 'WALLETS',
+}
+export const IDEA_WHEN_MIN_YEAR = 2000;
+export const IDEA_WHEN_MAX_YEAR = 2100;
+export const IDEA_DURATION_MIN = 1;
+export const IDEA_DURATION_MAX = 366;
+export const IDEA_ESTIMATE_MAX = 10_000_000_000;
+export const IDEA_NOTES_MAX = 1000;
+export const IDEA_WHEN_MONTHLESS_OFFSET = 13;
 
 // FR 12: the destination currencies. Mirrors the finance list without BRL (BRL is "no destination currency"); the
 // test pins it against finance so a new finance currency is a conscious change here.

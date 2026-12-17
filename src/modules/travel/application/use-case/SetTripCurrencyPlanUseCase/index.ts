@@ -10,7 +10,7 @@ import {
   ensureCurrencyWritable,
   requireTripCurrency,
 } from '@travel/application/service/CurrencyAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripCurrencyPlanEntity } from '@travel/domain/entity/TripCurrencyEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripCurrencyRepository, ITripRepository } from '@travel/domain/repository';
@@ -33,7 +33,9 @@ export class SetTripCurrencyPlanUseCase implements UseCaseWithParams<
 
   async execute(params: SetTripCurrencyPlanInput): Promise<SetTripCurrencyPlanResult> {
     const input = validate(SetTripCurrencyPlanSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const currency = requireTripCurrency(trip);
 
     ensureCurrencyWritable(input.accessibleOwners, trip);

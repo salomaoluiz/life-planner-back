@@ -1,4 +1,3 @@
-import { UnprocessableEntityException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { TripBudgetService } from '@api/travel/v1/trip-budget.service';
@@ -179,9 +178,10 @@ describe('report', () => {
       trip: { ...trip, status: TripStatus.IDEA },
     });
 
-    await expect(setup.report('user-1', 'trip-1', { today: '2027-05-01' })).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    await expect(setup.report('user-1', 'trip-1', { today: '2027-05-01' })).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
   });
 });
 
@@ -282,5 +282,21 @@ describe('closing fields (spec 163 FR 22)', () => {
     const closed = await setup.report('user-1', 'trip-1', { today: '2027-05-01' });
 
     expect(closed.closedAt).toBe('2027-05-02T10:00:00.000Z');
+  });
+  describe('idea guard (spec 164 FR 22)', () => {
+    it('SHOULD refuse comparing an idea with 422 TRIP_IS_IDEA', async () => {
+      spies.compare.mockResolvedValue({
+        budgets: {},
+        trips: [{ ...trip, endDate: undefined, startDate: undefined, status: TripStatus.IDEA }],
+      });
+
+      await expect(
+        setup.compare('user-1', { ids: ['trip-1', 'trip-2'], today: '2027-05-01' }),
+      ).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      expect(spies.detail).not.toHaveBeenCalled();
+    });
   });
 });

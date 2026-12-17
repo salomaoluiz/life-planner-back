@@ -6,6 +6,7 @@ import { SetDestinationCityInput, SetDestinationCitySchema } from '@travel/appli
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { labelOf, resolveGeocode } from '@travel/application/service/WeatherData';
@@ -30,7 +31,9 @@ export class SetDestinationCityUseCase implements UseCaseWithParams<
   async execute(params: SetDestinationCityInput): Promise<TripDestinationEntity> {
     const input = validate(SetDestinationCitySchema, params);
     const now = input.now ?? new Date();
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const destination = trip.destinations.find((item) => item.id === input.destinationId);
 
     if (!destination) {

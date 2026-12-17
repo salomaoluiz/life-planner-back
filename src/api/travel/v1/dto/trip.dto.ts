@@ -5,6 +5,7 @@ import { TripGroupType, TripUnlinkScope } from '@finance/domain/entity/TripLink'
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import {
   TripDestinationGeoStatus,
+  TripEstimateMode,
   TripGroup,
   TripPhase,
   TripStatus,
@@ -39,6 +40,22 @@ const TravelerApiSchema = z.strictObject({
   name: z.string(),
   userId: z.string().optional(),
 });
+// Spec 164 FR 6: the derived estimate (BRL cents; perDay only when there is a duration).
+const EstimateApiSchema = z.strictObject({
+  amount: z.number().int(),
+  mode: z.enum(TripEstimateMode),
+  perDay: z.number().int().optional(),
+  perPerson: z.number().int(),
+  total: z.number().int(),
+});
+// Spec 164 FR 9, 21: the idea block of an idea card or detail.
+const IdeaApiSchema = z.strictObject({
+  durationDays: z.number().int().nullable(),
+  estimate: EstimateApiSchema.nullable(),
+  placeCount: z.number().int(),
+  whenMonth: z.number().int().nullable(),
+  whenYear: z.number().int().nullable(),
+});
 const TripApiSchema = z.strictObject({
   // Spec 163 FR 1, 20: the closing exists today for this trip; `closedAt` once DONE with nothing pending.
   closedAt: z.string().optional(),
@@ -55,15 +72,19 @@ const TripApiSchema = z.strictObject({
       name: z.string(),
     }),
   ),
-  endDate: DaySchema,
+  // Spec 164: dates are null on an idea; estimate and notes exist for every status, the idea block only on an idea.
+  endDate: DaySchema.nullable(),
+  estimate: EstimateApiSchema.nullable(),
   icon: z.string(),
   id: z.uuid(),
+  idea: IdeaApiSchema.optional(),
   // Spec 144 rule 15: the rows linked to the trip (only on the detail read).
   linkedCount: z.number().int().optional(),
   name: z.string(),
+  notes: z.string().nullable(),
   owner: z.strictObject({ id: z.string(), type: z.enum(OwnerType) }),
   readOnly: z.boolean(),
-  startDate: DaySchema,
+  startDate: DaySchema.nullable(),
   status: z.enum(TripStatus),
   suggestedStatus: z.enum(TripStatus).optional(),
   // Spec 145 section 7: the requester's travel mode on this trip.
@@ -74,6 +95,7 @@ const TripItemApiSchema = z.strictObject({ item: TripApiSchema });
 const TripsApiSchema = z.strictObject({
   counts: z.strictObject({
     cancelled: z.number().int(),
+    ideas: z.number().int(),
     inProgress: z.number().int(),
     past: z.number().int(),
     upcoming: z.number().int(),

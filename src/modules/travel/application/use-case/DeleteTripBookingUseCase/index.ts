@@ -3,7 +3,11 @@ import { Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { DeleteTripBookingInput, DeleteTripBookingSchema } from '@travel/application/dto/Booking';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { DeletedFiles } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { ITripBookingRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -26,7 +30,9 @@ export class DeleteTripBookingUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
     // Spec 152 FR 18: the caller deletes these files after the commit.

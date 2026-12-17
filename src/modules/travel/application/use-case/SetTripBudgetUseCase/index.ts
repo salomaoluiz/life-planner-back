@@ -6,6 +6,7 @@ import { SetTripBudgetInput, SetTripBudgetSchema } from '@travel/application/dto
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripBudgetEntity } from '@travel/domain/entity/TripBudgetEntity';
@@ -37,7 +38,9 @@ export class SetTripBudgetUseCase implements UseCaseWithParams<
 
   async execute(params: SetTripBudgetInput): Promise<SetTripBudgetResult> {
     const input = validate(SetTripBudgetSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

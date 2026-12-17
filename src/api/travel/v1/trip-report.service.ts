@@ -1,4 +1,4 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import {
   CompareApiType,
@@ -21,13 +21,14 @@ import { TripDetailRow, TripWalletValuation } from '@finance/domain/entity/TripL
 import { minorUnitFactor } from '@finance/domain/service/CurrencyMinorUnits';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { CompareTripsUseCase } from '@travel/application/use-case/CompareTripsUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { ListCompareCandidatesUseCase } from '@travel/application/use-case/ListCompareCandidatesUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripBudgetEntity } from '@travel/domain/entity/TripBudgetEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
-import { TripBudgetState, TripStatus } from '@travel/domain/enum';
+import { TripBudgetState } from '@travel/domain/enum';
 import { budgetStateOf, computeBudgetProgress } from '@travel/domain/service/TripBudgetProgress';
 import { buildCategoryRows, markExtremes } from '@travel/domain/service/TripComparison';
 import { buildTripReport, ReportRow } from '@travel/domain/service/TripReport';
@@ -55,12 +56,14 @@ function toReportRow(row: TripDetailRow): ReportRow {
   };
 }
 function tripRef(trip: TripEntity) {
+  const planned = requirePlanned(trip);
+
   return {
-    endDate: trip.endDate,
-    id: trip.id,
-    owner: trip.owner,
-    ownerId: trip.ownerId,
-    startDate: trip.startDate,
+    endDate: planned.endDate,
+    id: planned.id,
+    owner: planned.owner,
+    ownerId: planned.ownerId,
+    startDate: planned.startDate,
   };
 }
 function utcToday(): string {
@@ -94,13 +97,17 @@ export class TripReportService {
 
     return {
       defaultIds: result.defaultIds,
-      items: result.items.map((trip) => ({
-        endDate: trip.endDate,
-        id: trip.id,
-        name: trip.name,
-        startDate: trip.startDate,
-        status: trip.status,
-      })),
+      items: result.items.map((trip) => {
+        const planned = requirePlanned(trip);
+
+        return {
+          endDate: planned.endDate,
+          id: trip.id,
+          name: trip.name,
+          startDate: planned.startDate,
+          status: trip.status,
+        };
+      }),
       nextCursor: result.nextCursor,
     };
   }
@@ -112,6 +119,7 @@ export class TripReportService {
       accessibleOwners,
       ids: query.ids,
     });
+    trips.forEach((trip) => requirePlanned(trip));
     const wallets: Record<string, TripWalletValuation> = {};
 
     for (const trip of trips) {
@@ -136,20 +144,24 @@ export class TripReportService {
         rows.flatMap((row) => (row.categoryId && !row.system ? [row.categoryId] : [])),
       ),
     });
-    const reports = trips.map((trip) => ({
-      report: buildTripReport({
-        endDate: trip.endDate,
-        minorFactor: minorUnitFactor,
-        parents,
-        rows: detail.rows[trip.id].map(toReportRow),
-        startDate: trip.startDate,
-        status: trip.status,
-        today,
-        travelerCount: trip.travelers.length,
-        tripCurrency: trip.currency,
-      }),
-      trip,
-    }));
+    const reports = trips.map((trip) => {
+      const planned = requirePlanned(trip);
+
+      return {
+        report: buildTripReport({
+          endDate: planned.endDate,
+          minorFactor: minorUnitFactor,
+          parents,
+          rows: detail.rows[trip.id].map(toReportRow),
+          startDate: planned.startDate,
+          status: trip.status,
+          today,
+          travelerCount: trip.travelers.length,
+          tripCurrency: trip.currency,
+        }),
+        trip,
+      };
+    });
     const rootIds = reports.flatMap(({ report }) =>
       report.categories.flatMap((category) => (category.categoryId ? [category.categoryId] : [])),
     );
@@ -208,15 +220,7 @@ export class TripReportService {
     const { today } = query;
     const accessibleOwners = await this.getAccessibleOwners(userId);
     const { budget, trip } = await this.getTripBudgetUseCase.execute({ accessibleOwners, id });
-
-    if (trip.status === TripStatus.IDEA) {
-      throw new UnprocessableEntityException({
-        code: 'TRIP_WITHOUT_DATES',
-        message: 'The trip has no dates',
-        statusCode: 422,
-      });
-    }
-
+    const planned = requirePlanned(trip);
     const figures = await this.tripWalletValuationService.figures(accessibleOwners, trip, today);
     const rows = await this.getTripBudgetRowsUseCase.execute({
       accessibleOwners,
@@ -237,11 +241,11 @@ export class TripReportService {
       ],
     });
     const report = buildTripReport({
-      endDate: trip.endDate,
+      endDate: planned.endDate,
       minorFactor: minorUnitFactor,
       parents,
       rows: detail.map(toReportRow),
-      startDate: trip.startDate,
+      startDate: planned.startDate,
       status: trip.status,
       today,
       travelerCount: trip.travelers.length,
@@ -297,10 +301,10 @@ export class TripReportService {
       },
       trip: {
         currency: trip.currency,
-        endDate: trip.endDate,
+        endDate: planned.endDate,
         id: trip.id,
         name: trip.name,
-        startDate: trip.startDate,
+        startDate: planned.startDate,
         status: trip.status,
         travelerCount: trip.travelers.length,
       },

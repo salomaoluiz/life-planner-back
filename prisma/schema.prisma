@@ -2303,6 +2303,12 @@ enum TripTravelerKind {
   GUEST
 }
 
+// Spec 164: an estimated cost may be the trip total or per person.
+enum TripEstimateMode {
+  TOTAL
+  PER_PERSON
+}
+
 // Spec 143: a trip owned by a user or a family. CHECKs on the dates and the color live in the migration.
 model Trip {
   id                String     @id @default(uuid())
@@ -2310,10 +2316,18 @@ model Trip {
   owner_id          String
   creator_id        String?
   name              String     @db.VarChar(80)
-  start_date        DateTime   @db.Date
-  end_date          DateTime   @db.Date
+  start_date        DateTime?  @db.Date
+  end_date          DateTime?  @db.Date
   status            TripStatus @default(PLANNING)
   status_changed_at DateTime   @default(now()) @db.Timestamptz(6)
+  // Spec 164: an idea has no exact dates; when, duration, estimate and note stay stored after planning.
+  when_year         Int?       @db.SmallInt
+  when_month        Int?       @db.SmallInt
+  duration_days     Int?       @db.SmallInt
+  estimate_mode     TripEstimateMode?
+  estimate_amount   BigInt?
+  notes             String?    @db.VarChar(1000)
+  when_sort         Int?
   // Spec 163: set while the trip is DONE and nothing is pending (see TripClosing.shouldBeClosed).
   closed_at         DateTime?  @db.Timestamptz(6)
   currency          String?    @db.Char(3)

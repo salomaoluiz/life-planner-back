@@ -4,7 +4,11 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetTripCurrencyInput, GetTripCurrencySchema } from '@travel/application/dto/TripCurrency';
 import { requireTripCurrency } from '@travel/application/service/CurrencyAccess';
-import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  isArchived,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripCurrencyPlanEntity, TripWalletEntity } from '@travel/domain/entity/TripCurrencyEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripStatus } from '@travel/domain/enum';
@@ -32,7 +36,9 @@ export class GetTripCurrencyUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripCurrencyInput): Promise<TripCurrencyResult> {
     const input = validate(GetTripCurrencySchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const currency = requireTripCurrency(trip);
     const [wallets, plan] = await Promise.all([
       this.currency.findWallets(trip.id),

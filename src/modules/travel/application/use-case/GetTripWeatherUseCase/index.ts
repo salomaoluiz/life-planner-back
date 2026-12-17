@@ -3,7 +3,11 @@ import { Inject } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetTripWeatherInput, GetTripWeatherSchema } from '@travel/application/dto/Weather';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import {
   loadWeatherData,
   Place,
@@ -152,7 +156,7 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
     const input = validate(GetTripWeatherSchema, params);
     const now = input.now ?? new Date();
     const deps = { provider: this.provider, weather: this.weather };
-    let trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    let trip = requirePlanned(await loadReadableTrip(this.trips, input.accessibleOwners, input.id));
     const pending = trip.destinations.filter(
       (destination) => destination.geoStatus === TripDestinationGeoStatus.PENDING,
     );
@@ -172,7 +176,7 @@ export class GetTripWeatherUseCase implements UseCaseWithParams<GetTripWeatherIn
         input.language,
         now,
       );
-      trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+      trip = requirePlanned(await loadReadableTrip(this.trips, input.accessibleOwners, input.id));
     }
 
     const destinations = trip.destinations;

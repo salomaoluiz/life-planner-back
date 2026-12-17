@@ -6,7 +6,11 @@ import {
   ReorderAttachmentsInput,
   ReorderAttachmentsSchema,
 } from '@travel/application/dto/Attachment';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import {
   ITripBookingAttachmentRepository,
   ITripBookingRepository,
@@ -34,7 +38,9 @@ export class ReorderBookingAttachmentsUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

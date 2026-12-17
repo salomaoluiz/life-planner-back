@@ -52,4 +52,16 @@ describe('GetBookingAttachmentsUseCase', () => {
       setup.execute({ accessibleOwners: [], bookingId: 'book-1', userId: 'user-1' }),
     ).rejects.toThrow(NotFoundException);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    trips.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(
+      setup.execute({ accessibleOwners: owners, bookingId: 'book-1', userId: 'user-1' }),
+    ).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+  });
 });

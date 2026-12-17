@@ -10,12 +10,13 @@ import {
   TripHomeRow,
   TripListQuery,
   TripLookupRow,
+  TripPlaceCountRow,
   TripRow,
 } from '@travel/data/repository/datasource/ITripDatasource';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripGroup, TripTravelerKind } from '@travel/domain/enum';
-import { NewTripTraveler, TripWrite } from '@travel/domain/repository';
-import { guestNameKey } from '@travel/domain/service/TripRules';
+import { NewTripTraveler, TripIdeaBlockerCounts, TripWrite } from '@travel/domain/repository';
+import { guestNameKey, TripCursor, TripIdeasCursor } from '@travel/domain/service/TripRules';
 import { geocodeKey } from '@travel/domain/service/WeatherKeys';
 
 const GUEST_NAME_LIMIT = 60;
@@ -53,9 +54,50 @@ function travelerData(traveler: NewTripTraveler, position: number) {
 }
 // FR 19: CURRENT = IN_PROGRESS then PLANNING by start date; PAST = DONE (+ CANCELLED) newest start first.
 // Postgres orders an enum by declaration (PLANNING < IN_PROGRESS), so `status desc` lists IN_PROGRESS first.
+function dateCursor(query: TripListQuery): TripCursor | undefined {
+  return query.cursor && 'date' in query.cursor ? query.cursor : undefined;
+}
+function ideasCursor(query: TripListQuery): TripIdeasCursor | undefined {
+  return query.cursor && 'whenSort' in query.cursor ? query.cursor : undefined;
+}
 function listArgs(query: TripListQuery): Prisma.TripFindManyArgs {
   const base = ownersWhere(query.owners);
-  const { cursor } = query;
+
+  if (query.group === TripGroup.IDEAS) {
+    const cursor = ideasCursor(query);
+    const after: Prisma.TripWhereInput[] = [];
+
+    if (cursor) {
+      const createdAt = new Date(cursor.createdAt);
+
+      if (cursor.whenSort === null) {
+        after.push({
+          OR: [{ created_at: { lt: createdAt } }, { created_at: createdAt, id: { gt: cursor.id } }],
+          when_sort: null,
+        });
+      } else {
+        after.push({
+          OR: [
+            { when_sort: { gt: cursor.whenSort } },
+            { created_at: { lt: createdAt }, when_sort: cursor.whenSort },
+            { created_at: createdAt, id: { gt: cursor.id }, when_sort: cursor.whenSort },
+            { when_sort: null },
+          ],
+        });
+      }
+    }
+
+    return {
+      orderBy: [
+        { when_sort: { nulls: 'last', sort: 'asc' } },
+        { created_at: 'desc' },
+        { id: 'asc' },
+      ],
+      where: { AND: [base, { status: 'IDEA' }, ...after] },
+    };
+  }
+
+  const cursor = dateCursor(query);
 
   if (query.group === TripGroup.PAST) {
     const statuses: ('CANCELLED' | 'DONE')[] = query.includeCancelled
@@ -161,6 +203,67 @@ export class TripDatasource implements ITripDatasource {
     return rows.map((row) => ({ count: row._count._all, status: row.status }));
   }
 
+  async countIdeaBlockers(tripId: string): Promise<TripIdeaBlockerCounts> {
+    const client = this.db.client;
+    const where = { trip_id: tripId };
+    const [
+      bookings,
+      itineraryItems,
+      itineraryDays,
+      checklist,
+      packing,
+      budget,
+      savingsGoal,
+      wallets,
+      currencyPlan,
+      splitSettings,
+      guestExpenses,
+      shares,
+      settlements,
+    ] = await Promise.all([
+      client.tripBooking.count({ where }),
+      client.tripItineraryItem.count({ where }),
+      client.tripItineraryDay.count({ where }),
+      client.tripChecklistItem.count({ where }),
+      client.tripPackingItem.count({ where }),
+      client.tripBudget.count({ where }),
+      client.tripSavingsGoal.count({ where }),
+      client.tripWallet.count({ where }),
+      client.tripCurrencyPlan.count({ where }),
+      client.tripSplitSettings.count({ where }),
+      client.tripGuestExpense.count({ where }),
+      client.tripExpenseShare.count({ where }),
+      client.tripSettlement.count({ where }),
+    ]);
+
+    return {
+      BOOKINGS: bookings,
+      BUDGET: budget,
+      CHECKLIST: checklist,
+      CURRENCY_PLAN: currencyPlan,
+      ITINERARY: itineraryItems + itineraryDays,
+      PACKING: packing,
+      SAVINGS_GOAL: savingsGoal,
+      SETTLEMENTS: settlements,
+      SPLIT: splitSettings + guestExpenses + shares,
+      WALLETS: wallets,
+    };
+  }
+
+  async countPlaces(tripIds: string[]): Promise<TripPlaceCountRow[]> {
+    if (tripIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db.client.tripPlace.groupBy({
+      _count: { _all: true },
+      by: ['trip_id'],
+      where: { trip_id: { in: tripIds } },
+    });
+
+    return rows.map((row) => ({ count: row._count._all, trip_id: row.trip_id }));
+  }
+
   async create(trip: TripWrite, creatorId: string): Promise<TripRow> {
     return this.db.client.trip.create({
       data: {
@@ -174,16 +277,22 @@ export class TripDatasource implements ITripDatasource {
             position,
           })),
         },
-        end_date: toDate(trip.endDate),
+        duration_days: trip.durationDays ?? null,
+        end_date: trip.endDate == null ? null : toDate(trip.endDate),
+        estimate_amount: trip.estimateAmount == null ? null : BigInt(trip.estimateAmount),
+        estimate_mode: trip.estimateMode ?? null,
         icon: trip.icon,
         name: trip.name,
+        notes: trip.notes ?? null,
         owner: trip.owner,
         owner_id: trip.ownerId,
-        start_date: toDate(trip.startDate),
+        start_date: trip.startDate == null ? null : toDate(trip.startDate),
         status: trip.status,
         travelers: {
           create: trip.travelers.map((traveler, position) => travelerData(traveler, position)),
         },
+        when_month: trip.whenMonth ?? null,
+        when_year: trip.whenYear ?? null,
       },
       include: TRIP_INCLUDE,
     });
@@ -288,7 +397,7 @@ export class TripDatasource implements ITripDatasource {
 
     return this.db.client.trip.findMany({
       select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, status: { not: 'IDEA' } },
     });
   }
 
@@ -369,14 +478,20 @@ export class TripDatasource implements ITripDatasource {
         data: {
           color: trip.color,
           currency: trip.currency,
-          end_date: toDate(trip.endDate),
+          duration_days: trip.durationDays ?? null,
+          end_date: trip.endDate == null ? null : toDate(trip.endDate),
+          estimate_amount: trip.estimateAmount == null ? null : BigInt(trip.estimateAmount),
+          estimate_mode: trip.estimateMode ?? null,
           icon: trip.icon,
           name: trip.name,
+          notes: trip.notes ?? null,
           owner: trip.owner,
           owner_id: trip.ownerId,
-          start_date: toDate(trip.startDate),
+          start_date: trip.startDate == null ? null : toDate(trip.startDate),
           status: trip.status,
           ...(changedStatus ? { status_changed_at: new Date() } : {}),
+          when_month: trip.whenMonth ?? null,
+          when_year: trip.whenYear ?? null,
         },
         where: { id },
       });
@@ -419,11 +534,13 @@ export class TripDatasource implements ITripDatasource {
           where: { currency: { not: trip.currency }, trip_id: id },
         });
       }
-      // Spec 161 FR 5: the deadline never stays after the (new) departure.
-      await tx.$executeRaw(
-        Prisma.sql`UPDATE "trip_savings_goals" SET "deadline" = ${trip.startDate}::date - 1, "updated_at" = now()
-          WHERE "trip_id" = ${id} AND "deadline" > ${trip.startDate}::date`,
-      );
+      // Spec 161 FR 5: the deadline never stays after the (new) departure. An idea has no dates or goal.
+      if (trip.startDate != null) {
+        await tx.$executeRaw(
+          Prisma.sql`UPDATE "trip_savings_goals" SET "deadline" = ${trip.startDate}::date - 1, "updated_at" = now()
+            WHERE "trip_id" = ${id} AND "deadline" > ${trip.startDate}::date`,
+        );
+      }
       if (trip.shiftItineraryDays) {
         await this.shiftItinerary(tx, id, trip.shiftItineraryDays);
       }

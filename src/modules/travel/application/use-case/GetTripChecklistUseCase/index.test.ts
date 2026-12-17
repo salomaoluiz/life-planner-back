@@ -70,4 +70,14 @@ describe('GetTripChecklistUseCase', () => {
 
     await expect(setup.execute(base)).rejects.toBeInstanceOf(NotFoundException);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    tripSpies.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(setup.execute(base)).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+  });
 });

@@ -7,7 +7,7 @@ import {
   SetTripSavingsTransferSchema,
 } from '@travel/application/dto/SavingsGoal';
 import { ensureGoalWritable } from '@travel/application/service/SavingsGoalAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripSavingsSourceKind, TripSavingsTransferReason } from '@travel/domain/enum';
 import { ITripRepository, ITripSavingsGoalRepository } from '@travel/domain/repository';
 
@@ -23,7 +23,9 @@ export class SetTripSavingsTransferUseCase implements UseCaseWithParams<
 
   async execute(params: { recurrenceId: string } & SetTripSavingsTransferInput): Promise<void> {
     const input = validate(SetTripSavingsTransferSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureGoalWritable(input.accessibleOwners, trip);
 

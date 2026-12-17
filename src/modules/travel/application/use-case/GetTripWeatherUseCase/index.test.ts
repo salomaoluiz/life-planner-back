@@ -399,4 +399,15 @@ describe('GetTripWeatherUseCase', () => {
       expect.objectContaining({ days: 7, destinationId: 'lis', kind: WeatherDayKind.FORECAST }),
     ]);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    trips.findById.mockResolvedValue(
+      trip({ endDate: undefined, startDate: undefined, status: TripStatus.IDEA }),
+    );
+
+    await expect(run()).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+    expect(provider.getForecast).not.toHaveBeenCalled();
+  });
 });

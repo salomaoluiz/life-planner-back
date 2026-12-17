@@ -9,7 +9,11 @@ import {
   GetBookingAttachmentsSchema,
 } from '@travel/application/dto/Attachment';
 import { signedLink } from '@travel/application/service/AttachmentLinks';
-import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  isArchived,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripBookingAttachmentEntity } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import {
@@ -49,7 +53,9 @@ export class GetBookingAttachmentsUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
     const now = new Date();
     const items = (await this.attachments.listByBooking(booking.id)).map((item) =>
       isImage(item.extension)

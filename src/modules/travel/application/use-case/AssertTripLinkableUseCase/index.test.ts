@@ -45,4 +45,16 @@ describe('AssertTripLinkableUseCase (spec 144 rule 8)', () => {
       }),
     ).resolves.toBeDefined();
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 23)', async () => {
+    spies.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(
+      setup.execute({ accessibleOwners: owners, id: 'trip-1', write: true }),
+    ).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+  });
 });

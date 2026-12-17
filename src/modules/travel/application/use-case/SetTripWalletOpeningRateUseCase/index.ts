@@ -7,7 +7,11 @@ import {
   SetTripWalletOpeningRateSchema,
 } from '@travel/application/dto/TripCurrency';
 import { ensureCurrencyWritable } from '@travel/application/service/CurrencyAccess';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { TripWalletEntity } from '@travel/domain/entity/TripCurrencyEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripCurrencyRepository, ITripRepository } from '@travel/domain/repository';
@@ -26,7 +30,9 @@ export class SetTripWalletOpeningRateUseCase implements UseCaseWithParams<
     params: SetTripWalletOpeningRateInput,
   ): Promise<{ trip: TripEntity; wallet: TripWalletEntity }> {
     const input = validate(SetTripWalletOpeningRateSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureCurrencyWritable(input.accessibleOwners, trip);
 
