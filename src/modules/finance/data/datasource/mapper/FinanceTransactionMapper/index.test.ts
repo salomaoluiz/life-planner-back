@@ -32,6 +32,7 @@ describe('FinanceTransactionMapper.toDomain', () => {
       installmentNumber: null,
       installmentPlanId: null,
       invoiceMonth: null,
+      iofAmount: null,
       local: null,
       notes: null,
       occurrenceCount: null,
