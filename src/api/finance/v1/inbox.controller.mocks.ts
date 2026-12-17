@@ -1,7 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
-import { InboxEtagGuard } from '@api/finance/v1/inbox-etag';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { HttpResponse } from '@shared/infra/http/request-context';
@@ -73,10 +72,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     controllers: [InboxController],
     providers: [{ provide: InboxService, useValue: inboxServiceMock }],
-  })
-    .overrideGuard(InboxEtagGuard)
-    .useValue({ canActivate: () => true })
-    .compile();
+  }).compile();
 
   setup = module.get(InboxController);
 });

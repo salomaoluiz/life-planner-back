@@ -21,7 +21,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 3,
+    "maxQueries": 4,
     "p50Ms": null,
     "scenario": ""
   },

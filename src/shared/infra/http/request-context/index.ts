@@ -1,7 +1,7 @@
 import { CallHandler } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Observable, tap } from 'rxjs';
+import { map, Observable, tap } from 'rxjs';
 
 // Spec 092: wrappers so the API layer reaches Express, RxJS and async_hooks only through `@shared/infra`.
 // Re-exported for handler tests (an Observable of a value / its last value).
@@ -15,6 +15,11 @@ export function valueStream<T>(value: T): Observable<T> {
     subscriber.next(value);
     subscriber.complete();
   });
+}
+
+// The handler stream with each emitted value transformed (interceptors that validate or rewrite the answer).
+export function mapStream<T, R>(next: CallHandler, transform: (value: T) => R): Observable<R> {
+  return next.handle().pipe(map((value: T) => transform(value)));
 }
 
 // An Observable of the result of `work` (interceptors that wrap a handler in async work).

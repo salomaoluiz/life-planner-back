@@ -1,38 +1,29 @@
 import { ExecutionContext } from '@nestjs/common';
 
-import { FinanceAccessService, resolvedAccessStore } from '@api/finance/v1/finance-access.service';
-import { InboxEtagGuard, InboxEtagInterceptor } from '@api/finance/v1/inbox-etag';
-import { GetInboxVersionsUseCase } from '@finance/application/use-case/GetInboxVersionsUseCase';
-import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { InboxEtagInterceptor } from '@api/finance/v1/inbox-etag';
 import { NotModifiedException } from '@shared/infra/http/not-modified';
-import { lastValueFrom, valueStream } from '@shared/infra/http/request-context';
+import {
+  HttpRequest,
+  HttpResponse,
+  lastValueFrom,
+  valueStream,
+} from '@shared/infra/http/request-context';
 
 jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00Z') });
 
 const userId = 'user-id';
-const familyId = 'family-id';
-const owners = [
-  { owner: OwnerType.USER, ownerId: userId },
-  { archived: false, owner: OwnerType.FAMILY, ownerId: familyId },
-];
-
 const response = { setHeader: jest.fn() };
 let request: Record<string, unknown>;
 
 function contextOf(): ExecutionContext {
   return {
-    switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
+    switchToHttp: () => ({
+      getRequest: () => request as unknown as HttpRequest,
+      getResponse: () => response as unknown as HttpResponse,
+    }),
   } as unknown as ExecutionContext;
 }
-
-const accessMock = { resolveWithNames: jest.fn() };
-const versionsMock = { execute: jest.fn() };
-const guard = new InboxEtagGuard(
-  accessMock as unknown as FinanceAccessService,
-  versionsMock as unknown as GetInboxVersionsUseCase,
-);
-
-function newRequest(overrides: Record<string, unknown> = {}) {
+function newRequest(overrides: Record<string, unknown> = {}): void {
   request = {
     headers: {},
     method: 'GET',
@@ -44,139 +35,90 @@ function newRequest(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const interceptor = new InboxEtagInterceptor();
+
+async function run(data: unknown = { count: 1, items: [] }): Promise<unknown> {
+  return lastValueFrom(interceptor.intercept(contextOf(), { handle: () => valueStream(data) }));
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   newRequest();
-  accessMock.resolveWithNames.mockResolvedValue({
-    accessibleOwners: owners,
-    familyNames: { [familyId]: 'Home' },
-  });
-  versionsMock.execute.mockResolvedValue([3, 1]);
-});
-
-async function etagOf(): Promise<string> {
-  await guard.canActivate(contextOf());
-
-  return (request.inboxEtag as { etag: string }).etag;
-}
-
-describe('GIVEN InboxEtagGuard', () => {
-  it('SHOULD let a non-GET request through WITHOUT reading anything', async () => {
-    newRequest({ method: 'POST' });
-
-    expect(await guard.canActivate(contextOf())).toBe(true);
-    expect(accessMock.resolveWithNames).not.toHaveBeenCalled();
-    expect(versionsMock.execute).not.toHaveBeenCalled();
-  });
-
-  it('SHOULD read the INBOX versions of ALL the accessible owners WHEN there is no ownerId', async () => {
-    newRequest({ originalUrl: '/api/v1/finance/inbox', query: {} });
-
-    expect(await guard.canActivate(contextOf())).toBe(true);
-    expect(versionsMock.execute).toHaveBeenCalledWith(owners);
-    expect(request.inboxEtag).toMatchObject({ dataVersion: '3-1' });
-  });
-
-  it('SHOULD read only the requested owner AND drop one the caller cannot access', async () => {
-    newRequest({ query: { ownerId: ['other-family', userId] } });
-    versionsMock.execute.mockResolvedValue([3]);
-
-    await guard.canActivate(contextOf());
-
-    expect(versionsMock.execute).toHaveBeenCalledWith([owners[0]]);
-  });
-
-  it('SHOULD leave a malformed ownerId to the handler validation', async () => {
-    newRequest({ query: { ownerId: { a: 'b' } } });
-
-    expect(await guard.canActivate(contextOf())).toBe(true);
-    expect(versionsMock.execute).not.toHaveBeenCalled();
-    expect(request.inboxEtag).toBeUndefined();
-  });
-
-  it('SHOULD answer 304 with the validators AND no use case WHEN If-None-Match matches', async () => {
-    const etag = await etagOf();
-
-    newRequest({ headers: { 'if-none-match': etag } });
-
-    await expect(guard.canActivate(contextOf())).rejects.toBeInstanceOf(NotModifiedException);
-    expect(response.setHeader).toHaveBeenCalledWith('ETag', etag);
-    expect(response.setHeader).toHaveBeenCalledWith('X-Data-Version', '3-1');
-    expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-cache');
-  });
-
-  it('SHOULD let the request run WHEN an inbox write changed the version', async () => {
-    const etag = await etagOf();
-
-    newRequest({ headers: { 'if-none-match': etag } });
-    versionsMock.execute.mockResolvedValue([4, 1]);
-
-    expect(await guard.canActivate(contextOf())).toBe(true);
-    expect((request.inboxEtag as { etag: string }).etag).not.toBe(etag);
-  });
-
-  it('SHOULD change the ETag WHEN a new day starts', async () => {
-    const etag = await etagOf();
-
-    jest.setSystemTime(new Date('2026-11-06T12:00:00Z'));
-    newRequest();
-
-    expect(await etagOf()).not.toBe(etag);
-  });
-
-  it('SHOULD make the owners resolution fail the request (no ETag from a partial read)', async () => {
-    accessMock.resolveWithNames.mockRejectedValue(new Error('db down'));
-
-    await expect(guard.canActivate(contextOf())).rejects.toThrow('db down');
-  });
 });
 
 describe('GIVEN InboxEtagInterceptor', () => {
-  const interceptor = new InboxEtagInterceptor();
+  it('SHOULD let a non-GET request through WITHOUT headers', async () => {
+    newRequest({ method: 'POST' });
 
-  it('SHOULD pass through WHEN the guard stored no state', async () => {
-    const result = await lastValueFrom(
-      interceptor.intercept(contextOf(), { handle: () => valueStream('body') }),
-    );
-
-    expect(result).toBe('body');
+    expect(await run()).toEqual({ count: 1, items: [] });
     expect(response.setHeader).not.toHaveBeenCalled();
   });
 
-  it('SHOULD run the handler inside the resolved access AND send the ETag and Cache-Control chosen before the work', async () => {
-    await guard.canActivate(contextOf());
-    const { etag } = request.inboxEtag as { etag: string };
-    let seen: unknown;
+  it('SHOULD send a weak ETag, the X-Data-Version and Cache-Control on a GET', async () => {
+    const result = await run({ count: 2, items: [{ id: 'a' }] });
 
-    const result = await lastValueFrom(
-      interceptor.intercept(contextOf(), {
-        handle: () => {
-          seen = resolvedAccessStore.get();
-
-          return valueStream('body');
-        },
-      }),
-    );
-
-    expect(result).toBe('body');
-    expect(seen).toMatchObject({ accessibleOwners: owners, userId });
-    expect(response.setHeader).toHaveBeenCalledWith('ETag', etag);
-    expect(response.setHeader).toHaveBeenCalledWith('X-Data-Version', '3-1');
+    expect(result).toEqual({ count: 2, items: [{ id: 'a' }] });
+    expect(response.setHeader).toHaveBeenCalledWith('ETag', expect.stringMatching(/^W\//));
+    expect(response.setHeader).toHaveBeenCalledWith('X-Data-Version', expect.any(String));
     expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-cache');
   });
 
-  it('SHOULD NOT send an ETag WHEN the handler fails', async () => {
-    await guard.canActivate(contextOf());
+  it('SHOULD answer 304 with the validators WHEN If-None-Match matches the payload', async () => {
+    await run();
+    const etag = response.setHeader.mock.calls.find(([name]) => name === 'ETag')?.[1] as string;
+    const version = response.setHeader.mock.calls.find(
+      ([name]) => name === 'X-Data-Version',
+    )?.[1] as string;
 
-    await expect(
-      lastValueFrom(
-        interceptor.intercept(contextOf(), {
-          handle: () => {
-            throw new Error('boom');
-          },
-        }),
-      ),
-    ).rejects.toThrow('boom');
+    jest.clearAllMocks();
+    newRequest({ headers: { 'if-none-match': etag } });
+
+    await expect(run()).rejects.toBeInstanceOf(NotModifiedException);
+    expect(response.setHeader).toHaveBeenCalledWith('ETag', etag);
+    expect(response.setHeader).toHaveBeenCalledWith('X-Data-Version', version);
+    expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-cache');
+  });
+
+  it('SHOULD let the request run with a new ETag WHEN an inbox write changed the payload', async () => {
+    await run({ count: 1, items: [] });
+    const etag = response.setHeader.mock.calls.find(([name]) => name === 'ETag')?.[1] as string;
+
+    jest.clearAllMocks();
+    newRequest({ headers: { 'if-none-match': etag } });
+    const result = await run({ count: 2, items: [{ id: 'new' }] });
+
+    expect(result).toEqual({ count: 2, items: [{ id: 'new' }] });
+    expect(response.setHeader).toHaveBeenCalledWith('ETag', expect.not.stringMatching(etag));
+  });
+
+  it('SHOULD change the ETag WHEN the query, the caller or the day changes', async () => {
+    async function etagOf(): Promise<string> {
+      jest.clearAllMocks();
+      await run();
+
+      return response.setHeader.mock.calls.find(([name]) => name === 'ETag')?.[1] as string;
+    }
+    const base = await etagOf();
+
+    newRequest({ originalUrl: '/api/v1/finance/inbox', query: {} });
+    expect(await etagOf()).not.toBe(base);
+
+    newRequest({ user: { id: 'other-user' } });
+    expect(await etagOf()).not.toBe(base);
+
+    newRequest();
+    jest.setSystemTime(new Date('2026-11-06T12:00:00Z'));
+    expect(await etagOf()).not.toBe(base);
+  });
+
+  it('SHOULD NOT send headers WHEN the handler fails', () => {
+    expect(() =>
+      interceptor.intercept(contextOf(), {
+        handle: () => {
+          throw new Error('boom');
+        },
+      }),
+    ).toThrow('boom');
     expect(response.setHeader).not.toHaveBeenCalled();
   });
 });
