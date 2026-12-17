@@ -16,6 +16,19 @@ export enum CreditCardBrand {
   OTHER = 'OTHER',
   VISA = 'VISA',
 }
+export enum FinanceInboxKind {
+  EXPENSE = 'EXPENSE',
+  INCOME = 'INCOME',
+}
+export enum FinanceInboxSource {
+  API = 'API',
+  REINVESTMENT = 'REINVESTMENT',
+}
+export enum FinanceInboxStatus {
+  DISCARDED = 'DISCARDED',
+  OPEN = 'OPEN',
+  RECORDED = 'RECORDED',
+}
 export enum InstallmentEditScope {
   ONLY_THIS = 'ONLY_THIS',
   THIS_AND_NEXT = 'THIS_AND_NEXT',

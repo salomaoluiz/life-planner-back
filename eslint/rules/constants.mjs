@@ -2,6 +2,7 @@ export const internalModules = [
   '@shared',
   '@activity',
   '@api',
+  '@api-token',
   '@auth',
   '@db',
   '@family',

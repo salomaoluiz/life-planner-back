@@ -30,6 +30,7 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@activity/(.*)$': '<rootDir>/src/modules/activity/$1',
     '^@api/(.*)$': '<rootDir>/src/api/$1',
+    '^@api-token/(.*)$': '<rootDir>/src/modules/api-token/$1',
     '^@family/(.*)$': '<rootDir>/src/modules/family/$1',
     '^@investment/(.*)$': '<rootDir>/src/modules/investment/$1',
     '^@finance/(.*)$': '<rootDir>/src/modules/finance/$1',

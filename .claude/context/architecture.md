@@ -58,7 +58,7 @@ Request flow: `Controller` (validate, extract `req.user.id`) → `Service` (api 
 
 ## Path aliases (tsconfig.json AND jest.config.js `moduleNameMapper` AND `eslint/rules/constants.mjs`)
 
-`@/*`→`src/*` · `@shared/*` · `@api/*` · `@user/*`, `@family/*`, `@finance/*`, `@investment/*`, `@stock/*` → `src/modules/<x>/*` · `@auth/*`→`src/modules/auth/*` (reserved, folder doesn't exist) · `@db/*`→`generated/prisma/*` (Prisma client; generated, gitignored — run `yarn prisma generate`).
+`@/*`→`src/*` · `@shared/*` · `@api/*` · `@user/*`, `@family/*`, `@finance/*`, `@investment/*`, `@stock/*`, `@api-token/*` (spec 165) → `src/modules/<x>/*` · `@auth/*`→`src/modules/auth/*` (reserved, folder doesn't exist) · `@db/*`→`generated/prisma/*` (Prisma client; generated, gitignored — run `yarn prisma generate`).
 
 Adding a new module alias = update **all three** places (tsconfig `paths`, jest `moduleNameMapper`, `internalModules` in `eslint/rules/constants.mjs`), otherwise lint, tests or build break.
 
