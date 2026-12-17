@@ -338,6 +338,24 @@
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&groupBy=CATEGORY&type=EXPENSE",
     "revalidate": true
   },
+  "GET /api/v1/finance/inbox": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Inbox reads are budgeted with the inbox ETag perf entries (spec 165).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/inbox/count": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Inbox reads are budgeted with the inbox ETag perf entries (spec 165).",
+    "scenario": ""
+  },
   "GET /api/v1/finance/installment-plans/:id": {
     "indexes": null,
     "kind": "read",
@@ -800,6 +818,33 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Needs fixtures beyond the single-record cycle of this slice (cards with invoices, plans, occurrences); no safe create-then-delete recipe yet.",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/inbox": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Token-only external create; writes are not measured (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/inbox/:id/discard": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/inbox/:id/restore": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
   "POST /api/v1/finance/installment-plans": {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ActivityModule } from '@activity/activity.module';
+import { ApiTokenModule } from '@api-token/api-token.module';
 import { FAMILY_OWNED_RECORDS_CHECKS } from '@api/family/v1/family-records-checks';
 import { FamilyController } from '@api/family/v1/family.controller';
 import { FamilyService } from '@api/family/v1/family.service';
@@ -19,6 +20,7 @@ import { UserModule } from '@user/user.module';
   controllers: [FamilyController],
   imports: [
     ActivityModule,
+    ApiTokenModule,
     FamilyModule,
     FinanceModule,
     InvestmentModule,

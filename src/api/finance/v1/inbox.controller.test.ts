@@ -1,6 +1,9 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { HTTP_CODE_METADATA, PATH_METADATA, VERSION_METADATA } from '@nestjs/common/constants';
 
+import { DeferredJson } from '@api/activity/ActivityRecorder';
 import { ValidationError } from '@shared/domain/error/ValidationError';
+import { TOKEN_SCOPE_KEY } from '@shared/infra/http/decorators/TokenScope';
 
 import { InboxController } from './inbox.controller';
 import { mocks, setup } from './inbox.controller.mocks';
@@ -66,5 +69,63 @@ describe('discard / restore', () => {
       ':id/restore',
     );
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, InboxController.prototype.restore)).toBe(200);
+  });
+});
+
+describe('createExternal (spec 165 FR 20/24-29)', () => {
+  const body = { amount: 'R$ 12,34', description: 'Padaria', source: 'Cartão Azul' };
+
+  it('SHOULD be token-only with scope FINANCE_INBOX_CREATE', () => {
+    expect(Reflect.getMetadata(TOKEN_SCOPE_KEY, InboxController.prototype.createExternal)).toBe(
+      'FINANCE_INBOX_CREATE',
+    );
+  });
+
+  it('SHOULD answer 201 with the new item through DeferredJson', async () => {
+    const result = await setup.createExternal(mocks.externalRequest, body, mocks.response);
+
+    expect(mocks.inboxService.createExternal).toHaveBeenCalledWith(mocks.apiToken, body);
+    expect(result).toEqual(
+      new DeferredJson(201, { id: mocks.itemId, message: 'Para lançar: Bakery · R$ 12,34' }),
+    );
+  });
+
+  it('SHOULD answer 200 WHEN the item is a duplicate from the last 2 minutes', async () => {
+    mocks.inboxService.createExternal.mockResolvedValueOnce({
+      duplicate: true,
+      id: mocks.itemId,
+      message: 'Para lançar: Bakery · R$ 12,34',
+    });
+
+    const result = await setup.createExternal(mocks.externalRequest, body, mocks.response);
+
+    expect(result).toEqual(
+      new DeferredJson(200, { id: mocks.itemId, message: 'Para lançar: Bakery · R$ 12,34' }),
+    );
+  });
+
+  it('SHOULD set Retry-After AND rethrow WHEN the rate limit answers 429', async () => {
+    const error = new HttpException(
+      { code: 'RATE_LIMIT_EXCEEDED', message: 'Slow down', retryAfterSeconds: 42 },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+
+    mocks.inboxService.createExternal.mockRejectedValueOnce(error);
+
+    await expect(setup.createExternal(mocks.externalRequest, body, mocks.response)).rejects.toBe(
+      error,
+    );
+    expect(mocks.responseSetHeader).toHaveBeenCalledWith('Retry-After', '42');
+  });
+
+  it('SHOULD rethrow other errors without setting Retry-After', async () => {
+    const error = new HttpException({ code: 'AMOUNT_INVALID' }, 422);
+
+    mocks.inboxService.createExternal.mockRejectedValueOnce(error);
+
+    await expect(setup.createExternal(mocks.externalRequest, body, mocks.response)).rejects.toBe(
+      error,
+    );
+    expect(mocks.responseSetHeader).not.toHaveBeenCalled();
   });
 });

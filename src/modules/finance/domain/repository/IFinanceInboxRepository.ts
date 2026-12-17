@@ -9,6 +9,7 @@ export interface CreateInboxItemRepositoryParams {
   accountId?: null | string;
   amount: number;
   categoryId?: null | string;
+  createdBy?: null | string;
   creditCardId?: null | string;
   currency: CurrencyCode;
   date: string;

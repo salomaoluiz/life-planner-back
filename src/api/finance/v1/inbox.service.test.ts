@@ -74,3 +74,91 @@ describe('discard / restore', () => {
     expect(result).toEqual(mocks.itemApi);
   });
 });
+
+describe('createExternal (spec 165 FR 24-29)', () => {
+  const apiToken = {
+    id: 'token-id',
+    owner: 'USER' as const,
+    ownerId: mocks.userId,
+    scope: 'FINANCE_INBOX_CREATE' as const,
+    userId: mocks.userId,
+  };
+
+  afterEach(() => jest.useRealTimers());
+
+  it('SHOULD use today in the user time zone and pass the raw body fields to the use case', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-17T01:30:00.000Z'));
+    mocks.getNotificationPreferencesUseCase.execute.mockResolvedValueOnce({
+      disabledFamilyIds: [],
+      preferences: { ...mocks.preferences, timeZone: 'America/Sao_Paulo' },
+    });
+
+    await setup.createExternal(apiToken, {
+      amount: 'R$ 12,34',
+      description: 'Padaria',
+      source: 'Cartão Azul',
+    });
+
+    expect(mocks.getNotificationPreferencesUseCase.execute).toHaveBeenCalledWith({
+      userId: mocks.userId,
+    });
+    expect(mocks.financeAccessService.resolve).toHaveBeenCalledWith(mocks.userId);
+    expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accessibleOwners: mocks.accessibleOwners,
+        amount: 'R$ 12,34',
+        date: '2026-12-16',
+        description: 'Padaria',
+        kind: undefined,
+        locale: 'pt-BR',
+        owner: 'USER',
+        ownerId: mocks.userId,
+        source: 'Cartão Azul',
+        today: '2026-12-16',
+        tokenId: 'token-id',
+        userId: mocks.userId,
+      }),
+    );
+  });
+
+  it('SHOULD convert an ISO date-time to the local date in another time zone AND pass a given day through', async () => {
+    const now = new Date('2026-12-17T12:00:00.000Z');
+
+    jest.useFakeTimers().setSystemTime(now);
+    mocks.getNotificationPreferencesUseCase.execute.mockResolvedValueOnce({
+      disabledFamilyIds: [],
+      preferences: { ...mocks.preferences, locale: 'en-US', timeZone: 'Asia/Tokyo' },
+    });
+
+    await setup.createExternal(apiToken, {
+      date: '2026-12-16T20:00:00.000Z',
+      description: 'Bakery',
+    });
+
+    expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-12-17', locale: 'en-US', today: '2026-12-17' }),
+    );
+
+    await setup.createExternal(apiToken, { date: '2026-12-20', description: 'Bakery' });
+
+    expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-12-20' }),
+    );
+  });
+
+  it('SHOULD pass an invalid date through AND tolerate a non-object body', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-17T12:00:00.000Z'));
+
+    await setup.createExternal(apiToken, { date: 'not-a-date', description: 'Bakery' });
+
+    expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: 'not-a-date' }),
+    );
+
+    await setup.createExternal(apiToken, null);
+
+    expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: undefined, description: undefined }),
+    );
+  });
+});

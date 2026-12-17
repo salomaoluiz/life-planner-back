@@ -8,8 +8,16 @@ import {
 import { Reflector } from '@nestjs/core';
 
 import { IS_PUBLIC_KEY, IS_PUBLIC_WHEN_SIGNED_KEY } from '@shared/infra/http/decorators/Public';
-import { IUserExistsCheck, USER_EXISTS_CHECK } from '@shared/infra/http/guards/types';
+import { TOKEN_SCOPE_KEY, TokenScopeValue } from '@shared/infra/http/decorators/TokenScope';
+import {
+  API_TOKEN_AUTH,
+  IApiTokenAuth,
+  IUserExistsCheck,
+  USER_EXISTS_CHECK,
+} from '@shared/infra/http/guards/types';
 import { IJwtProvider } from '@shared/infra/jwt/types';
+
+const SCOPED_TOKEN_PREFIX = 'lpt_';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -17,6 +25,7 @@ export class JwtAuthGuard implements CanActivate {
     @Inject('IJwtProvider') private readonly jwtProvider: IJwtProvider,
     private readonly reflector: Reflector,
     @Inject(USER_EXISTS_CHECK) private readonly userExistsCheck: IUserExistsCheck,
+    @Inject(API_TOKEN_AUTH) private readonly apiTokenAuth: IApiTokenAuth,
   ) {}
 
   async canActivate(context: ExecutionContext) {
@@ -39,8 +48,41 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
+    const tokenScope = this.reflector.getAllAndOverride<TokenScopeValue | undefined>(
+      TOKEN_SCOPE_KEY,
+      [context.getHandler(), context.getClass()],
+    );
     const token = this.extractTokenFromHeader(request);
     if (!token) {
+      throw new UnauthorizedException();
+    }
+
+    // Spec 165 FR 20: `lpt_...` tokens reach only a route with a matching @TokenScope; any other route rejects them.
+    if (token.startsWith(SCOPED_TOKEN_PREFIX)) {
+      if (!tokenScope) {
+        throw new UnauthorizedException();
+      }
+
+      const authenticated = await this.apiTokenAuth.authenticate(token);
+
+      if (authenticated.scope !== tokenScope) {
+        throw new UnauthorizedException();
+      }
+
+      request['apiToken'] = {
+        id: authenticated.id,
+        owner: authenticated.owner,
+        ownerId: authenticated.ownerId,
+        scope: authenticated.scope,
+        userId: authenticated.userId,
+      };
+      request['user'] = { id: authenticated.userId };
+
+      return true;
+    }
+
+    // A route marked @TokenScope is token-only: a normal JWT never reaches it.
+    if (tokenScope) {
       throw new UnauthorizedException();
     }
 

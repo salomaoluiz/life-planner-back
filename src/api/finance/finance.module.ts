@@ -48,6 +48,7 @@ import { UpcomingService } from '@api/finance/v1/upcoming.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
+import { NotificationModule } from '@notification/notification.module';
 import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
 
@@ -83,6 +84,7 @@ import { UserModule } from '@user/user.module';
     FamilyModule,
     FinanceModule,
     InvestmentModule,
+    NotificationModule,
     TravelModule,
     UserModule,
   ],

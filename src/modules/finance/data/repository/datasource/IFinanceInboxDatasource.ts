@@ -4,6 +4,7 @@ export interface CreateInboxItemDatasourceParams {
   account_id?: null | string;
   amount: number;
   category_id?: null | string;
+  created_by?: null | string;
   credit_card_id?: null | string;
   currency: string;
   date: Date;

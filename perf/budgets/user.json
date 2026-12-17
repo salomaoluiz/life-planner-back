@@ -1,4 +1,13 @@
 {
+  "DELETE /api/v1/api-tokens/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Token management route (spec 165): writes are not measured; listing covered by unit tests.",
+    "scenario": ""
+  },
   "DELETE /api/v1/user/me": {
     "indexes": null,
     "kind": "unmeasured",
@@ -6,6 +15,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Deletes the perf account itself.",
+    "scenario": ""
+  },
+  "GET /api/v1/api-tokens": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Token management route (spec 165): writes are not measured; listing covered by unit tests.",
     "scenario": ""
   },
   "GET /api/v1/user/:id": {
@@ -34,6 +52,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Changes the profile of the perf account; no restore step yet.",
+    "scenario": ""
+  },
+  "POST /api/v1/api-tokens": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Token management route (spec 165): writes are not measured; listing covered by unit tests.",
     "scenario": ""
   },
   "POST /api/v1/auth/login/email": {

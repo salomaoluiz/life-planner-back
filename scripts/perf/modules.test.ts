@@ -8,6 +8,8 @@ describe('moduleForPath', () => {
     ['src/api/family-member/v1/a.ts', 'family'],
     ['src/api/family/v1/a.ts', 'family'],
     ['src/api/auth/v1/a.ts', 'user'],
+    ['src/api/api-token/v1/a.ts', 'user'],
+    ['src/modules/api-token/a.ts', 'user'],
     ['src/modules/user/a.ts', 'user'],
     ['src/api/user/v1/a.ts', 'user'],
     ['src/api/health/a.ts', 'health'],

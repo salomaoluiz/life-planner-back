@@ -39,8 +39,15 @@ export const InboxCountApiSchema = z.object({
   count: z.number().int(),
 });
 
+// Spec 165 FR 27: POST /finance/inbox (token-only) answers 201 for a new item or 200 for a duplicate.
+export const InboxExternalCreateApiSchema = z.object({
+  id: z.uuid(),
+  message: z.string(),
+});
+
 export type InboxItemApi = z.infer<typeof InboxItemApiSchema>;
 
 export class InboxCountOutput extends createZodDto(InboxCountApiSchema) {}
+export class InboxExternalCreateOutput extends createZodDto(InboxExternalCreateApiSchema) {}
 export class InboxItemOutput extends createZodDto(InboxItemApiSchema) {}
 export class InboxListOutput extends createZodDto(InboxListApiSchema) {}

@@ -71,3 +71,33 @@ describe('GIVEN a calendar feed link (spec 153)', () => {
     });
   });
 });
+
+describe('GIVEN a scoped API token (spec 165)', () => {
+  const token = 'lpt_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ';
+
+  it('SHOULD redact lpt_ tokens in strings, urls, query strings, extra AND breadcrumbs', () => {
+    const event = scrubEvent({
+      breadcrumbs: [{ data: { note: `bearer ${token}`, url: `/a?t=${token}` } }],
+      extra: { detail: `${token} failed`, nested: [{ value: token }] },
+      request: { query_string: `q=${token}`, url: `https://api.example.com/a?token=${token}` },
+    });
+
+    const serialized = JSON.stringify(event);
+
+    expect(serialized).not.toContain(token);
+    expect(event.extra).toEqual({
+      detail: '[redacted] failed',
+      nested: [{ value: '[redacted]' }],
+    });
+    expect(event.request).toEqual({
+      headers: {},
+      query_string: 'q=[redacted]',
+      url: 'https://api.example.com/a?token=[redacted]',
+    });
+  });
+
+  it('SHOULD leave ordinary text untouched', () => {
+    expect(redactSearch('the lpt prefix and plain text')).toBe('the lpt prefix and plain text');
+    expect(scrub({ ok: 'value' })).toEqual({ ok: 'value' });
+  });
+});

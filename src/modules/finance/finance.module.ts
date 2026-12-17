@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { InboxRateLimit } from '@finance/application/service/InboxRateLimit';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/AddFamilyToCategoryScopesUseCase';
 import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFamilyToTagScopesUseCase';
@@ -17,6 +18,7 @@ import { CreateCardEarlyPaymentUseCase } from '@finance/application/use-case/Cre
 import { CreateCardRefundUseCase } from '@finance/application/use-case/CreateCardRefundUseCase';
 import { CreateCategoryUseCase } from '@finance/application/use-case/CreateCategoryUseCase';
 import { CreateCreditCardUseCase } from '@finance/application/use-case/CreateCreditCardUseCase';
+import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { CreateInstallmentPlanUseCase } from '@finance/application/use-case/CreateInstallmentPlanUseCase';
 import { CreateRecurrenceUseCase } from '@finance/application/use-case/CreateRecurrenceUseCase';
 import { CreateSettlementRowUseCase } from '@finance/application/use-case/CreateSettlementRowUseCase';
@@ -325,6 +327,7 @@ const useCases = [
   DiscardInboxItemUseCase,
   RestoreInboxItemUseCase,
   CleanupInboxUseCase,
+  CreateExternalInboxItemUseCase,
   GetInboxVersionsUseCase,
   FindReinvestmentSettingsUseCase,
   GetReinvestmentSettingsUseCase,
@@ -336,6 +339,7 @@ const useCases = [
   exports: [...useCases],
   providers: [
     ...useCases,
+    InboxRateLimit,
     MaterializationGate,
     { provide: 'IFinanceAccountFavoriteDatasource', useClass: FinanceAccountFavoriteDatasource },
     { provide: 'IFinanceAccountFavoriteRepository', useClass: FinanceAccountFavoriteRepository },

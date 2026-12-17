@@ -36,6 +36,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       account_id: params.accountId,
       amount: params.amount,
       category_id: params.categoryId,
+      created_by: params.createdBy,
       credit_card_id: params.creditCardId,
       currency: params.currency,
       date: fromCalendarDate(params.date),

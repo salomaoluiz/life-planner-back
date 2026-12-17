@@ -1,4 +1,6 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+
+import { TokenScopeValue } from '@shared/infra/http/decorators/TokenScope';
 
 import { mocks, setup, spies, throwableSetup } from './JwtAuthGuard.mocks';
 
@@ -105,5 +107,102 @@ describe('JwtAuthGuard', () => {
 
     expect(result).toBeInstanceOf(Error);
     expect(result).not.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('scoped API tokens (spec 165 FR 20)', () => {
+  const tokenValue = 'lpt_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ';
+  const authenticated = {
+    id: 'token-id',
+    owner: 'USER' as const,
+    ownerId: 'user-id',
+    scope: 'FINANCE_INBOX_CREATE' as const,
+    userId: 'user-id',
+  };
+
+  function route(scope?: TokenScopeValue) {
+    spies.reflectorGetAllAndOverride
+      .mockReset()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(scope as never);
+  }
+
+  beforeEach(() => {
+    route('FINANCE_INBOX_CREATE');
+    mocks.request.headers = { authorization: `Bearer ${tokenValue}` };
+    spies.apiTokenAuth.mockReset().mockResolvedValue(authenticated);
+  });
+
+  it('SHOULD authenticate a valid token on a matching @TokenScope route AND set apiToken and user', async () => {
+    await expect(setup().canActivate(mocks.context)).resolves.toBe(true);
+    expect(spies.apiTokenAuth).toHaveBeenCalledWith(tokenValue);
+    expect(spies.jwtVerify).not.toHaveBeenCalled();
+    expect(spies.userExists).not.toHaveBeenCalled();
+    expect(mocks.request.apiToken).toEqual(authenticated);
+    expect(mocks.request.user).toEqual({ id: 'user-id' });
+  });
+
+  it('SHOULD throw 401 WHEN the token scope does not match the route scope', async () => {
+    route('OTHER_SCOPE' as never);
+
+    expect(await throwableSetup()).toBeInstanceOf(UnauthorizedException);
+    expect(mocks.request.user).toBeNull();
+    expect(mocks.request.apiToken).toBeUndefined();
+  });
+
+  it('SHOULD throw 401 WHEN a token reaches a route without @TokenScope', async () => {
+    route(undefined);
+
+    expect(await throwableSetup()).toBeInstanceOf(UnauthorizedException);
+    expect(spies.apiTokenAuth).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD throw 401 WHEN a normal JWT reaches a @TokenScope route (token-only)', async () => {
+    route('FINANCE_INBOX_CREATE');
+    mocks.request.headers = { authorization: 'Bearer normal.jwt.token' };
+
+    expect(await throwableSetup()).toBeInstanceOf(UnauthorizedException);
+    expect(spies.jwtVerify).not.toHaveBeenCalled();
+    expect(spies.apiTokenAuth).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD propagate the 401 of a revoked, expired or unknown token', async () => {
+    spies.apiTokenAuth.mockReset().mockRejectedValueOnce(new UnauthorizedException());
+
+    expect(await throwableSetup()).toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('SHOULD propagate the 403 of a token whose owner is no longer readable', async () => {
+    spies.apiTokenAuth.mockReset().mockRejectedValueOnce(new ForbiddenException());
+
+    expect(await throwableSetup()).toBeInstanceOf(ForbiddenException);
+  });
+
+  it('SHOULD propagate a server error of the token lookup as NOT 401', async () => {
+    spies.apiTokenAuth.mockReset().mockRejectedValueOnce(new Error('db down'));
+
+    const result = await throwableSetup();
+
+    expect(result).toBeInstanceOf(Error);
+    expect(result).not.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('SHOULD still reject a request WITHOUT Authorization on a @TokenScope route', async () => {
+    mocks.request.headers = {};
+
+    expect(await throwableSetup()).toBeInstanceOf(UnauthorizedException);
+    expect(spies.apiTokenAuth).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD keep @PublicWhenSigned working with sig AND a @TokenScope route', async () => {
+    spies.reflectorGetAllAndOverride
+      .mockReset()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    mocks.switchToHttp.getRequest.mockReturnValueOnce({ headers: {}, query: { sig: 'abc' } });
+
+    await expect(setup().canActivate(mocks.context)).resolves.toBe(true);
+    expect(spies.apiTokenAuth).not.toHaveBeenCalled();
   });
 });

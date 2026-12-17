@@ -1,12 +1,24 @@
 import { Injectable } from '@nestjs/common';
 
 import { InboxItemApi } from '@api/finance/v1/dto/inbox.dto';
+import { resolveExternalInboxDate } from '@api/finance/v1/external-inbox-date';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
+import { localMoment } from '@notification/domain/service/NotificationClock';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { ApiTokenAuthContext } from '@shared/infra/http/guards/types';
+
+export interface ExternalInboxCreateResult {
+  duplicate: boolean;
+  id: string;
+  message: string;
+}
 
 export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
   return {
@@ -30,13 +42,19 @@ export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
   };
 }
 
+function toOwnerType(owner: 'FAMILY' | 'USER'): OwnerType {
+  return owner === 'USER' ? OwnerType.USER : OwnerType.FAMILY;
+}
+
 @Injectable()
 export class InboxService {
   constructor(
+    private readonly createExternalInboxItemUseCase: CreateExternalInboxItemUseCase,
     private readonly discardInboxItemUseCase: DiscardInboxItemUseCase,
     private readonly financeAccessService: FinanceAccessService,
     private readonly getInboxCountUseCase: GetInboxCountUseCase,
     private readonly getInboxItemsUseCase: GetInboxItemsUseCase,
+    private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly restoreInboxItemUseCase: RestoreInboxItemUseCase,
   ) {}
 
@@ -46,6 +64,36 @@ export class InboxService {
     return {
       count: await this.getInboxCountUseCase.execute({ accessibleOwners, ownerIds }),
     };
+  }
+
+  // Spec 165 FR 24-29: token user time zone and language come from notification preferences (defaults: São Paulo,
+  // pt-BR); the external create use case validates the body, rate-limits, dedups and matches the source.
+  async createExternal(
+    apiToken: ApiTokenAuthContext,
+    body: unknown,
+  ): Promise<ExternalInboxCreateResult> {
+    const { preferences } = await this.getNotificationPreferencesUseCase.execute({
+      userId: apiToken.userId,
+    });
+    const now = new Date();
+    const raw = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+    const accessibleOwners = await this.financeAccessService.resolve(apiToken.userId);
+
+    return this.createExternalInboxItemUseCase.execute({
+      accessibleOwners,
+      amount: raw.amount,
+      date: resolveExternalInboxDate(raw.date, preferences.timeZone, now),
+      description: raw.description,
+      kind: raw.kind,
+      locale: preferences.locale,
+      now,
+      owner: toOwnerType(apiToken.owner),
+      ownerId: apiToken.ownerId,
+      source: raw.source,
+      today: localMoment(now, preferences.timeZone).date,
+      tokenId: apiToken.id,
+      userId: apiToken.userId,
+    });
   }
 
   async discard(userId: string, id: string): Promise<InboxItemApi> {

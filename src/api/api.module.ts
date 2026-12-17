@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ActivityAPIModule } from '@api/activity/activity.module';
+import { ApiTokenAPIModule } from '@api/api-token/api-token.module';
 import { AuthAPIModule } from '@api/auth/auth.module';
 import { UserExistsCheckModule } from '@api/auth/user-exists-check.module';
 import { FamilyMemberAPIModule } from '@api/family-member/family-member.module';
@@ -23,6 +24,7 @@ import { HealthModule } from './health/health.module';
     ActivityAPIModule,
     ExternalProjectionModule,
     ReinvestmentModule,
+    ApiTokenAPIModule,
     AuthAPIModule,
     FamilyAPIModule,
     FamilyMemberAPIModule,

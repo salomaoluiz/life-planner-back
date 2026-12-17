@@ -26,6 +26,7 @@ export const PERF_MODULES: PerfModule[] = [
 // Folder name (under src/modules and src/api) -> perf module.
 const FOLDER_TO_MODULE: Record<string, PerfModule> = {
   activity: 'activity',
+  'api-token': 'user',
   auth: 'user',
   family: 'family',
   'family-member': 'family',

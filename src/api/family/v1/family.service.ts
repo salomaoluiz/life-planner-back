@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
 import { PurgeActivityByOwnerUseCase } from '@activity/application/use-case/PurgeActivityByOwnerUseCase';
+import { DeleteApiTokensByOwnerUseCase } from '@api-token/application/use-case/DeleteApiTokensByOwnerUseCase';
 import { CreateFamilyInput, FamilyOutput, UpdateFamilyInput } from '@api/family/v1/dto/family.dto';
 import {
   FAMILY_OWNED_RECORDS_CHECKS,
@@ -50,6 +51,7 @@ export class FamilyService {
     private readonly addFamilyToTagScopesUseCase: AddFamilyToTagScopesUseCase,
     private readonly createFamilyUseCase: CreateFamilyUseCase,
     private readonly deleteFamilyUseCase: DeleteFamilyUseCase,
+    private readonly deleteApiTokensByOwnerUseCase: DeleteApiTokensByOwnerUseCase,
     private readonly deleteFinanceDataByOwnerUseCase: DeleteFinanceDataByOwnerUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
     private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
@@ -132,6 +134,11 @@ export class FamilyService {
     await this.deleteFamilyUseCase.execute({ familyId, userId });
     // Spec 165 section 4: the family's inbox items and reinvestment settings go with it (they never block the delete).
     await this.deleteFinanceDataByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
+    // Spec 165 section 4: tokens targeting the deleted family go with it.
+    await this.deleteApiTokensByOwnerUseCase.execute({
       owner: OwnerType.FAMILY,
       ownerId: familyId,
     });

@@ -1,3 +1,4 @@
+import { ApiTokenController } from '@api/api-token/v1/api-token.controller';
 import { AccountController } from '@api/finance/v1/account.controller';
 import { CardCreditController } from '@api/finance/v1/card-credit.controller';
 import { CategoryController } from '@api/finance/v1/category.controller';
@@ -82,8 +83,16 @@ const RECORDED: [Controller, [string, string, string][]][] = [
     ],
   ],
   [
+    ApiTokenController,
+    [
+      ['create', 'CREATE', 'API_TOKEN'],
+      ['delete', 'DELETE', 'API_TOKEN'],
+    ],
+  ],
+  [
     InboxController,
     [
+      ['createExternal', 'CREATE', 'INBOX_ITEM'],
       ['discard', 'UPDATE', 'INBOX_ITEM'],
       ['restore', 'UPDATE', 'INBOX_ITEM'],
     ],
