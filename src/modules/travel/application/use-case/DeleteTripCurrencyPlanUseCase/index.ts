@@ -4,7 +4,7 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { GetTripCurrencyInput, GetTripCurrencySchema } from '@travel/application/dto/TripCurrency';
 import { ensureCurrencyWritable } from '@travel/application/service/CurrencyAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripCurrencyRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -20,7 +20,9 @@ export class DeleteTripCurrencyPlanUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripCurrencyInput): Promise<{ deleted: boolean; trip: TripEntity }> {
     const input = validate(GetTripCurrencySchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureCurrencyWritable(input.accessibleOwners, trip);
 

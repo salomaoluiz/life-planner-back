@@ -3,7 +3,7 @@ import { Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { AssertTripLinkableInput, AssertTripLinkableSchema } from '@travel/application/dto/Trip';
-import { ensureOwnerWritable } from '@travel/application/service/TripAccess';
+import { ensureOwnerWritable, requirePlanned } from '@travel/application/service/TripAccess';
 import { hasOwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripRepository } from '@travel/domain/repository';
@@ -27,6 +27,8 @@ export class AssertTripLinkableUseCase implements UseCaseWithParams<
         statusCode: 404,
       });
     }
+
+    requirePlanned(trip);
 
     if (input.write) {
       ensureOwnerWritable(input.accessibleOwners, trip);

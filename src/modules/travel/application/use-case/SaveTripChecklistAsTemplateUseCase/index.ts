@@ -13,6 +13,7 @@ import {
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { hasOwnerAccess } from '@travel/domain/entity/OwnerAccess';
@@ -42,7 +43,9 @@ export class SaveTripChecklistAsTemplateUseCase implements UseCaseWithParams<
   async execute(params: SaveChecklistAsTemplateInput): Promise<TripChecklistTemplateEntity> {
     const input = validate(SaveChecklistAsTemplateSchema, params);
     const owner = { owner: input.ownerType, ownerId: input.ownerId };
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId),
+    );
 
     if (!hasOwnerAccess(input.accessibleOwners, owner)) {
       throw new ForbiddenException('You cannot write to this owner');

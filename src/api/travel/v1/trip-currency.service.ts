@@ -21,7 +21,7 @@ import { AccountStatus, AccountType, TransactionType } from '@finance/domain/enu
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
-import { tripRefusal } from '@travel/application/service/TripAccess';
+import { requirePlanned, tripRefusal } from '@travel/application/service/TripAccess';
 import { AssertTripWalletWritableUseCase } from '@travel/application/use-case/AssertTripWalletWritableUseCase';
 import { DeleteTripCurrencyPlanUseCase } from '@travel/application/use-case/DeleteTripCurrencyPlanUseCase';
 import { FindTripCurrencyPlansUseCase } from '@travel/application/use-case/FindTripCurrencyPlansUseCase';
@@ -34,7 +34,7 @@ import { SetTripCurrencyPlanUseCase } from '@travel/application/use-case/SetTrip
 import { SetTripWalletOpeningRateUseCase } from '@travel/application/use-case/SetTripWalletOpeningRateUseCase';
 import { UnmarkTripWalletUseCase } from '@travel/application/use-case/UnmarkTripWalletUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { isPlannedTrip, PlannedTrip, TripEntity } from '@travel/domain/entity/TripEntity';
 import {
   countDifference,
   diffBp,
@@ -275,7 +275,8 @@ export class TripCurrencyService {
     result: TripCurrencyResult,
     today: string,
   ): Promise<CurrencyViewApiType> {
-    const { plan, readOnly, trip } = result;
+    const { plan, readOnly } = result;
+    const trip = requirePlanned(result.trip);
     const currency = trip.currency ?? '';
     const figures = (await this.valuation.figures(accessibleOwners, trip, today)) as WalletFigures;
     const todayRate = await this.todayRate(currency, today);
@@ -386,7 +387,8 @@ export class TripCurrencyService {
   ): Promise<Map<string, { currency: string; left: number; todayRate: null | string }>> {
     const result = new Map<string, { currency: string; left: number; todayRate: null | string }>();
     const withCurrency = trips.filter(
-      (trip) => trip.currency && trip.currency !== 'BRL' && today < trip.startDate,
+      (trip): trip is PlannedTrip =>
+        isPlannedTrip(trip) && !!trip.currency && trip.currency !== 'BRL' && today < trip.startDate,
     );
     if (withCurrency.length === 0) {
       return result;

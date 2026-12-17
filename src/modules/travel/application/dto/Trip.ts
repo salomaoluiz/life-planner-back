@@ -44,17 +44,23 @@ const FieldsShape = {
   color: ColorSchema.optional(),
   currency: z.string().length(3).nullable().optional(),
   destinations: z.array(DestinationSchema).min(1).max(MAX_DESTINATIONS),
-  endDate: DaySchema,
+  // Spec 164: idea fields; the domain answers the exact 422 codes (dates, when, duration, estimate, notes).
+  durationDays: z.number().nullable().optional(),
+  endDate: DaySchema.nullable().optional(),
+  estimate: z.object({ amount: z.number(), mode: z.string() }).nullable().optional(),
   // The icon names of the shared catalog, resolved by the API layer only when an icon is sent.
   icon: z.string().min(1).max(64).optional(),
   iconCatalog: z.array(z.string()).optional(),
   name: NameSchema,
-  startDate: DaySchema,
+  notes: z.string().nullable().optional(),
+  startDate: DaySchema.nullable().optional(),
   status: z.enum(TripStatus).optional(),
   // Users that may travel on the target owner (the owner user, or the accepted members of the family).
   memberUserIds: z.array(IdSchema),
   today: DaySchema,
   travelers: z.array(TravelerSchema).max(MAX_TRAVELERS),
+  whenMonth: z.number().nullable().optional(),
+  whenYear: z.number().nullable().optional(),
 };
 
 export const CreateTripSchema = z.object({
@@ -72,6 +78,10 @@ export const UpdateTripSchema = z
   .partial()
   .extend({
     accessibleOwners: AccessibleOwnersSchema,
+    // Spec 164 FR 18: the API passes the finance row count through this callback, called inside the trip lock.
+    countExpenseRows: z
+      .custom<(tripId: string) => Promise<number>>((value) => typeof value === 'function')
+      .optional(),
     id: IdSchema,
     // Spec 146 FR 6: the budget categories the target owner can use (set by the API on a move to a family).
     keepBudgetCategoryIds: z.array(IdSchema).optional(),
@@ -140,6 +150,13 @@ export const AssertTripLinkableSchema = z.object({
   write: z.boolean().default(false),
 });
 export type AssertTripLinkableInput = z.input<typeof AssertTripLinkableSchema>;
+
+// Spec 164 FR 18: the travel blockers of going back to an idea; the finance row count comes from the API layer.
+export const GetTripIdeaBlockersSchema = z.object({
+  expenses: z.number().int().min(0),
+  tripId: IdSchema,
+});
+export type GetTripIdeaBlockersInput = z.input<typeof GetTripIdeaBlockersSchema>;
 
 // Spec 145 FR 4: the trips whose travel mode is active for the requester.
 export const ActiveTravelModeSchema = z.object({

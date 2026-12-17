@@ -7,6 +7,7 @@ import {
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { minorUnitFactor } from '@finance/domain/service/CurrencyMinorUnits';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
+import { tripRefusal } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
@@ -61,19 +62,24 @@ export class BookingPaymentsService {
     const payments = new Map<string, BookingPaymentsView>();
     const money = new Map<string, BookingMoney>();
 
+    if (trip.startDate === undefined || trip.endDate === undefined) {
+      throw tripRefusal('TRIP_IS_IDEA', 'This trip is an idea and has no dates yet');
+    }
     if (bookings.length === 0) {
       return { money, payments };
     }
 
+    const startDate = trip.startDate;
+    const endDate = trip.endDate;
     const lines = await this.findBookingPaymentRowsUseCase.execute({
       accessibleOwners,
       actorUserId: userId,
       trip: {
-        endDate: trip.endDate,
+        endDate,
         id: trip.id,
         owner: trip.owner,
         ownerId: trip.ownerId,
-        startDate: trip.startDate,
+        startDate,
       },
     });
     const byBooking = new Map<string, BookingPaymentLine[]>();

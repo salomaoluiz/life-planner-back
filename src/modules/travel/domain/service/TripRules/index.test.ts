@@ -1,11 +1,17 @@
 import { TripTravelerEntity } from '@travel/domain/entity/TripEntity';
-import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import { TripEstimateMode, TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
 
 import {
+  checkIdeaDuration,
+  checkIdeaEstimate,
+  checkIdeaNotes,
+  checkIdeaWhen,
+  checkStatusTransition,
   checkTravelers,
   checkTripDates,
   formatCursor,
   guestNameKey,
+  normalizeIdeaNotes,
   normalizeText,
   parseCursor,
   reconcileTravelers,
@@ -129,5 +135,103 @@ describe('statusChanged and the cursor', () => {
       '1:2027-04-12|abc',
     );
     expect(formatCursor(TripGroup.PAST, trip)).toBe('2027-04-12|abc');
+  });
+
+  it('SHOULD format AND parse the IDEAS cursor (spec 164 FR 9)', () => {
+    const idea = {
+      createdAt: new Date('2026-12-01T10:00:00.000Z'),
+      id: 'idea-1',
+      status: TripStatus.IDEA,
+      whenMonth: 4,
+      whenYear: 2028,
+    };
+
+    expect(formatCursor(TripGroup.IDEAS, idea)).toBe('202804:2026-12-01T10:00:00.000Z|idea-1');
+    expect(formatCursor(TripGroup.IDEAS, { ...idea, whenMonth: null, whenYear: 2027 })).toBe(
+      '202713:2026-12-01T10:00:00.000Z|idea-1',
+    );
+    expect(formatCursor(TripGroup.IDEAS, { ...idea, whenMonth: null, whenYear: null })).toBe(
+      'N:2026-12-01T10:00:00.000Z|idea-1',
+    );
+    expect(parseCursor(TripGroup.IDEAS, '202804:2026-12-01T10:00:00.000Z|idea-1')).toEqual({
+      createdAt: '2026-12-01T10:00:00.000Z',
+      id: 'idea-1',
+      whenSort: 202804,
+    });
+    expect(parseCursor(TripGroup.IDEAS, 'N:2026-12-01T10:00:00.000Z|idea-1')).toEqual({
+      createdAt: '2026-12-01T10:00:00.000Z',
+      id: 'idea-1',
+      whenSort: null,
+    });
+    expect(parseCursor(TripGroup.IDEAS, 'nonsense')).toBeNull();
+    expect(parseCursor(TripGroup.IDEAS, 'N:not-a-date|idea-1')).toBeNull();
+    expect(parseCursor(TripGroup.CURRENT, '202804:2026-12-01T10:00:00.000Z|idea-1')).toBeNull();
+  });
+});
+
+describe('idea rules (spec 164)', () => {
+  it('SHOULD validate when, duration, estimate AND notes', () => {
+    expect(checkIdeaWhen(null, null)).toBeNull();
+    expect(checkIdeaWhen(2028, 4)).toBeNull();
+    expect(checkIdeaWhen(2000, 1)).toBeNull();
+    expect(checkIdeaWhen(2100, 12)).toBeNull();
+    expect(checkIdeaWhen(null, 4)).toBe('TRIP_IDEA_WHEN_INVALID');
+    expect(checkIdeaWhen(1999, null)).toBe('TRIP_IDEA_WHEN_INVALID');
+    expect(checkIdeaWhen(2101, null)).toBe('TRIP_IDEA_WHEN_INVALID');
+    expect(checkIdeaWhen(2028, 0)).toBe('TRIP_IDEA_WHEN_INVALID');
+    expect(checkIdeaWhen(2028, 13)).toBe('TRIP_IDEA_WHEN_INVALID');
+    expect(checkIdeaWhen(2028, 1.5)).toBe('TRIP_IDEA_WHEN_INVALID');
+
+    expect(checkIdeaDuration(null)).toBeNull();
+    expect(checkIdeaDuration(1)).toBeNull();
+    expect(checkIdeaDuration(366)).toBeNull();
+    expect(checkIdeaDuration(0)).toBe('TRIP_IDEA_DURATION_INVALID');
+    expect(checkIdeaDuration(400)).toBe('TRIP_IDEA_DURATION_INVALID');
+
+    expect(checkIdeaEstimate(null)).toBeNull();
+    expect(checkIdeaEstimate({ amount: 1, mode: TripEstimateMode.TOTAL })).toBeNull();
+    expect(
+      checkIdeaEstimate({ amount: 10_000_000_000, mode: TripEstimateMode.PER_PERSON }),
+    ).toBeNull();
+    expect(checkIdeaEstimate({ amount: 0, mode: TripEstimateMode.TOTAL })).toBe(
+      'TRIP_ESTIMATE_INVALID',
+    );
+    expect(checkIdeaEstimate({ amount: 10_000_000_001, mode: TripEstimateMode.TOTAL })).toBe(
+      'TRIP_ESTIMATE_INVALID',
+    );
+    expect(checkIdeaEstimate({ amount: 100, mode: 'OTHER' })).toBe('TRIP_ESTIMATE_INVALID');
+
+    expect(normalizeIdeaNotes('  hello  ')).toBe('hello');
+    expect(normalizeIdeaNotes('   ')).toBeNull();
+    expect(normalizeIdeaNotes(null)).toBeNull();
+    expect(checkIdeaNotes(null)).toBeNull();
+    expect(checkIdeaNotes('x'.repeat(1000))).toBeNull();
+    expect(checkIdeaNotes(`  ${'x'.repeat(1000)}  `)).toBeNull();
+    expect(checkIdeaNotes('x'.repeat(1001))).toBe('TRIP_NOTES_TOO_LONG');
+  });
+
+  it('SHOULD allow only the status transitions around IDEA', () => {
+    expect(checkStatusTransition(undefined, undefined, true)).toBeNull();
+    expect(checkStatusTransition(undefined, TripStatus.IDEA, true)).toBeNull();
+    expect(checkStatusTransition(undefined, TripStatus.CANCELLED, true)).toBe(
+      'TRIP_STATUS_NOT_ALLOWED',
+    );
+
+    expect(checkStatusTransition(TripStatus.IDEA, TripStatus.PLANNING, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.IDEA, TripStatus.IN_PROGRESS, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.IDEA, TripStatus.DONE, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.IDEA, TripStatus.IDEA, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.IDEA, TripStatus.CANCELLED, false)).toBe(
+      'TRIP_STATUS_NOT_ALLOWED',
+    );
+    expect(checkStatusTransition(TripStatus.PLANNING, TripStatus.IDEA, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.CANCELLED, TripStatus.IDEA, false)).toBeNull();
+    expect(checkStatusTransition(TripStatus.IN_PROGRESS, TripStatus.IDEA, false)).toBe(
+      'TRIP_STATUS_NOT_ALLOWED',
+    );
+    expect(checkStatusTransition(TripStatus.DONE, TripStatus.IDEA, false)).toBe(
+      'TRIP_STATUS_NOT_ALLOWED',
+    );
+    expect(checkStatusTransition(TripStatus.PLANNING, TripStatus.CANCELLED, false)).toBeNull();
   });
 });

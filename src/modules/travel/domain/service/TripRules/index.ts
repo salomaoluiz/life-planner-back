@@ -1,6 +1,19 @@
 import { TripEntity, TripTravelerEntity } from '@travel/domain/entity/TripEntity';
-import { MAX_TRIP_DAYS, TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import {
+  IDEA_DURATION_MAX,
+  IDEA_DURATION_MIN,
+  IDEA_ESTIMATE_MAX,
+  IDEA_NOTES_MAX,
+  IDEA_WHEN_MAX_YEAR,
+  IDEA_WHEN_MIN_YEAR,
+  MAX_TRIP_DAYS,
+  TripEstimateMode,
+  TripGroup,
+  TripStatus,
+  TripTravelerKind,
+} from '@travel/domain/enum';
 import { NewTripTraveler } from '@travel/domain/repository';
+import { whenSortKey } from '@travel/domain/service/TripIdeaEstimate';
 
 export const MIN_TRIP_DAY = '2000-01-01';
 export const MAX_TRIP_DAY = '2100-12-31';
@@ -116,6 +129,77 @@ function sameRow(
 }
 
 // FR 4, 6: the trip `statusChangedAt` moves only when the status does.
+export function statusChanged(current: Pick<TripEntity, 'status'>, next: TripEntity['status']) {
+  return current.status !== next;
+}
+
+// Spec 164 section 5: idea fields and their validation codes (the message is localized by the client).
+export function checkIdeaDuration(
+  durationDays: null | number,
+): 'TRIP_IDEA_DURATION_INVALID' | null {
+  if (durationDays === null) {
+    return null;
+  }
+
+  return Number.isInteger(durationDays) &&
+    durationDays >= IDEA_DURATION_MIN &&
+    durationDays <= IDEA_DURATION_MAX
+    ? null
+    : 'TRIP_IDEA_DURATION_INVALID';
+}
+export function checkIdeaEstimate(
+  estimate: { amount: number; mode: string } | null,
+): 'TRIP_ESTIMATE_INVALID' | null {
+  if (estimate === null) {
+    return null;
+  }
+
+  const validMode =
+    estimate.mode === TripEstimateMode.TOTAL || estimate.mode === TripEstimateMode.PER_PERSON;
+
+  return validMode &&
+    Number.isInteger(estimate.amount) &&
+    estimate.amount >= 1 &&
+    estimate.amount <= IDEA_ESTIMATE_MAX
+    ? null
+    : 'TRIP_ESTIMATE_INVALID';
+}
+export function checkIdeaNotes(notes: null | string): 'TRIP_NOTES_TOO_LONG' | null {
+  const normalized = normalizeIdeaNotes(notes);
+
+  return normalized !== null && normalized.length > IDEA_NOTES_MAX ? 'TRIP_NOTES_TOO_LONG' : null;
+}
+export function checkIdeaWhen(
+  whenYear: null | number,
+  whenMonth: null | number,
+): 'TRIP_IDEA_WHEN_INVALID' | null {
+  if (whenYear === null) {
+    return whenMonth === null ? null : 'TRIP_IDEA_WHEN_INVALID';
+  }
+  if (
+    !Number.isInteger(whenYear) ||
+    whenYear < IDEA_WHEN_MIN_YEAR ||
+    whenYear > IDEA_WHEN_MAX_YEAR
+  ) {
+    return 'TRIP_IDEA_WHEN_INVALID';
+  }
+  if (whenMonth !== null && (!Number.isInteger(whenMonth) || whenMonth < 1 || whenMonth > 12)) {
+    return 'TRIP_IDEA_WHEN_INVALID';
+  }
+
+  return null;
+}
+export function normalizeIdeaNotes(notes: null | string): null | string {
+  if (notes === null) {
+    return null;
+  }
+
+  const trimmed = notes.trim();
+
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+// Spec 164 FR 17, 18: the status transitions allowed around IDEA (non-idea statuses keep 143's rules).
 export interface TripCursor {
   date: string;
   id: string;
@@ -123,25 +207,93 @@ export interface TripCursor {
   rank: number;
 }
 
-export function statusChanged(current: Pick<TripEntity, 'status'>, next: TripEntity['status']) {
-  return current.status !== next;
+export function checkStatusTransition(
+  current: TripStatus | undefined,
+  next: TripStatus | undefined,
+  isCreate: boolean,
+): 'TRIP_STATUS_NOT_ALLOWED' | null {
+  if (isCreate) {
+    const target = next ?? TripStatus.PLANNING;
+    const allowed: TripStatus[] = [
+      TripStatus.PLANNING,
+      TripStatus.IN_PROGRESS,
+      TripStatus.DONE,
+      TripStatus.IDEA,
+    ];
+
+    return allowed.includes(target) ? null : 'TRIP_STATUS_NOT_ALLOWED';
+  }
+  if (next === undefined || current === undefined || next === current) {
+    return null;
+  }
+  if (current === TripStatus.IDEA) {
+    return next === TripStatus.PLANNING ||
+      next === TripStatus.IN_PROGRESS ||
+      next === TripStatus.DONE
+      ? null
+      : 'TRIP_STATUS_NOT_ALLOWED';
+  }
+  if (next === TripStatus.IDEA) {
+    return current === TripStatus.PLANNING || current === TripStatus.CANCELLED
+      ? null
+      : 'TRIP_STATUS_NOT_ALLOWED';
+  }
+
+  return null;
+}
+// Spec 164 FR 9: IDEAS orders by when key (nulls last), then created_at desc, then id.
+export interface TripIdeasCursor {
+  createdAt: string;
+  id: string;
+  whenSort: null | number;
 }
 
 const CURRENT_CURSOR = /^([01]):(\d{4}-\d{2}-\d{2})\|(.+)$/;
 const PAST_CURSOR = /^(\d{4}-\d{2}-\d{2})\|(.+)$/;
+const IDEAS_CURSOR = /^(\d+|N):([^|]+)\|(.+)$/;
 
-// FR 19: opaque keyset cursor of the last item of a page; `null` when malformed for the group.
+// FR 19, 164 FR 9: opaque keyset cursor of the last item of a page; `null` when malformed for the group.
 export function formatCursor(
   group: TripGroup,
-  trip: Pick<TripEntity, 'id' | 'startDate' | 'status'>,
+  trip: {
+    createdAt?: Date;
+    startDate?: string;
+    whenMonth?: null | number;
+    whenYear?: null | number;
+  } & Pick<TripEntity, 'id' | 'status'>,
 ): string {
+  if (group === TripGroup.IDEAS) {
+    const when = whenSortKey(trip.whenYear ?? null, trip.whenMonth ?? null);
+    const createdAt = (trip.createdAt ?? new Date(0)).toISOString();
+
+    return `${when ?? 'N'}:${createdAt}|${trip.id}`;
+  }
   if (group === TripGroup.PAST) {
-    return `${trip.startDate}|${trip.id}`;
+    return `${trip.startDate ?? ''}|${trip.id}`;
   }
 
-  return `${trip.status === TripStatus.IN_PROGRESS ? 0 : 1}:${trip.startDate}|${trip.id}`;
+  return `${trip.status === TripStatus.IN_PROGRESS ? 0 : 1}:${trip.startDate ?? ''}|${trip.id}`;
 }
-export function parseCursor(group: TripGroup, cursor: string): null | TripCursor {
+export function parseCursor(group: TripGroup.IDEAS, cursor: string): null | TripIdeasCursor;
+export function parseCursor(
+  group: TripGroup.CURRENT | TripGroup.PAST,
+  cursor: string,
+): null | TripCursor;
+export function parseCursor(group: TripGroup, cursor: string): null | TripCursor | TripIdeasCursor;
+export function parseCursor(group: TripGroup, cursor: string): null | TripCursor | TripIdeasCursor {
+  if (group === TripGroup.IDEAS) {
+    const match = IDEAS_CURSOR.exec(cursor);
+
+    if (!match || Number.isNaN(Date.parse(match[2]))) {
+      return null;
+    }
+
+    return {
+      createdAt: match[2],
+      id: match[3],
+      whenSort: match[1] === 'N' ? null : Number(match[1]),
+    };
+  }
   if (group === TripGroup.CURRENT) {
     const match = CURRENT_CURSOR.exec(cursor);
 

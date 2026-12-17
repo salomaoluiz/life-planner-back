@@ -401,6 +401,14 @@
     "p50Ms": 31,
     "scenario": "group=PAST&includeCancelled=true&today=2026-12-04"
   },
+  "GET /api/v1/travel/trips #ideas": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 102,
+    "maxQueries": 4,
+    "p50Ms": 30,
+    "scenario": "group=IDEAS&today=2026-12-04"
+  },
   "GET /api/v1/travel/trips/:id": {
     "indexes": null,
     "kind": "unmeasured",

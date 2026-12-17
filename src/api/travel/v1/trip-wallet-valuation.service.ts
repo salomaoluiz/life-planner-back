@@ -169,7 +169,8 @@ export class TripWalletValuationService {
 
       return opening > 0 && !figures.marks.get(id)?.openingRate;
     });
-    const rateDate = trip.startDate < today ? trip.startDate : today;
+    const rateDate =
+      trip.startDate !== undefined && trip.startDate < today ? trip.startDate : today;
     const rates = needsRate
       ? await this.getFxRatesOnOrBeforeUseCase.execute({ needs: [{ currency, date: rateDate }] })
       : [];

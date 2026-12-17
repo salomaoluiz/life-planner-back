@@ -4,7 +4,7 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { ActiveTravelModeInput, ActiveTravelModeSchema } from '@travel/application/dto/Trip';
 import { isArchived } from '@travel/application/service/TripAccess';
-import { TravelModeTrip } from '@travel/domain/entity/TripEntity';
+import { isPlannedTrip, TravelModeTrip } from '@travel/domain/entity/TripEntity';
 import { ITripRepository } from '@travel/domain/repository';
 
 export interface ActiveTravelMode {
@@ -24,16 +24,16 @@ export class GetActiveTravelModeTripsUseCase implements UseCaseWithParams<
     const input = validate(ActiveTravelModeSchema, params);
     const found = await this.trips.findActiveTravelModeTrips(input.userId);
     const trips = found
-      .filter((trip) => !isArchived(input.accessibleOwners, trip))
+      .filter((trip) => !isArchived(input.accessibleOwners, trip) && isPlannedTrip(trip))
       .map(
         (trip): TravelModeTrip => ({
           color: trip.color,
           currency: trip.currency,
-          endDate: trip.endDate,
+          endDate: trip.endDate as string,
           icon: trip.icon,
           id: trip.id,
           name: trip.name,
-          startDate: trip.startDate,
+          startDate: trip.startDate as string,
         }),
       );
 

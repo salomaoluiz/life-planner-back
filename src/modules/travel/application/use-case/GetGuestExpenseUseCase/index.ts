@@ -1,7 +1,7 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { UseCaseWithParams } from '@shared/application/use-case/types';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { GuestExpenseEntity, TripShareEntity } from '@travel/domain/entity/TripSplitEntity';
 import { ITripRepository, ITripSplitRepository } from '@travel/domain/repository';
@@ -32,7 +32,7 @@ export class GetGuestExpenseUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    await loadReadableTrip(this.trips, params.accessibleOwners, expense.tripId);
+    requirePlanned(await loadReadableTrip(this.trips, params.accessibleOwners, expense.tripId));
 
     const shares = await this.split.findShares(expense.tripId);
 

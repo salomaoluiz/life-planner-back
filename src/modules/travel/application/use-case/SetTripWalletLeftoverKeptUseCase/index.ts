@@ -9,6 +9,7 @@ import {
   requireTripCurrency,
 } from '@travel/application/service/CurrencyAccess';
 import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import { TripStatus } from '@travel/domain/enum';
 import { ITripCurrencyRepository, ITripRepository } from '@travel/domain/repository';
 
 const Schema = z.object({
@@ -42,6 +43,12 @@ export class SetTripWalletLeftoverKeptUseCase implements UseCaseWithParams<
     const input = validate(Schema, params);
     const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
 
+    if (trip.status === TripStatus.IDEA) {
+      throw tripRefusal(
+        'TRIP_CLOSING_NOT_AVAILABLE',
+        'The closing opens on the last day of the trip',
+      );
+    }
     requireTripCurrency(trip);
     ensureCurrencyWritable(input.accessibleOwners, trip);
 

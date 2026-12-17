@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.26.0] - 2026-12-17
+
+### Added
+
+- Trip ideas: save trips without dates, with an estimated cost, and plan them later (spec 164).
+- Ideas tab (`GET /travel/trips?group=IDEAS`) with when, duration, an estimate total or per person (with the per-day value), a note and places on an idea (spec 164).
+- Plan an idea into a dated trip keeping places, travelers, cover, currency, estimate and note; send a `PLANNING` or `CANCELLED` trip back to an idea when nothing dated is linked (`409 TRIP_HAS_DATED_DATA { blockers }`) (spec 164).
+- Dated travel routes answer `422 TRIP_IS_IDEA` for an idea, finance pickers and lookups hide ideas, and the activity history records the idea fields (spec 164).
+
 ## [9.25.0] - 2026-12-16
 
 ### Added

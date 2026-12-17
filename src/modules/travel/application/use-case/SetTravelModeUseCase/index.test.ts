@@ -69,4 +69,12 @@ describe('SetTravelModeUseCase (spec 145 FR 2, 8)', () => {
       }),
     ).rejects.toThrow(UnprocessableEntityException);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    spies.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    expect(await codeOf(setup.execute(input))).toBe('TRIP_IS_IDEA');
+    expect(spies.setTravelModeOff).not.toHaveBeenCalled();
+  });
 });

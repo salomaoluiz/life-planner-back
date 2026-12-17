@@ -9,6 +9,7 @@ import {
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
@@ -38,7 +39,9 @@ export class AssertBookingLinkableUseCase implements UseCaseWithParams<
       });
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, booking.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

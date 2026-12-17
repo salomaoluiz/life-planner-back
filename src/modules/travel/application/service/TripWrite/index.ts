@@ -4,13 +4,20 @@ import {
   DEFAULT_TRIP_COLOR,
   DEFAULT_TRIP_ICON,
   TRIP_CURRENCIES,
+  TripEstimateMode,
   TripStatus,
 } from '@travel/domain/enum';
 import { NewTripTraveler, TripWrite } from '@travel/domain/repository';
 import { isCountryCode } from '@travel/domain/service/CountryCodes';
 import {
+  checkIdeaDuration,
+  checkIdeaEstimate,
+  checkIdeaNotes,
+  checkIdeaWhen,
+  checkStatusTransition,
   checkTravelers,
   checkTripDates,
+  normalizeIdeaNotes,
   normalizeText,
   reconcileTravelers,
 } from '@travel/domain/service/TripRules';
@@ -20,28 +27,18 @@ export interface TripFields {
   color?: string;
   currency?: null | string;
   destinations?: { countryCode: string; id?: string; name: string }[];
-  endDate?: string;
+  durationDays?: null | number;
+  endDate?: null | string;
+  estimate?: { amount: number; mode: string } | null;
   icon?: string;
   iconCatalog?: string[];
   name?: string;
-  startDate?: string;
+  notes?: null | string;
+  startDate?: null | string;
   status?: TripStatus;
   travelers?: NewTripTraveler[];
-}
-
-const CREATE_STATUSES = [TripStatus.PLANNING, TripStatus.IN_PROGRESS, TripStatus.DONE];
-
-// FR 4, 5: IDEA is reserved; a trip is created PLANNING, IN_PROGRESS or DONE; an update may also CANCEL.
-function assertStatus(status: TripStatus | undefined, isCreate: boolean): void {
-  if (status === undefined) {
-    return;
-  }
-
-  const allowed = isCreate ? CREATE_STATUSES : [...CREATE_STATUSES, TripStatus.CANCELLED];
-
-  if (!allowed.includes(status)) {
-    throw tripRefusal('TRIP_STATUS_NOT_ALLOWED', 'This status cannot be set');
-  }
+  whenMonth?: null | number;
+  whenYear?: null | number;
 }
 
 // FR 12: BRL (or none) means "no destination currency".
@@ -82,16 +79,109 @@ export function buildTripWrite(params: {
 }): TripWrite {
   const { base, fields, memberIds, owner } = params;
 
-  assertStatus(fields.status, base === undefined);
+  const statusRefusal = checkStatusTransition(base?.status, fields.status, base === undefined);
+
+  if (statusRefusal) {
+    throw tripRefusal(statusRefusal, 'This status cannot be set');
+  }
+
+  const status = fields.status ?? base?.status ?? TripStatus.PLANNING;
+  const isIdea = status === TripStatus.IDEA;
+
   assertCurrency(fields.currency);
   assertIcon(fields.icon, fields.iconCatalog);
 
-  const startDate = (fields.startDate ?? base?.startDate) as string;
-  const endDate = (fields.endDate ?? base?.endDate) as string;
-  const datesRefusal = checkTripDates(startDate, endDate);
+  let startDate: null | string;
+  let endDate: null | string;
 
-  if (datesRefusal) {
-    throw tripRefusal(datesRefusal, 'The trip dates are not valid');
+  if (isIdea) {
+    if (typeof fields.startDate === 'string' || typeof fields.endDate === 'string') {
+      throw tripRefusal('TRIP_IDEA_DATES_NOT_ALLOWED', 'An idea cannot have start or end dates');
+    }
+    startDate = null;
+    endDate = null;
+  } else {
+    startDate = fields.startDate === undefined ? (base?.startDate ?? null) : fields.startDate;
+    endDate = fields.endDate === undefined ? (base?.endDate ?? null) : fields.endDate;
+
+    if (startDate === null || endDate === null) {
+      throw tripRefusal('TRIP_DATES_REQUIRED', 'The trip dates are required');
+    }
+
+    const datesRefusal = checkTripDates(startDate, endDate);
+
+    if (datesRefusal) {
+      throw tripRefusal(datesRefusal, 'The trip dates are not valid');
+    }
+  }
+
+  const hasIdeaField =
+    fields.whenYear !== undefined ||
+    fields.whenMonth !== undefined ||
+    fields.durationDays !== undefined;
+  let whenYear: null | number;
+  let whenMonth: null | number;
+  let durationDays: null | number;
+
+  if (!isIdea) {
+    if (hasIdeaField) {
+      throw tripRefusal(
+        'TRIP_IDEA_FIELDS_NOT_ALLOWED',
+        'When and duration are only accepted on an idea',
+      );
+    }
+    whenYear = base?.whenYear ?? null;
+    whenMonth = base?.whenMonth ?? null;
+    durationDays = base?.durationDays ?? null;
+  } else {
+    whenYear = fields.whenYear === undefined ? (base?.whenYear ?? null) : fields.whenYear;
+    whenMonth = fields.whenMonth === undefined ? (base?.whenMonth ?? null) : fields.whenMonth;
+    durationDays =
+      fields.durationDays === undefined ? (base?.durationDays ?? null) : fields.durationDays;
+
+    const whenRefusal = checkIdeaWhen(whenYear, whenMonth);
+
+    if (whenRefusal) {
+      throw tripRefusal(whenRefusal, 'The idea forecast is not valid');
+    }
+
+    const durationRefusal = checkIdeaDuration(durationDays);
+
+    if (durationRefusal) {
+      throw tripRefusal(durationRefusal, 'The idea duration is not valid');
+    }
+  }
+
+  let estimateMode: null | TripEstimateMode;
+  let estimateAmount: null | number;
+
+  if (fields.estimate === undefined) {
+    estimateMode = base?.estimateMode ?? null;
+    estimateAmount = base?.estimateAmount ?? null;
+  } else if (fields.estimate === null) {
+    estimateMode = null;
+    estimateAmount = null;
+  } else {
+    const estimateRefusal = checkIdeaEstimate(fields.estimate);
+
+    if (estimateRefusal) {
+      throw tripRefusal(estimateRefusal, 'The estimated cost is not valid');
+    }
+    estimateMode = fields.estimate.mode as TripEstimateMode;
+    estimateAmount = fields.estimate.amount;
+  }
+
+  let notes: null | string;
+
+  if (fields.notes === undefined) {
+    notes = base?.notes ?? null;
+  } else {
+    const notesRefusal = checkIdeaNotes(fields.notes);
+
+    if (notesRefusal) {
+      throw tripRefusal(notesRefusal, 'The note is too long');
+    }
+    notes = normalizeIdeaNotes(fields.notes);
   }
 
   const destinations = toDestinations(
@@ -123,13 +213,19 @@ export function buildTripWrite(params: {
     color: fields.color ?? base?.color ?? DEFAULT_TRIP_COLOR,
     currency: fields.currency === undefined ? (base?.currency ?? null) : fields.currency,
     destinations,
+    durationDays,
     endDate,
+    estimateAmount,
+    estimateMode,
     icon: fields.icon ?? base?.icon ?? DEFAULT_TRIP_ICON,
     name: normalizeText(fields.name ?? (base?.name as string)),
+    notes,
     owner: owner.owner,
     ownerId: owner.ownerId,
     startDate,
-    status: fields.status ?? base?.status ?? TripStatus.PLANNING,
+    status,
     travelers,
+    whenMonth,
+    whenYear,
   };
 }

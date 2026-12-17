@@ -19,8 +19,8 @@ import {
 import { TripBookingKind, TripBookingStatus, TripStatus } from '@travel/domain/enum';
 import { ITripNoticeRepository } from '@travel/domain/repository';
 
-function day(value: Date): string {
-  return value.toISOString().slice(0, 10);
+function day(value: Date | null): string {
+  return value ? value.toISOString().slice(0, 10) : '';
 }
 function time(value: Date | null): null | string {
   return value === null ? null : value.toISOString().slice(11, 16);

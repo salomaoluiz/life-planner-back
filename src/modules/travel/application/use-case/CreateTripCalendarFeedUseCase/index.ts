@@ -6,7 +6,7 @@ import {
   CreateTripCalendarFeedInput,
   CreateTripCalendarFeedSchema,
 } from '@travel/application/dto/Calendar';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripCalendarFeedEntity } from '@travel/domain/entity/TripCalendarFeedEntity';
 import { ITripCalendarFeedRepository, ITripRepository } from '@travel/domain/repository';
 import { DEFAULT_CALENDAR_LOCALE } from '@travel/domain/service/TripCalendarLabels';
@@ -23,7 +23,9 @@ export class CreateTripCalendarFeedUseCase implements UseCaseWithParams<
 
   async execute(params: CreateTripCalendarFeedInput): Promise<TripCalendarFeedEntity> {
     const input = validate(CreateTripCalendarFeedSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId),
+    );
 
     if (await this.feeds.findByTripAndUser(trip.id, input.userId)) {
       throw new ConflictException({

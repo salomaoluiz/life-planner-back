@@ -7,7 +7,11 @@ import {
   SetTripSavingsGoalSchema,
 } from '@travel/application/dto/SavingsGoal';
 import { ensureGoalWritable } from '@travel/application/service/SavingsGoalAccess';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripSavingsGoalEntity } from '@travel/domain/entity/TripSavingsGoalEntity';
 import { MAX_SAVINGS_SOURCES, TripSavingsSourceKind } from '@travel/domain/enum';
@@ -69,9 +73,10 @@ export class SetTripSavingsGoalUseCase implements UseCaseWithParams<
 
   async execute(params: SetTripSavingsGoalInput): Promise<SetTripSavingsGoalResult> {
     const input = validate(SetTripSavingsGoalSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const loaded = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
 
-    ensureGoalWritable(input.accessibleOwners, trip);
+    ensureGoalWritable(input.accessibleOwners, loaded);
+    const trip = requirePlanned(loaded);
 
     if ((input.followBudget && !input.hasBudget) || (!input.followBudget && !input.targetAmount)) {
       throw tripRefusal('SAVINGS_TARGET_REQUIRED', 'Enter the target amount');

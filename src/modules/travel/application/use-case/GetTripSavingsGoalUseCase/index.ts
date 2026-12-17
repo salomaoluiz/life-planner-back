@@ -6,7 +6,11 @@ import {
   GetTripSavingsGoalInput,
   GetTripSavingsGoalSchema,
 } from '@travel/application/dto/SavingsGoal';
-import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  isArchived,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripSavingsGoalEntity } from '@travel/domain/entity/TripSavingsGoalEntity';
 import { TripStatus } from '@travel/domain/enum';
@@ -31,7 +35,9 @@ export class GetTripSavingsGoalUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripSavingsGoalInput): Promise<TripSavingsGoalResult> {
     const input = validate(GetTripSavingsGoalSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     return {
       goal: await this.goals.findByTripId(trip.id),

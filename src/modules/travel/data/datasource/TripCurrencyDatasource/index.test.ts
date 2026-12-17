@@ -111,7 +111,7 @@ describe('plan', () => {
       alert_rate: { not: null },
       trip: {
         start_date: { gt: new Date('2026-12-16T00:00:00.000Z') },
-        status: { notIn: ['CANCELLED', 'DONE'] },
+        status: { notIn: ['CANCELLED', 'DONE', 'IDEA'] },
       },
     });
     await setup.markAlertSent('t1', '2026-12-16');

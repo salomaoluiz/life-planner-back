@@ -1,5 +1,5 @@
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
-import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { isPlannedTrip, PlannedTrip, TripEntity } from '@travel/domain/entity/TripEntity';
 import { TripItineraryDayEntity } from '@travel/domain/entity/TripItineraryDayEntity';
 import { TripItineraryItemEntity } from '@travel/domain/entity/TripItineraryItemEntity';
 import { TripPlaceCategoryEntity } from '@travel/domain/entity/TripPlaceCategoryEntity';
@@ -63,7 +63,7 @@ export interface TripCalendarInput {
 interface Context {
   labels: CalendarLabels;
   locale: CalendarLocale;
-  trip: TripEntity;
+  trip: PlannedTrip;
 }
 
 function compact(lines: (null | string | undefined)[]): string[] {
@@ -252,7 +252,7 @@ function bookingCalendarEvents(booking: TripBookingEntity, ctx: Context): Calend
 // region Itinerary
 
 function itineraryEvents(input: TripCalendarInput, ctx: Context): CalendarEvent[] {
-  const { trip } = input;
+  const trip = ctx.trip;
   const placeById = new Map(input.places.map((place) => [place.id, place]));
   const categoryById = new Map(input.categories.map((category) => [category.id, category]));
   const settings = new Map(input.days.map((day) => [day.date, day]));
@@ -367,6 +367,9 @@ function tripEvent(ctx: Context): CalendarEvent {
 
 // Spec 153 FR 1–8: the events of a trip calendar, sorted by date and time and cut to `maxEvents`.
 export function buildTripCalendarEvents(input: TripCalendarInput): CalendarEvent[] {
+  if (!isPlannedTrip(input.trip)) {
+    return [];
+  }
   const ctx: Context = {
     labels: calendarLabels(input.locale),
     locale: input.locale,
@@ -390,6 +393,10 @@ export function countTripCalendarEvents(input: TripCalendarInput): number {
 }
 // FR 16: only the events of one booking (none for an insurance or a cancelled booking).
 export function buildBookingCalendarEvents(input: BookingCalendarInput): CalendarEvent[] {
+  if (!isPlannedTrip(input.trip)) {
+    return [];
+  }
+
   return bookingCalendarEvents(input.booking, {
     labels: calendarLabels(input.locale),
     locale: input.locale,

@@ -34,13 +34,21 @@ async function trip(client: PrismaClient, id: string): Promise<ActivitySnapshot 
     fields: {
       currency: row.currency,
       destinations: row.destinations.map((item) => `${item.name} (${item.country_code})`),
+      durationDays: row.duration_days,
       endDate: day(row.end_date),
+      estimate:
+        row.estimate_mode === null || row.estimate_amount === null
+          ? null
+          : { amount: Number(row.estimate_amount), mode: row.estimate_mode },
       name: row.name,
+      notes: row.notes,
       startDate: day(row.start_date),
       status: row.status,
       travelers: row.travelers.map((item) =>
         item.kind === 'MEMBER' ? item.user?.name : item.name,
       ),
+      whenMonth: row.when_month,
+      whenYear: row.when_year,
       // Spec 162 FR 29: marking, unmarking and the opening rate record an UPDATE of the trip.
       wallets: row.wallets.map(
         (wallet) =>

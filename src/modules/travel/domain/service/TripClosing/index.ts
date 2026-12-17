@@ -26,11 +26,11 @@ const CLOSABLE: TripStatus[] = [TripStatus.PLANNING, TripStatus.IN_PROGRESS, Tri
 
 // FR 1: from the last day of the trip, or any DONE trip; never CANCELLED or IDEA.
 export function isClosingAvailable(input: {
-  endDate: string;
+  endDate?: string;
   status: TripStatus;
   today: string;
 }): boolean {
-  if (!CLOSABLE.includes(input.status)) {
+  if (!CLOSABLE.includes(input.status) || input.endDate === undefined) {
     return false;
   }
 

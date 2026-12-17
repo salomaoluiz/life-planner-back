@@ -36,7 +36,10 @@ export class TripCurrencyDatasource implements ITripCurrencyDatasource {
       relationLoadStrategy: 'join',
       where: {
         alert_rate: { not: null },
-        trip: { start_date: { gt: toDate(today) }, status: { notIn: ['CANCELLED', 'DONE'] } },
+        trip: {
+          start_date: { gt: toDate(today) },
+          status: { notIn: ['CANCELLED', 'DONE', 'IDEA'] },
+        },
       },
     });
   }

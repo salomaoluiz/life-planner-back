@@ -31,9 +31,9 @@ export interface StoredWeatherLine {
 }
 export interface StoredWeatherTrip {
   destinations: Pick<TripDestinationEntity, 'geo' | 'id' | 'name'>[];
-  endDate: string;
+  endDate?: string;
   id: string;
-  startDate: string;
+  startDate?: string;
 }
 
 const RAIN_CHANCE = 50;
@@ -73,6 +73,9 @@ export class GetStoredTripWeatherLinesUseCase implements UseCaseWithParams<
     const result = new Map<string, StoredWeatherLine>();
 
     for (const trip of input.trips) {
+      if (trip.startDate === undefined || trip.endDate === undefined) {
+        continue;
+      }
       const days: {
         day: ForecastDayRow;
         destination: StoredWeatherTrip['destinations'][number];

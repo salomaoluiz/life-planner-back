@@ -6,7 +6,11 @@ import {
   SearchDestinationCitiesInput,
   SearchDestinationCitiesSchema,
 } from '@travel/application/dto/Weather';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { resolveGeocode } from '@travel/application/service/WeatherData';
 import { IWeatherProvider } from '@travel/domain/port/IWeatherProvider';
 import { ITripRepository, ITripWeatherRepository } from '@travel/domain/repository';
@@ -40,7 +44,9 @@ export class SearchDestinationCitiesUseCase implements UseCaseWithParams<
   async execute(params: SearchDestinationCitiesInput): Promise<CityCandidates> {
     const input = validate(SearchDestinationCitiesSchema, params);
     const now = input.now ?? new Date();
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const destination = trip.destinations.find((item) => item.id === input.destinationId);
 
     if (!destination) {

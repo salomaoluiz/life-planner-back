@@ -7,7 +7,7 @@ import {
   GetTripSavingsGoalSchema,
 } from '@travel/application/dto/SavingsGoal';
 import { ensureGoalWritable } from '@travel/application/service/SavingsGoalAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { ITripRepository, ITripSavingsGoalRepository } from '@travel/domain/repository';
 
 // Spec 161 FR 24: deletes the goal and its sources only; 404 when the trip has none. Allowed on a DONE trip.
@@ -22,7 +22,9 @@ export class DeleteTripSavingsGoalUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripSavingsGoalInput): Promise<void> {
     const input = validate(GetTripSavingsGoalSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureGoalWritable(input.accessibleOwners, trip, true);
 

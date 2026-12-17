@@ -212,3 +212,32 @@ describe('TripCalendarService.publicFeed', () => {
     await expect(service.publicFeed('token', undefined, now)).rejects.toThrow('boom');
   });
 });
+
+describe('idea guard (spec 164 FR 22)', () => {
+  const idea = tripFixture({
+    endDate: undefined,
+    startDate: undefined,
+    status: 'IDEA' as never,
+  });
+
+  it('SHOULD refuse the private download of an idea with 422 TRIP_IS_IDEA', async () => {
+    uses.build.execute.mockResolvedValue({ events: [], trip: idea });
+
+    await expect(
+      setup().download('user-1', 'trip-1', {
+        includeItinerary: true,
+        includeTrip: true,
+        locale: 'pt-BR',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'TRIP_IS_IDEA' }, status: 422 });
+  });
+
+  it('SHOULD answer the 153 empty 404 for an existing public link of an idea', async () => {
+    uses.build.execute.mockResolvedValue({ events: [], trip: idea });
+
+    await expect(setup().publicFeed('token', undefined, now)).resolves.toEqual({
+      kind: 'notFound',
+    });
+    expect(uses.record.execute).not.toHaveBeenCalled();
+  });
+});

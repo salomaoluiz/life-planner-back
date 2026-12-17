@@ -10,7 +10,11 @@ import {
   ensureCurrencyWritable,
   requireTripCurrency,
 } from '@travel/application/service/CurrencyAccess';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripCurrencyRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -27,7 +31,9 @@ export class AssertTripWalletWritableUseCase implements UseCaseWithParams<
 
   async execute(params: UnmarkTripWalletInput): Promise<{ currency: string; trip: TripEntity }> {
     const input = validate(UnmarkTripWalletSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const currency = requireTripCurrency(trip);
 
     ensureCurrencyWritable(input.accessibleOwners, trip);

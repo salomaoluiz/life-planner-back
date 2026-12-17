@@ -226,4 +226,19 @@ describe('get', () => {
       state: 'NO_DAILY',
     });
   });
+  describe('idea guard (spec 164 FR 22)', () => {
+    it('SHOULD refuse the day panel of an idea with 422 TRIP_IS_IDEA', async () => {
+      spies.budget.mockResolvedValue({
+        budget: null,
+        readOnly: false,
+        trip: tripFixture({ endDate: undefined, startDate: undefined, status: TripStatus.IDEA }),
+      });
+
+      await expect(setup.get('user-1', 'trip-1', query)).rejects.toMatchObject({
+        response: { code: 'TRIP_IS_IDEA' },
+        status: 422,
+      });
+      expect(spies.rows).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -3,7 +3,11 @@ import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 import { RenameAttachmentInput, RenameAttachmentSchema } from '@travel/application/dto/Attachment';
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { TripBookingAttachmentEntity } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { ITripBookingAttachmentRepository, ITripRepository } from '@travel/domain/repository';
 import { normalizeName } from '@travel/domain/service/AttachmentRules';
@@ -27,7 +31,9 @@ export class RenameBookingAttachmentUseCase implements UseCaseWithParams<
       throw new NotFoundException();
     }
 
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, before.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, before.tripId),
+    );
 
     ensureOwnerWritable(input.accessibleOwners, trip);
 

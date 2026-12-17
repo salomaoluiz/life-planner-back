@@ -15,6 +15,7 @@ import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUser
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
 import { GetHomeChecklistCountsUseCase } from '@travel/application/use-case/GetHomeChecklistCountsUseCase';
 import {
@@ -24,7 +25,7 @@ import {
 import { SetHomeDismissalUseCase } from '@travel/application/use-case/SetHomeDismissalUseCase';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import { HomeChecklistCounts } from '@travel/domain/entity/TripChecklistItemEntity';
-import { TripView } from '@travel/domain/entity/TripEntity';
+import { isPlannedTrip, TripView } from '@travel/domain/entity/TripEntity';
 import { buildHomeLines } from '@travel/domain/service/TripHomeLines';
 import { daysBetween, HomeMoment } from '@travel/domain/service/TripHomeMoment';
 
@@ -65,6 +66,7 @@ export class TripHomeService {
     trip: TripView,
     today: string,
   ): Promise<NonNullable<HomeCardApiType['after']>> {
+    const planned = requirePlanned(trip);
     const [rows, budget, bookings, settlementLines, pendingTotal] = await Promise.all([
       this.findTripRowsUseCase.execute({
         accessibleOwners,
@@ -72,11 +74,11 @@ export class TripHomeService {
         resolveRates: async (needs) => this.getFxRatesOnOrBeforeUseCase.execute({ needs }),
         today,
         trip: {
-          endDate: trip.endDate,
+          endDate: planned.endDate,
           id: trip.id,
           owner: trip.owner,
           ownerId: trip.ownerId,
-          startDate: trip.startDate,
+          startDate: planned.startDate,
         },
         wallet: await this.tripWalletValuationService.valuationOf(accessibleOwners, trip, today),
       }),
@@ -96,7 +98,7 @@ export class TripHomeService {
       budget: budget.budget
         ? { total: budget.budget.total.amount, usedBp: budget.budget.total.usedBp ?? 0 }
         : null,
-      daysSinceEnd: Math.max(0, daysBetween(trip.endDate, today)),
+      daysSinceEnd: Math.max(0, daysBetween(planned.endDate, today)),
       estimatedCount: rows.approx.estimatedCount,
       lines,
       totalApproxBrl: rows.approx.approxBrl,
@@ -112,6 +114,7 @@ export class TripHomeService {
     savings: HomeSavings | null,
     currency: HomeCurrency | null,
   ): Promise<NonNullable<HomeCardApiType['before']>> {
+    const planned = requirePlanned(trip);
     const [bookings, budget, itinerary, places] = await Promise.all([
       this.tripBookingService.list(userId, trip.id, { summary: true, today }),
       this.tripBudgetService.get(userId, trip.id, today),
@@ -120,7 +123,7 @@ export class TripHomeService {
     ]);
 
     return {
-      daysToStart: Math.max(0, daysBetween(today, trip.startDate)),
+      daysToStart: Math.max(0, daysBetween(today, planned.startDate)),
       lines: buildHomeLines({
         budget: budget.budget
           ? { total: budget.budget.total.amount, usedBp: budget.budget.total.usedBp ?? 0 }
@@ -136,7 +139,7 @@ export class TripHomeService {
         totalDays: itinerary.counts.days,
         weather,
       }),
-      started: trip.startDate <= today,
+      started: planned.startDate <= today,
     };
   }
 
@@ -154,6 +157,7 @@ export class TripHomeService {
     trip: TripView,
     today: string,
   ): Promise<NonNullable<HomeCardApiType['during']>> {
+    const planned = requirePlanned(trip);
     const [day, itinerary] = await Promise.all([
       this.tripDayService.get(userId, trip.id, { summary: true, today }),
       this.itineraryService.getItinerary(userId, trip.id, true, today),
@@ -164,7 +168,7 @@ export class TripHomeService {
     return {
       cityDestinationId: todayDay?.destinationId ?? trip.destinations[0].id,
       day,
-      dayNumber: day.dayNumber ?? daysBetween(trip.startDate, today) + 1,
+      dayNumber: day.dayNumber ?? daysBetween(planned.startDate, today) + 1,
       itinerary: {
         items: items.slice(0, ITEMS_TODAY),
         moreCount: Math.max(0, items.length - ITEMS_TODAY),
@@ -172,7 +176,7 @@ export class TripHomeService {
         ...(itinerary.tomorrowFirst ? { tomorrowFirst: itinerary.tomorrowFirst } : {}),
       },
       lookups: { bookings: itinerary.lookups.bookings, places: itinerary.lookups.places },
-      totalDays: daysBetween(trip.startDate, trip.endDate) + 1,
+      totalDays: daysBetween(planned.startDate, planned.endDate) + 1,
     };
   }
 
@@ -195,17 +199,17 @@ export class TripHomeService {
         : new Map<string, HomeChecklistCounts>();
     // Spec 158 FR 24: the stored forecast (no provider call) of the BEFORE trips that start within 16 days, ONE read.
     const weatherTrips = found.cards
+      .filter((card) => card.moment === HomeMoment.BEFORE && isPlannedTrip(card.trip))
       .filter(
         (card) =>
-          card.moment === HomeMoment.BEFORE &&
-          card.trip.startDate > today &&
-          daysBetween(today, card.trip.startDate) <= HOME_WEATHER_DAYS,
+          (card.trip.startDate as string) > today &&
+          daysBetween(today, card.trip.startDate as string) <= HOME_WEATHER_DAYS,
       )
       .map(({ trip }) => ({
         destinations: trip.destinations,
-        endDate: trip.endDate,
+        endDate: trip.endDate as string,
         id: trip.id,
-        startDate: trip.startDate,
+        startDate: trip.startDate as string,
       }));
     const weather =
       weatherTrips.length > 0
@@ -279,6 +283,8 @@ export class TripHomeService {
 }
 
 function toHomeTrip(trip: TripView): HomeCardApiType['trip'] {
+  const planned = requirePlanned(trip);
+
   return {
     canWrite: !trip.readOnly,
     color: trip.color,
@@ -289,11 +295,11 @@ function toHomeTrip(trip: TripView): HomeCardApiType['trip'] {
       id: destination.id,
       name: destination.name,
     })),
-    endDate: trip.endDate,
+    endDate: planned.endDate,
     icon: trip.icon,
     id: trip.id,
     name: trip.name,
-    startDate: trip.startDate,
+    startDate: planned.startDate,
     status: trip.status,
   };
 }

@@ -6,7 +6,13 @@ import {
   TripEntity,
   TripLookup,
 } from '@travel/domain/entity/TripEntity';
-import { TripGroup, TripStatus, TripTravelerKind } from '@travel/domain/enum';
+import {
+  TripEstimateMode,
+  TripGroup,
+  TripIdeaBlockerKind,
+  TripStatus,
+  TripTravelerKind,
+} from '@travel/domain/enum';
 
 export interface NewTripTraveler {
   // Set when the row already exists on the trip (a later spec hangs data on the traveler id).
@@ -32,23 +38,37 @@ export interface TripWrite {
   color: string;
   currency: null | string;
   destinations: { countryCode: string; id?: string; name: string }[];
-  endDate: string;
+  // Spec 164: when, duration, estimate and note are trip fields; dates are null on an idea.
+  durationDays: null | number;
+  endDate: null | string;
+  estimateAmount: null | number;
+  estimateMode: null | TripEstimateMode;
   icon: string;
   name: string;
+  notes: null | string;
   owner: OwnerType;
   ownerId: string;
   // Spec 150 FR 22: items and day settings of the trip move by this many days, in the same transaction.
   shiftItineraryDays?: number;
-  startDate: string;
+  startDate: null | string;
   status: TripStatus;
   travelers: NewTripTraveler[];
+  whenMonth: null | number;
+  whenYear: null | number;
 }
+
+// Spec 164 FR 18: travel rows that block a trip from going back to an idea (finance rows come from CountTripRowsUseCase).
+export type TripIdeaBlockerCounts = Partial<Record<TripIdeaBlockerKind, number>>;
 
 // `hasMore`: the page was cut at the limit and another one follows it.
 export interface ITripRepository {
   // Rows of `userId` in the trips of the family become GUEST rows with the user's current name (FR 18).
   convertMembersToGuests(userId: string, familyId: string): Promise<number>;
   count(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<TripCounts>;
+  // Spec 164 FR 18: grouped travel counts of what blocks going back to an idea (no finance rows).
+  countIdeaBlockers(tripId: string): Promise<TripIdeaBlockerCounts>;
+  // Spec 164: places saved on each of these trips, one grouped read.
+  countPlaces(tripIds: string[]): Promise<Record<string, number>>;
   create(trip: TripWrite, creatorId: string): Promise<TripEntity>;
   // Returns the storage keys of the attachments that went with it (spec 152 FR 18; the caller deletes the files).
   deleteById(id: string): Promise<string[]>;

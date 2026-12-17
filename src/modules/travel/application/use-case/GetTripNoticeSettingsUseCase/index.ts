@@ -6,7 +6,11 @@ import {
   GetTripNoticeSettingsInput,
   GetTripNoticeSettingsSchema,
 } from '@travel/application/dto/Notice';
-import { isArchived, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  isArchived,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { NoticeBooking, NoticeTrip } from '@travel/domain/entity/TripNoticeEntity';
 import { TripStatus, TripTravelerKind } from '@travel/domain/enum';
 import { ITripNoticeRepository, ITripRepository } from '@travel/domain/repository';
@@ -31,7 +35,9 @@ export class GetTripNoticeSettingsUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripNoticeSettingsInput): Promise<TripNoticeSettings> {
     const input = validate(GetTripNoticeSettingsSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const muted = await this.notices.isMuted(trip.id, input.userId);
 
     if (muted === null) {

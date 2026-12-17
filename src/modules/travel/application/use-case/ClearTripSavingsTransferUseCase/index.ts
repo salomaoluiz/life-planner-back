@@ -7,7 +7,7 @@ import {
   GetTripSavingsGoalSchema,
 } from '@travel/application/dto/SavingsGoal';
 import { ensureGoalWritable } from '@travel/application/service/SavingsGoalAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { ITripRepository, ITripSavingsGoalRepository } from '@travel/domain/repository';
 
 // Spec 161 FR 15: only unlinks; the series keeps existing in Finances.
@@ -22,7 +22,9 @@ export class ClearTripSavingsTransferUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripSavingsGoalInput): Promise<void> {
     const input = validate(GetTripSavingsGoalSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
 
     ensureGoalWritable(input.accessibleOwners, trip);
 

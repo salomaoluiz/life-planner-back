@@ -133,6 +133,79 @@ describe('TripService', () => {
     });
   });
 
+  describe('idea views and weather (spec 164)', () => {
+    it('SHOULD return the idea fields with null dates, estimate, note AND idea block', async () => {
+      const idea = tripFixture({
+        durationDays: 15,
+        endDate: undefined,
+        estimateAmount: 900_000,
+        estimateMode: 'PER_PERSON' as never,
+        notes: 'Cherry blossom',
+        startDate: undefined,
+        status: TripStatus.IDEA,
+        whenMonth: 4,
+        whenYear: 2028,
+      });
+      spies.get.mockResolvedValue({
+        ...idea,
+        estimate: {
+          amount: 900_000,
+          mode: 'PER_PERSON',
+          perPerson: 900_000,
+          total: 1_800_000,
+        },
+        idea: { durationDays: 15, placeCount: 3, whenMonth: 4, whenYear: 2028 },
+        readOnly: false,
+      });
+
+      const { item } = await setup.get('user-1', 'trip-1');
+
+      expect(item).toMatchObject({
+        endDate: null,
+        estimate: { total: 1_800_000 },
+        idea: {
+          durationDays: 15,
+          estimate: { total: 1_800_000 },
+          placeCount: 3,
+          whenMonth: 4,
+          whenYear: 2028,
+        },
+        notes: 'Cherry blossom',
+        startDate: null,
+        status: 'IDEA',
+      });
+      expect(item).not.toHaveProperty('suggestedStatus');
+    });
+
+    it('SHOULD never resolve weather for an idea (FR 24)', async () => {
+      const response = {
+        item: {
+          destinations: [{ countryCode: 'PT', geoStatus: 'PENDING', id: 'dest-1', name: 'Lisbon' }],
+          id: 'trip-1',
+          status: 'IDEA',
+        },
+      };
+
+      expect(await setup.withResolvedGeo('user-1', response as never, 'en', '2027-04-12')).toBe(
+        response,
+      );
+      expect(spies.resolveGeo).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD pass the finance row counter to the update (FR 18)', async () => {
+      spies.get.mockResolvedValue({ ...tripFixture(), readOnly: false });
+      spies.update.mockResolvedValue({ ...tripFixture(), readOnly: false });
+
+      await setup.update('user-1', 'trip-1', { status: 'IDEA' });
+      const input = spies.update.mock.calls[0][0] as {
+        countExpenseRows?: (id: string) => Promise<number>;
+      };
+
+      await expect(input.countExpenseRows?.('trip-1')).resolves.toBe(0);
+      expect(spies.count).toHaveBeenCalledWith({ tripId: 'trip-1' });
+    });
+  });
+
   describe('weather city (spec 158)', () => {
     const pending = {
       countryCode: 'PT',
@@ -272,7 +345,7 @@ describe('TripService', () => {
 
   it('SHOULD list for the caller with the UTC day when the client sends none', async () => {
     spies.list.mockResolvedValue({
-      counts: { cancelled: 0, inProgress: 0, past: 0, upcoming: 1 },
+      counts: { cancelled: 0, ideas: 0, inProgress: 0, past: 0, upcoming: 1 },
       items: [{ ...tripFixture(), readOnly: false }],
       nextCursor: null,
     });

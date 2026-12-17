@@ -29,6 +29,7 @@ import {
 import { GetFxRatesOnOrBeforeUseCase } from '@investment/application/use-case/GetFxRatesOnOrBeforeUseCase';
 import { InvestmentAssetStatus } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { ClearTripSavingsTransferUseCase } from '@travel/application/use-case/ClearTripSavingsTransferUseCase';
 import { DeleteTripSavingsGoalUseCase } from '@travel/application/use-case/DeleteTripSavingsGoalUseCase';
 import { FindTripSavingsGoalsUseCase } from '@travel/application/use-case/FindTripSavingsGoalsUseCase';
@@ -175,7 +176,8 @@ export class TripSavingsGoalService {
     today: string;
     trip: TripEntity;
   }): Promise<GoalResponseApiType> {
-    const { accessibleOwners, goal, readOnly, today, trip } = params;
+    const { accessibleOwners, goal, readOnly, today } = params;
+    const trip = requirePlanned(params.trip);
 
     if (!goal) {
       return { goal: null, readOnly };

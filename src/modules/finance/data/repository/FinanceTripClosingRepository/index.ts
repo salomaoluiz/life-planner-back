@@ -157,7 +157,7 @@ export class FinanceTripClosingRepository implements IFinanceTripClosingReposito
     const [trips, cards, travelers, payments] = await Promise.all([
       this.db.client.trip.findMany({
         select: { id: true, name: true, status: true },
-        where: { id: { in: tripIds } },
+        where: { id: { in: tripIds }, status: { not: 'IDEA' } },
       }),
       this.db.client.financialCreditCard.findMany({
         select: { closing_day: true, due_day: true, id: true, title: true },

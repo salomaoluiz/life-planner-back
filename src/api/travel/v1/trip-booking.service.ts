@@ -20,6 +20,7 @@ import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/Unli
 import { OwnerAccess as FinanceOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { TripGroupType } from '@finance/domain/entity/TripLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { requirePlanned } from '@travel/application/service/TripAccess';
 import { CountBookingAttachmentsUseCase } from '@travel/application/use-case/CountBookingAttachmentsUseCase';
 import { CreateTripBookingUseCase } from '@travel/application/use-case/CreateTripBookingUseCase';
 import { DeleteTripBookingUseCase } from '@travel/application/use-case/DeleteTripBookingUseCase';
@@ -43,11 +44,12 @@ export function toBookingOutput(
   leftToPay: number | undefined,
   attachmentCount = 0,
 ): BookingApiType {
+  const planned = requirePlanned(trip);
   const summary = payments?.summary;
   const days = [
     ...new Set(
-      itineraryEvents(booking, trip.startDate, trip.endDate).map((event) =>
-        dayNumber(trip.startDate, event.date),
+      itineraryEvents(booking, planned.startDate, planned.endDate).map((event) =>
+        dayNumber(planned.startDate, event.date),
       ),
     ),
   ];
@@ -71,7 +73,7 @@ export function toBookingOutput(
     itineraryDays: days,
     kind: booking.kind,
     ...(booking.notes ? { notes: booking.notes } : {}),
-    outsideTrip: isOutsideTrip(booking, trip.startDate, trip.endDate),
+    outsideTrip: isOutsideTrip(booking, planned.startDate, planned.endDate),
     payAtProperty: booking.payAtProperty,
     payments: {
       approx: summary?.approx ?? false,
@@ -98,12 +100,14 @@ export function toBookingOutput(
 }
 
 function tripRef(trip: TripEntity) {
+  const planned = requirePlanned(trip);
+
   return {
-    endDate: trip.endDate,
-    id: trip.id,
-    owner: trip.owner,
-    ownerId: trip.ownerId,
-    startDate: trip.startDate,
+    endDate: planned.endDate,
+    id: planned.id,
+    owner: planned.owner,
+    ownerId: planned.ownerId,
+    startDate: planned.startDate,
   };
 }
 function utcToday(): string {

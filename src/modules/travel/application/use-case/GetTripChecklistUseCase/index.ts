@@ -8,7 +8,7 @@ import {
   DueChecklistItem,
   withDue,
 } from '@travel/application/service/ChecklistAccess';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { ITripChecklistRepository, ITripRepository } from '@travel/domain/repository';
 import { ChecklistCounts, summarize } from '@travel/domain/service/ChecklistSummary';
@@ -36,7 +36,9 @@ export class GetTripChecklistUseCase implements UseCaseWithParams<
 
   async execute(params: GetTripChecklistInput): Promise<TripChecklistResult> {
     const input = validate(GetTripChecklistSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId),
+    );
     const all = withDue(await this.checklist.listByTrip(trip.id), trip, input.today);
     const { counts, nextDue, preview } = summarize(all);
 

@@ -1,8 +1,12 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 
-import { ensureOwnerWritable, loadReadableTrip } from '@travel/application/service/TripAccess';
+import {
+  ensureOwnerWritable,
+  loadReadableTrip,
+  requirePlanned,
+} from '@travel/application/service/TripAccess';
 import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
-import { TripEntity } from '@travel/domain/entity/TripEntity';
+import { PlannedTrip } from '@travel/domain/entity/TripEntity';
 import { TripItineraryItemEntity } from '@travel/domain/entity/TripItineraryItemEntity';
 import { ITripItineraryRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -24,7 +28,7 @@ export async function loadItemOfTrip(
   trips: ITripRepository,
   accessibleOwners: OwnerAccess[],
   id: string,
-): Promise<{ item: TripItineraryItemEntity; trip: TripEntity }> {
+): Promise<{ item: TripItineraryItemEntity; trip: PlannedTrip }> {
   const item = await itinerary.findItem(id);
 
   if (!item) {
@@ -35,5 +39,5 @@ export async function loadItemOfTrip(
 
   ensureOwnerWritable(accessibleOwners, trip);
 
-  return { item, trip };
+  return { item, trip: requirePlanned(trip) };
 }

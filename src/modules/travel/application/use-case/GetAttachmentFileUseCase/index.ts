@@ -9,7 +9,7 @@ import {
   GetAttachmentFileInput,
   GetAttachmentFileSchema,
 } from '@travel/application/dto/Attachment';
-import { loadReadableTrip } from '@travel/application/service/TripAccess';
+import { loadReadableTrip, requirePlanned } from '@travel/application/service/TripAccess';
 import { TripBookingAttachmentEntity } from '@travel/domain/entity/TripBookingAttachmentEntity';
 import { ITripBookingAttachmentRepository, ITripRepository } from '@travel/domain/repository';
 
@@ -68,7 +68,9 @@ export class GetAttachmentFileUseCase implements UseCaseWithParams<
     }
 
     if (input.access.mode === 'jwt') {
-      await loadReadableTrip(this.trips, input.access.accessibleOwners, attachment.tripId);
+      requirePlanned(
+        await loadReadableTrip(this.trips, input.access.accessibleOwners, attachment.tripId),
+      );
     }
 
     const file = await this.storage.getStream(key);

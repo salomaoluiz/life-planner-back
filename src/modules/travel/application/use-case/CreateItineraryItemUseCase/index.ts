@@ -10,6 +10,7 @@ import { dayItems } from '@travel/application/service/ItineraryAccess';
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripItineraryItemEntity } from '@travel/domain/entity/TripItineraryItemEntity';
@@ -46,9 +47,10 @@ export class CreateItineraryItemUseCase implements UseCaseWithParams<
 
   async execute(params: CreateItineraryItemInput): Promise<CreatedItineraryItem> {
     const input = validate(CreateItineraryItemSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const loaded = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
 
-    ensureOwnerWritable(input.accessibleOwners, trip);
+    ensureOwnerWritable(input.accessibleOwners, loaded);
+    const trip = requirePlanned(loaded);
 
     const startTime = input.startTime ?? null;
     const endTime = input.endTime ?? null;

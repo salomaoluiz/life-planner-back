@@ -8,6 +8,7 @@ import { buildBookingWrite } from '@travel/application/service/BookingWrite';
 import {
   ensureOwnerWritable,
   loadReadableTrip,
+  requirePlanned,
   tripRefusal,
 } from '@travel/application/service/TripAccess';
 import { TripBookingEntity } from '@travel/domain/entity/TripBookingEntity';
@@ -32,9 +33,10 @@ export class CreateTripBookingUseCase implements UseCaseWithParams<
 
   async execute(params: CreateTripBookingInput): Promise<TripBookingEntity> {
     const input = validate(CreateTripBookingSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
+    const loaded = await loadReadableTrip(this.trips, input.accessibleOwners, input.tripId);
 
-    ensureOwnerWritable(input.accessibleOwners, trip);
+    ensureOwnerWritable(input.accessibleOwners, loaded);
+    const trip = requirePlanned(loaded);
 
     const write = buildBookingWrite(input.kind, null, input, trip);
 

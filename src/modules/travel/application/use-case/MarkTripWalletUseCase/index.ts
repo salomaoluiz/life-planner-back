@@ -7,7 +7,11 @@ import {
   ensureCurrencyWritable,
   requireTripCurrency,
 } from '@travel/application/service/CurrencyAccess';
-import { loadReadableTrip, tripRefusal } from '@travel/application/service/TripAccess';
+import {
+  loadReadableTrip,
+  requirePlanned,
+  tripRefusal,
+} from '@travel/application/service/TripAccess';
 import { TripWalletEntity } from '@travel/domain/entity/TripCurrencyEntity';
 import { TripEntity } from '@travel/domain/entity/TripEntity';
 import { MAX_TRIP_WALLETS } from '@travel/domain/enum';
@@ -32,7 +36,9 @@ export class MarkTripWalletUseCase implements UseCaseWithParams<
 
   async execute(params: MarkTripWalletInput): Promise<MarkTripWalletResult> {
     const input = validate(MarkTripWalletSchema, params);
-    const trip = await loadReadableTrip(this.trips, input.accessibleOwners, input.id);
+    const trip = requirePlanned(
+      await loadReadableTrip(this.trips, input.accessibleOwners, input.id),
+    );
     const currency = requireTripCurrency(trip);
 
     ensureCurrencyWritable(input.accessibleOwners, trip);

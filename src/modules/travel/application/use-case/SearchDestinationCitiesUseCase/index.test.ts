@@ -123,4 +123,14 @@ describe('SearchDestinationCitiesUseCase', () => {
   it('SHOULD answer 404 for a destination that is not in the trip', async () => {
     await expect(run({ destinationId: 'nope' })).rejects.toBeInstanceOf(NotFoundException);
   });
+  it('SHOULD refuse an idea with 422 TRIP_IS_IDEA (spec 164 FR 22)', async () => {
+    trips.findById.mockResolvedValue(
+      tripFixture({ endDate: undefined, startDate: undefined, status: 'IDEA' as never }),
+    );
+
+    await expect(run()).rejects.toMatchObject({
+      response: { code: 'TRIP_IS_IDEA' },
+      status: 422,
+    });
+  });
 });
