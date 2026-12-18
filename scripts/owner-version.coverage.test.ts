@@ -18,6 +18,10 @@ const EXEMPT = new Set([
   'financial_card_invoice_totals', // derived from the transactions, which are bumped
   'category_icons', // global static catalog
   'finance_owner_versions', // the version table itself
+  'finance_inbox_versions', // spec 165: the inbox version table itself
+  'finance_inbox_items', // spec 165: inbox reads have their own ETag trigger (finance_inbox_versions), never the finance lists
+  'investment_reinvestment_settings', // spec 165: not a finance-versioned list (reinvestment settings, investment reads)
+  'api_tokens', // spec 165: not finance, API token reads carry no ETag
   'stock_items', // not finance
   'stock_categories', // not finance: stock reads carry no ETag yet (spec 116 FR 36 follow-up)
   'stock_locations', // not finance, same as stock_categories

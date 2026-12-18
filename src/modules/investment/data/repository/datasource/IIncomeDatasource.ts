@@ -27,7 +27,7 @@ export type IIncomeDatasource = {
   createSuggestions(
     rows: { asset_id: string; event_id: string; quantity: string }[],
   ): Promise<number>;
-  deleteIncome(id: string): Promise<void>;
+  deleteIncome(id: string, actorUserId?: string): Promise<void>;
   // fix-8: deletes the PENDING suggestions whose event has no payment date or one before `today`; returns the count.
   deleteStaleSuggestions(today: string): Promise<number>;
   findCategoryById(id: string): Promise<CategoryRow | null>;
@@ -49,7 +49,14 @@ export type IIncomeDatasource = {
     from: Date,
     to: Date,
   ): Promise<Pick<InvestmentIncome, 'currency' | 'net_amount' | 'payment_date' | 'received'>[]>;
+  // Spec 165 FR 11: one grouped query over the received incomes of the owner's assets between two calendar days.
   findPendingSuggestions(assetIds: string[], today: string): Promise<SuggestionRow[]>;
+  findReceivedIncomeGroups(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<ReceivedIncomeGroupRow[]>;
   findSuggestionById(id: string): Promise<null | SuggestionRow>;
   findSuggestionInputs(keys: { market: string; ticker: string }[]): Promise<SuggestionInputsRow>;
   incomeTotals(
@@ -66,6 +73,12 @@ export type IncomeRow = {
   asset: Pick<InvestmentAsset, 'asset_class'>;
   transaction: { account_id: null | string; category_id: string; paid: boolean | null } | null;
 } & InvestmentIncome;
+export interface ReceivedIncomeGroupRow {
+  count: number;
+  currency: string;
+  net_amount: number;
+  payment_date: string;
+}
 export interface SuggestionInputsRow {
   assets: {
     asset_class: InvestmentAsset['asset_class'];

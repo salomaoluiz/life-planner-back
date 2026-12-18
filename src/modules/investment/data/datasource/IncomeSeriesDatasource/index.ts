@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 
 import { InvestmentIncomeSeries, Prisma } from '@db/client';
 import {
@@ -17,6 +17,10 @@ import {
 import { InvestmentMapper } from '@investment/data/datasource/mapper/InvestmentMapper';
 import { toOwnerWhere } from '@investment/data/datasource/mapper/OwnerWhere';
 import {
+  ReinvestmentMonthRef,
+  syncReinvestmentMonths,
+} from '@investment/data/datasource/reinvestment';
+import {
   CreateSeriesParams,
   OccurrenceInsert,
   PlannedRewrite,
@@ -24,13 +28,19 @@ import {
 } from '@investment/domain/entity/IncomeSeriesEntity';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { IncomeSeriesEndReason, InvestmentIncomeType } from '@investment/domain/enum';
+import { IReinvestmentSync, REINVESTMENT_SYNC } from '@investment/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
 const date = InvestmentMapper.fromCalendarDate;
 
 @Injectable()
 export class IncomeSeriesDatasource {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    @Optional()
+    @Inject(REINVESTMENT_SYNC)
+    private readonly reinvestmentSync?: IReinvestmentSync,
+  ) {}
 
   async countOccurrences(seriesId: string): Promise<{ planned: number; received: number }> {
     const [received, planned] = await Promise.all([
@@ -42,23 +52,31 @@ export class IncomeSeriesDatasource {
   }
 
   async createSeries(params: CreateSeriesParams): Promise<string> {
-    return this.db.client.$transaction(async (tx) => createSeriesIn(tx, params));
+    return this.db.runInTransaction(async () =>
+      createSeriesIn(this.db.client, params, this.reinvestmentSync),
+    );
   }
 
-  async deleteSeries(id: string): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
+  async deleteSeries(id: string, actorUserId?: string): Promise<void> {
+    await this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const series = await tx.investmentIncomeSeries.findUnique({ where: { id } });
 
       if (!series) {
         return;
       }
 
-      await lockAsset(tx, series.asset_id);
+      const owner = await lockAsset(tx, series.asset_id);
       await lockSeries(tx, id);
 
       const incomes = await tx.investmentIncome.findMany({
-        select: { transaction: { select: LINKED_SELECT }, transaction_id: true },
-        where: { series_id: id, transaction_id: { not: null } },
+        select: {
+          payment_date: true,
+          received: true,
+          transaction: { select: LINKED_SELECT },
+          transaction_id: true,
+        },
+        where: { series_id: id },
       });
       const paid = incomes.flatMap((income) =>
         income.transaction?.paid && income.transaction.account_id
@@ -87,9 +105,24 @@ export class IncomeSeriesDatasource {
         },
       });
       await applyDeltas(tx, reversalDeltas(paid));
+
+      // Spec 165 FR 15: the received occurrences removed with the series recalculate their months.
+      const refs: ReinvestmentMonthRef[] =
+        owner && incomes.some((income) => income.received)
+          ? incomes
+              .filter((income) => income.received)
+              .map((income) => ({
+                month: InvestmentMapper.toCalendarDate(income.payment_date).slice(0, 7),
+                owner,
+              }))
+          : [];
+
+      await syncReinvestmentMonths(this.reinvestmentSync, { actorUserId, refs });
     });
   }
 
+  // Ending a series only deletes its PLANNED occurrences (`deletePlannedIn` filters `received: false`), so no received
+  // income changes and the reinvestment months stay as they are.
   async endSeries(params: {
     deleteFromNumber?: number;
     endedAt: string;
@@ -172,14 +205,16 @@ export class IncomeSeriesDatasource {
     occurrences: OccurrenceInsert[];
     seriesId: string;
   }): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
+    await this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const series = await tx.investmentIncomeSeries.findUnique({ where: { id: params.seriesId } });
 
       if (!series) {
         return;
       }
 
-      await lockAsset(tx, series.asset_id);
+      const owner = await lockAsset(tx, series.asset_id);
+
       await lockAccounts(tx, series.account_id ? [series.account_id] : []);
       await lockSeries(tx, params.seriesId);
 
@@ -207,6 +242,11 @@ export class IncomeSeriesDatasource {
         },
         where: { id: params.seriesId },
       });
+      // Materialized occurrences are planned (`received: false`); kept for any caller that inserts received ones.
+      await syncReinvestmentMonths(this.reinvestmentSync, {
+        actorUserId: series.created_by,
+        refs: receivedRefs(owner, params.occurrences),
+      });
     });
   }
 
@@ -216,7 +256,8 @@ export class IncomeSeriesDatasource {
     endedAt: string;
     id: string;
   }): Promise<string> {
-    return this.db.client.$transaction(async (tx) => {
+    return this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const series = await tx.investmentIncomeSeries.findUnique({ where: { id: params.id } });
 
       if (!series) {
@@ -225,13 +266,14 @@ export class IncomeSeriesDatasource {
 
       await lockAsset(tx, series.asset_id);
       await lockSeries(tx, params.id);
+      // Only planned occurrences are removed from the old series; the new series syncs its received occurrences.
       await deletePlannedIn(tx, params.id, params.deleteFromNumber);
       await tx.investmentIncomeSeries.update({
         data: { end_reason: 'SPLIT', ended_at: date(params.endedAt) },
         where: { id: params.id },
       });
 
-      return createSeriesIn(tx, params.create);
+      return createSeriesIn(tx, params.create, this.reinvestmentSync);
     });
   }
 
@@ -241,7 +283,8 @@ export class IncomeSeriesDatasource {
     planned?: PlannedRewrite[];
     seriesId: string;
   }): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
+    await this.db.runInTransaction(async () => {
+      const tx = this.db.client;
       const before = await tx.investmentIncomeSeries.findUnique({ where: { id: params.seriesId } });
 
       if (!before) {
@@ -263,24 +306,28 @@ export class IncomeSeriesDatasource {
           continue;
         }
 
-        await writeIncomeIn(tx, {
-          accountId: after.account_id,
-          amountPerUnit: rewrite.amountPerUnit,
-          assetId: after.asset_id,
-          assetLabel: params.assetLabel,
-          categoryId: after.category_id,
-          createdBy: income.created_by,
-          currency: income.currency,
-          exDate: rewrite.exDate,
-          incomeId: income.id,
-          netAmount: rewrite.netAmount,
-          notes: after.notes,
-          paid: false,
-          paymentDate: InvestmentMapper.toCalendarDate(income.payment_date),
-          quantity: rewrite.quantity,
-          type: InvestmentIncomeType[income.type],
-          withFinance: after.with_finance,
-        });
+        await writeIncomeIn(
+          tx,
+          {
+            accountId: after.account_id,
+            amountPerUnit: rewrite.amountPerUnit,
+            assetId: after.asset_id,
+            assetLabel: params.assetLabel,
+            categoryId: after.category_id,
+            createdBy: income.created_by,
+            currency: income.currency,
+            exDate: rewrite.exDate,
+            incomeId: income.id,
+            netAmount: rewrite.netAmount,
+            notes: after.notes,
+            paid: false,
+            paymentDate: InvestmentMapper.toCalendarDate(income.payment_date),
+            quantity: rewrite.quantity,
+            type: InvestmentIncomeType[income.type],
+            withFinance: after.with_finance,
+          },
+          this.reinvestmentSync,
+        );
       }
     });
   }
@@ -304,10 +351,12 @@ function contextOf(series: InvestmentIncomeSeries, assetLabel: string) {
 async function createSeriesIn(
   tx: Prisma.TransactionClient,
   params: CreateSeriesParams,
+  reinvestmentSync?: IReinvestmentSync,
 ): Promise<string> {
   const { series } = params;
 
-  await lockAsset(tx, series.assetId);
+  const owner = await lockAsset(tx, series.assetId);
+
   await lockAccounts(tx, series.accountId ? [series.accountId] : []);
 
   const created = await tx.investmentIncomeSeries.create({
@@ -334,8 +383,25 @@ async function createSeriesIn(
   });
 
   await insertOccurrencesIn(tx, contextOf(created, params.assetLabel), params.occurrences);
+  // Spec 165 FR 15: the backfilled received occurrences (`markPastAsReceived`) recalculate their months in this tx.
+  await syncReinvestmentMonths(reinvestmentSync, {
+    actorUserId: series.createdBy,
+    refs: receivedRefs(owner, params.occurrences),
+  });
 
   return created.id;
+}
+function receivedRefs(
+  owner: Awaited<ReturnType<typeof lockAsset>>,
+  occurrences: OccurrenceInsert[],
+): ReinvestmentMonthRef[] {
+  if (!owner) {
+    return [];
+  }
+
+  return occurrences
+    .filter((occurrence) => occurrence.received)
+    .map((occurrence) => ({ month: occurrence.paymentDate.slice(0, 7), owner }));
 }
 function toSeriesData(patch: SeriesPatch): Prisma.InvestmentIncomeSeriesUncheckedUpdateInput {
   return {

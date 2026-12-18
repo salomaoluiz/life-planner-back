@@ -29,6 +29,7 @@ describe('validateEnvironment', () => {
       FILE_THUMB_SIDE: 320,
       FILE_THUMB_URL_TTL_SECONDS: 3600,
       FILE_URL_TTL_SECONDS: 300,
+      FINANCE_INBOX_CLEANUP_JOB_ENABLED: true,
       FINANCE_MATERIALIZATION_GATE_TTL_MS: 60000,
       GOOGLE_AI_API_URL: 'https://generativelanguage.googleapis.com/v1beta',
       GOOGLE_AI_SEARCH_MODEL: 'gemini-2.5-flash',
@@ -327,6 +328,20 @@ describe('GIVEN the notification variables (spec 124)', () => {
 
     expect(result.NOTIFICATION_JOB_ENABLED).toBe(false);
     expect(result.VAPID_PUBLIC_KEY).toBeUndefined();
+  });
+});
+
+describe('GIVEN the finance inbox cleanup variable (spec 165)', () => {
+  it('SHOULD default the job to enabled AND turn it off only with false', () => {
+    expect(setup(mocks.validConfig).FINANCE_INBOX_CLEANUP_JOB_ENABLED).toBe(true);
+    expect(
+      setup({ ...mocks.validConfig, FINANCE_INBOX_CLEANUP_JOB_ENABLED: 'false' })
+        .FINANCE_INBOX_CLEANUP_JOB_ENABLED,
+    ).toBe(false);
+    expect(
+      setup({ ...mocks.validConfig, FINANCE_INBOX_CLEANUP_JOB_ENABLED: '' })
+        .FINANCE_INBOX_CLEANUP_JOB_ENABLED,
+    ).toBe(true);
   });
 });
 

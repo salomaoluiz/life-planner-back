@@ -52,6 +52,7 @@ class EnvServiceFixture {
       fileThumbUrlTtlSeconds: 3600,
       fileUrlSecret: 'your-file-url-secret-0123456789-abcdef',
       fileUrlTtlSeconds: 300,
+      financeInboxCleanupJobEnabled: true,
       financeMaterializationGateTtlMs: 60000,
       finnhubToken: undefined,
       githubToken: undefined,

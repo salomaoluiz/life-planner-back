@@ -22,7 +22,9 @@ import {
   DashboardIncomeRow,
   IIncomeRepository,
   MonthIncomeRow,
+  ReceivedIncomeGroup,
 } from '@investment/domain/repository';
+import { lastDayOfMonth } from '@investment/domain/service/IncomeSeriesSchedule';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 @Injectable()
@@ -50,8 +52,12 @@ export class IncomeRepository implements IIncomeRepository {
     );
   }
 
-  async deleteIncome(id: string): Promise<void> {
-    await this.datasource.deleteIncome(id);
+  async deleteIncome(id: string, actorUserId?: string): Promise<void> {
+    if (actorUserId) {
+      await this.datasource.deleteIncome(id, actorUserId);
+    } else {
+      await this.datasource.deleteIncome(id);
+    }
   }
 
   async deleteStaleSuggestions(today: string): Promise<number> {
@@ -159,6 +165,32 @@ export class IncomeRepository implements IIncomeRepository {
     const rows = await this.datasource.findPendingSuggestions(assetIds, today);
 
     return rows.map((row) => IncomeMapper.toSuggestion(row));
+  }
+
+  async findReceivedIncomeGroups(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<ReceivedIncomeGroup[]> {
+    const months = [...new Set(params.months)].sort();
+
+    if (months.length === 0) {
+      return [];
+    }
+
+    const rows = await this.datasource.findReceivedIncomeGroups({
+      from: `${months[0]}-01`,
+      owner: params.owner,
+      ownerId: params.ownerId,
+      to: lastDayOfMonth(`${months[months.length - 1]}-01`),
+    });
+
+    return rows.map((row) => ({
+      count: row.count,
+      currency: row.currency,
+      netAmount: row.net_amount,
+      paymentDate: row.payment_date,
+    }));
   }
 
   async findSuggestionById(id: string): Promise<IncomeSuggestionEntity | undefined> {

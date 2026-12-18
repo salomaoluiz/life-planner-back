@@ -29,6 +29,13 @@ export interface MonthIncomeRow {
   paymentDate: string;
   received: boolean;
 }
+// Spec 165 FR 11: one received-income group of a day, currency and amount (`count` rows share the amount).
+export interface ReceivedIncomeGroup {
+  count: number;
+  currency: string;
+  netAmount: number;
+  paymentDate: string;
+}
 // Spec 107. Every write runs in ONE database transaction with the finance row and the account ledger.
 export type IIncomeRepository = {
   countPendingSuggestions(assetId: string, today: string): Promise<number>;
@@ -36,7 +43,8 @@ export type IIncomeRepository = {
   countPendingSuggestionsByAssets(assetIds: string[], today: string): Promise<number>;
   createSuggestions(rows: NewSuggestionRow[]): Promise<number>;
   // Removes the income and its finance row (ledger adjusted when it was paid); a suggestion becomes DISMISSED.
-  deleteIncome(id: string): Promise<void>;
+  // Spec 165: `actorUserId` is the acting user (locale of the reinvestment description).
+  deleteIncome(id: string, actorUserId?: string): Promise<void>;
   // fix-8: deletes the PENDING suggestions whose event has no payment date or one before `today`; returns the count.
   deleteStaleSuggestions(today: string): Promise<number>;
   // The account of the earliest BUY of the asset that has a finance row.
@@ -69,7 +77,13 @@ export type IIncomeRepository = {
     from: string,
     to: string,
   ): Promise<MonthIncomeRow[]>;
+  // Spec 165 FR 11: received incomes of the owner's assets in the requested months, grouped by day, currency and amount.
   findPendingSuggestions(assetIds: string[], today: string): Promise<IncomeSuggestionEntity[]>;
+  findReceivedIncomeGroups(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<ReceivedIncomeGroup[]>;
   findSuggestionById(id: string): Promise<IncomeSuggestionEntity | undefined>;
   findSuggestionInputs(
     keys: { market: QuoteMarket; ticker: string }[],

@@ -10,6 +10,7 @@ import { DeleteNotificationDeviceUseCase } from '@notification/application/use-c
 import { DeleteNotificationsByUserUseCase } from '@notification/application/use-case/DeleteNotificationsByUserUseCase';
 import { FindDueNotificationUsersUseCase } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
 import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
+import { GetNotificationLocaleUseCase } from '@notification/application/use-case/GetNotificationLocaleUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { GetUnreadStatsUseCase } from '@notification/application/use-case/GetUnreadStatsUseCase';
 import { ListNotificationDevicesUseCase } from '@notification/application/use-case/ListNotificationDevicesUseCase';
@@ -43,6 +44,7 @@ const useCases = [
   DeleteNotificationsByUserUseCase,
   FindDueNotificationUsersUseCase,
   FindNotificationUsersUseCase,
+  GetNotificationLocaleUseCase,
   GetNotificationPreferencesUseCase,
   GetUnreadStatsUseCase,
   ListNotificationDevicesUseCase,

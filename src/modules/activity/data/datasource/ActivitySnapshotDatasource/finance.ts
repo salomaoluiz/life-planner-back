@@ -123,6 +123,76 @@ async function creditCard(client: PrismaClient, id: string): Promise<ActivitySna
     owners: [await ownerRef(client, row.owner, row.owner_id)],
   };
 }
+// Spec 165: an item of the "To record" inbox. Its token is named only, never its hash or value.
+async function inboxItem(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.financeInboxItem.findUnique({
+    include: { token: { select: { name: true } } },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    amountCents: signed(row.amount, row.kind),
+    bookingDate: day(row.date),
+    currency: row.currency,
+    entityId: row.id,
+    entityType: ActivityEntityType.INBOX_ITEM,
+    fields: {
+      amountCents: signed(row.amount, row.kind),
+      currency: row.currency,
+      date: day(row.date),
+      description: row.description,
+      kind: row.kind,
+      source: row.source,
+      status: row.status,
+      tokenName: row.token?.name ?? null,
+    },
+    label: row.description,
+    modules: FINANCE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+    sources: names(row.token?.name),
+  };
+}
+
+// Spec 165: an API token. Only its public metadata is copied; the hash is never read into the snapshot.
+async function apiToken(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.apiToken.findUnique({
+    select: {
+      expires_at: true,
+      id: true,
+      name: true,
+      owner: true,
+      owner_id: true,
+      prefix: true,
+      revoked_at: true,
+      scope: true,
+    },
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.API_TOKEN,
+    fields: {
+      expiresAt: row.expires_at ? row.expires_at.toISOString() : null,
+      owner: row.owner_id,
+      prefix: row.prefix,
+      revokedAt: row.revoked_at ? row.revoked_at.toISOString() : null,
+      scope: row.scope,
+    },
+    label: row.name,
+    modules: FINANCE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
 async function installmentPlan(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.financialInstallmentPlan.findUnique({
     include: { category: true, credit_card: true },
@@ -451,11 +521,13 @@ async function transfer(client: PrismaClient, id: string): Promise<ActivitySnaps
 
 export const FINANCE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ACCOUNT]: account,
+  [ActivityEntityType.API_TOKEN]: apiToken,
   [ActivityEntityType.BALANCE_ADJUSTMENT]: balanceAdjustment,
   [ActivityEntityType.CARD_EARLY_PAYMENT]: transaction(ActivityEntityType.CARD_EARLY_PAYMENT),
   [ActivityEntityType.CARD_REFUND]: transaction(ActivityEntityType.CARD_REFUND),
   [ActivityEntityType.CATEGORY]: category,
   [ActivityEntityType.CREDIT_CARD]: creditCard,
+  [ActivityEntityType.INBOX_ITEM]: inboxItem,
   [ActivityEntityType.INSTALLMENT_PLAN]: installmentPlan,
   [ActivityEntityType.INSTALLMENT_PREPAYMENT]: prepayment,
   [ActivityEntityType.INVOICE_PAYMENT]: invoicePayment,

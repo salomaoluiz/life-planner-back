@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
 import { PurgeActivityByOwnerUseCase } from '@activity/application/use-case/PurgeActivityByOwnerUseCase';
+import { DeleteApiTokensByOwnerUseCase } from '@api-token/application/use-case/DeleteApiTokensByOwnerUseCase';
 import { CreateFamilyInput, FamilyOutput, UpdateFamilyInput } from '@api/family/v1/dto/family.dto';
 import {
   FAMILY_OWNED_RECORDS_CHECKS,
@@ -18,6 +19,7 @@ import { UpdateFamilyUseCase } from '@family/application/use-case/UpdateFamilyUs
 import { FamilyStatus } from '@family/domain/enum';
 import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/AddFamilyToCategoryScopesUseCase';
 import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFamilyToTagScopesUseCase';
+import { DeleteFinanceDataByOwnerUseCase } from '@finance/application/use-case/DeleteFinanceDataByOwnerUseCase';
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
@@ -49,6 +51,8 @@ export class FamilyService {
     private readonly addFamilyToTagScopesUseCase: AddFamilyToTagScopesUseCase,
     private readonly createFamilyUseCase: CreateFamilyUseCase,
     private readonly deleteFamilyUseCase: DeleteFamilyUseCase,
+    private readonly deleteApiTokensByOwnerUseCase: DeleteApiTokensByOwnerUseCase,
+    private readonly deleteFinanceDataByOwnerUseCase: DeleteFinanceDataByOwnerUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
     private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
     private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
@@ -128,6 +132,16 @@ export class FamilyService {
     }
 
     await this.deleteFamilyUseCase.execute({ familyId, userId });
+    // Spec 165 section 4: the family's inbox items and reinvestment settings go with it (they never block the delete).
+    await this.deleteFinanceDataByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
+    // Spec 165 section 4: tokens targeting the deleted family go with it.
+    await this.deleteApiTokensByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
     // Spec 038 FR 13: the family leaves the scopes of every All category.
     await this.removeFamilyFromCategoryScopesUseCase.execute({ familyId });
     await this.removeFamilyFromTagScopesUseCase.execute({ familyId });

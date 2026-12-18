@@ -87,6 +87,7 @@ export function incomeRepositorySpies(): Record<keyof IIncomeRepository, jest.Mo
     findLastIncomeCategoryId: jest.fn(),
     findMonthIncomesByOwners: jest.fn(),
     findPendingSuggestions: jest.fn(),
+    findReceivedIncomeGroups: jest.fn(),
     findSuggestionById: jest.fn(),
     findSuggestionInputs: jest.fn(),
     incomeTotals: jest.fn(),

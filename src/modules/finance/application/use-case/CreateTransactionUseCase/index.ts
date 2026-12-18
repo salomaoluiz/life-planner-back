@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Inject,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
@@ -20,7 +21,7 @@ import AccountEntity from '@finance/domain/entity/AccountEntity';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { TransactionType } from '@finance/domain/enum';
-import { IFinanceTransactionRepository } from '@finance/domain/repository';
+import { IFinanceInboxRepository, IFinanceTransactionRepository } from '@finance/domain/repository';
 import {
   invoiceMonthOf,
   isOverLimit,
@@ -57,6 +58,8 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
     private readonly computeCardInvoicesUseCase: ComputeCardInvoicesUseCase,
     @Inject(EnsureTransactionConsistencyUseCase)
     private readonly ensureTransactionConsistencyUseCase: EnsureTransactionConsistencyUseCase,
+    @Inject('IFinanceInboxRepository')
+    private readonly inboxRepository: IFinanceInboxRepository,
     @Inject('IFinanceTransactionRepository')
     private readonly transactionRepository: IFinanceTransactionRepository,
   ) {}
@@ -72,6 +75,20 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
 
     if (input.creditCardId !== undefined && input.paid !== undefined) {
       throw new UnprocessableEntityException('Card purchases follow their invoice');
+    }
+
+    // Spec 165 FR 6: recording an inbox item requires reading it (404 otherwise) and a writable owner.
+    if (input.inboxItemId !== undefined) {
+      const item = await this.inboxRepository.findInboxItemById(input.inboxItemId);
+
+      if (
+        !item ||
+        !hasOwnerAccess(input.accessibleOwners, { owner: item.owner, ownerId: item.ownerId })
+      ) {
+        throw new NotFoundException();
+      }
+
+      ensureOwnerWritable(input.accessibleOwners, item);
     }
 
     const { account, card } = await this.ensureTransactionConsistencyUseCase.execute({
@@ -112,6 +129,7 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       currency: sourceCurrency,
       date: input.date,
       description: input.description,
+      inboxItemId: input.inboxItemId,
       invoiceMonth: card
         ? (input.invoiceMonth ?? invoiceMonthOf(input.date, card.closingDay))
         : undefined,
@@ -122,6 +140,7 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       projected: input.projected,
       // Account rows start paid when dated up to today (ISO dates compare as strings).
       paid: input.accountId === undefined ? undefined : (input.paid ?? input.date <= input.today),
+      recordedBy: input.inboxItemId === undefined ? undefined : input.recordedBy,
       tags: input.tags,
       tripBookingId: input.trip?.bookingId,
       tripId: resolveTripLink(input.trip, input.accessibleOwners, [

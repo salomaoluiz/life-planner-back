@@ -8,6 +8,7 @@ import {
   NOTIFICATION_TYPES,
   NotificationLocale,
 } from '@notification/domain/enum';
+import { financeInboxLine } from '@notification/domain/service/FinanceInboxNoticeCopy';
 import {
   reminderText,
   travelLine,
@@ -84,6 +85,31 @@ function cut(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+// Spec 165 FR 36: every FINANCE_INBOX item of the user becomes ONE line summing the open items of every owner.
+function bodyEntries(items: NotificationItem[], locale: NotificationLocale): string[] {
+  const entries: string[] = [];
+  let inboxAdded = false;
+
+  for (const item of items) {
+    if (item.type === 'FINANCE_INBOX') {
+      if (!inboxAdded) {
+        entries.push(cut(financeInboxLine(items, locale), DESCRIPTION_LIMIT * 2));
+        inboxAdded = true;
+      }
+
+      continue;
+    }
+
+    entries.push(
+      item.type.startsWith('TRAVEL_')
+        ? cut(travelLine(item, locale), DESCRIPTION_LIMIT * 2)
+        : cut(item.snapshot.description, DESCRIPTION_LIMIT),
+    );
+  }
+
+  return entries;
+}
+
 // FR 10-12: DUE_TODAY first (urgent), then OVERDUE, then UPCOMING by date, type and description. `null` for no items.
 export function composeSummary(
   inputs: NotificationItemInput[],
@@ -103,14 +129,9 @@ export function composeSummary(
   const copy = COPY[locale];
   const title =
     urgent > 0 && others > 0 ? copy.summaryUrgent(urgent, others) : copy.summary(items.length);
-  const names = items
-    .slice(0, BODY_NAMES)
-    .map((item) =>
-      item.type.startsWith('TRAVEL_')
-        ? cut(travelLine(item, locale), DESCRIPTION_LIMIT * 2)
-        : cut(item.snapshot.description, DESCRIPTION_LIMIT),
-    );
-  const rest = items.length - BODY_NAMES;
+  const entries = bodyEntries(items, locale);
+  const names = entries.slice(0, BODY_NAMES);
+  const rest = entries.length - BODY_NAMES;
   const body = rest > 0 ? `${names.join(', ')} +${rest}` : names.join(', ');
 
   return { body: cut(body, BODY_MAX), items, title: cut(title, TITLE_MAX) };
@@ -142,6 +163,16 @@ export function composeUrgent(
     return composeMarketData(input, locale);
   }
 
+  if (input.type === 'FINANCE_INBOX') {
+    const line = cut(financeInboxLine([input], locale), BODY_MAX);
+
+    return {
+      body: line,
+      items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+      title: cut(line, TITLE_MAX),
+    };
+  }
+
   if (
     input.type === 'TRAVEL_DAY_EXPENSES' ||
     input.type === 'TRAVEL_BUDGET' ||
@@ -170,7 +201,11 @@ export function composeUrgent(
   }[
     input.type as Exclude<
       NotificationItemInput['type'],
-      'MARKET_DATA_SOURCE' | 'TRAVEL_BUDGET' | 'TRAVEL_DAY_EXPENSES' | 'TRAVEL_FX_ALERT'
+      | 'FINANCE_INBOX'
+      | 'MARKET_DATA_SOURCE'
+      | 'TRAVEL_BUDGET'
+      | 'TRAVEL_DAY_EXPENSES'
+      | 'TRAVEL_FX_ALERT'
     >
   ](name);
   const { accountName, cardName, location, ownerName } = input.snapshot;

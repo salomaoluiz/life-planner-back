@@ -1,4 +1,13 @@
 {
+  "DELETE /api/v1/api-tokens/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/user/me": {
     "indexes": null,
     "kind": "unmeasured",
@@ -6,6 +15,14 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Deletes the perf account itself.",
+    "scenario": ""
+  },
+  "GET /api/v1/api-tokens": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 4,
+    "p50Ms": null,
     "scenario": ""
   },
   "GET /api/v1/user/:id": {
@@ -34,6 +51,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Changes the profile of the perf account; no restore step yet.",
+    "scenario": ""
+  },
+  "POST /api/v1/api-tokens": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
   "POST /api/v1/auth/login/email": {

@@ -1,7 +1,9 @@
+import { ApiTokenController } from '@api/api-token/v1/api-token.controller';
 import { AccountController } from '@api/finance/v1/account.controller';
 import { CardCreditController } from '@api/finance/v1/card-credit.controller';
 import { CategoryController } from '@api/finance/v1/category.controller';
 import { CreditCardController } from '@api/finance/v1/credit-card.controller';
+import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
 import { RecurrenceController } from '@api/finance/v1/recurrence.controller';
@@ -78,6 +80,21 @@ const RECORDED: [Controller, [string, string, string][]][] = [
     [
       ['deletePayment', 'DELETE', 'INVOICE_PAYMENT'],
       ['pay', 'CREATE', 'INVOICE_PAYMENT'],
+    ],
+  ],
+  [
+    ApiTokenController,
+    [
+      ['create', 'CREATE', 'API_TOKEN'],
+      ['delete', 'DELETE', 'API_TOKEN'],
+    ],
+  ],
+  [
+    InboxController,
+    [
+      ['createExternal', 'CREATE', 'INBOX_ITEM'],
+      ['discard', 'UPDATE', 'INBOX_ITEM'],
+      ['restore', 'UPDATE', 'INBOX_ITEM'],
     ],
   ],
   [

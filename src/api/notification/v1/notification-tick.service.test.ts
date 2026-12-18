@@ -13,6 +13,7 @@ const mocks = {
   createSummary: { execute: jest.fn() },
   createUrgent: { execute: jest.fn() },
   finance: { collect: jest.fn() },
+  financeInbox: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
   findUsers: { execute: jest.fn() },
   investmentReview: { collect: jest.fn() },
@@ -33,6 +34,7 @@ function setup() {
     mocks.createReminder as never,
     mocks.createSummary as never,
     mocks.createUrgent as never,
+    mocks.financeInbox as never,
     mocks.finance as never,
     mocks.findDue as never,
     mocks.findUsers as never,
@@ -82,6 +84,7 @@ beforeEach(() => {
   mocks.access.execute.mockResolvedValue([]);
   mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [] });
   mocks.stock.collect.mockResolvedValue([]);
+  mocks.financeInbox.collect.mockResolvedValue([]);
   mocks.finance.collect.mockResolvedValue([]);
   mocks.marketData.collect.mockResolvedValue([]);
   mocks.investmentReview.collect.mockResolvedValue([]);
@@ -499,6 +502,66 @@ describe('investment review notices (spec 141)', () => {
 
     expect(mocks.createSummary.execute).toHaveBeenCalledWith(
       expect.objectContaining({ items: [] }),
+    );
+  });
+});
+
+describe('finance inbox notices (spec 165 FR 36)', () => {
+  const inboxItem = item('USER:user-1', {
+    module: 'FINANCE',
+    route: '/financial/inbox',
+    snapshot: { count: 3, description: 'To record' },
+    type: 'FINANCE_INBOX',
+  });
+
+  it('SHOULD put the open items line in the daily summary', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.financeInbox.collect.mockResolvedValue([inboxItem]);
+
+    await setup().run(now);
+
+    expect(mocks.financeInbox.collect).toHaveBeenCalledWith(
+      expect.objectContaining({ localDate: '2026-11-23', mode: 'summary' }),
+    );
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [expect.objectContaining({ type: 'FINANCE_INBOX' })],
+      }),
+    );
+  });
+
+  it('SHOULD drop the line WHEN the user turned FINANCE_INBOX off (acceptance 16)', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [
+        user('user-1', {
+          preferences: {
+            ...defaultPreferences('user-1'),
+            disabledTypes: ['FINANCE_INBOX'],
+          },
+        }),
+      ],
+    });
+    mocks.financeInbox.collect.mockResolvedValue([inboxItem]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [] }),
+    );
+  });
+
+  it('SHOULD never offer the inbox as an urgent candidate', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.financeInbox.collect.mockResolvedValue([inboxItem]);
+
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ candidates: [] }),
     );
   });
 });

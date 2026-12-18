@@ -239,7 +239,158 @@ describe('deleteIncome', () => {
   });
 });
 
+describe('reinvestment sync (spec 165 FR 15)', () => {
+  beforeEach(() => {
+    spies.accountFindUnique.mockResolvedValue({ owner: 'USER', owner_id: 'owner-1' });
+    spies.transactionCreate.mockResolvedValue({ id: 'tx-1' });
+    spies.incomeCreate.mockResolvedValue({ id: 'inc-1' });
+  });
+
+  function oldRow(overrides: Record<string, unknown> = {}) {
+    return {
+      asset: { owner: 'USER', owner_id: 'owner-1' },
+      asset_id: 'asset-1',
+      id: 'inc-1',
+      payment_date: new Date('2026-10-30T00:00:00Z'),
+      received: true,
+      transaction: { account_id: 'acc-1', paid: true, type: 'INCOME', value: 7140 },
+      transaction_id: 'tx-1',
+      ...overrides,
+    };
+  }
+
+  it('SHOULD recalculate the month of a received income right after the write, in ONE port call with the actor', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeCreate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome(mocks.params);
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-1',
+      months: ['2026-10'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+  });
+
+  it('SHOULD NOT call the sync WHEN the income is planned (create or edit)', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeCreate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome({ ...mocks.params, paid: false });
+
+    spies.incomeFindUnique.mockResolvedValue(oldRow({ received: false }));
+    spies.incomeUpdate.mockResolvedValue({ id: 'inc-1' });
+    await setup.writeIncome({ ...mocks.params, incomeId: 'inc-1', paid: false });
+
+    expect(spies.reinvestmentSync).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recalculate ONLY the new month WHEN a planned income is received', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeFindUnique.mockResolvedValue(oldRow({ received: false }));
+    spies.incomeUpdate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome({ ...mocks.params, incomeId: 'inc-1' });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith(
+      expect.objectContaining({ months: ['2026-10'] }),
+    );
+  });
+
+  it('SHOULD recalculate BOTH months WHEN a received income changes its payment date across months', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeFindUnique.mockResolvedValue(oldRow());
+    spies.incomeUpdate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome({
+      ...mocks.params,
+      incomeId: 'inc-1',
+      paymentDate: '2026-12-15',
+    });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-1',
+      months: ['2026-10', '2026-12'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+  });
+
+  it('SHOULD recalculate the old month WHEN a received income is unmarked OR stops using finance', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeFindUnique.mockResolvedValue(oldRow());
+    spies.incomeUpdate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome({ ...mocks.params, incomeId: 'inc-1', paid: false });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith(
+      expect.objectContaining({ months: ['2026-10'] }),
+    );
+
+    spies.reinvestmentSync.mockClear();
+    await setup.writeIncome({
+      ...mocks.params,
+      accountId: null,
+      categoryId: null,
+      incomeId: 'inc-1',
+      withFinance: false,
+    });
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith(
+      expect.objectContaining({ months: ['2026-10'] }),
+    );
+  });
+
+  it('SHOULD recalculate WHEN the amount of a received income changes', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.incomeFindUnique.mockResolvedValue(oldRow());
+    spies.incomeUpdate.mockResolvedValue({ id: 'inc-1' });
+
+    await setup.writeIncome({ ...mocks.params, incomeId: 'inc-1', netAmount: 9000 });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith(
+      expect.objectContaining({ months: ['2026-10'] }),
+    );
+  });
+
+  it('SHOULD recalculate the month of a deleted received income with the actor, AND skip a planned one', async () => {
+    spies.incomeFindUnique.mockResolvedValue(oldRow({ suggestion_id: null }));
+
+    await setup.deleteIncome('inc-1', 'user-actor');
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-actor',
+      months: ['2026-10'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+
+    spies.reinvestmentSync.mockClear();
+    spies.incomeFindUnique.mockResolvedValue(oldRow({ received: false, suggestion_id: null }));
+    await setup.deleteIncome('inc-1');
+    expect(spies.reinvestmentSync).not.toHaveBeenCalled();
+  });
+});
+
 describe('reads', () => {
+  it('SHOULD group the received incomes of the owner with ONE query (spec 165 FR 11)', async () => {
+    spies.queryRaw.mockResolvedValue([
+      { count: 2, currency: 'USD', net_amount: 1000, payment_date: '2026-12-10' },
+    ]);
+
+    await expect(
+      setup.findReceivedIncomeGroups({
+        from: '2026-12-01',
+        owner: 'USER',
+        ownerId: 'owner-1',
+        to: '2026-12-31',
+      }),
+    ).resolves.toEqual([
+      { count: 2, currency: 'USD', net_amount: 1000, payment_date: '2026-12-10' },
+    ]);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD list with keyset, status, type AND period filters', async () => {
     spies.incomeFindMany.mockResolvedValue([]);
 

@@ -28,6 +28,7 @@ model User {
   investment_reviews              InvestmentAssetReview[]
   family_members                  FamilyMember[]
   sessions                        UserSession[]
+  api_tokens                      ApiToken[]
   account_favorite                FinancialAccountFavorite?
   stock_movements                 StockMovement[]
   shopping_list_rows              StockShoppingListRow[]
@@ -175,6 +176,8 @@ model FinancialAccount {
   investment_operations InvestmentOperation[]
   savingsGoalSources    TripSavingsGoalSource[]
   tripWallets           TripWallet[]
+  inbox_items           FinanceInboxItem[]
+  reinvestment_settings InvestmentReinvestmentSettings[]
 
   @@index([owner, owner_id])
   @@map("financial_accounts")
@@ -231,6 +234,7 @@ model FinancialCreditCard {
   installment_plans FinancialInstallmentPlan[]
   recurrences       FinancialRecurrence[]
   invoice_totals    FinancialCardInvoiceTotal[]
+  inbox_items       FinanceInboxItem[]
 
   @@index([owner, owner_id])
   @@index([payment_account_id])
@@ -275,6 +279,8 @@ model FinancialCategory {
   trip_budget_lines         TripBudgetLine[]
   trip_budget_notice_states TripBudgetNoticeState[]
   tripGuestExpenses         TripGuestExpense[]
+  inbox_items               FinanceInboxItem[]
+  reinvestment_settings     InvestmentReinvestmentSettings[]
 
   @@index([owner, owner_id])
   @@index([parent_id])
@@ -375,6 +381,7 @@ model FinancialTransaction {
 
   trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
   tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
+  inbox_item  FinanceInboxItem?
 
   @@unique([installment_plan_id, installment_number])
   @@unique([recurrence_id, occurrence_number])
@@ -444,6 +451,119 @@ model FinanceOwnerVersion {
 
   @@id([owner, owner_id])
   @@map("finance_owner_versions")
+}
+
+// Spec 165: the "To record" inbox, monthly reinvestment settings, scoped API tokens and the inbox ETag version.
+enum FinanceInboxSource {
+  REINVESTMENT
+  API
+}
+
+enum FinanceInboxKind {
+  EXPENSE
+  INCOME
+}
+
+enum FinanceInboxStatus {
+  OPEN
+  RECORDED
+  DISCARDED
+}
+
+enum ApiTokenScope {
+  FINANCE_INBOX_CREATE
+}
+
+// An item waiting to be recorded: not a transaction until `Record` saves one. The CHECKs and the partial unique index
+// (one OPEN REINVESTMENT item per owner and month) live in the migration.
+model FinanceInboxItem {
+  id               String             @id @default(uuid())
+  owner            OwnerType
+  owner_id         String
+  source           FinanceInboxSource
+  kind             FinanceInboxKind
+  description      String             @db.VarChar(120)
+  amount           Int
+  currency         String             @default("BRL") @db.VarChar(3)
+  date             DateTime           @db.Date
+  month            DateTime?          @db.Date
+  category_id      String?
+  account_id       String?
+  credit_card_id   String?
+  source_text      String?            @db.VarChar(100)
+  token_id         String?
+  status           FinanceInboxStatus @default(OPEN)
+  discarded_amount Int?
+  transaction_id   String?            @unique
+  dedup_key        String?
+  missing_fx_count Int                @default(0)
+  created_by       String?
+  recorded_by      String?
+  recorded_at      DateTime?          @db.Timestamptz(6)
+  discarded_by     String?
+  discarded_at     DateTime?          @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @updatedAt @db.Timestamptz(6)
+
+  category    FinancialCategory?    @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  account     FinancialAccount?     @relation(fields: [account_id], references: [id], onDelete: SetNull)
+  credit_card FinancialCreditCard?  @relation(fields: [credit_card_id], references: [id], onDelete: SetNull)
+  token       ApiToken?             @relation(fields: [token_id], references: [id], onDelete: SetNull)
+  transaction FinancialTransaction? @relation(fields: [transaction_id], references: [id], onDelete: SetNull)
+
+  @@index([owner, owner_id, status, date])
+  @@index([token_id, dedup_key, created_at])
+  @@map("finance_inbox_items")
+}
+
+// Spec 165 FR 10/15: settings of the monthly reinvestment item per owner (USER or FAMILY).
+model InvestmentReinvestmentSettings {
+  owner       OwnerType
+  owner_id    String
+  enabled     Boolean   @default(false)
+  category_id String?
+  account_id  String?
+  updated_at  DateTime  @updatedAt @db.Timestamptz(6)
+
+  category FinancialCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  account  FinancialAccount?  @relation(fields: [account_id], references: [id], onDelete: SetNull)
+
+  @@id([owner, owner_id])
+  @@map("investment_reinvestment_settings")
+}
+
+// Spec 165 FR 18-22: a scoped API token of one user targeting one owner. Only the SHA-256 hash is stored.
+model ApiToken {
+  id           String        @id @default(uuid())
+  user_id      String
+  name         String        @db.VarChar(60)
+  scope        ApiTokenScope
+  owner        OwnerType
+  owner_id     String
+  token_hash   String        @unique @db.VarChar(64)
+  prefix       String        @db.VarChar(8)
+  expires_at   DateTime?     @db.Timestamptz(6)
+  last_used_at DateTime?     @db.Timestamptz(6)
+  revoked_at   DateTime?     @db.Timestamptz(6)
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+
+  user        User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  inbox_items FinanceInboxItem[]
+
+  @@index([user_id])
+  @@map("api_tokens")
+}
+
+// Spec 165: ETag version of the inbox per owner (like `finance_owner_versions`), bumped by a deferred trigger on
+// `finance_inbox_items` only, so inbox writes never invalidate the other finance reads.
+model FinanceInboxVersion {
+  owner      OwnerType
+  owner_id   String
+  version    BigInt    @default(1)
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([owner, owner_id])
+  @@map("finance_inbox_versions")
 }
 
 // Lowercase members on purpose: the client validates against member names, so they must equal the DB/wire values.
@@ -1809,6 +1929,7 @@ enum NotificationType {
   STOCK_OPENED_EXPIRING
   FINANCE_BILL_DUE
   FINANCE_INVOICE_DUE
+  FINANCE_INBOX
   MARKET_DATA_SOURCE
   INVESTMENT_REVIEW_DUE
   TRAVEL_BOOKING
@@ -1986,6 +2107,8 @@ enum ActivityEntityType {
   TRANSACTION
   TRANSFER
   SPLIT
+  API_TOKEN
+  INBOX_ITEM
   RECURRENCE
   INSTALLMENT_PLAN
   INSTALLMENT_PREPAYMENT

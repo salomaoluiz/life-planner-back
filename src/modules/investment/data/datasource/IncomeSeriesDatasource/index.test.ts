@@ -345,6 +345,100 @@ describe('updateSeries', () => {
   });
 });
 
+describe('reinvestment sync (spec 165 FR 15)', () => {
+  const ownerRow = { owner: 'USER', owner_id: 'owner-1' };
+
+  it('SHOULD recalculate the backfilled received months WHEN a series is created with markPastAsReceived', async () => {
+    spies.queryRaw.mockResolvedValue([ownerRow]);
+
+    await setup.createSeries({ assetLabel: 'HGLG11', occurrences: mocks.occurrences, series });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-1',
+      months: ['2026-11'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+  });
+
+  it('SHOULD NOT call the sync WHEN the new series has no received occurrence', async () => {
+    spies.queryRaw.mockResolvedValue([ownerRow]);
+
+    await setup.createSeries({
+      assetLabel: 'HGLG11',
+      occurrences: [mocks.occurrences[1]],
+      series,
+    });
+
+    expect(spies.reinvestmentSync).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recalculate the received months removed with a deleted series, with the actor', async () => {
+    spies.queryRaw.mockResolvedValue([ownerRow]);
+    spies.incomeFindMany.mockResolvedValue([
+      {
+        payment_date: new Date('2026-11-15T00:00:00Z'),
+        received: true,
+        transaction: { account_id: 'acc-1', paid: true, type: 'INCOME', value: 11000 },
+        transaction_id: 'tx-1',
+      },
+      {
+        payment_date: new Date('2026-12-15T00:00:00Z'),
+        received: false,
+        transaction: null,
+        transaction_id: null,
+      },
+    ]);
+
+    await setup.deleteSeries('series-1', 'user-actor');
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-actor',
+      months: ['2026-11'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+  });
+
+  it('SHOULD NOT call the sync WHEN a series is ended, materialized or updated (planned rows only)', async () => {
+    spies.queryRaw.mockResolvedValue([ownerRow]);
+    await setup.endSeries({
+      endedAt: '2026-11-15',
+      endReason: 'MANUAL' as never,
+      id: 'series-1',
+    });
+    await setup.materialize({
+      assetLabel: 'HGLG11',
+      lastGeneratedNumber: 25,
+      occurrences: [mocks.occurrences[1]],
+      seriesId: 'series-1',
+    });
+    spies.incomeFindUnique.mockResolvedValue(null);
+    await setup.updateSeries({ assetLabel: 'x', patch: {}, seriesId: 'series-1' });
+
+    expect(spies.reinvestmentSync).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recalculate the new series received months on split (none today) with its creator as actor', async () => {
+    spies.queryRaw.mockResolvedValue([ownerRow]);
+    spies.seriesCreate.mockResolvedValue({ ...mocks.seriesRow, id: 'series-2' });
+
+    await setup.splitSeries({
+      create: { assetLabel: 'HGLG11', occurrences: [mocks.occurrences[0]], series },
+      deleteFromNumber: 24,
+      endedAt: '2026-11-15',
+      id: 'series-1',
+    });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      actorUserId: 'user-1',
+      months: ['2026-11'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
+  });
+});
+
 describe('reads', () => {
   it('SHOULD read series by asset, id, owners AND every active one', async () => {
     spies.seriesFindMany.mockResolvedValue([mocks.seriesRow]);

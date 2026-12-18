@@ -481,6 +481,114 @@ describe('ActivitySnapshotDatasource', () => {
   });
 });
 
+describe('inbox and API token snapshots (spec 165)', () => {
+  const inboxRow = {
+    account_id: null,
+    amount: 1234,
+    category_id: null,
+    created_at: new Date('2026-12-16T15:02:11.000Z'),
+    created_by: null,
+    credit_card_id: 'card-1',
+    currency: 'BRL',
+    date: new Date('2026-12-16T00:00:00.000Z'),
+    dedup_key: null,
+    description: 'Bakery',
+    discarded_amount: null,
+    discarded_at: null,
+    discarded_by: null,
+    id: 'inbox-1',
+    kind: 'EXPENSE',
+    missing_fx_count: 0,
+    month: null,
+    owner: 'USER',
+    owner_id: 'u-1',
+    recorded_at: null,
+    recorded_by: null,
+    source: 'API',
+    source_text: 'Blue card',
+    status: 'OPEN',
+    token: { name: 'iPhone Wallet' },
+    token_id: 'token-1',
+    transaction_id: null,
+    updated_at: new Date('2026-12-16T15:02:11.000Z'),
+  };
+
+  it('SHOULD read an inbox item with its status, source and token name', async () => {
+    const snapshot = await build({ financeInboxItem: inboxRow }).read(
+      ActivityEntityType.INBOX_ITEM,
+      'inbox-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      amountCents: -1234,
+      bookingDate: '2026-12-16',
+      currency: 'BRL',
+      entityId: 'inbox-1',
+      entityType: ActivityEntityType.INBOX_ITEM,
+      fields: {
+        amountCents: -1234,
+        currency: 'BRL',
+        date: '2026-12-16',
+        description: 'Bakery',
+        kind: 'EXPENSE',
+        source: 'API',
+        status: 'OPEN',
+        tokenName: 'iPhone Wallet',
+      },
+      label: 'Bakery',
+      modules: [ActivityModule.FINANCE],
+      owners: [expect.objectContaining({ ownerId: 'u-1', ownerName: 'Ana' })],
+      sources: ['iPhone Wallet'],
+    });
+    await expect(
+      build({ financeInboxItem: null }).read(ActivityEntityType.INBOX_ITEM, 'inbox-1'),
+    ).resolves.toBeNull();
+  });
+
+  it('SHOULD read an API token metadata AND NEVER copy its hash', async () => {
+    const tokenRow = {
+      created_at: new Date('2026-12-16T15:02:11.000Z'),
+      expires_at: new Date('2027-03-16T15:02:11.000Z'),
+      id: 'token-1',
+      last_used_at: null,
+      name: 'iPhone Wallet',
+      owner: 'USER',
+      owner_id: 'u-1',
+      prefix: 'abcd',
+      revoked_at: null,
+      scope: 'FINANCE_INBOX_CREATE',
+      token_hash: 'secret-hash-never-in-the-snapshot',
+      user_id: 'u-1',
+    };
+
+    const snapshot = await build({ apiToken: tokenRow }).read(
+      ActivityEntityType.API_TOKEN,
+      'token-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      entityId: 'token-1',
+      entityType: ActivityEntityType.API_TOKEN,
+      fields: {
+        expiresAt: '2027-03-16T15:02:11.000Z',
+        owner: 'u-1',
+        prefix: 'abcd',
+        revokedAt: null,
+        scope: 'FINANCE_INBOX_CREATE',
+      },
+      label: 'iPhone Wallet',
+      modules: [ActivityModule.FINANCE],
+      owners: [expect.objectContaining({ ownerId: 'u-1', ownerName: 'Ana' })],
+    });
+    expect(JSON.stringify(snapshot)).not.toContain('secret-hash');
+    expect(JSON.stringify(snapshot)).not.toContain('token_hash');
+    expect(JSON.stringify(snapshot)).not.toContain('user_id');
+    await expect(
+      build({ apiToken: null }).read(ActivityEntityType.API_TOKEN, 'token-1'),
+    ).resolves.toBeNull();
+  });
+});
+
 describe('allocation snapshots (spec 139)', () => {
   function reader(targets: unknown[], settings: unknown) {
     const client = {

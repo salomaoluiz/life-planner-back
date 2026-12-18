@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
 import { PurgeActivityByOwnerUseCase } from '@activity/application/use-case/PurgeActivityByOwnerUseCase';
+import { DeleteApiTokensByOwnerUseCase } from '@api-token/application/use-case/DeleteApiTokensByOwnerUseCase';
 import { FAMILY_OWNED_RECORDS_CHECKS } from '@api/family/v1/family-records-checks';
 import { FamilyService } from '@api/family/v1/family.service';
 import { CreateFamilyUseCase } from '@family/application/use-case/CreateFamilyUseCase';
@@ -14,6 +15,7 @@ import { UpdateFamilyUseCase } from '@family/application/use-case/UpdateFamilyUs
 import { FamilyStatus } from '@family/domain/enum';
 import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/AddFamilyToCategoryScopesUseCase';
 import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFamilyToTagScopesUseCase';
+import { DeleteFinanceDataByOwnerUseCase } from '@finance/application/use-case/DeleteFinanceDataByOwnerUseCase';
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
@@ -50,6 +52,8 @@ const addFamilyToCategoryScopesMock = { execute: jest.fn().mockResolvedValue(und
 const addFamilyToTagScopesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const removeFamilyAccountFavoritesMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const purgeActivityMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteApiTokensMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteFinanceDataMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteTripsMock = { execute: jest.fn().mockResolvedValue(0) };
 const deletePlaceCategoriesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteChecklistTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
@@ -101,6 +105,8 @@ beforeEach(async () => {
       },
       { provide: RemoveFamilyFromTagScopesUseCase, useValue: removeFamilyFromTagScopesMock },
       { provide: PurgeActivityByOwnerUseCase, useValue: purgeActivityMock },
+      { provide: DeleteApiTokensByOwnerUseCase, useValue: deleteApiTokensMock },
+      { provide: DeleteFinanceDataByOwnerUseCase, useValue: deleteFinanceDataMock },
       { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
       { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: DeletePlaceCategoriesByOwnerUseCase, useValue: deletePlaceCategoriesMock },
@@ -131,8 +137,10 @@ const mocks = {
   addFamilyToCategoryScopes: addFamilyToCategoryScopesMock,
   addFamilyToTagScopes: addFamilyToTagScopesMock,
   createFamilyUseCase: createFamilyUseCaseMock,
+  deleteApiTokens: deleteApiTokensMock,
   deleteChecklistTemplates: deleteChecklistTemplatesMock,
   deleteFamilyUseCase: deleteFamilyUseCaseMock,
+  deleteFinanceData: deleteFinanceDataMock,
   deletePackingTemplates: deletePackingTemplatesMock,
   deletePlaceCategories: deletePlaceCategoriesMock,
   deleteTrips: deleteTripsMock,

@@ -40,6 +40,26 @@ describe('createTransaction', () => {
     expect(spies.mapper.toDomain).toHaveBeenCalledWith(mocks.transactionPersistence);
     expect(result).toBe(mocks.transactionEntity);
   });
+
+  it('SHOULD forward the inbox item and the recorder of an inbox create (spec 165)', async () => {
+    await setup.createTransaction({
+      accountId: 'acc',
+      categoryId: 'cat',
+      currency: 'BRL' as const,
+      date: '2026-10-03',
+      description: 'Lunch',
+      inboxItemId: 'inbox-1',
+      owner: OwnerType.USER,
+      ownerId: 'owner',
+      recordedBy: 'user-1',
+      type: TransactionType.EXPENSE,
+      value: 4550,
+    });
+
+    expect(mocks.transactionDatasource.create).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox_item_id: 'inbox-1', recorded_by: 'user-1' }),
+    );
+  });
 });
 
 describe('deleteTransaction / existsByOwner', () => {

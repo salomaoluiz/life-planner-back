@@ -1,4 +1,5 @@
 import { Prisma } from '@db/client';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // Spec 102 section 14: the investment module writes its linked finance row and the account ledger itself, inside the
 // same database transaction as the operation. This mirrors finance's `ledgerDeltas` rule for a PAID row: INCOME adds
@@ -28,6 +29,11 @@ export async function applyDeltas(
 }
 
 // Reversing `before` and applying `after`, netted per account, zero dropped, ascending account id.
+export interface LockedAssetOwner {
+  owner: OwnerType;
+  ownerId: string;
+}
+
 export function ledgerDeltasFor(before?: LinkedRow, after?: LinkedRow): LedgerDelta[] {
   const totals = new Map<string, number>();
 
@@ -51,10 +57,20 @@ export async function lockAccounts(tx: Prisma.TransactionClient, ids: string[]):
     Prisma.sql`SELECT "id" FROM "financial_accounts" WHERE "id" IN (${Prisma.join(unique)}) ORDER BY "id" FOR UPDATE`,
   );
 }
-export async function lockAsset(tx: Prisma.TransactionClient, id: string): Promise<void> {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT "id" FROM "investment_assets" WHERE "id" = ${id} FOR UPDATE`,
+// Spec 165: the same lock statement also returns the owner of the asset, so the reinvestment sync of an income write
+// adds no query for it.
+export async function lockAsset(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<LockedAssetOwner | undefined> {
+  const rows = await tx.$queryRaw<{ owner: string; owner_id: string }[]>(
+    Prisma.sql`SELECT "owner"::text AS "owner", "owner_id" FROM "investment_assets" WHERE "id" = ${id} FOR UPDATE`,
   );
+  const row = Array.isArray(rows) ? rows[0] : undefined;
+
+  return row
+    ? { owner: OwnerType[row.owner as keyof typeof OwnerType], ownerId: row.owner_id }
+    : undefined;
 }
 
 // Net of many rows (asset delete): the reversal of each row.

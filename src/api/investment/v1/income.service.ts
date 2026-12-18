@@ -103,6 +103,7 @@ export class IncomeService {
       accessibleOwners: await this.getAccessibleOwners(userId),
       id,
       scope,
+      userId,
     });
   }
 

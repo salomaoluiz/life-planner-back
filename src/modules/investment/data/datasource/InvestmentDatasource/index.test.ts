@@ -133,6 +133,38 @@ describe('asset writes', () => {
     expect(spies.assetUpdate).toHaveBeenCalledWith({ data: { name: 'New' }, where: { id: 'a' } });
   });
 
+  it('SHOULD recalculate BOTH owners WHEN the asset moves to another owner (spec 165 FR 15)', async () => {
+    spies.assetFindUnique.mockResolvedValue({ owner: 'USER', owner_id: 'user-1' });
+    spies.assetUpdate.mockResolvedValue({ id: 'a' });
+    spies.incomeFindMany.mockResolvedValue([
+      { payment_date: new Date('2026-12-10T00:00:00Z') },
+      { payment_date: new Date('2026-11-10T00:00:00Z') },
+    ]);
+
+    await setup.updateAsset({ id: 'a', owner: 'FAMILY', owner_id: 'family-1' });
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledTimes(2);
+    expect(spies.reinvestmentSync).toHaveBeenNthCalledWith(2, {
+      months: ['2026-11', '2026-12'],
+      owner: 'FAMILY',
+      ownerId: 'family-1',
+    });
+    expect(spies.reinvestmentSync).toHaveBeenNthCalledWith(1, {
+      months: ['2026-11', '2026-12'],
+      owner: 'USER',
+      ownerId: 'user-1',
+    });
+  });
+
+  it('SHOULD not recalculate WHEN the owner does not change', async () => {
+    spies.assetFindUnique.mockResolvedValue({ owner: 'USER', owner_id: 'user-1' });
+    spies.assetUpdate.mockResolvedValue({ id: 'a' });
+
+    await setup.updateAsset({ id: 'a', owner: 'USER', owner_id: 'user-1' });
+
+    expect(spies.reinvestmentSync).not.toHaveBeenCalled();
+  });
+
   it('SHOULD upsert a valuation by asset and date', async () => {
     const date = new Date('2026-11-01T00:00:00Z');
 
@@ -214,6 +246,36 @@ describe('deleteAsset', () => {
     await setup.deleteAsset('asset-1');
 
     expect(spies.accountUpdate).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recalculate the received months of the deleted asset inside the transaction (spec 165 FR 15)', async () => {
+    spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'owner-1' }]);
+    spies.operationFindMany.mockResolvedValue([]);
+    spies.incomeFindMany.mockResolvedValue([
+      {
+        asset_id: 'asset-1',
+        payment_date: new Date('2026-12-10T00:00:00Z'),
+        received: true,
+        transaction: { account_id: 'acc-1', paid: true, type: 'INCOME', value: 700 },
+        transaction_id: 't1',
+      },
+      {
+        asset_id: 'asset-1',
+        payment_date: new Date('2026-11-10T00:00:00Z'),
+        received: false,
+        transaction: null,
+        transaction_id: null,
+      },
+    ]);
+
+    await setup.deleteAsset('asset-1');
+
+    expect(spies.reinvestmentSync).toHaveBeenCalledTimes(1);
+    expect(spies.reinvestmentSync).toHaveBeenCalledWith({
+      months: ['2026-12'],
+      owner: 'USER',
+      ownerId: 'owner-1',
+    });
   });
 });
 

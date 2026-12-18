@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 
 import { ActivityAPIModule } from '@api/activity/activity.module';
+import { ApiTokenAPIModule } from '@api/api-token/api-token.module';
 import { AuthAPIModule } from '@api/auth/auth.module';
 import { UserExistsCheckModule } from '@api/auth/user-exists-check.module';
 import { FamilyMemberAPIModule } from '@api/family-member/family-member.module';
 import { FamilyAPIModule } from '@api/family/family.module';
 import { ExternalProjectionModule } from '@api/finance/external-projection.module';
 import { FinanceAPIModule } from '@api/finance/finance.module';
+import { ReinvestmentModule } from '@api/finance/reinvestment.module';
 import { InvestmentAPIModule } from '@api/investment/investment.module';
 import { NotificationAPIModule } from '@api/notification/notification.module';
 import { StockAPIModule } from '@api/stock/stock.module';
@@ -21,6 +23,8 @@ import { HealthModule } from './health/health.module';
     HealthModule,
     ActivityAPIModule,
     ExternalProjectionModule,
+    ReinvestmentModule,
+    ApiTokenAPIModule,
     AuthAPIModule,
     FamilyAPIModule,
     FamilyMemberAPIModule,

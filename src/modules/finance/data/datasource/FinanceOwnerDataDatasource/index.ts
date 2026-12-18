@@ -31,6 +31,10 @@ export class FinanceOwnerDataDatasource implements IFinanceOwnerDataDatasource {
         OR: [{ paid_from_transaction: { is: where } }, where],
       });
       const counts = [
+        // Spec 165: inbox items, reinvestment settings and the inbox versions belong to the owner too.
+        await tx.financeInboxItem.deleteMany({ where }),
+        await tx.investmentReinvestmentSettings.deleteMany({ where }),
+        await tx.financeInboxVersion.deleteMany({ where }),
         await tx.financialTransaction.deleteMany({
           where: { paid_from_transaction: { is: where } },
         }),

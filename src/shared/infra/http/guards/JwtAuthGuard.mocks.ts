@@ -2,7 +2,7 @@ import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 import { IS_PUBLIC_KEY } from '@shared/infra/http/decorators/Public';
-import { IUserExistsCheck } from '@shared/infra/http/guards/types';
+import { IApiTokenAuth, IUserExistsCheck } from '@shared/infra/http/guards/types';
 import { IJwtProvider } from '@shared/infra/jwt/types';
 
 import { JwtAuthGuard } from './JwtAuthGuard';
@@ -20,6 +20,7 @@ const jwtProviderMock = {
 } as IJwtProvider;
 
 const userExistsCheckMock: IUserExistsCheck = { execute: jest.fn() };
+const apiTokenAuthMock: IApiTokenAuth = { authenticate: jest.fn() };
 
 const reflectorMock = {
   getAllAndOverride: jest.fn(),
@@ -29,7 +30,7 @@ const headersMapMock = {
   authorization: 'Bearer valid_token',
 };
 
-const requestMock = {
+const requestMock: Record<string, unknown> = {
   headers: headersMapMock,
   user: null,
 };
@@ -50,6 +51,7 @@ const executionContextMock = {
 
 const jwtVerifySpy = jest.mocked(jwtProviderMock.verify);
 const userExistsSpy = jest.mocked(userExistsCheckMock.execute);
+const apiTokenAuthSpy = jest.mocked(apiTokenAuthMock.authenticate);
 const reflectorGetAllAndOverrideSpy = jest.mocked(reflectorMock.getAllAndOverride);
 
 // endregion Spies
@@ -57,13 +59,17 @@ const reflectorGetAllAndOverrideSpy = jest.mocked(reflectorMock.getAllAndOverrid
 beforeEach(() => {
   jest.clearAllMocks();
   // Default behaviors
-  reflectorGetAllAndOverrideSpy.mockReturnValue(false); // Not public by default
-  jwtVerifySpy.mockResolvedValue({ user: userMock }); // Valid token verification by default
-  userExistsSpy.mockResolvedValue(true); // The token user exists by default
+  reflectorGetAllAndOverrideSpy.mockReset().mockReturnValue(false); // Not public by default
+  jwtVerifySpy.mockReset().mockResolvedValue({ user: userMock }); // Valid token verification by default
+  userExistsSpy.mockReset().mockResolvedValue(true); // The token user exists by default
+  apiTokenAuthSpy.mockReset();
+  requestMock.headers = headersMapMock;
+  requestMock.user = null;
+  delete requestMock.apiToken;
 });
 
 function setup() {
-  return new JwtAuthGuard(jwtProviderMock, reflectorMock, userExistsCheckMock);
+  return new JwtAuthGuard(jwtProviderMock, reflectorMock, userExistsCheckMock, apiTokenAuthMock);
 }
 async function throwableSetup() {
   try {
@@ -75,6 +81,7 @@ async function throwableSetup() {
 }
 
 const spies = {
+  apiTokenAuth: apiTokenAuthSpy,
   jwtVerify: jwtVerifySpy,
   reflectorGetAllAndOverride: reflectorGetAllAndOverrideSpy,
   userExists: userExistsSpy,

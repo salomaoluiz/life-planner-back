@@ -140,6 +140,94 @@ describe('Method create', () => {
 
     await expect(setup.create(params)).rejects.toThrow('ledger down');
   });
+
+  describe('inbox recording (spec 165)', () => {
+    const inboxId = 'inbox-1';
+    const inboxParams = {
+      ...params,
+      inbox_item_id: inboxId,
+      recorded_by: 'user-1',
+    };
+
+    it('SHOULD lock the item, create the transaction AND mark the item RECORDED in the SAME transaction', async () => {
+      const created = { ...mocks.transaction, id: 'tx-1', value: 5000 };
+
+      spies.queryRaw.mockResolvedValue([{ id: inboxId, status: 'OPEN' }]);
+      spies.create.mockResolvedValue(created);
+      spies.findUnique.mockResolvedValue(created);
+
+      await expect(setup.create(inboxParams)).resolves.toEqual(created);
+
+      const query = spies.queryRaw.mock.calls[0][0];
+
+      expect(query.sql).toContain('finance_inbox_items');
+      expect(query.sql).toContain('FOR UPDATE');
+      expect(query.values).toEqual([inboxId]);
+      expect(spies.create).toHaveBeenCalledWith({
+        data: {
+          account_id: params.account_id,
+          category_id: params.category_id,
+          currency: params.currency,
+          date: params.date,
+          description: params.description,
+          owner: params.owner,
+          owner_id: params.owner_id,
+          type: params.type,
+          value: params.value,
+        },
+        select: WRITE_SELECT,
+      });
+      expect(spies.inboxUpdate).toHaveBeenCalledWith({
+        data: {
+          amount: 5000,
+          recorded_at: expect.any(Date),
+          recorded_by: 'user-1',
+          status: 'RECORDED',
+          transaction_id: 'tx-1',
+        },
+        where: { id: inboxId },
+      });
+      expect(spies.queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        spies.create.mock.invocationCallOrder[0],
+      );
+      expect(spies.create.mock.invocationCallOrder[0]).toBeLessThan(
+        spies.inboxUpdate.mock.invocationCallOrder[0],
+      );
+    });
+
+    it.each([
+      ['the item is missing', []],
+      ['the item was already recorded', [{ id: inboxId, status: 'RECORDED' }]],
+      ['the item was discarded', [{ id: inboxId, status: 'DISCARDED' }]],
+    ])(
+      'SHOULD answer 409 INBOX_ITEM_NOT_OPEN AND create no transaction WHEN %s',
+      async (_, rows) => {
+        spies.queryRaw.mockResolvedValue(rows);
+
+        const error = await setup.create(inboxParams).catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({
+          status: 409,
+        });
+        expect((error as { getResponse: () => unknown }).getResponse()).toMatchObject({
+          code: 'INBOX_ITEM_NOT_OPEN',
+          statusCode: 409,
+        });
+        expect(spies.create).not.toHaveBeenCalled();
+        expect(spies.inboxUpdate).not.toHaveBeenCalled();
+        expect(spies.findUnique).not.toHaveBeenCalled();
+      },
+    );
+
+    it('SHOULD propagate a failure of the item update so the transaction is not read after commit', async () => {
+      spies.queryRaw.mockResolvedValue([{ id: inboxId, status: 'OPEN' }]);
+      spies.create.mockResolvedValue(mocks.transaction);
+      spies.inboxUpdate.mockRejectedValueOnce(new Error('inbox down'));
+
+      await expect(setup.create(inboxParams)).rejects.toThrow('inbox down');
+      expect(spies.findUnique).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('Method delete', () => {

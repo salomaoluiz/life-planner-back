@@ -48,6 +48,8 @@ const SnapshotApiSchema = z.object({
   percent: z.number().int().optional(),
   quantity: z.number().optional(),
   reason: z.enum(['BRAPI_EXHAUSTED', 'BRAPI_RESERVED', 'CLOSE_MISSING']).optional(),
+  reinvestmentCents: z.number().int().optional(),
+  reinvestmentMonth: z.string().optional(),
   resetsOn: z.string().optional(),
   tripId: z.string().optional(),
   tripName: z.string().optional(),
@@ -89,6 +91,7 @@ export const SummaryPreviewApiSchema = z.object({ count: z.number().int(), hasIt
 
 const TypesApiSchema = z.object({
   FINANCE_BILL_DUE: z.boolean(),
+  FINANCE_INBOX: z.boolean(),
   FINANCE_INVOICE_DUE: z.boolean(),
   INVESTMENT_REVIEW_DUE: z.boolean(),
   MARKET_DATA_SOURCE: z.boolean(),

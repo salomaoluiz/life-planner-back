@@ -15,7 +15,8 @@ export type IIncomeSeriesRepository = {
   createSeries(params: CreateSeriesParams): Promise<string>;
   findPlannedFrom(seriesId: string, fromNumber: number): Promise<PlannedOccurrence[]>;
   // FR 25 `ALL`: the series and every occurrence, received ones included, with their rows (ledger adjusted).
-  deleteSeries(id: string): Promise<void>;
+  // Spec 165: `actorUserId` is the acting user (locale of the reinvestment description).
+  deleteSeries(id: string, actorUserId?: string): Promise<void>;
   // FR 25 `THIS_AND_NEXT`: ends the series and deletes its planned occurrences from `deleteFromNumber` on.
   endSeries(params: {
     deleteFromNumber?: number;

@@ -20,6 +20,9 @@ jest.mock('@finance/data/datasource/cardInvoiceTotals', () => ({
 const accountDeleteManySpy = jest.fn();
 const categoryDeleteManySpy = jest.fn();
 const creditCardDeleteManySpy = jest.fn();
+const inboxDeleteManySpy = jest.fn();
+const inboxVersionDeleteManySpy = jest.fn();
+const reinvestmentSettingsDeleteManySpy = jest.fn();
 const paymentDeleteManySpy = jest.fn();
 const planDeleteManySpy = jest.fn();
 const recurrenceDeleteManySpy = jest.fn();
@@ -35,6 +38,8 @@ const transactionSpy = jest.fn();
 
 const clientMock = {
   $transaction: transactionSpy,
+  financeInboxItem: { deleteMany: inboxDeleteManySpy },
+  financeInboxVersion: { deleteMany: inboxVersionDeleteManySpy },
   financialAccount: { deleteMany: accountDeleteManySpy },
   financialCategory: { deleteMany: categoryDeleteManySpy },
   financialCreditCard: { deleteMany: creditCardDeleteManySpy },
@@ -49,6 +54,7 @@ const clientMock = {
   financialTag: { deleteMany: tagDeleteManySpy },
   financialTransaction: { deleteMany: transactionDeleteManySpy },
   financialTransfer: { deleteMany: transferDeleteManySpy },
+  investmentReinvestmentSettings: { deleteMany: reinvestmentSettingsDeleteManySpy },
 };
 const databaseMock = { client: clientMock } as unknown as Database;
 
@@ -63,11 +69,14 @@ beforeEach(async () => {
     accountDeleteManySpy,
     categoryDeleteManySpy,
     creditCardDeleteManySpy,
+    inboxDeleteManySpy,
+    inboxVersionDeleteManySpy,
     paymentDeleteManySpy,
     planDeleteManySpy,
     prepaymentDeleteManySpy,
     prepaymentUpdateManySpy,
     recurrenceDeleteManySpy,
+    reinvestmentSettingsDeleteManySpy,
     splitDeleteManySpy,
     tagDeleteManySpy,
     transactionDeleteManySpy,
@@ -89,6 +98,8 @@ const spies = {
   accountDeleteMany: accountDeleteManySpy,
   categoryDeleteMany: categoryDeleteManySpy,
   creditCardDeleteMany: creditCardDeleteManySpy,
+  inboxDeleteMany: inboxDeleteManySpy,
+  inboxVersionDeleteMany: inboxVersionDeleteManySpy,
   invoiceTotalsKeysWhere: jest.mocked(invoiceTotalsKeysWhere),
   paymentDeleteMany: paymentDeleteManySpy,
   planDeleteMany: planDeleteManySpy,
@@ -96,6 +107,7 @@ const spies = {
   prepaymentUpdateMany: prepaymentUpdateManySpy,
   recurrenceDeleteMany: recurrenceDeleteManySpy,
   refreshInvoiceTotals: jest.mocked(refreshCardInvoiceTotals),
+  reinvestmentSettingsDeleteMany: reinvestmentSettingsDeleteManySpy,
   splitDeleteMany: splitDeleteManySpy,
   tagDeleteMany: tagDeleteManySpy,
   transaction: transactionSpy,

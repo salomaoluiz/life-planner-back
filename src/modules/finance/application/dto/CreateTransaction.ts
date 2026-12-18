@@ -27,6 +27,8 @@ export const CreateTransactionSchema = z
     description: DescriptionSchema,
     // Spec 095: card purchases only; previous, computed or next invoice of the date. Omitted → computed.
     invoiceMonth: InvoiceMonthSchema.optional(),
+    // Spec 165: the "To record" item this create records, and the user who recorded it.
+    inboxItemId: z.string().min(1).optional(),
     // Spec 145: amount typed in the trip currency on a BRL source; the row is stored estimated.
     local: LocalAmountSchema.optional(),
     notes: NotesSchema.optional(),
@@ -36,6 +38,8 @@ export const CreateTransactionSchema = z
     paid: z.boolean().optional(),
     // Spec 096: a card expense not charged yet; refused on anything else by the use case.
     projected: z.boolean().optional(),
+    // Spec 165 FR 6: the user who records the inbox item (`recorded_by`); sent by the API with `inboxItemId`.
+    recordedBy: z.string().min(1).optional(),
     // Spec 043: tag names (max 10, 30 characters each).
     tags: TagNamesSchema.optional(),
     // Spec 144: link the new row to a trip (the API checked it through the travel use cases).
