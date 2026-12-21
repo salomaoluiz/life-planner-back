@@ -78,6 +78,7 @@ import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/G
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInboxVersionsUseCase } from '@finance/application/use-case/GetInboxVersionsUseCase';
 import { GetInstallmentPlanUseCase } from '@finance/application/use-case/GetInstallmentPlanUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
@@ -323,6 +324,7 @@ const useCases = [
   FindSettlementLinkCandidatesUseCase,
   FindSettlementRowsUseCase,
   GetInboxItemsUseCase,
+  GetInboxProjectionUseCase,
   GetInboxCountUseCase,
   DiscardInboxItemUseCase,
   RestoreInboxItemUseCase,
