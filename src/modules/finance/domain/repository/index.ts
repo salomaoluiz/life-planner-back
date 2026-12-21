@@ -5,6 +5,7 @@ export * from './IFinanceCardCreditRepository';
 export * from './IFinanceCategoryIconRepository';
 export * from './IFinanceCategoryRepository';
 export * from './IFinanceCreditCardRepository';
+export * from './IFinanceFinancingRepository';
 export * from './IFinanceInboxRepository';
 export * from './IFinanceInstallmentPlanRepository';
 export * from './IFinanceInvoicePaymentRepository';

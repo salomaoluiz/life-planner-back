@@ -1,0 +1,95 @@
+import {
+  FinancialFinancing,
+  FinancialFinancingEvent,
+  FinancialFinancingFee,
+  FinancingAmortizationMode,
+  FinancingEventKind,
+  FinancingRateUnit,
+  OwnerType,
+} from '@db/client';
+
+export interface CreateFinancingDatasourceParams {
+  account_id: string;
+  amortization_mode: FinancingAmortizationMode;
+  category_id: string;
+  color?: null | string;
+  created_by?: null | string;
+  fees: FinancingFeeInput[];
+  icon?: null | string;
+  installments: number;
+  name: string;
+  notes?: null | string;
+  owner: OwnerType;
+  owner_id: string;
+  payment_day: number;
+  principal: bigint;
+  rate_unit: FinancingRateUnit;
+  rate_value: number;
+  start_month: Date;
+}
+export interface CreateFinancingEventDatasourceParams {
+  balance?: bigint | null;
+  created_by?: null | string;
+  date: Date;
+  financing_id: string;
+  installments?: null | number;
+  kind: FinancingEventKind;
+  mode?: FinancingAmortizationMode | null;
+  transaction_id?: null | string;
+}
+export type FinancingEventRow = FinancialFinancingEvent;
+export interface FinancingFeeInput {
+  amount: number;
+  name: string;
+  position: number;
+}
+export interface FinancingOwnerRow {
+  owner: OwnerType;
+  owner_id: string;
+}
+export interface FinancingPaymentDatasourceRow {
+  date: Date;
+  description: string;
+  financing_event: { id: string; mode: FinancingAmortizationMode | null } | null;
+  financing_id: null | string;
+  financing_month: Date | null;
+  id: string;
+  value: number;
+}
+export type FinancingRow = { fees: FinancialFinancingFee[] } & FinancialFinancing;
+export interface UpdateFinancingDatasourceParams {
+  account_id?: string;
+  amortization_mode?: FinancingAmortizationMode;
+  archived_at?: Date | null;
+  category_id?: string;
+  color?: null | string;
+  fees?: FinancingFeeInput[];
+  icon?: null | string;
+  installments?: number;
+  name?: string;
+  notes?: null | string;
+  payment_day?: number;
+  principal?: bigint;
+  rate_unit?: FinancingRateUnit;
+  rate_value?: number;
+  start_month?: Date;
+}
+
+// Spec 167: `financial_financings` (+ fees, events) and the payment rows linked to them.
+export interface IFinanceFinancingDatasource {
+  count(owner: OwnerType, ownerId: string): Promise<number>;
+  create(params: CreateFinancingDatasourceParams): Promise<FinancingRow>;
+  createEvent(params: CreateFinancingEventDatasourceParams): Promise<FinancingEventRow>;
+  deleteById(id: string): Promise<void>;
+  deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  deleteEvent(id: string): Promise<void>;
+  findActive(): Promise<FinancingRow[]>;
+  findById(id: string): Promise<FinancingRow | null>;
+  findByOwners(owners: FinancingOwnerRow[]): Promise<FinancingRow[]>;
+  findEventById(id: string): Promise<FinancingEventRow | null>;
+  findEvents(financingIds: string[]): Promise<FinancingEventRow[]>;
+  findPayments(financingIds: string[]): Promise<FinancingPaymentDatasourceRow[]>;
+  findTransactionFinancingId(transactionId: string): Promise<null | string>;
+  unlinkTransaction(transactionId: string): Promise<void>;
+  update(id: string, params: UpdateFinancingDatasourceParams): Promise<FinancingRow>;
+}

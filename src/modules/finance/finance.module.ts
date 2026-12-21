@@ -152,6 +152,7 @@ import { FinanceCardCreditDatasource } from '@finance/data/datasource/FinanceCar
 import { FinanceCategoryDatasource } from '@finance/data/datasource/FinanceCategoryDatasource';
 import { FinanceCategoryIconDatasource } from '@finance/data/datasource/FinanceCategoryIconDatasource';
 import { FinanceCreditCardDatasource } from '@finance/data/datasource/FinanceCreditCardDatasource';
+import { FinanceFinancingDatasource } from '@finance/data/datasource/FinanceFinancingDatasource';
 import { FinanceInboxDatasource } from '@finance/data/datasource/FinanceInboxDatasource';
 import { FinanceInboxVersionDatasource } from '@finance/data/datasource/FinanceInboxVersionDatasource';
 import { FinanceInstallmentPlanDatasource } from '@finance/data/datasource/FinanceInstallmentPlanDatasource';
@@ -173,6 +174,7 @@ import { FinanceCardCreditRepository } from '@finance/data/repository/FinanceCar
 import { FinanceCategoryIconRepository } from '@finance/data/repository/FinanceCategoryIconRepository';
 import { FinanceCategoryRepository } from '@finance/data/repository/FinanceCategoryRepository';
 import { FinanceCreditCardRepository } from '@finance/data/repository/FinanceCreditCardRepository';
+import { FinanceFinancingRepository } from '@finance/data/repository/FinanceFinancingRepository';
 import { FinanceInboxRepository } from '@finance/data/repository/FinanceInboxRepository';
 import { FinanceInboxVersionRepository } from '@finance/data/repository/FinanceInboxVersionRepository';
 import { FinanceInstallmentPlanRepository } from '@finance/data/repository/FinanceInstallmentPlanRepository';
@@ -355,6 +357,8 @@ const useCases = [
     { provide: 'IFinanceCategoryIconRepository', useClass: FinanceCategoryIconRepository },
     { provide: 'IFinanceCreditCardRepository', useClass: FinanceCreditCardRepository },
     { provide: 'IFinanceCreditCardDatasource', useClass: FinanceCreditCardDatasource },
+    { provide: 'IFinanceFinancingRepository', useClass: FinanceFinancingRepository },
+    { provide: 'IFinanceFinancingDatasource', useClass: FinanceFinancingDatasource },
     { provide: 'IFinanceInboxRepository', useClass: FinanceInboxRepository },
     { provide: 'IFinanceInboxDatasource', useClass: FinanceInboxDatasource },
     { provide: 'IFinanceInboxVersionDatasource', useClass: FinanceInboxVersionDatasource },
