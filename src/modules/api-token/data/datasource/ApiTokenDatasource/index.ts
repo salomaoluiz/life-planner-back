@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import {
   CreateApiTokenDatasourceParams,
   IApiTokenDatasource,
+  UpdateApiTokenDatasourceParams,
 } from '@api-token/data/repository/datasource/IApiTokenDatasource';
 import { Database } from '@shared/infra/db/Database';
 
@@ -71,5 +72,17 @@ export class ApiTokenDatasource implements IApiTokenDatasource {
     });
 
     return result.count;
+  }
+
+  async update(id: string, user_id: string, params: UpdateApiTokenDatasourceParams) {
+    const existing = await this.db.client.apiToken.findFirst({
+      where: { id, revoked_at: null, user_id },
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    return this.db.client.apiToken.update({ data: params, where: { id } });
   }
 }

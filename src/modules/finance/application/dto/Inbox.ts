@@ -34,6 +34,8 @@ export const CreateExternalInboxItemSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
   amount: z.unknown(),
   date: z.string().optional(),
+  defaultAccountId: z.string().nullish(),
+  defaultCreditCardId: z.string().nullish(),
   description: z.unknown(),
   kind: z.unknown().optional(),
   locale: z.enum(['en-US', 'pt-BR']),

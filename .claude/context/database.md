@@ -272,3 +272,7 @@ Migration `20261218100000_travel_trip_weather` (not applied in cloud sessions): 
 
 - B4 (tokens + external create): no new migration. `finance_inbox_items.created_by` and `dedup_key` (B1 columns) are now written by the external create; `api_tokens` rows are deleted by the family purge (`DeleteApiTokensByOwnerUseCase` in `FamilyService.delete`) and cascade from the user row on account deletion; the user's personal tokens need no extra purge entry.
 - B5 (notifications + cleanup): no new migration or seed. `NotificationType.FINANCE_INBOX` from `20261225100000_finance_inbox_enums` is now emitted by `FinanceInboxNoticeCollector` as a summary item; `FinanceInboxCleanupJob` only deletes rows through `deleteClosed` (one `deleteMany` over the existing `(owner, owner_id, status, date)` index; the deferred `finance_inbox_items_bump_version` trigger bumps the owner's inbox version for the delete like any other inbox write, never `finance_owner_versions`).
+
+## "To record" items in projected numbers (spec 166)
+
+Migration `20261226100000_finance_inbox_in_balances` (not applied here: no database): `api_tokens.default_account_id|default_credit_card_id` (FK `ON DELETE SET NULL`, CHECK not both), partial indexes `finance_inbox_items_open_account_idx` / `_open_card_idx` (`WHERE status = 'OPEN'`) and the constraint trigger `finance_inbox_items_bump_owner_version` (`finance_bump_direct`) so inbox writes also bump `finance_owner_versions`; the 165 `finance_inbox_versions` trigger stays.

@@ -41,6 +41,8 @@ describe('writes', () => {
       }),
     ).resolves.toBe(mocks.tokenEntity);
     expect(mocks.tokenDatasource.create).toHaveBeenCalledWith({
+      default_account_id: null,
+      default_credit_card_id: null,
       expires_at: null,
       name: 'iPhone Wallet',
       owner: OwnerType.USER,
@@ -76,5 +78,22 @@ describe('writes', () => {
       mocks.now,
       mocks.olderThan,
     );
+  });
+});
+
+describe('updateToken (spec 166)', () => {
+  it('SHOULD map the camelCase params to the datasource AND return the entity or undefined', async () => {
+    await expect(
+      setup.updateToken('token-1', 'user-1', { defaultCreditCardId: 'card-1', name: 'New' }),
+    ).resolves.toBe(mocks.tokenEntity);
+    expect(mocks.tokenDatasource.update).toHaveBeenCalledWith('token-1', 'user-1', {
+      default_account_id: undefined,
+      default_credit_card_id: 'card-1',
+      name: 'New',
+    });
+
+    mocks.tokenDatasource.update.mockResolvedValueOnce(null);
+
+    await expect(setup.updateToken('token-2', 'user-1', {})).resolves.toBeUndefined();
   });
 });

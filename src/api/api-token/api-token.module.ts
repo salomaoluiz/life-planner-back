@@ -6,6 +6,7 @@ import { ApiTokenAuthService } from '@api/api-token/v1/api-token-auth.service';
 import { ApiTokenController } from '@api/api-token/v1/api-token.controller';
 import { ApiTokenService } from '@api/api-token/v1/api-token.service';
 import { FamilyModule } from '@family/family.module';
+import { FinanceModule } from '@finance/finance.module';
 import { API_TOKEN_AUTH } from '@shared/infra/http/guards/types';
 import { UserModule } from '@user/user.module';
 
@@ -15,7 +16,7 @@ import { UserModule } from '@user/user.module';
 @Module({
   controllers: [ApiTokenController],
   exports: [API_TOKEN_AUTH],
-  imports: [ActivityModule, ApiTokenModule, FamilyModule, UserModule],
+  imports: [ActivityModule, ApiTokenModule, FamilyModule, FinanceModule, UserModule],
   providers: [
     ApiTokenAuthService,
     ApiTokenService,

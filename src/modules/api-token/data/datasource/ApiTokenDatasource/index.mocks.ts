@@ -10,6 +10,8 @@ import { ApiTokenDatasource } from './index';
 const createdAt = new Date('2026-12-16T12:00:00.000Z');
 const rowMock: ApiToken = {
   created_at: createdAt,
+  default_account_id: null,
+  default_credit_card_id: null,
   expires_at: null,
   id: 'token-1',
   last_used_at: null,

@@ -10,6 +10,7 @@ import {
   IFinanceCreditCardRepository,
   IFinanceTransactionRepository,
 } from '@finance/domain/repository';
+import { InboxProjectionItem } from '@finance/domain/service/InboxProjection';
 import { buildInvoiceFor, Invoice } from '@finance/domain/service/InvoiceCalculator';
 import { countPurchases } from '@finance/domain/service/InvoicePurchaseCount';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -21,6 +22,8 @@ export interface InvoiceDetail {
   credits: TransactionEntity[];
   // Spec 045: set when the list was filtered; `purchases` and `credits` then hold only the matching rows.
   filtered?: { filteredTotal: number; matchedCount: number; purchaseCount: number };
+  // Spec 166: the open "To record" items on this invoice (already inside `invoice.projected*`).
+  inbox: InboxProjectionItem[];
   invoice: Invoice;
   // Spec 130 FR 4: a split counts once. Filtered: the count of the whole invoice is in `filtered.purchaseCount`.
   purchaseCount: number;
@@ -48,7 +51,11 @@ export class GetInvoiceUseCase implements UseCaseWithParams<GetInvoiceInput, Inv
     }
 
     const [[data], rows] = await Promise.all([
-      this.computeCardInvoicesUseCase.execute({ cards: [card], today: input.today }),
+      this.computeCardInvoicesUseCase.execute({
+        cards: [card],
+        inbox: input.inbox,
+        today: input.today,
+      }),
       this.transactionRepository.findCardPurchases([
         { creditCardId: card.id, invoiceMonth: input.invoiceMonth },
       ]),
@@ -57,6 +64,7 @@ export class GetInvoiceUseCase implements UseCaseWithParams<GetInvoiceInput, Inv
     return {
       card,
       ...splitInvoiceRows(rows),
+      inbox: data.inboxItems?.get(input.invoiceMonth) ?? [],
       invoice: buildInvoiceFor(card, input.invoiceMonth, data.totals, data.payments, input.today),
       purchaseCount: countPurchases(rows),
     };

@@ -35,6 +35,8 @@ export interface DashboardSummary {
   currencies: CurrencyOption[];
   currency: CurrencyCode;
   expense: { previous: number; projected: number; realized: number };
+  // Spec 166: the open items inside the projected amounts of the period (absent without items).
+  inbox?: { count: number; expense: number; income: number; withoutDestination: number };
   income: { previous: number; projected: number; realized: number };
 }
 
@@ -110,11 +112,14 @@ export class GetDashboardSummaryUseCase implements UseCaseWithParams<
             });
     }
 
+    const inbox = inboxBlock(rows, input.inbox ?? [], input.from, input.to);
+
     return {
       balance: { current: totalOf(atToday), previous: totalOf(atPreviousEnd), projectedEnd },
       currencies: currencyOptions(allAccounts, cards),
       currency: input.currency,
       expense: sumOf(rows, previousRows, TransactionType.EXPENSE),
+      ...(inbox ? { inbox } : {}),
       income: sumOf(rows, previousRows, TransactionType.INCOME),
     };
   }
@@ -122,6 +127,7 @@ export class GetDashboardSummaryUseCase implements UseCaseWithParams<
   private async plannedBalanceOn(
     input: {
       accessibleOwners: GetDashboardSummaryInput['accessibleOwners'];
+      inbox?: GetDashboardSummaryInput['inbox'];
       ownerIds?: string[];
       to: string;
       today: string;
@@ -131,6 +137,7 @@ export class GetDashboardSummaryUseCase implements UseCaseWithParams<
   ): Promise<number> {
     const planned = await this.getDailyBalancesUseCase.execute({
       accessibleOwners: input.accessibleOwners,
+      inbox: input.inbox,
       month: input.to.slice(0, 7),
       ownerIds: input.ownerIds,
       preloaded,
@@ -168,5 +175,35 @@ function sumOf(rows: DashboardRow[], previousRows: DashboardRow[], type: Transac
     previous: total(previousRows),
     projected: total(rows, true),
     realized: total(rows, false),
+  };
+}
+
+// Spec 166: how much of the projected income/expense of the period comes from open items; `withoutDestination` is the
+// net cents of the ones that have no account or card (they count here but in no balance).
+function inboxBlock(
+  rows: DashboardRow[],
+  items: NonNullable<GetDashboardSummaryInput['inbox']>,
+  from: string,
+  to: string,
+) {
+  const inboxRows = rows.filter((row) => row.inbox);
+
+  if (inboxRows.length === 0) {
+    return undefined;
+  }
+
+  function total(type: TransactionType): number {
+    return inboxRows.filter((row) => row.type === type).reduce((sum, row) => sum + row.amount, 0);
+  }
+
+  return {
+    count: inboxRows.reduce((sum, row) => sum + row.count, 0),
+    expense: total(TransactionType.EXPENSE),
+    income: total(TransactionType.INCOME),
+    withoutDestination: items
+      .filter(
+        (item) => !item.countsInBalance && item.effectiveDate >= from && item.effectiveDate <= to,
+      )
+      .reduce((sum, item) => sum + item.signed, 0),
   };
 }

@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Request,
 } from '@nestjs/common';
@@ -19,9 +20,12 @@ import { fromResponse } from '@api/activity/descriptors';
 import { ApiTokenService } from '@api/api-token/v1/api-token.service';
 import {
   ApiTokenCreatedOutput,
+  ApiTokenItemOutput,
   ApiTokenListOutput,
   CreateApiTokenApiSchema,
   CreateApiTokenBody,
+  UpdateApiTokenApiSchema,
+  UpdateApiTokenBody,
 } from '@api/api-token/v1/dto/api-token.dto';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -65,5 +69,21 @@ export class ApiTokenController {
   @ZodResponse({ status: 200, type: ApiTokenListOutput })
   async findAll(@Request() req: JwtPayload & Request) {
     return this.apiTokenService.findAll(req.user.id);
+  }
+
+  @Patch(':id')
+  @RecordsActivity({
+    action: ActivityAction.UPDATE,
+    entityType: ActivityEntityType.API_TOKEN,
+  })
+  @ZodResponse({ status: 200, type: ApiTokenItemOutput })
+  async update(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateApiTokenBody,
+  ) {
+    const input = validate(UpdateApiTokenApiSchema, body);
+
+    return this.apiTokenService.update(req.user.id, id, input);
   }
 }

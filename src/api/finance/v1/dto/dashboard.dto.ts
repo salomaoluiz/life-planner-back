@@ -18,6 +18,7 @@ const DashboardQueryFields = {
   creditCardId: IdListQuerySchema,
   currency: z.enum(SUPPORTED_CURRENCIES),
   from: CalendarDateApiSchema,
+  includeInbox: z.enum(['true', 'false']).optional(),
   ownerId: OwnerIdQuerySchema,
   paid: z.enum(['true', 'false']).optional(),
   q: SearchQuerySchema,
@@ -82,6 +83,15 @@ export const DashboardSummaryApiSchema = z.object({
   ),
   currency: z.enum(SUPPORTED_CURRENCIES),
   expense: AmountsSchema.extend({ previous: z.number().int() }),
+  // Spec 166: the open items inside the projected amounts (only when there are any).
+  inbox: z
+    .object({
+      count: z.number().int(),
+      expense: z.number().int(),
+      income: z.number().int(),
+      withoutDestination: z.number().int(),
+    })
+    .optional(),
   income: AmountsSchema.extend({ previous: z.number().int() }),
 });
 
@@ -93,6 +103,8 @@ export const BalanceSeriesApiSchema = z.object({
       accounts: z.array(z.object({ balance: z.number().int(), id: z.string(), name: z.string() })),
       balance: z.number().int(),
       end: z.string(),
+      // Spec 166: net cents of the "To record" items landing in the bucket (only when not zero).
+      inbox: z.number().int().optional(),
       projected: z.boolean(),
       start: z.string(),
     }),
@@ -107,9 +119,11 @@ const PeriodItemSchema = z.object({
 });
 const CategoryItemSchema = AmountsSchema.extend({
   archived: z.boolean(),
-  categoryId: z.string(),
+  // Spec 166 FR 14: null for the bucket of open "To record" items without category.
+  categoryId: z.string().nullable(),
   count: z.number().int(),
   hasChildren: z.boolean(),
+  inbox: z.literal(true).optional(),
   name: z.string(),
   self: z.boolean(),
 });

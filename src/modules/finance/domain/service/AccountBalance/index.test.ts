@@ -20,6 +20,8 @@ describe('withBalances', () => {
     expect(withBalances(mocks.account)).toEqual({
       account: mocks.account,
       balance: 15000,
+      inboxAmount: 0,
+      inboxCount: 0,
       projectedBalance: 15000,
     });
   });
@@ -32,5 +34,18 @@ describe('withBalances', () => {
 
     expect(result.balance).toBe(15000);
     expect(result.projectedBalance).toBe(14600);
+  });
+});
+
+describe('withBalances with inbox (spec 166)', () => {
+  it('SHOULD keep the balance AND add the open items to the projection (AC 1)', () => {
+    const result = withBalances(mocks.account, undefined, { amount: -10000, count: 1 });
+
+    expect(result).toMatchObject({
+      balance: 15000,
+      inboxAmount: -10000,
+      inboxCount: 1,
+      projectedBalance: 5000,
+    });
   });
 });

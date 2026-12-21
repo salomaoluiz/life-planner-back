@@ -4,7 +4,9 @@ import { todayInSaoPaulo } from '@api/finance/v1/credit-card-today';
 import { toInvoiceOutput } from '@api/finance/v1/credit-card.service';
 import { InvoiceSplitApi, PayInvoiceApiInput } from '@api/finance/v1/dto/invoice.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { toProjectedInboxOutput } from '@api/finance/v1/inbox-projection-output';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetInvoiceUseCase, InvoiceDetail } from '@finance/application/use-case/GetInvoiceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
@@ -24,7 +26,7 @@ function toCreditKind(systemKey: null | SystemCategoryKey) {
     : ('PREPAYMENT_DISCOUNT' as const);
 }
 function toDetailOutput(
-  { card, credits, filtered, invoice, purchaseCount, purchases }: InvoiceDetail,
+  { card, credits, filtered, inbox, invoice, purchaseCount, purchases }: InvoiceDetail,
   splits: Record<string, InvoiceSplitApi> = {},
 ) {
   return {
@@ -50,6 +52,7 @@ function toDetailOutput(
       refundedTransactionId: credit.refundedTransactionId,
       value: credit.value,
     })),
+    ...(inbox.length > 0 ? { inbox: inbox.map((item) => toProjectedInboxOutput(item)) } : {}),
     invoice: toInvoiceOutput(invoice),
     purchaseCount,
     purchases: purchases.map((purchase) => ({
@@ -93,6 +96,7 @@ export { toDetailOutput };
 export class InvoiceService {
   constructor(
     private readonly financeAccessService: FinanceAccessService,
+    private readonly getInboxProjectionUseCase: GetInboxProjectionUseCase,
     private readonly getInvoiceUseCase: GetInvoiceUseCase,
     private readonly getInvoicesForListUseCase: GetInvoicesForListUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
@@ -107,6 +111,7 @@ export class InvoiceService {
     ownerIds?: string[],
     today?: string,
     filter?: TransactionFilter,
+    includeInbox = true,
   ) {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
@@ -118,9 +123,17 @@ export class InvoiceService {
       today: resolved,
     });
 
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      currency: filter?.currency,
+      includeInbox,
+      ownerIds,
+      today: resolved,
+    });
     const details = await this.getInvoicesForListUseCase.execute({
       accessibleOwners,
       filter,
+      inbox,
       month,
       ownerIds,
       today: resolved,
@@ -131,16 +144,28 @@ export class InvoiceService {
     return details.map((detail, index) => toDetailOutput(detail, splits[index]));
   }
 
-  async findOne(userId: string, creditCardId: string, invoiceMonth: string, today?: string) {
+  async findOne(
+    userId: string,
+    creditCardId: string,
+    invoiceMonth: string,
+    today?: string,
+    includeInbox = true,
+  ) {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
     const resolved = today ?? todayInSaoPaulo();
 
     await this.materializeRecurrencesUseCase.execute({ accessibleOwners, today: resolved });
 
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      includeInbox,
+      today: resolved,
+    });
     const detail = await this.getInvoiceUseCase.execute({
       accessibleOwners,
       creditCardId,
+      inbox,
       invoiceMonth,
       today: resolved,
     });

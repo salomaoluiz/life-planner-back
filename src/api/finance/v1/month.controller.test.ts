@@ -45,6 +45,7 @@ it('SHOULD forward the month, the owners, the filter AND today', async () => {
     { paid: false, q: 'gym' },
     '2026-11-02',
     undefined,
+    true,
   );
   expect(result).toEqual({ month: '2026-11' });
 });
@@ -61,6 +62,7 @@ it('SHOULD forward the currency AND refuse an unknown one', async () => {
     undefined,
     undefined,
     'USD',
+    true,
   );
   await expect(setup.find(request, { currency: 'XYZ', month: '2026-11' })).rejects.toThrow();
 });
@@ -72,5 +74,21 @@ it('SHOULD reject a missing or invalid month AND a period (from/to)', async () =
   await expect(setup.find(request, { month: '2026-13' })).rejects.toThrow(ValidationError);
   await expect(setup.find(request, { from: '2026-11-01', month: '2026-11' })).rejects.toThrow(
     ValidationError,
+  );
+});
+
+it('SHOULD forward includeInbox=false to the month (spec 166 FR 19)', async () => {
+  const setup = await build();
+
+  await setup.find(request, { includeInbox: 'false', month: '2026-11' });
+
+  expect(serviceMock.find).toHaveBeenLastCalledWith(
+    'user-1',
+    '2026-11',
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
   );
 });

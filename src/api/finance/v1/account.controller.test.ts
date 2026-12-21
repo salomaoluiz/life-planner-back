@@ -26,6 +26,7 @@ describe('findAll', () => {
       mocks.request.user.id,
       undefined,
       '2026-10-16',
+      true,
     );
     expect(result).toEqual([mocks.account]);
   });
@@ -37,6 +38,7 @@ describe('findAll', () => {
       mocks.request.user.id,
       undefined,
       '2026-10-15',
+      true,
     );
   });
 
@@ -50,6 +52,7 @@ describe('findAll', () => {
       mocks.request.user.id,
       expected,
       '2026-10-15',
+      true,
     );
   });
 
@@ -201,6 +204,7 @@ describe('dailyBalances (spec 035)', () => {
       '2026-11',
       '2026-10-20',
       'BRL',
+      true,
     );
   });
 
@@ -213,6 +217,7 @@ describe('dailyBalances (spec 035)', () => {
       '2026-11',
       expect.any(String),
       'USD',
+      true,
     );
   });
 
@@ -230,5 +235,27 @@ describe('dailyBalances (spec 035)', () => {
       'daily-balances',
     );
     expect(names.indexOf('dailyBalances')).toBeLessThan(names.indexOf('update'));
+  });
+});
+
+describe('includeInbox (spec 166 FR 19)', () => {
+  it('SHOULD pass false only for ?includeInbox=false on the list AND the daily balances', async () => {
+    await setup.findAll(mocks.request, { includeInbox: 'false' });
+    await setup.dailyBalances(mocks.request, { includeInbox: 'false', month: '2026-11' });
+
+    expect(mocks.accountService.findAll).toHaveBeenLastCalledWith(
+      mocks.request.user.id,
+      undefined,
+      expect.any(String),
+      false,
+    );
+    expect(mocks.accountService.getDailyBalances).toHaveBeenLastCalledWith(
+      mocks.request.user.id,
+      undefined,
+      '2026-11',
+      expect.any(String),
+      'BRL',
+      false,
+    );
   });
 });

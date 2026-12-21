@@ -16,6 +16,7 @@ import {
   DailyBalances,
   GetDailyBalancesUseCase,
 } from '@finance/application/use-case/GetDailyBalancesUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
@@ -23,7 +24,7 @@ import { AccountWithBalances } from '@finance/domain/service/AccountBalance';
 
 // `ledgerBalance` is internal and never copied to the output.
 function toAccountOutput(
-  { account, balance, projectedBalance }: AccountWithBalances,
+  { account, balance, inboxAmount, inboxCount, projectedBalance }: AccountWithBalances,
   favoriteId: string | undefined,
 ): AccountOutput {
   return {
@@ -33,6 +34,7 @@ function toAccountOutput(
     currency: account.currency,
     icon: account.icon,
     id: account.id,
+    ...(inboxCount > 0 ? { inboxAmount, inboxCount } : {}),
     initialBalance: account.initialBalance,
     isFavorite: account.id === favoriteId,
     name: account.name,
@@ -53,7 +55,7 @@ function toDailyBalancesOutput(result: DailyBalances): DailyBalancesOutput {
       owner: account.owner,
       ownerId: account.ownerId,
     })),
-    days: result.days,
+    days: result.days.map(({ inbox, ...day }) => (!inbox ? day : { ...day, inbox })),
     month: result.month,
   };
 }
@@ -70,6 +72,7 @@ export class AccountService {
     private readonly getAccountFavoriteUseCase: GetAccountFavoriteUseCase,
     private readonly getAccountsUseCase: GetAccountsUseCase,
     private readonly getDailyBalancesUseCase: GetDailyBalancesUseCase,
+    private readonly getInboxProjectionUseCase: GetInboxProjectionUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
     private readonly updateAccountUseCase: UpdateAccountUseCase,
   ) {}
@@ -119,13 +122,25 @@ export class AccountService {
     userId: string,
     ownerIds: string[] | undefined,
     today: string,
+    includeInbox = true,
   ): Promise<AccountOutput[]> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
     // The end-of-month balance counts the unpaid occurrences of the month (spec 034 FR 9).
     await this.materializeRecurrencesUseCase.execute({ accessibleOwners, ownerIds, today });
 
-    const accounts = await this.getAccountsUseCase.execute({ accessibleOwners, ownerIds, today });
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      includeInbox,
+      ownerIds,
+      today,
+    });
+    const accounts = await this.getAccountsUseCase.execute({
+      accessibleOwners,
+      inbox,
+      ownerIds,
+      today,
+    });
     // ONE extra read for the whole list (spec 094 FR 9).
     const favoriteId = await this.getAccountFavoriteUseCase.execute({ userId });
 
@@ -138,15 +153,24 @@ export class AccountService {
     month: string,
     today: string,
     currency?: CurrencyCode,
+    includeInbox = true,
   ): Promise<DailyBalancesOutput> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
     // Spec 035 FR 17: due occurrences become real rows before the sums are read.
     await this.materializeRecurrencesUseCase.execute({ accessibleOwners, ownerIds, today });
 
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      currency,
+      includeInbox,
+      ownerIds,
+      today,
+    });
     const result = await this.getDailyBalancesUseCase.execute({
       accessibleOwners,
       currency,
+      inbox,
       month,
       ownerIds,
       today,

@@ -35,6 +35,7 @@ import {
   OwnerIdQuerySchema,
   resolveToday,
   TodayQuerySchema,
+  toIncludeInbox,
   toOwnerIds,
 } from '@api/finance/v1/finance-query';
 import { DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
@@ -104,7 +105,10 @@ export class AccountController {
     @Request() req: JwtPayload & Request,
     @Query() query: Record<string, unknown>,
   ) {
-    const { currency, month, ownerId, today } = validate(DailyBalancesRequestSchema, query);
+    const { currency, includeInbox, month, ownerId, today } = validate(
+      DailyBalancesRequestSchema,
+      query,
+    );
 
     return this.accountService.getDailyBalances(
       req.user.id,
@@ -112,15 +116,21 @@ export class AccountController {
       month,
       resolveToday(today),
       currency ?? DEFAULT_CURRENCY,
+      toIncludeInbox(includeInbox),
     );
   }
 
   @Get()
   @ZodResponse({ status: 200, type: [AccountOutput] })
   async findAll(@Request() req: JwtPayload & Request, @Query() query: Record<string, unknown>) {
-    const { ownerId, today } = validate(ListAccountsQuerySchema, query);
+    const { includeInbox, ownerId, today } = validate(ListAccountsQuerySchema, query);
 
-    return this.accountService.findAll(req.user.id, toOwnerIds(ownerId), resolveToday(today));
+    return this.accountService.findAll(
+      req.user.id,
+      toOwnerIds(ownerId),
+      resolveToday(today),
+      toIncludeInbox(includeInbox),
+    );
   }
 
   @Patch(':id')

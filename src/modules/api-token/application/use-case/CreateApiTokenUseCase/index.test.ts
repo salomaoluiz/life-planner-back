@@ -26,6 +26,8 @@ describe('create', () => {
       new Date('2026-12-17T12:00:00.000Z'),
     );
     expect(mocks.tokenRepository.createToken).toHaveBeenCalledWith({
+      defaultAccountId: null,
+      defaultCreditCardId: null,
       expiresAt: new Date('2027-03-17T12:00:00.000Z'),
       name: 'iPhone',
       owner: 'USER',

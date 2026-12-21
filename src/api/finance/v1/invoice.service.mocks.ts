@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { InvoiceService } from '@api/finance/v1/invoice.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetInvoiceUseCase } from '@finance/application/use-case/GetInvoiceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
@@ -44,6 +45,7 @@ const invoiceMock = {
 const detailMock = {
   card: cardMock,
   credits: [refundMock],
+  inbox: [],
   invoice: invoiceMock,
   purchaseCount: 1,
   purchases: [purchaseMock],
@@ -68,10 +70,13 @@ const materializeRecurrencesUseCaseMock = { execute: jest.fn().mockResolvedValue
 
 // endregion Mocks
 
+const getInboxProjectionUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
+
 let setup: InvoiceService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  getInboxProjectionUseCaseMock.execute.mockResolvedValue([]);
   splitLookupsMock.forInvoices.mockImplementation(async (_owners, details: unknown[]) =>
     details.map(() => ({})),
   );
@@ -81,6 +86,7 @@ beforeEach(async () => {
       InvoiceService,
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: GetInvoiceUseCase, useValue: getInvoiceMock },
+      { provide: GetInboxProjectionUseCase, useValue: getInboxProjectionUseCaseMock },
       { provide: GetInvoicesForListUseCase, useValue: getInvoicesForListMock },
       { provide: PayInvoiceUseCase, useValue: payInvoiceMock },
       { provide: SplitLookupsService, useValue: splitLookupsMock },
@@ -95,6 +101,7 @@ beforeEach(async () => {
 const mocks = {
   accessibleOwners,
   card: cardMock,
+  getInboxProjectionUseCase: getInboxProjectionUseCaseMock,
   getInvoice: getInvoiceMock,
   getInvoicesForList: getInvoicesForListMock,
   materializeRecurrencesUseCase: materializeRecurrencesUseCaseMock,

@@ -61,6 +61,8 @@ export class CreateApiTokenUseCase implements UseCaseWithParams<
 
     const token = generateTokenValue();
     const item = await this.tokenRepository.createToken({
+      defaultAccountId: input.defaultAccountId ?? null,
+      defaultCreditCardId: input.defaultCreditCardId ?? null,
       expiresAt: expiryFor(input.expiresIn, now),
       name: input.name,
       owner: target.owner,

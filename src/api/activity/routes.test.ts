@@ -87,6 +87,7 @@ const RECORDED: [Controller, [string, string, string][]][] = [
     [
       ['create', 'CREATE', 'API_TOKEN'],
       ['delete', 'DELETE', 'API_TOKEN'],
+      ['update', 'UPDATE', 'API_TOKEN'],
     ],
   ],
   [

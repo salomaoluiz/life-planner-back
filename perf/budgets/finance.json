@@ -133,7 +133,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 7730,
-    "maxQueries": 6,
+    "maxQueries": 7,
     "p50Ms": 56,
     "scenario": ""
   },
@@ -150,7 +150,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 36690,
-    "maxQueries": 6,
+    "maxQueries": 7,
     "p50Ms": 52,
     "scenario": "month={referenceMonth}"
   },
@@ -232,7 +232,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 8048,
-    "maxQueries": 7,
+    "maxQueries": 8,
     "p50Ms": 54,
     "params": {
       "id": "card",
@@ -257,7 +257,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 24528,
-    "maxQueries": 7,
+    "maxQueries": 8,
     "p50Ms": 75,
     "scenario": "month={referenceMonth}"
   },
@@ -274,7 +274,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 98761,
-    "maxQueries": 6,
+    "maxQueries": 7,
     "p50Ms": 52,
     "scenario": ""
   },
@@ -291,7 +291,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 42850,
-    "maxQueries": 5,
+    "maxQueries": 6,
     "p50Ms": 50,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&granularity=DAY"
   },
@@ -308,7 +308,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 341,
-    "maxQueries": 12,
+    "maxQueries": 13,
     "p50Ms": 96,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}"
   },
@@ -325,7 +325,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 1893,
-    "maxQueries": 8,
+    "maxQueries": 9,
     "p50Ms": 79,
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&groupBy=CATEGORY&type=EXPENSE"
   },
@@ -408,7 +408,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 197380,
-    "maxQueries": 11,
+    "maxQueries": 12,
     "p50Ms": 98,
     "scenario": "month={referenceMonth}"
   },

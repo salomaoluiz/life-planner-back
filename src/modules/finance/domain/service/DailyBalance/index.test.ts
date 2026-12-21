@@ -123,6 +123,7 @@ describe('buildDailyBalances', () => {
       accounts: [],
       cardsDue: 0,
       date: '2026-11-01',
+      inbox: 0,
       projected: false,
       total: 0,
     });
@@ -145,5 +146,51 @@ describe('buildDailyBalances over several months (spec 053)', () => {
     expect(days.find((d) => d.date === '2026-12-09')?.accounts[0].balance).toBe(1000);
     expect(days.find((d) => d.date === '2026-12-10')?.accounts[0].balance).toBe(700);
     expect(days[days.length - 1].date).toBe('2026-12-31');
+  });
+});
+
+describe('buildDailyBalances with inbox (spec 166)', () => {
+  it('SHOULD count a flagged pending item on its day, report it in day.inbox AND leave other days at 0', () => {
+    const days = buildDailyBalances({
+      ...base,
+      pending: [
+        { accountId: 'a', amount: -100, date: '2026-11-05' },
+        { accountId: 'a', amount: -250, date: '2026-11-05', inbox: true },
+      ],
+      today: '2026-11-01',
+    });
+
+    expect(days.find((day) => day.date === '2026-11-05')).toMatchObject({
+      accounts: [{ accountId: 'a', balance: 650 }],
+      inbox: -250,
+    });
+    expect(days.find((day) => day.date === '2026-11-04')?.inbox).toBe(0);
+  });
+
+  it('SHOULD count a past-dated item on today (AC 2)', () => {
+    const days = buildDailyBalances({
+      ...base,
+      pending: [{ accountId: 'a', amount: -300, date: '2026-10-28', inbox: true }],
+      today: '2026-11-03',
+    });
+
+    expect(days.find((day) => day.date === '2026-11-03')).toMatchObject({ inbox: -300 });
+    expect(days.find((day) => day.date === '2026-11-02')?.accounts[0].balance).toBe(1000);
+    expect(days.find((day) => day.date === '2026-11-03')?.accounts[0].balance).toBe(700);
+  });
+
+  it('SHOULD report the inbox part of a card due in day.inbox AND in cardsDue', () => {
+    const days = buildDailyBalances({
+      ...base,
+      cardsDue: [
+        { amount: -450, date: '2026-11-25' },
+        { amount: -50, date: '2026-11-25', inbox: true },
+      ],
+    });
+
+    expect(days.find((day) => day.date === '2026-11-25')).toMatchObject({
+      cardsDue: -500,
+      inbox: -50,
+    });
   });
 });

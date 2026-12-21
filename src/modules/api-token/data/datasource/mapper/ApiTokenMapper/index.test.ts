@@ -9,6 +9,8 @@ describe('ApiTokenMapper', () => {
     const expiresAt = new Date('2027-03-16T12:00:00.000Z');
     const token = ApiTokenMapper.toDomain({
       created_at: createdAt,
+      default_account_id: 'account-1',
+      default_credit_card_id: null,
       expires_at: expiresAt,
       id: 'token-1',
       last_used_at: null,
@@ -24,6 +26,8 @@ describe('ApiTokenMapper', () => {
 
     expect(token).toMatchObject({
       createdAt,
+      defaultAccountId: 'account-1',
+      defaultCreditCardId: null,
       expiresAt,
       id: 'token-1',
       lastUsedAt: null,

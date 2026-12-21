@@ -5,6 +5,7 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { GetBalanceSeriesUseCase } from '@finance/application/use-case/GetBalanceSeriesUseCase';
 import { GetDashboardSummaryUseCase } from '@finance/application/use-case/GetDashboardSummaryUseCase';
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -18,9 +19,17 @@ const request = {
   today: '2026-10-20',
 };
 const accessMock = { resolve: jest.fn().mockResolvedValue(accessibleOwners) };
-const seriesMock = { execute: jest.fn().mockResolvedValue('series') };
+const seriesMock = {
+  execute: jest.fn().mockResolvedValue({
+    points: [
+      { balance: 1, inbox: 0 },
+      { balance: 2, inbox: -500 },
+    ],
+  }),
+};
 const summaryMock = { execute: jest.fn().mockResolvedValue('summary') };
 const totalsMock = { execute: jest.fn().mockResolvedValue('totals') };
+const inboxMock = { execute: jest.fn().mockResolvedValue([]) };
 const materializeMock = { execute: jest.fn().mockResolvedValue(undefined) };
 
 async function build() {
@@ -31,6 +40,7 @@ async function build() {
       { provide: GetBalanceSeriesUseCase, useValue: seriesMock },
       { provide: GetDashboardSummaryUseCase, useValue: summaryMock },
       { provide: GetFinanceTotalsUseCase, useValue: totalsMock },
+      { provide: GetInboxProjectionUseCase, useValue: inboxMock },
       { provide: MaterializeRecurrencesUseCase, useValue: materializeMock },
     ],
   }).compile();
@@ -48,17 +58,21 @@ describe('DashboardService', () => {
       ownerIds: ['user-1'],
       today: '2026-10-20',
     });
-    expect(summaryMock.execute).toHaveBeenCalledWith({ ...request, accessibleOwners });
+    expect(summaryMock.execute).toHaveBeenCalledWith({ ...request, accessibleOwners, inbox: [] });
   });
 
   it('SHOULD add the granularity to the balance series', async () => {
     const setup = await build();
 
-    expect(await setup.getBalanceSeries('user-1', request, 'WEEK')).toBe('series');
+    // Spec 166: `inbox` stays only on the points that have it.
+    expect(await setup.getBalanceSeries('user-1', request, 'WEEK')).toEqual({
+      points: [{ balance: 1 }, { balance: 2, inbox: -500 }],
+    });
     expect(seriesMock.execute).toHaveBeenCalledWith({
       ...request,
       accessibleOwners,
       granularity: 'WEEK',
+      inbox: [],
     });
   });
 
@@ -72,11 +86,28 @@ describe('DashboardService', () => {
       ...request,
       accessibleOwners,
       groupBy: 'TAG',
+      inbox: [],
       type: TransactionType.INCOME,
     });
     await setup.getTotals('user-1', request, { groupBy: 'PERIOD' });
     expect(totalsMock.execute).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: undefined }),
     );
+  });
+
+  it('SHOULD read the open items ONCE per request with the currency AND the switch (spec 166)', async () => {
+    const setup = await build();
+
+    inboxMock.execute.mockClear();
+    await setup.getSummary('user-1', { ...request, includeInbox: false });
+
+    expect(inboxMock.execute).toHaveBeenCalledTimes(1);
+    expect(inboxMock.execute).toHaveBeenCalledWith({
+      accessibleOwners,
+      currency: 'BRL',
+      includeInbox: false,
+      ownerIds: ['user-1'],
+      today: '2026-10-20',
+    });
   });
 });

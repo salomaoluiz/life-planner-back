@@ -6,7 +6,9 @@ import { MonthService } from '@api/finance/v1/month.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
+import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
 import { GetDailyBalancesUseCase } from '@finance/application/use-case/GetDailyBalancesUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetMonthSummaryUseCase } from '@finance/application/use-case/GetMonthSummaryUseCase';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
@@ -55,10 +57,16 @@ const transferLookupsServiceMock = {
 
 // endregion Mocks
 
+const getInboxProjectionUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
+
+const expandCategoryIdsUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
+
 let setup: MonthService;
 
 beforeEach(async () => {
   jest.resetAllMocks();
+  getInboxProjectionUseCaseMock.execute.mockResolvedValue([]);
+  expandCategoryIdsUseCaseMock.execute.mockResolvedValue([]);
   financeAccessServiceMock.resolve.mockResolvedValue(accessibleOwners);
   getDailyBalancesUseCaseMock.execute.mockResolvedValue(dailyResultMock);
   getInvoicesForListUseCaseMock.execute.mockResolvedValue([]);
@@ -78,8 +86,10 @@ beforeEach(async () => {
     providers: [
       MonthService,
       { provide: TripLookupsService, useValue: tripLookupsServiceMock },
+      { provide: ExpandCategoryIdsUseCase, useValue: expandCategoryIdsUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: GetDailyBalancesUseCase, useValue: getDailyBalancesUseCaseMock },
+      { provide: GetInboxProjectionUseCase, useValue: getInboxProjectionUseCaseMock },
       { provide: GetInvoicesForListUseCase, useValue: getInvoicesForListUseCaseMock },
       { provide: GetMonthSummaryUseCase, useValue: getMonthSummaryUseCaseMock },
       { provide: GetProjectionsUseCase, useValue: getProjectionsUseCaseMock },
@@ -96,8 +106,10 @@ beforeEach(async () => {
 
 const mocks = {
   accessibleOwners,
+  expandCategoryIdsUseCase: expandCategoryIdsUseCaseMock,
   financeAccessService: financeAccessServiceMock,
   getDailyBalancesUseCase: getDailyBalancesUseCaseMock,
+  getInboxProjectionUseCase: getInboxProjectionUseCaseMock,
   getInvoicesForListUseCase: getInvoicesForListUseCaseMock,
   getMonthSummaryUseCase: getMonthSummaryUseCaseMock,
   getProjectionsUseCase: getProjectionsUseCaseMock,

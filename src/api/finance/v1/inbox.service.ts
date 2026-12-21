@@ -83,6 +83,8 @@ export class InboxService {
       accessibleOwners,
       amount: raw.amount,
       date: resolveExternalInboxDate(raw.date, preferences.timeZone, now),
+      defaultAccountId: apiToken.defaultAccountId,
+      defaultCreditCardId: apiToken.defaultCreditCardId,
       description: raw.description,
       kind: raw.kind,
       locale: preferences.locale,

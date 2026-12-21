@@ -34,6 +34,7 @@ export class GetAccountsUseCase implements UseCaseWithParams<
 
     const withBalances = await this.attachAccountBalancesUseCase.execute({
       accounts,
+      inbox: input.inbox,
       today: input.today,
     });
 

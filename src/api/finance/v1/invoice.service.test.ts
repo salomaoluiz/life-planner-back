@@ -20,6 +20,7 @@ describe('split parts (spec 130)', () => {
 
     mocks.getInvoice.execute.mockResolvedValueOnce({
       ...(await mocks.getInvoice.execute({})),
+      inbox: [],
       purchaseCount: 2,
       purchases: [mocks.purchase, part],
     });
@@ -59,6 +60,7 @@ describe('findForList', () => {
     expect(mocks.getInvoicesForList.execute).toHaveBeenCalledWith({
       accessibleOwners: mocks.accessibleOwners,
       filter: undefined,
+      inbox: [],
       month: '2026-11',
       ownerIds: ['o1'],
       today: '2026-10-15',
@@ -86,6 +88,7 @@ describe('findForList', () => {
       {
         ...(await mocks.getInvoicesForList.execute({}))[0],
         filtered: { filteredTotal: 41230, matchedCount: 3, purchaseCount: 14 },
+        inbox: [],
         purchaseCount: 14,
       },
     ]);
@@ -117,6 +120,7 @@ describe('findOne', () => {
     expect(mocks.getInvoice.execute).toHaveBeenCalledWith({
       accessibleOwners: mocks.accessibleOwners,
       creditCardId: mocks.card.id,
+      inbox: [],
       invoiceMonth: '2026-10',
       today: '2026-11-02',
     });
@@ -177,6 +181,7 @@ describe('series rows (spec 096)', () => {
       {
         card: mocks.card,
         credits: [],
+        inbox: [],
         invoice: (await setup.findForList(mocks.userId, '2026-11', ['o1']))[0].invoice,
         purchases: [{ ...mocks.purchase, projected: true, recurrenceId: 'series-1' }],
       },
@@ -185,5 +190,60 @@ describe('series rows (spec 096)', () => {
     const [result] = await setup.findForList(mocks.userId, '2026-11', ['o1']);
 
     expect(result.purchases[0]).toMatchObject({ projected: true, recurrenceId: 'series-1' });
+  });
+});
+
+describe('open "To record" items (spec 166)', () => {
+  const projected = {
+    accountId: null,
+    countsInBalance: true,
+    creditCardId: 'card',
+    item: {
+      accountId: null,
+      amount: 5000,
+      categoryId: null,
+      createdAt: new Date('2026-11-01T00:00:00.000Z'),
+      creditCardId: 'card',
+      currency: 'BRL',
+      date: '2026-10-17',
+      description: 'Restaurante',
+      id: 'item-1',
+      kind: 'EXPENSE',
+      missingFxCount: 0,
+      month: null,
+      owner: 'USER',
+      ownerId: 'owner',
+      source: 'API',
+      sourceText: 'Cartão',
+      tokenName: 'Wallet',
+    },
+  };
+
+  it('SHOULD list the items of the invoice with countsInBalance AND omit the key without items', async () => {
+    mocks.getInvoice.execute.mockResolvedValueOnce({
+      ...(await mocks.getInvoice.execute({})),
+      inbox: [projected],
+    });
+
+    const withItems = await setup.findOne(mocks.userId, mocks.card.id, '2026-10', '2026-11-02');
+    const without = await setup.findOne(mocks.userId, mocks.card.id, '2026-10', '2026-11-02');
+
+    expect(withItems.inbox).toEqual([
+      expect.objectContaining({ countsInBalance: true, description: 'Restaurante', id: 'item-1' }),
+    ]);
+    expect(without).not.toHaveProperty('inbox');
+  });
+
+  it('SHOULD read the items once, pass them down AND skip them when the switch is off', async () => {
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([projected]);
+    await setup.findOne(mocks.userId, mocks.card.id, '2026-10', '2026-11-02');
+    await setup.findForList(mocks.userId, '2026-11', undefined, '2026-11-02', undefined, false);
+
+    expect(mocks.getInvoice.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox: [projected] }),
+    );
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeInbox: false }),
+    );
   });
 });

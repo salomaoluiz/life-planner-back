@@ -49,6 +49,8 @@ export class ApiTokenAuthService implements IApiTokenAuth {
     }
 
     return {
+      defaultAccountId: claims.defaultAccountId,
+      defaultCreditCardId: claims.defaultCreditCardId,
       id: claims.id,
       owner: toOwnerType(claims.owner),
       ownerId: claims.ownerId,

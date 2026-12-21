@@ -91,3 +91,24 @@ describe('writes', () => {
     });
   });
 });
+
+describe('update (spec 166)', () => {
+  it('SHOULD update only an active token of that user', async () => {
+    await setup.update('token-1', 'user-1', { default_account_id: 'account-1', name: 'New' });
+
+    expect(spies.findFirst).toHaveBeenCalledWith({
+      where: { id: 'token-1', revoked_at: null, user_id: 'user-1' },
+    });
+    expect(spies.update).toHaveBeenCalledWith({
+      data: { default_account_id: 'account-1', name: 'New' },
+      where: { id: 'token-1' },
+    });
+  });
+
+  it('SHOULD return null WHEN the token is missing, revoked or foreign', async () => {
+    spies.findFirst.mockResolvedValueOnce(null);
+
+    await expect(setup.update('token-1', 'user-2', { name: 'New' })).resolves.toBeNull();
+    expect(spies.update).not.toHaveBeenCalled();
+  });
+});

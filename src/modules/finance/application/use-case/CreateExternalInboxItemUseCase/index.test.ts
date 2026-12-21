@@ -248,3 +248,39 @@ describe('validation (422 with a readable one-line message)', () => {
     );
   });
 });
+
+describe('spec 166 FR 12: token default destination', () => {
+  it('SHOULD use the default card for an unmatched expense source', async () => {
+    mocks.creditCardRepository.findCreditCards.mockResolvedValueOnce([]);
+    mocks.accountRepository.findAccounts.mockResolvedValueOnce([]);
+
+    await setup.execute(body({ defaultCreditCardId: 'card-default', source: 'Unknown' }));
+
+    expect(mocks.inboxRepository.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: null, creditCardId: 'card-default' }),
+    );
+  });
+
+  it('SHOULD use the default account for an income AND ignore the default card', async () => {
+    await setup.execute(
+      body({
+        defaultAccountId: 'account-default',
+        defaultCreditCardId: 'card-default',
+        kind: 'INCOME',
+        source: undefined,
+      }),
+    );
+
+    expect(mocks.inboxRepository.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'account-default', creditCardId: null }),
+    );
+  });
+
+  it('SHOULD let a matched source win over the default', async () => {
+    await setup.execute(body({ defaultAccountId: 'account-default', source: 'Cartão Azul' }));
+
+    expect(mocks.inboxRepository.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: null, creditCardId: mocks.cardId }),
+    );
+  });
+});

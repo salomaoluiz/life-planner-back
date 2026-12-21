@@ -24,6 +24,8 @@ export interface BalancePoint {
   accounts: { balance: number; id: string; name: string }[];
   balance: number;
   end: string;
+  // Spec 166: net cents of the "To record" items landing in the bucket (0 when none).
+  inbox: number;
   // After today: the planned balance of the daily series (spec 035).
   projected: boolean;
   start: string;
@@ -79,6 +81,7 @@ export class GetBalanceSeriesUseCase implements UseCaseWithParams<
           ...bucket,
           accounts: [],
           balance: 0,
+          inbox: 0,
           projected: bucket.end > input.today,
         })),
       };
@@ -98,6 +101,7 @@ export class GetBalanceSeriesUseCase implements UseCaseWithParams<
     const planned = buckets.some((bucket) => bucket.end > input.today)
       ? await this.getDailyBalancesUseCase.execute({
           accessibleOwners: input.accessibleOwners,
+          inbox: input.inbox,
           month: input.today.slice(0, 7),
           ownerIds: input.ownerIds,
           // Spec 083: the unfiltered accounts of these owners, already read above.
@@ -127,6 +131,11 @@ export class GetBalanceSeriesUseCase implements UseCaseWithParams<
             name: names.get(item.accountId) ?? '',
           })),
           balance: totalOf(items),
+          inbox: projected
+            ? (planned?.days ?? [])
+                .filter((day) => day.date >= bucket.start && day.date <= bucket.end)
+                .reduce((sum, day) => sum + day.inbox, 0)
+            : 0,
           projected,
         };
       }),

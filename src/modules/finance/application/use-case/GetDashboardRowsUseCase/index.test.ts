@@ -318,3 +318,70 @@ describe('preloaded cards (spec 083)', () => {
     expect(mocks.creditCardRepository.findCreditCards).not.toHaveBeenCalled();
   });
 });
+
+describe('open "To record" items (spec 166 FR 8)', () => {
+  function inboxItem(patch: Record<string, unknown> = {}) {
+    return {
+      accountId: 'account-1',
+      amount: 2000,
+      categoryId: 'cat-1',
+      countsInBalance: true,
+      creditCardId: null,
+      description: 'Padaria',
+      effectiveDate: '2026-10-22',
+      signed: -2000,
+      sourceText: null,
+      ...patch,
+    };
+  }
+  async function withInbox(items: unknown[], extra: Record<string, unknown> = {}) {
+    return setup.execute({ ...mocks.input, inbox: items as never, ...extra });
+  }
+
+  it('SHOULD count an item as a projected row of its effective day, never as realized', async () => {
+    expect(await withInbox([inboxItem(), inboxItem({ amount: 500, signed: 500 })])).toEqual([
+      {
+        amount: 2000,
+        bucketDate: '2026-10-22',
+        categoryId: 'cat-1',
+        count: 1,
+        inbox: true,
+        projected: true,
+        tagId: null,
+        type: 'EXPENSE',
+      },
+      expect.objectContaining({ amount: 500, inbox: true, projected: true, type: 'INCOME' }),
+    ]);
+  });
+
+  it('SHOULD keep an item without category (AC 7) AND an item without destination', async () => {
+    const rows = await withInbox([
+      inboxItem({ accountId: null, categoryId: null, countsInBalance: false }),
+    ]);
+
+    expect(rows).toEqual([expect.objectContaining({ categoryId: null, inbox: true })]);
+  });
+
+  it('SHOULD leave out items outside the period, with paid=true, with a tag filter AND of the other source', async () => {
+    expect(await withInbox([inboxItem({ effectiveDate: '2026-12-01' })])).toEqual([]);
+    expect(await withInbox([inboxItem()], { filter: { paid: true } })).toEqual([]);
+    expect(await withInbox([inboxItem()], { filter: { tagIds: ['tag-1'] } })).toEqual([]);
+    expect(
+      await withInbox([inboxItem({ accountId: null, creditCardId: 'card-1' })], {
+        filter: { source: 'ACCOUNT' },
+      }),
+    ).toEqual([]);
+    expect(await withInbox([inboxItem()], { filter: { source: 'CARD' } })).toEqual([]);
+  });
+
+  it('SHOULD follow the account, category (expanded) AND text filters', async () => {
+    mocks.expand.execute.mockResolvedValue(['cat-1', 'cat-child']);
+
+    expect(
+      await withInbox([inboxItem({ categoryId: 'cat-child' })], {
+        filter: { accountIds: ['account-1'], categoryIds: ['cat-1'], q: 'padaria' },
+      }),
+    ).toHaveLength(1);
+    expect(await withInbox([inboxItem()], { filter: { accountIds: ['other'] } })).toEqual([]);
+  });
+});

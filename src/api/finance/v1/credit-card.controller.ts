@@ -29,7 +29,12 @@ import {
   UpdateCreditCardBody,
 } from '@api/finance/v1/dto/credit-card.dto';
 import { FinanceEtag } from '@api/finance/v1/finance-etag';
-import { OwnerIdQuerySchema, TodayQuerySchema, toOwnerIds } from '@api/finance/v1/finance-query';
+import {
+  OwnerIdQuerySchema,
+  TodayQuerySchema,
+  toIncludeInbox,
+  toOwnerIds,
+} from '@api/finance/v1/finance-query';
 import { AccountStatus } from '@finance/domain/enum';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -90,9 +95,14 @@ export class CreditCardController {
     @Request() req: JwtPayload & Request,
     @Query() query: Record<string, unknown>,
   ) {
-    const { ownerId, today } = validate(OverviewQuerySchema, query);
+    const { includeInbox, ownerId, today } = validate(OverviewQuerySchema, query);
 
-    return this.creditCardService.findOverview(req.user.id, toOwnerIds(ownerId), today);
+    return this.creditCardService.findOverview(
+      req.user.id,
+      toOwnerIds(ownerId),
+      today,
+      toIncludeInbox(includeInbox),
+    );
   }
 
   @Get(':id')

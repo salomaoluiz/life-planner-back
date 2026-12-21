@@ -7,6 +7,8 @@ import ApiTokenEntity from './index';
 
 const paramsMock: ApiTokenEntity = {
   createdAt: new Date('2026-12-16T12:00:00.000Z'),
+  defaultAccountId: null,
+  defaultCreditCardId: null,
   expiresAt: null,
   id: 'token-uuid-1',
   lastUsedAt: null,

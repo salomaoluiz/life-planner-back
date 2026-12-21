@@ -12,6 +12,8 @@ function copy(overrides: Partial<ApiTokenEntity>) {
 
 it('SHOULD authenticate a valid token by its hash, check the user AND return the claims', async () => {
   await expect(setup.execute({ token: mocks.tokenValue })).resolves.toEqual({
+    defaultAccountId: null,
+    defaultCreditCardId: null,
     id: mocks.token.id,
     owner: mocks.token.owner,
     ownerId: mocks.token.ownerId,

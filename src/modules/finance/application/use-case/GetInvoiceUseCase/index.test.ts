@@ -53,3 +53,29 @@ it.each([
 
   await expect(setup.execute(mocks.input)).rejects.toThrow(NotFoundException);
 });
+
+describe('open "To record" items (spec 166 FR 9)', () => {
+  it('SHOULD pass the items to the invoice computation AND return those of the invoice month', async () => {
+    const onInvoice = { id: 'item-1' };
+    const inbox = [onInvoice] as never;
+
+    mocks.compute.execute.mockResolvedValueOnce([
+      {
+        card: mocks.card,
+        inboxItems: new Map([['2026-10', [onInvoice]]]),
+        invoices: {},
+        payments: [],
+        totals: [{ amount: 45000, invoiceMonth: '2026-10' }],
+      },
+    ]);
+
+    const result = await setup.execute({ ...mocks.input, inbox });
+
+    expect(mocks.compute.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+    expect(result.inbox).toEqual([onInvoice]);
+  });
+
+  it('SHOULD return no inbox item WHEN the invoice has none', async () => {
+    expect((await setup.execute(mocks.input)).inbox).toEqual([]);
+  });
+});

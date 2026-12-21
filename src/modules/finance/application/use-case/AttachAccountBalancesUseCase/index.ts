@@ -5,7 +5,12 @@ import {
   AttachAccountBalancesSchema,
 } from '@finance/application/dto/AttachAccountBalances';
 import { IFinanceAccountRepository } from '@finance/domain/repository';
-import { AccountWithBalances, withBalances } from '@finance/domain/service/AccountBalance';
+import {
+  AccountWithBalances,
+  endOfMonth,
+  InboxAccountSums,
+  withBalances,
+} from '@finance/domain/service/AccountBalance';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -33,6 +38,23 @@ export class AttachAccountBalancesUseCase implements UseCaseWithParams<
     });
     const sumsByAccount = new Map(unpaid.map((sums) => [sums.accountId, sums]));
 
-    return input.accounts.map((account) => withBalances(account, sumsByAccount.get(account.id)));
+    const inboxByAccount = new Map<string, InboxAccountSums>();
+    const monthEnd = endOfMonth(input.today);
+
+    // Spec 166 FR 5: open items of the account due up to the end of the month (a past date counts today).
+    for (const item of input.inbox ?? []) {
+      if (item.accountId && item.effectiveDate <= monthEnd) {
+        const current = inboxByAccount.get(item.accountId) ?? { amount: 0, count: 0 };
+
+        inboxByAccount.set(item.accountId, {
+          amount: current.amount + item.signed,
+          count: current.count + 1,
+        });
+      }
+    }
+
+    return input.accounts.map((account) =>
+      withBalances(account, sumsByAccount.get(account.id), inboxByAccount.get(account.id)),
+    );
   }
 }

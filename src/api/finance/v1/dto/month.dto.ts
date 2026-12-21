@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { DailyBalancesApiSchema } from '@api/finance/v1/dto/account.dto';
 import { CurrencyApiSchema } from '@api/finance/v1/dto/finance-fields';
+import { InboxProjectedItemApiSchema } from '@api/finance/v1/dto/inbox.dto';
 import { InvoiceDetailApiSchema } from '@api/finance/v1/dto/invoice.dto';
 import { ProjectedOccurrenceApiSchema } from '@api/finance/v1/dto/recurrence.dto';
 import {
@@ -36,6 +37,10 @@ export const MonthQuerySchema = z
 export const MonthSummaryApiSchema = z.object({
   currency: CurrencyApiSchema,
   expense: z.number().int(),
+  // Spec 166: only when the month has open "To record" items.
+  inboxCount: z.number().int().optional(),
+  inboxExpense: z.number().int().optional(),
+  inboxIncome: z.number().int().optional(),
   income: z.number().int(),
   projectedExpense: z.number().int(),
   projectedIncome: z.number().int(),
@@ -45,6 +50,8 @@ export const MonthSummaryApiSchema = z.object({
 
 export const MonthApiSchema = z.object({
   dailyBalances: DailyBalancesApiSchema,
+  // Spec 166 FR 15: the open items of the month that follow the filters (only when there are any).
+  inbox: z.array(InboxProjectedItemApiSchema).optional(),
   invoices: z.array(InvoiceDetailApiSchema),
   lookups: TransactionLookupsApiSchema,
   month: z.string(),

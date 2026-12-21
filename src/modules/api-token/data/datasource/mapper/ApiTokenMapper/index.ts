@@ -4,6 +4,8 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export type ApiTokenRow = {
   created_at: Date;
+  default_account_id: null | string;
+  default_credit_card_id: null | string;
   expires_at: Date | null;
   id: string;
   last_used_at: Date | null;
@@ -22,6 +24,8 @@ export class ApiTokenMapper {
   static toDomain(raw: ApiTokenRow): ApiTokenEntity {
     return new ApiTokenEntity({
       createdAt: raw.created_at,
+      defaultAccountId: raw.default_account_id,
+      defaultCreditCardId: raw.default_credit_card_id,
       expiresAt: raw.expires_at,
       id: raw.id,
       lastUsedAt: raw.last_used_at,

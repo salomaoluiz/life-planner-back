@@ -38,7 +38,7 @@ beforeEach(async () => {
   accountRepositoryMock.findPaidSumsFrom.mockResolvedValue([]);
   dailyMock.execute.mockResolvedValue({
     accounts: [accountMock],
-    days: [{ accounts: [{ accountId: 'acc-1', balance: 72000 }], date: '2026-10-31' }],
+    days: [{ accounts: [{ accountId: 'acc-1', balance: 72000 }], date: '2026-10-31', inbox: 0 }],
     month: '2026-10',
   });
 

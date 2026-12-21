@@ -99,6 +99,9 @@ export const InvoiceApiSchema = z.object({
   currency: CurrencyApiSchema,
   dueDate: z.string(),
   earlyPaid: z.number().int(),
+  // Spec 166: the part of the projected fields that comes from "To record" items (only when there are any).
+  inboxAmount: z.number().int().optional(),
+  inboxCount: z.number().int().optional(),
   listDate: z.string(),
   net: z.number().int(),
   payment: InvoicePaymentApiSchema.nullable(),
@@ -118,6 +121,8 @@ export const InvoiceApiSchema = z.object({
 export const CreditCardsOverviewApiSchema = z.object({
   aggregate: z.object({
     available: z.number().int(),
+    inboxAmount: z.number().int(),
+    inboxCount: z.number().int(),
     projectedUsed: z.number().int(),
     totalLimit: z.number().int(),
     used: z.number().int(),
@@ -127,6 +132,8 @@ export const CreditCardsOverviewApiSchema = z.object({
       available: z.number().int(),
       card: CreditCardApiSchema,
       closedInvoices: z.array(InvoiceApiSchema),
+      inboxAmount: z.number().int(),
+      inboxCount: z.number().int(),
       openInvoice: InvoiceApiSchema,
       projectedUsed: z.number().int(),
       upcomingInvoices: z.array(InvoiceApiSchema),

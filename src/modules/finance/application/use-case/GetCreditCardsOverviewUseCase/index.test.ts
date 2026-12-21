@@ -34,6 +34,8 @@ describe('GetCreditCardsOverviewUseCase', () => {
 
     expect(result.aggregate).toEqual({
       available: 791000,
+      inboxAmount: 0,
+      inboxCount: 0,
       projectedUsed: 1000,
       totalLimit: 800000,
       used: 8000,
@@ -56,7 +58,14 @@ describe('GetCreditCardsOverviewUseCase', () => {
     const result = await setup.execute({ ...mocks.input, ownerIds: ['foreign'] });
 
     expect(result).toEqual({
-      aggregate: { available: 0, projectedUsed: 0, totalLimit: 0, used: 0 },
+      aggregate: {
+        available: 0,
+        inboxAmount: 0,
+        inboxCount: 0,
+        projectedUsed: 0,
+        totalLimit: 0,
+        used: 0,
+      },
       cards: [],
     });
     expect(mocks.creditCardRepository.findCreditCards).not.toHaveBeenCalled();
@@ -89,5 +98,36 @@ describe('GetCreditCardsOverviewUseCase', () => {
     });
 
     expect(result.cards.map((item) => item.card.id)).toEqual([mocks.familyCard.id]);
+  });
+});
+
+describe('open "To record" items (spec 166 FR 9)', () => {
+  it('SHOULD pass the items AND report the inbox amount and count per card and in the aggregate', async () => {
+    const inbox = [{ id: 'item-1' }] as never;
+
+    mocks.compute.execute.mockImplementation(async ({ cards }: { cards: { id: string }[] }) =>
+      Promise.resolve(
+        cards.map((card, index) => ({
+          card,
+          inboxItems: new Map(
+            index === 0 ? [['2026-10', [{ amount: 3000 }, { amount: 2000 }]]] : [],
+          ),
+          invoices: {
+            available: 1,
+            closedInvoices: [],
+            openInvoice: {},
+            projectedUsed: 5000,
+            upcomingInvoices: [],
+            used: 0,
+          },
+        })),
+      ),
+    );
+
+    const result = await setup.execute({ ...mocks.input, inbox });
+
+    expect(mocks.compute.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+    expect(result.cards[0]).toMatchObject({ inboxAmount: 5000, inboxCount: 2 });
+    expect(result.aggregate).toMatchObject({ inboxAmount: 5000, inboxCount: 2 });
   });
 });

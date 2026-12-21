@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.28.0] - 2026-12-21
+
+### Added
+
+- Open "To record" items now count as projected values: account projected balance, daily balances and month end, month summary and list (`inbox`), dashboard summary, series and totals (with a "without category" bucket), card invoices and limit; `includeInbox=false` turns them off (spec 166).
+- Invoices carry `inboxAmount`/`inboxCount` and paying an invoice is never blocked by open items (spec 166).
+- API tokens accept a default account or card (`defaultAccountId`/`defaultCreditCardId`, `PATCH /api-tokens/:id`) used when the item `source` matches nothing (spec 166).
+- Inbox writes now also bump the finance owner version so cached lists revalidate (spec 166).
+
 ## [9.27.0] - 2026-12-17
 
 ### Added

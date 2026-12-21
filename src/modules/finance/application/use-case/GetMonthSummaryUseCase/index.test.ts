@@ -22,6 +22,9 @@ it('SHOULD sum income, expense, toPay and toReceive over the account rows', asyn
   expect(result).toEqual({
     currency: 'BRL',
     expense: 500,
+    inboxCount: 0,
+    inboxExpense: 0,
+    inboxIncome: 0,
     income: 1500,
     projectedExpense: 0,
     projectedIncome: 0,
@@ -138,4 +141,29 @@ it('SHOULD return the currency it was given (spec 103)', async () => {
   });
 
   expect(result.currency).toBe('USD');
+});
+
+it('SHOULD add the open "To record" items to toPay and toReceive AND report them apart (spec 166 FR 7)', async () => {
+  const result = await setup.execute({
+    accountRows: [mocks.row(EXPENSE, 200, false)],
+    currency: 'BRL',
+    inbox: [
+      { amount: 10000, signed: -10000 },
+      { amount: 4000, signed: -4000 },
+      { amount: 2500, signed: 2500 },
+    ] as never,
+    invoices: [],
+    month: mocks.month,
+    projections: [],
+  });
+
+  expect(result).toMatchObject({
+    expense: 200,
+    inboxCount: 3,
+    inboxExpense: 14000,
+    inboxIncome: 2500,
+    income: 0,
+    toPay: 14200,
+    toReceive: 2500,
+  });
 });
