@@ -82,6 +82,28 @@ describe('toInvoiceOutput (spec 096)', () => {
   });
 });
 
+describe('toInvoiceOutput (spec 166)', () => {
+  const invoice = { amountDue: 5000, projectedAmount: 0, projectedCount: 0, projectedTotal: 5000 };
+
+  it('SHOULD send inboxAmount and inboxCount only WHEN the invoice has open items', () => {
+    expect(
+      toInvoiceOutput({
+        ...invoice,
+        inboxAmount: 800,
+        inboxCount: 2,
+        projectedAmount: 800,
+        projectedCount: 2,
+        projectedTotal: 5800,
+      } as never),
+    ).toMatchObject({ inboxAmount: 800, inboxCount: 2, projectedAmount: 800 });
+    expect(
+      JSON.parse(
+        JSON.stringify(toInvoiceOutput({ ...invoice, inboxAmount: 0, inboxCount: 0 } as never)),
+      ),
+    ).not.toHaveProperty('inboxCount');
+  });
+});
+
 describe('findOverview', () => {
   beforeEach(() => jest.useFakeTimers({ now: new Date('2026-10-15T12:00:00.000Z') }));
   afterEach(() => jest.useRealTimers());
@@ -92,6 +114,7 @@ describe('findOverview', () => {
 
     expect(mocks.overviewUseCase.execute).toHaveBeenCalledWith({
       accessibleOwners: mocks.accessibleOwners,
+      inbox: [],
       ownerIds: ['a'],
       today: '2026-10-15',
     });
@@ -99,6 +122,24 @@ describe('findOverview', () => {
       expect.objectContaining({ today: '2026-11-02' }),
     );
     expect(result).toEqual(mocks.overviewApi);
+  });
+});
+
+describe('findOverview with inbox (spec 166)', () => {
+  it('SHOULD read the items once, pass them to the use case AND ask for none when the switch is off', async () => {
+    const item = { creditCardId: 'card-1' };
+
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([item]);
+    await setup.findOverview(mocks.userId, undefined, '2026-11-02');
+    await setup.findOverview(mocks.userId, undefined, '2026-11-02', false);
+
+    expect(mocks.overviewUseCase.execute).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ inbox: [item] }),
+    );
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeInbox: false }),
+    );
   });
 });
 

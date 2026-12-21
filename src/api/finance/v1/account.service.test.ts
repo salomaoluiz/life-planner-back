@@ -49,6 +49,7 @@ describe('findAll', () => {
 
     expect(mocks.getAccountsUseCase.execute).toHaveBeenCalledWith({
       accessibleOwners: mocks.accessibleOwners,
+      inbox: [],
       ownerIds: ['a'],
       today,
     });
@@ -133,6 +134,8 @@ describe('getDailyBalances (spec 035)', () => {
     });
     expect(mocks.getDailyBalancesUseCase.execute).toHaveBeenCalledWith({
       accessibleOwners: mocks.accessibleOwners,
+      currency: undefined,
+      inbox: [],
       month: '2026-11',
       ownerIds: ['a'],
       today: '2026-10-20',
@@ -198,5 +201,54 @@ describe('favorite account (spec 094)', () => {
     const result = await setup.adjustBalance(mocks.userId, 'account-id', 1, today);
 
     expect(result.isFavorite).toBe(true);
+  });
+});
+
+describe('spec 166: To record items', () => {
+  const item = { accountId: 'a', effectiveDate: '2026-10-15', signed: -10000 };
+
+  it('SHOULD read the items ONCE, pass them to the balances AND expose the share only when there are items', async () => {
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([item]);
+    mocks.getAccountsUseCase.execute.mockResolvedValueOnce([
+      { ...mocks.withBalances, inboxAmount: -10000, inboxCount: 1, projectedBalance: 90000 },
+    ]);
+
+    const [result] = await setup.findAll(mocks.userId, undefined, today);
+
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.getAccountsUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox: [item] }),
+    );
+    expect(result).toMatchObject({ inboxAmount: -10000, inboxCount: 1, projectedBalance: 90000 });
+  });
+
+  it('SHOULD omit inboxAmount and inboxCount WHEN there is no item', async () => {
+    const [result] = await setup.findAll(mocks.userId, undefined, today);
+
+    expect(result).not.toHaveProperty('inboxAmount');
+    expect(result).not.toHaveProperty('inboxCount');
+  });
+
+  it('SHOULD ask for no items WHEN includeInbox is false', async () => {
+    await setup.findAll(mocks.userId, undefined, today, false);
+
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ includeInbox: false }),
+    );
+  });
+
+  it('SHOULD add inbox to a day only when it is not zero', async () => {
+    mocks.getDailyBalancesUseCase.execute.mockResolvedValueOnce({
+      ...mocks.dailyResult,
+      days: [
+        { ...mocks.dailyResult.days[0], inbox: -10000 },
+        { ...mocks.dailyResult.days[0], date: '2026-11-02', inbox: 0 },
+      ],
+    });
+
+    const result = await setup.getDailyBalances(mocks.userId, undefined, '2026-11', today);
+
+    expect(result.days[0].inbox).toBe(-10000);
+    expect(result.days[1]).not.toHaveProperty('inbox');
   });
 });

@@ -9,6 +9,7 @@ import { DeleteAccountUseCase } from '@finance/application/use-case/DeleteAccoun
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsUseCase } from '@finance/application/use-case/GetAccountsUseCase';
 import { GetDailyBalancesUseCase } from '@finance/application/use-case/GetDailyBalancesUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -67,6 +68,7 @@ const dailyResultMock = {
   ],
   month: '2026-11',
 };
+const getInboxProjectionUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
 const getDailyBalancesUseCaseMock = { execute: jest.fn().mockResolvedValue(dailyResultMock) };
 const updateAccountUseCaseMock = { execute: jest.fn().mockResolvedValue(withBalancesMock) };
 
@@ -90,6 +92,7 @@ beforeEach(async () => {
       { provide: GetAccountFavoriteUseCase, useValue: getAccountFavoriteUseCaseMock },
       { provide: GetAccountsUseCase, useValue: getAccountsUseCaseMock },
       { provide: GetDailyBalancesUseCase, useValue: getDailyBalancesUseCaseMock },
+      { provide: GetInboxProjectionUseCase, useValue: getInboxProjectionUseCaseMock },
       { provide: UpdateAccountUseCase, useValue: updateAccountUseCaseMock },
       { provide: MaterializeRecurrencesUseCase, useValue: materializeRecurrencesUseCaseMock },
     ],
@@ -109,9 +112,11 @@ const mocks = {
   getAccountFavoriteUseCase: getAccountFavoriteUseCaseMock,
   getAccountsUseCase: getAccountsUseCaseMock,
   getDailyBalancesUseCase: getDailyBalancesUseCaseMock,
+  getInboxProjectionUseCase: getInboxProjectionUseCaseMock,
   materializeRecurrencesUseCase: materializeRecurrencesUseCaseMock,
   updateAccountUseCase: updateAccountUseCaseMock,
   userId,
+  withBalances: withBalancesMock,
 };
 const spies = {};
 

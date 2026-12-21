@@ -19,7 +19,21 @@ export function toOwnerIds(ownerId?: string | string[]): string[] | undefined {
 }
 
 // `?today=2026-10-15`: the client's local calendar date; invalid → 400 through `validate`.
-export const TodayQuerySchema = z.object({ today: CalendarDateApiSchema.optional() });
+export const TodayQuerySchema = z.object({
+  // Spec 166 FR 19: `false` turns the "To record" items off (default on).
+  includeInbox: z.enum(['true', 'false']).optional(),
+  today: CalendarDateApiSchema.optional(),
+});
+
+// Spec 166 FR 19: `?includeInbox=false` turns the "To record" items off (default on).
+export const IncludeInboxQuerySchema = z.object({
+  includeInbox: z.enum(['true', 'false']).optional(),
+});
+
+// Spec 166 FR 19: absent or `true` keeps the items, `false` drops them.
+export function toIncludeInbox(value?: 'false' | 'true'): boolean {
+  return value !== 'false';
+}
 
 // A missing `today` means the server's UTC date (spec 028 FR 6).
 export function resolveToday(today?: string): string {

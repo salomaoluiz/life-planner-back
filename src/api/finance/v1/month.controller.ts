@@ -4,7 +4,7 @@ import { ZodResponse } from 'nestjs-zod';
 
 import { MonthOutput, MonthQuerySchema } from '@api/finance/v1/dto/month.dto';
 import { FinanceEtag } from '@api/finance/v1/finance-etag';
-import { toOwnerIds, toTransactionFilter } from '@api/finance/v1/finance-query';
+import { toIncludeInbox, toOwnerIds, toTransactionFilter } from '@api/finance/v1/finance-query';
 import { MonthService } from '@api/finance/v1/month.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -22,7 +22,10 @@ export class MonthController {
   @Get()
   @ZodResponse({ status: 200, type: MonthOutput })
   async find(@Request() req: JwtPayload & Request, @Query() query: Record<string, unknown>) {
-    const { currency, month, ownerId, today, ...filterQuery } = validate(MonthQuerySchema, query);
+    const { currency, includeInbox, month, ownerId, today, ...filterQuery } = validate(
+      MonthQuerySchema,
+      query,
+    );
 
     return this.monthService.find(
       req.user.id,
@@ -31,6 +34,7 @@ export class MonthController {
       toTransactionFilter(filterQuery),
       today,
       currency,
+      toIncludeInbox(includeInbox),
     );
   }
 }

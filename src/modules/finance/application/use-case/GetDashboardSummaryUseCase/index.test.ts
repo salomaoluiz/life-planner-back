@@ -131,3 +131,53 @@ describe('no repeated reads (spec 083)', () => {
     expect(call.preloaded.cards).toHaveLength(1);
   });
 });
+
+describe('GetDashboardSummaryUseCase open items (spec 166 FR 8)', () => {
+  it('SHOULD report the inbox block apart AND leave it out without items', async () => {
+    mocks.rows.execute.mockImplementation(async ({ from }: { from: string }) =>
+      Promise.resolve(
+        from === mocks.input.from
+          ? [
+              mocks.rowOf({ amount: 4000, count: 2, inbox: true, projected: true }),
+              mocks.rowOf({
+                amount: 900,
+                inbox: true,
+                projected: true,
+                type: TransactionType.INCOME,
+              }),
+            ]
+          : [],
+      ),
+    );
+
+    const summary = await setup.execute({
+      ...mocks.input,
+      inbox: [
+        { countsInBalance: false, effectiveDate: '2026-10-10', signed: -1500 },
+        { countsInBalance: true, effectiveDate: '2026-10-11', signed: -2500 },
+        { countsInBalance: false, effectiveDate: '2030-01-01', signed: -999 },
+      ] as never,
+    });
+
+    expect(summary.expense.projected).toBe(4000);
+    expect(summary.income.projected).toBe(900);
+    expect(summary.inbox).toEqual({
+      count: 3,
+      expense: 4000,
+      income: 900,
+      withoutDestination: -1500,
+    });
+
+    mocks.rows.execute.mockResolvedValue([]);
+
+    expect((await setup.execute(mocks.input)).inbox).toBeUndefined();
+  });
+
+  it('SHOULD pass the items to the planned balance of the last day', async () => {
+    const inbox = [{ countsInBalance: true, effectiveDate: '2026-10-25', signed: -100 }] as never;
+
+    await setup.execute({ ...mocks.input, inbox });
+
+    expect(mocks.daily.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+  });
+});

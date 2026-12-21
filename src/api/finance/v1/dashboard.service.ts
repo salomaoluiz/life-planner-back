@@ -5,11 +5,15 @@ import { DashboardCommonInput } from '@finance/application/dto/GetDashboardRows'
 import { GetBalanceSeriesUseCase } from '@finance/application/use-case/GetBalanceSeriesUseCase';
 import { GetDashboardSummaryUseCase } from '@finance/application/use-case/GetDashboardSummaryUseCase';
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { TransactionType } from '@finance/domain/enum';
 
 // The request without the owners the caller can reach (resolved here, once per request).
-export type DashboardRequest = Omit<DashboardCommonInput, 'accessibleOwners'>;
+export type DashboardRequest = { includeInbox?: boolean } & Omit<
+  DashboardCommonInput,
+  'accessibleOwners' | 'inbox'
+>;
 
 @Injectable()
 export class DashboardService {
@@ -18,6 +22,7 @@ export class DashboardService {
     private readonly getBalanceSeriesUseCase: GetBalanceSeriesUseCase,
     private readonly getDashboardSummaryUseCase: GetDashboardSummaryUseCase,
     private readonly getFinanceTotalsUseCase: GetFinanceTotalsUseCase,
+    private readonly getInboxProjectionUseCase: GetInboxProjectionUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
   ) {}
 
@@ -28,13 +33,30 @@ export class DashboardService {
   ) {
     const accessibleOwners = await this.prepare(userId, request);
 
-    return this.getBalanceSeriesUseCase.execute({ ...request, accessibleOwners, granularity });
+    const series = await this.getBalanceSeriesUseCase.execute({
+      ...request,
+      accessibleOwners,
+      granularity,
+      inbox: await this.inboxOf(accessibleOwners, request),
+    });
+
+    // Spec 166: the lean payload carries `inbox` only on the points that have it.
+    return {
+      ...series,
+      points: series.points.map(({ inbox, ...point }) =>
+        inbox === 0 ? point : { ...point, inbox },
+      ),
+    };
   }
 
   async getSummary(userId: string, request: DashboardRequest) {
     const accessibleOwners = await this.prepare(userId, request);
 
-    return this.getDashboardSummaryUseCase.execute({ ...request, accessibleOwners });
+    return this.getDashboardSummaryUseCase.execute({
+      ...request,
+      accessibleOwners,
+      inbox: await this.inboxOf(accessibleOwners, request),
+    });
   }
 
   async getTotals(
@@ -52,7 +74,22 @@ export class DashboardService {
       ...request,
       ...totals,
       accessibleOwners,
+      inbox: await this.inboxOf(accessibleOwners, request),
       type: totals.type === undefined ? undefined : TransactionType[totals.type],
+    });
+  }
+
+  // Spec 166: the open items of the request, read once and shared by every dashboard read.
+  private async inboxOf(
+    accessibleOwners: Awaited<ReturnType<FinanceAccessService['resolve']>>,
+    request: DashboardRequest,
+  ) {
+    return this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      currency: request.currency,
+      includeInbox: request.includeInbox,
+      ownerIds: request.ownerIds,
+      today: request.today,
     });
   }
 

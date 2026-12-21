@@ -1,5 +1,7 @@
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 import { FinanceInboxKind } from '@finance/domain/enum';
+import { CurrencyCode, DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
+import { firstUnpaidInvoiceMonth, invoiceMonthOf } from '@finance/domain/service/InvoiceCalculator';
 import { matchesText } from '@finance/domain/service/TextMatch';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -16,6 +18,8 @@ export interface InboxProjectionItem {
   description: string;
   effectiveDate: string;
   id: string;
+  // The stored item, for the payloads that list it (month `inbox`, invoice detail).
+  item: FinanceInboxItemEntity;
   kind: FinanceInboxKind;
   owner: OwnerType;
   ownerId: string;
@@ -26,6 +30,12 @@ export interface InboxProjectionItem {
 }
 
 // The list filters an item follows (spec 166 FR 16).
+export interface InboxInvoiceEntry {
+  // Positive cents of the expense items on the invoice month.
+  amount: number;
+  count: number;
+  items: InboxProjectionItem[];
+}
 export interface InboxItemFilter {
   accountIds?: string[];
   categoryIds?: string[];
@@ -77,6 +87,36 @@ export function filterInbox(
     return !q || matchesText(item.description, q) || matchesText(item.sourceText ?? '', q);
   });
 }
+// Spec 166 FR 9: the expense items of one BRL card by the invoice month they land on: the month the closing rule gives
+// the item date, or the first later month without a payment record. Income items never sit on a card.
+export function inboxByInvoiceMonth(
+  items: InboxProjectionItem[],
+  card: { closingDay: number; currency?: CurrencyCode; id: string },
+  paidMonths: ReadonlySet<string>,
+): Map<string, InboxInvoiceEntry> {
+  const result = new Map<string, InboxInvoiceEntry>();
+
+  if ((card.currency ?? DEFAULT_CURRENCY) !== DEFAULT_CURRENCY) {
+    return result;
+  }
+
+  for (const item of items) {
+    if (item.creditCardId !== card.id || item.kind !== FinanceInboxKind.EXPENSE) {
+      continue;
+    }
+
+    const month = firstUnpaidInvoiceMonth(invoiceMonthOf(item.date, card.closingDay), paidMonths);
+    const current = result.get(month) ?? { amount: 0, count: 0, items: [] };
+
+    result.set(month, {
+      amount: current.amount + item.amount,
+      count: current.count + 1,
+      items: [...current.items, item],
+    });
+  }
+
+  return result;
+}
 export function inboxShare(items: InboxProjectionItem[]): InboxShare {
   const without = items.filter((item) => !item.countsInBalance);
 
@@ -106,6 +146,7 @@ export function toProjectionItems(
     description: item.description,
     effectiveDate: effectiveDateOf(item.date, today),
     id: item.id,
+    item,
     kind: item.kind,
     owner: item.owner,
     ownerId: item.ownerId,

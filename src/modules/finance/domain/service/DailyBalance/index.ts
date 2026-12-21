@@ -4,7 +4,7 @@ import { addDays, lastDayOfMonth } from '@finance/domain/service/RecurrenceSched
 export interface DailyBalanceInput {
   accounts: { accountId: string; opening: number }[];
   // Signed (negative) invoices that are not counted inside an account.
-  cardsDue: { amount: number; date: string }[];
+  cardsDue: { amount: number; date: string; inbox?: boolean }[];
   // `YYYY-MM`, the last month of the range (default `month`, spec 053)
   lastMonth?: string;
   // `YYYY-MM`, the first month
@@ -20,11 +20,15 @@ export interface DatedAmount {
   amount: number;
   // `YYYY-MM-DD`
   date: string;
+  // Spec 166: the amount comes from an open "To record" item.
+  inbox?: boolean;
 }
 export interface DayBalance {
   accounts: { accountId: string; balance: number }[];
   cardsDue: number;
   date: string;
+  // Spec 166: net cents of the "To record" items landing on this day (0 when none).
+  inbox: number;
   projected: boolean;
   total: number;
 }
@@ -74,6 +78,7 @@ export function buildDailyBalances(input: DailyBalanceInput): DayBalance[] {
       accounts,
       cardsDue: cards,
       date,
+      inbox: inboxOf(pendingByDay.get(date) ?? []) + inboxOf(cardsByDay.get(date) ?? []),
       projected: date > input.today && earliestFuture !== undefined && earliestFuture <= date,
       total: accounts.reduce((total, account) => total + account.balance, cards),
     });
@@ -102,6 +107,9 @@ function bucket<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
 }
 function effectiveDate(date: string, today: string): string {
   return date > today ? date : today;
+}
+function inboxOf(items: { amount: number; inbox?: boolean }[]): number {
+  return sum(items.filter((item) => item.inbox));
 }
 function min(a: string, b: string): string {
   return a < b ? a : b;

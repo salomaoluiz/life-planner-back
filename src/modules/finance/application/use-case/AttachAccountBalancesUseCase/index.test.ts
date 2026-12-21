@@ -18,8 +18,20 @@ it('SHOULD read the unpaid sums of ALL the accounts in ONE call AND derive each 
     today: mocks.today,
   });
   expect(result).toEqual([
-    { account: mocks.accountA, balance: 15000, projectedBalance: 14600 },
-    { account: mocks.accountB, balance: -300, projectedBalance: -300 },
+    {
+      account: mocks.accountA,
+      balance: 15000,
+      inboxAmount: 0,
+      inboxCount: 0,
+      projectedBalance: 14600,
+    },
+    {
+      account: mocks.accountB,
+      balance: -300,
+      inboxAmount: 0,
+      inboxCount: 0,
+      projectedBalance: -300,
+    },
   ]);
 });
 
@@ -37,4 +49,39 @@ it.each([
     ValidationError,
   );
   expect(mocks.accountRepository.findUnpaidSums).not.toHaveBeenCalled();
+});
+
+describe('spec 166: open inbox items', () => {
+  function item(patch: Record<string, unknown>) {
+    return {
+      accountId: 'account-a',
+      effectiveDate: '2026-10-20',
+      signed: -10000,
+      ...patch,
+    } as never;
+  }
+
+  it('SHOULD add the items due up to the end of the month AND keep the balance (AC 1)', async () => {
+    mocks.accountRepository.findUnpaidSums.mockResolvedValue([]);
+
+    const [a, b] = await setup.execute({
+      accounts: [mocks.accountA, mocks.accountB],
+      inbox: [
+        item({}),
+        item({ effectiveDate: '2026-10-31', signed: 2500 }),
+        item({ effectiveDate: '2026-11-01' }),
+        item({ accountId: null }),
+        item({ accountId: 'account-b', signed: -300 }),
+      ],
+      today: '2026-10-15',
+    });
+
+    expect(a).toMatchObject({
+      balance: 15000,
+      inboxAmount: -7500,
+      inboxCount: 2,
+      projectedBalance: 7500,
+    });
+    expect(b).toMatchObject({ inboxAmount: -300, inboxCount: 1, projectedBalance: -600 });
+  });
 });

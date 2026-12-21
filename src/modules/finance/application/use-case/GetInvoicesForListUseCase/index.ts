@@ -14,6 +14,7 @@ import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { hasFilter, TransactionFilter } from '@finance/domain/entity/TransactionFilter';
 import { InvoiceStatus, TransactionType } from '@finance/domain/enum';
 import { IFinanceTransactionRepository } from '@finance/domain/repository';
+import { filterInbox } from '@finance/domain/service/InboxProjection';
 import { countPurchases } from '@finance/domain/service/InvoicePurchaseCount';
 import { lastDayOfMonth } from '@finance/domain/service/RecurrenceSchedule';
 import { toSearchTerms } from '@finance/domain/service/TransactionSearch';
@@ -46,9 +47,10 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
     const range = input.month
       ? { from: `${input.month}-01`, to: lastDayOfMonth(`${input.month}-01`) }
       : { from: filter.from as string, to: filter.to as string };
-    const found = await this.findInvoicesInRangeUseCase.execute({
+    const { data, matches: found } = await this.findInvoicesInRangeUseCase.executeWithData({
       accessibleOwners: input.accessibleOwners,
       creditCardIds: filter.creditCardIds,
+      inbox: input.inbox,
       ownerIds: input.ownerIds,
       ...range,
       today: input.today,
@@ -81,6 +83,16 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
       rowMatcher.search ? this.transactionRepository.countCardPurchasesByInvoice(keys) : [],
     ]);
     const details = matches.map(({ card, invoice }): InvoiceDetail => {
+      // An open item sits on the invoice like a purchase that is not recorded yet: a category, tag, trip or text
+      // filter keeps no item (they only match recorded rows), `paid=true` keeps none either.
+      const inbox = rowMatcher.active
+        ? []
+        : filterInbox(
+            data
+              .find((item) => item.card.id === card.id)
+              ?.inboxItems?.get(invoice.referenceMonth) ?? [],
+            { paid: filter.paid },
+          );
       const invoiceRows = rows.filter(
         (row) => row.creditCardId === card.id && row.invoiceMonth === invoice.referenceMonth,
       );
@@ -89,6 +101,7 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
         return {
           card,
           ...splitInvoiceRows(invoiceRows),
+          inbox,
           invoice,
           purchaseCount: countPurchases(invoiceRows),
         };
@@ -114,6 +127,7 @@ export class GetInvoicesForListUseCase implements UseCaseWithParams<
           matchedCount: countPurchases(matching),
           purchaseCount,
         },
+        inbox,
         invoice,
         purchaseCount,
       };

@@ -108,3 +108,23 @@ describe('GetBalanceSeriesUseCase', () => {
     expect(series.points.every((point) => point.projected)).toBe(true);
   });
 });
+
+describe('open items (spec 166 FR 8)', () => {
+  it('SHOULD sum the inbox of the planned days of each projected bucket AND keep the past at 0', async () => {
+    const inbox = [{ accountId: 'acc-1', effectiveDate: '2026-10-25', signed: -300 }] as never;
+
+    mocks.daily.execute.mockResolvedValue({
+      accounts: [],
+      days: [
+        { accounts: [{ accountId: 'acc-1', balance: 72000 }], date: '2026-10-25', inbox: -300 },
+        { accounts: [{ accountId: 'acc-1', balance: 72000 }], date: '2026-10-31', inbox: -200 },
+      ],
+      month: '2026-10',
+    });
+
+    const series = await setup.execute({ ...mocks.input, inbox });
+
+    expect(series.points.map((point) => point.inbox)).toEqual([0, 0, 0, -500]);
+    expect(mocks.daily.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+  });
+});

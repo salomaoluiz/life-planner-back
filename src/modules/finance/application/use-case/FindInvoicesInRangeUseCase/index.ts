@@ -52,7 +52,11 @@ export class FindInvoicesInRangeUseCase implements UseCaseWithParams<
     const cards = (await this.creditCardRepository.findCreditCards(owners)).filter(
       (card) => !wanted || wanted.has(card.id),
     );
-    const data = await this.computeCardInvoicesUseCase.execute({ cards, today: input.today });
+    const data = await this.computeCardInvoicesUseCase.execute({
+      cards,
+      inbox: input.inbox,
+      today: input.today,
+    });
 
     const matches = data.flatMap((item) => {
       const months = new Set([

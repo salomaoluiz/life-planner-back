@@ -16,6 +16,7 @@ import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccoun
 import { GetCreditCardByIdUseCase } from '@finance/application/use-case/GetCreditCardByIdUseCase';
 import { GetCreditCardsOverviewUseCase } from '@finance/application/use-case/GetCreditCardsOverviewUseCase';
 import { GetCreditCardsUseCase } from '@finance/application/use-case/GetCreditCardsUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { UpdateCreditCardUseCase } from '@finance/application/use-case/UpdateCreditCardUseCase';
 import AccountEntity from '@finance/domain/entity/AccountEntity';
@@ -26,10 +27,12 @@ import { Invoice } from '@finance/domain/service/InvoiceCalculator';
 
 // Account ids are uuid strings; the calculator keeps them as plain strings, so the shape is already the wire shape.
 export function toInvoiceOutput(invoice: Invoice): z.infer<typeof InvoiceApiSchema> {
-  const { projectedAmount, projectedCount, projectedTotal, ...rest } = invoice;
+  const { inboxAmount, inboxCount, projectedAmount, projectedCount, projectedTotal, ...rest } =
+    invoice;
+  const lean = inboxCount > 0 ? { ...rest, inboxAmount, inboxCount } : rest;
 
   // Spec 096: lean payload, the three projected fields travel only for an invoice that has projected purchases.
-  return projectedCount > 0 ? { ...rest, projectedAmount, projectedCount, projectedTotal } : rest;
+  return projectedCount > 0 ? { ...lean, projectedAmount, projectedCount, projectedTotal } : lean;
 }
 
 function toCreditCardOutput(
@@ -72,6 +75,7 @@ export class CreditCardService {
     private readonly getCreditCardByIdUseCase: GetCreditCardByIdUseCase,
     private readonly getCreditCardsOverviewUseCase: GetCreditCardsOverviewUseCase,
     private readonly getCreditCardsUseCase: GetCreditCardsUseCase,
+    private readonly getInboxProjectionUseCase: GetInboxProjectionUseCase,
     private readonly materializeRecurrencesUseCase: MaterializeRecurrencesUseCase,
     private readonly updateCreditCardUseCase: UpdateCreditCardUseCase,
   ) {}
@@ -116,6 +120,7 @@ export class CreditCardService {
     userId: string,
     ownerIds?: string[],
     today?: string,
+    includeInbox = true,
   ): Promise<CreditCardsOverviewOutput> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
@@ -127,8 +132,15 @@ export class CreditCardService {
       today: resolved,
     });
 
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      includeInbox,
+      ownerIds,
+      today: resolved,
+    });
     const overview = await this.getCreditCardsOverviewUseCase.execute({
       accessibleOwners,
+      inbox,
       ownerIds,
       today: resolved,
     });

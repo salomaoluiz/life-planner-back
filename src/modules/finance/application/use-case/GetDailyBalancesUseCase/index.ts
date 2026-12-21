@@ -39,6 +39,8 @@ interface CardDue {
   accountId?: string;
   amount: number;
   date: string;
+  // Spec 166: the part of the due that comes from "To record" items.
+  inbox?: boolean;
 }
 
 // Spec 035: the end-of-day balance of every day of a month, from grouped sums (never the whole history),
@@ -108,7 +110,11 @@ export class GetDailyBalancesUseCase implements UseCaseWithParams<
         ? this.accountRepository.findUnpaidSumsUntil({ accountIds, to: monthEnd })
         : Promise.resolve<DatedAmount[]>([]),
       hasPending && cards.length > 0
-        ? this.computeCardInvoicesUseCase.execute({ cards, today: input.today })
+        ? this.computeCardInvoicesUseCase.execute({
+            cards,
+            inbox: input.inbox,
+            today: input.today,
+          })
         : Promise.resolve<CardInvoiceData[]>([]),
       hasPending && untilMonth > todayMonth
         ? this.getProjectionsUseCase.executeChunked({
@@ -133,13 +139,26 @@ export class GetDailyBalancesUseCase implements UseCaseWithParams<
       ),
       ...dues.flatMap((due) =>
         due.accountId && included.has(due.accountId)
-          ? [{ accountId: due.accountId, amount: due.amount, date: due.date }]
+          ? [{ accountId: due.accountId, amount: due.amount, date: due.date, inbox: due.inbox }]
+          : [],
+      ),
+      // Spec 166 FR 6: an open item of an included account counts on its day (a past date counts today).
+      ...(input.inbox ?? []).flatMap((item) =>
+        item.accountId && included.has(item.accountId)
+          ? [
+              {
+                accountId: item.accountId,
+                amount: item.signed,
+                date: item.effectiveDate,
+                inbox: true,
+              },
+            ]
           : [],
       ),
     ];
     const cardsDue = dues
       .filter((due) => !due.accountId || !included.has(due.accountId))
-      .map(({ amount, date }) => ({ amount, date }));
+      .map(({ amount, date, inbox }) => ({ amount, date, inbox }));
 
     return {
       accounts,
@@ -196,17 +215,24 @@ function invoicesDue(
     return [...merged.keys()].flatMap((month) => {
       const invoice = invoiceOf(month);
 
-      return invoice.payment === null &&
-        invoice.projectedTotal > 0 &&
-        invoice.paymentDate <= monthEnd
-        ? [
-            {
-              accountId: card.paymentAccountId,
-              amount: -invoice.projectedTotal,
-              date: invoice.paymentDate,
-            },
-          ]
-        : [];
+      if (
+        invoice.payment !== null ||
+        invoice.projectedTotal <= 0 ||
+        invoice.paymentDate > monthEnd
+      ) {
+        return [];
+      }
+
+      // Spec 166: the part of the due that comes from "To record" items is its own entry, flagged `inbox`.
+      const plain = invoice.projectedTotal - invoice.inboxAmount;
+      const base = { accountId: card.paymentAccountId, date: invoice.paymentDate };
+
+      return [
+        ...(plain > 0 ? [{ ...base, amount: -plain }] : []),
+        ...(invoice.inboxAmount > 0
+          ? [{ ...base, amount: -invoice.inboxAmount, inbox: true }]
+          : []),
+      ];
     });
   });
 }

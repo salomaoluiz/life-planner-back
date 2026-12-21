@@ -39,6 +39,9 @@ export interface Invoice {
   paymentDate: string;
   periodEnd: string;
   periodStart: string;
+  // Spec 166: the part of `projectedAmount/projectedCount` that comes from open "To record" items.
+  inboxAmount: number;
+  inboxCount: number;
   // Spec 096: projected rows of this invoice month (never part of net, total or amountDue).
   projectedAmount: number;
   projectedCount: number;
@@ -62,6 +65,9 @@ export interface InvoiceTotal {
   // NET: purchases minus credits.
   amount: number;
   earlyPaid?: number;
+  // Spec 166: already included in `projectedAmount/projectedCount`.
+  inboxAmount?: number;
+  inboxCount?: number;
   invoiceMonth: string;
   projectedAmount?: number;
   projectedCount?: number;
@@ -75,6 +81,8 @@ interface ChainEntry {
 interface ProjectedEntry {
   amount: number;
   count: number;
+  inboxAmount: number;
+  inboxCount: number;
 }
 interface YearMonth {
   month: number; // 1-12
@@ -83,7 +91,7 @@ interface YearMonth {
 
 const CLOSED_PAID_WINDOW = 3;
 const EMPTY_ENTRY: ChainEntry = { carryIn: 0, net: 0, total: 0 };
-const NO_PROJECTED: ProjectedEntry = { amount: 0, count: 0 };
+const NO_PROJECTED: ProjectedEntry = { amount: 0, count: 0, inboxAmount: 0, inboxCount: 0 };
 const MS_PER_DAY = 86_400_000;
 
 export function addInvoiceMonths(month: string, delta: number): string {
@@ -337,6 +345,8 @@ function buildInvoice(
     currency: card.currency ?? DEFAULT_CURRENCY,
     dueDate,
     earlyPaid,
+    inboxAmount: projected.inboxAmount,
+    inboxCount: projected.inboxCount,
     listDate: payment ? payment.paidOn : paymentDate,
     net: entry.net,
     payment,
@@ -402,7 +412,12 @@ function projectedOf(totals: InvoiceTotal[]): Map<string, ProjectedEntry> {
       .filter((total) => (total.projectedCount ?? 0) > 0)
       .map((total) => [
         total.invoiceMonth,
-        { amount: total.projectedAmount ?? 0, count: total.projectedCount ?? 0 },
+        {
+          amount: total.projectedAmount ?? 0,
+          count: total.projectedCount ?? 0,
+          inboxAmount: total.inboxAmount ?? 0,
+          inboxCount: total.inboxCount ?? 0,
+        },
       ]),
   );
 }

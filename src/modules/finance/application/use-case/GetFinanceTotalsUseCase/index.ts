@@ -24,9 +24,11 @@ export interface Amounts {
 }
 export interface CategoryTotal extends Amounts {
   archived: boolean;
-  categoryId: string;
+  // Spec 166 FR 14: null for the bucket of open items without category (`inbox: true`).
+  categoryId: null | string;
   count: number;
   hasChildren: boolean;
+  inbox?: true;
   name: string;
   // The rows of the parent category itself (only with `parentId`).
   self: boolean;
@@ -157,7 +159,30 @@ function byCategory(
   const hasChildren = new Set(categories.flatMap((category) => category.parentId ?? []));
   const groups = new Map<string, CategoryTotal>();
 
+  let uncategorized: CategoryTotal | undefined;
+
   for (const row of rows) {
+    if (row.categoryId === null) {
+      // The bucket is a root-level group: a drill-down into a parent never shows it.
+      if (parentId === undefined) {
+        uncategorized ??= {
+          archived: false,
+          categoryId: null,
+          count: 0,
+          hasChildren: false,
+          inbox: true,
+          name: '',
+          projected: 0,
+          realized: 0,
+          self: false,
+        };
+        add(uncategorized, row);
+        uncategorized.count += row.count;
+      }
+
+      continue;
+    }
+
     const key = groupKeyOf(row.categoryId, byId, parentId);
 
     if (key === undefined) {
@@ -181,7 +206,7 @@ function byCategory(
     groups.set(key.id + String(key.self), group);
   }
 
-  const items = [...groups.values()].sort(
+  const items = [...groups.values(), ...(uncategorized ? [uncategorized] : [])].sort(
     (a, b) => b.realized + b.projected - (a.realized + a.projected),
   );
 

@@ -235,3 +235,44 @@ it('SHOULD return no invoice for a currency the card is not in (spec 103)', asyn
   expect(await setup.execute({ ...mocks.input, filter: { currency: 'USD' } })).toEqual([]);
   expect(await setup.execute({ ...mocks.input, filter: { currency: 'BRL' } })).toHaveLength(1);
 });
+
+describe('open "To record" items (spec 166 FR 9)', () => {
+  it('SHOULD pass the items to the computation AND attach those of each invoice, except under an active row filter', async () => {
+    const item = {
+      accountId: null,
+      categoryId: 'cat-1',
+      creditCardId: 'card',
+      description: 'Posto',
+      sourceText: null,
+    };
+    const other = { ...item, categoryId: null, description: 'Outro' };
+    const inbox = [item, other] as never;
+
+    mocks.compute.execute.mockResolvedValue([
+      {
+        card: mocks.card,
+        inboxItems: new Map([['2026-10', [item, other]]]),
+        invoices: {},
+        payments: [],
+        totals: mocks.totals,
+      },
+    ]);
+
+    const [detail] = await setup.execute({ ...mocks.input, inbox });
+
+    expect(mocks.compute.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+    expect(detail.inbox).toEqual([item, other]);
+
+    const [paidOnly] = await setup.execute({ ...mocks.input, filter: { paid: false }, inbox });
+
+    expect(paidOnly.inbox).toEqual([item, other]);
+    expect(await setup.execute({ ...mocks.input, filter: { paid: true }, inbox })).toEqual([]);
+
+    // A text filter keeps only the matching purchases: no open item then.
+    mocks.transactionRepository.findCardPurchases.mockResolvedValueOnce([mocks.purchase]);
+
+    const [searched] = await setup.execute({ ...mocks.input, filter: { q: 'x' }, inbox });
+
+    expect(searched.inbox).toEqual([]);
+  });
+});

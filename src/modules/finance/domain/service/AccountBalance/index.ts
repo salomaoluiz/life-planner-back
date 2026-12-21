@@ -4,8 +4,16 @@ export interface AccountWithBalances {
   account: AccountEntity;
   // initial + Σ signed(paid rows): the stored ledger
   balance: number;
-  // balance + Σ signed(unpaid rows dated up to the last day of today's month)
+  // Spec 166: net cents and count of the open "To record" items of the account counted in `projectedBalance`.
+  inboxAmount: number;
+  inboxCount: number;
+  // balance + Σ signed(unpaid rows dated up to the last day of today's month) + the open inbox items
   projectedBalance: number;
+}
+// Spec 166: the open inbox items of one account due up to the end of today's month (signed cents).
+export interface InboxAccountSums {
+  amount: number;
+  count: number;
 }
 // Signed sum (income +, expense −) of the unpaid rows dated up to the end of today's month.
 export interface UnpaidSums {
@@ -22,10 +30,16 @@ export function endOfMonth(today: string): string {
 }
 
 // The ledger already counts only paid rows: the projection adds the unpaid ones due this month (overdue included).
-export function withBalances(account: AccountEntity, unpaid?: UnpaidSums): AccountWithBalances {
+export function withBalances(
+  account: AccountEntity,
+  unpaid?: UnpaidSums,
+  inbox?: InboxAccountSums,
+): AccountWithBalances {
   return {
     account,
     balance: account.ledgerBalance,
-    projectedBalance: account.ledgerBalance + (unpaid?.dueByEndOfMonth ?? 0),
+    inboxAmount: inbox?.amount ?? 0,
+    inboxCount: inbox?.count ?? 0,
+    projectedBalance: account.ledgerBalance + (unpaid?.dueByEndOfMonth ?? 0) + (inbox?.amount ?? 0),
   };
 }

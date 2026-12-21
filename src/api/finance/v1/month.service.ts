@@ -4,25 +4,31 @@ import { toDailyBalancesOutput } from '@api/finance/v1/account.service';
 import { MonthOutputShape } from '@api/finance/v1/dto/month.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
+import { toProjectedInboxOutput } from '@api/finance/v1/inbox-projection-output';
 import { toDetailOutput } from '@api/finance/v1/invoice.service';
 import { toProjectedOutput } from '@api/finance/v1/recurrence.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
+import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
 import {
   GetDailyBalancesUseCase,
   MAX_BALANCE_MONTHS_AHEAD,
 } from '@finance/application/use-case/GetDailyBalancesUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
 import { GetMonthSummaryUseCase } from '@finance/application/use-case/GetMonthSummaryUseCase';
 import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjectionsUseCase';
 import { GetTransactionsUseCase } from '@finance/application/use-case/GetTransactionsUseCase';
 import { LoadFilterCategoriesUseCase } from '@finance/application/use-case/LoadFilterCategoriesUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
+import CategoryEntity from '@finance/domain/entity/CategoryEntity';
+import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { TransactionFilter } from '@finance/domain/entity/TransactionFilter';
 import { CurrencyCode, DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
+import { filterInbox, InboxProjectionItem } from '@finance/domain/service/InboxProjection';
 import { addInvoiceMonths } from '@finance/domain/service/InvoiceCalculator';
 import { lastDayOfMonth } from '@finance/domain/service/RecurrenceSchedule';
 
@@ -32,8 +38,10 @@ const MONTH_ROWS_LIMIT = 500;
 @Injectable()
 export class MonthService {
   constructor(
+    private readonly expandCategoryIdsUseCase: ExpandCategoryIdsUseCase,
     private readonly financeAccessService: FinanceAccessService,
     private readonly getDailyBalancesUseCase: GetDailyBalancesUseCase,
+    private readonly getInboxProjectionUseCase: GetInboxProjectionUseCase,
     private readonly getInvoicesForListUseCase: GetInvoicesForListUseCase,
     private readonly getMonthSummaryUseCase: GetMonthSummaryUseCase,
     private readonly getProjectionsUseCase: GetProjectionsUseCase,
@@ -52,6 +60,7 @@ export class MonthService {
     filter?: TransactionFilter,
     today?: string,
     currency: CurrencyCode = DEFAULT_CURRENCY,
+    includeInbox = true,
   ): Promise<MonthOutputShape> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
     const resolvedToday = resolveToday(today);
@@ -75,6 +84,15 @@ export class MonthService {
       today: resolvedToday,
     });
 
+    // Spec 166: the open items are read once and shared by the balances, the invoices and the summary.
+    const inbox = await this.getInboxProjectionUseCase.execute({
+      accessibleOwners,
+      currency,
+      includeInbox,
+      ownerIds,
+      today: resolvedToday,
+    });
+
     const [page, invoices, dailyBalances, projections] = await Promise.all([
       this.getTransactionsUseCase.execute({
         accessibleOwners,
@@ -87,6 +105,7 @@ export class MonthService {
       this.getInvoicesForListUseCase.execute({
         accessibleOwners,
         filter: currencyFilter,
+        inbox,
         month,
         ownerIds,
         preloaded,
@@ -98,6 +117,7 @@ export class MonthService {
         : this.getDailyBalancesUseCase.execute({
             accessibleOwners,
             currency,
+            inbox,
             month,
             ownerIds,
             today: resolvedToday,
@@ -135,9 +155,11 @@ export class MonthService {
       nextCursor = next.nextCursor;
     }
 
+    const monthInbox = await this.monthInbox(accessibleOwners, inbox, month, filter, categories);
     const summary = await this.getMonthSummaryUseCase.execute({
       accountRows,
       currency,
+      inbox: monthInbox,
       invoices,
       month,
       projections,
@@ -145,8 +167,13 @@ export class MonthService {
 
     const invoiceSplits = await this.splitLookupsService.forInvoices(accessibleOwners, invoices);
 
+    const { inboxCount, inboxExpense, inboxIncome, ...baseSummary } = summary;
+
     return {
       dailyBalances: toDailyBalancesOutput(dailyBalances),
+      ...(monthInbox.length > 0
+        ? { inbox: monthInbox.map((item) => toProjectedInboxOutput(item)) }
+        : {}),
       invoices: invoices.map((detail, index) => toDetailOutput(detail, invoiceSplits[index])),
       lookups: await this.splitLookupsService.attach(
         accessibleOwners,
@@ -167,8 +194,34 @@ export class MonthService {
         items: page.items.map((row: TransactionEntity) => toTransactionItem(row)),
         nextCursor: page.nextCursor,
       },
-      summary,
+      summary:
+        inboxCount > 0 ? { ...baseSummary, inboxCount, inboxExpense, inboxIncome } : baseSummary,
     };
+  }
+
+  // Spec 166 FR 15-16: the items whose counting day is in the month and that follow the list filters.
+  private async monthInbox(
+    accessibleOwners: OwnerAccess[],
+    inbox: InboxProjectionItem[],
+    month: string,
+    filter: TransactionFilter | undefined,
+    categories: CategoryEntity[] | undefined,
+  ) {
+    const inMonth = inbox.filter((item) => item.effectiveDate.slice(0, 7) === month);
+
+    if (inMonth.length === 0) {
+      return inMonth;
+    }
+
+    const categoryIds = filter?.categoryIds?.length
+      ? await this.expandCategoryIdsUseCase.execute({
+          accessibleOwners,
+          categoryIds: filter.categoryIds,
+          preloaded: categories ? { categories } : undefined,
+        })
+      : undefined;
+
+    return filterInbox(inMonth, filter && { ...filter, categoryIds });
   }
 }
 

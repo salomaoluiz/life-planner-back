@@ -30,6 +30,11 @@ export const InboxItemApiSchema = z.object({
   tokenName: z.string().nullable(),
 });
 
+// Spec 166: an item as it counts in a projected number.
+export const InboxProjectedItemApiSchema = InboxItemApiSchema.extend({
+  countsInBalance: z.boolean(),
+});
+
 export const InboxListApiSchema = z.object({
   count: z.number().int(),
   items: z.array(InboxItemApiSchema),
@@ -46,6 +51,7 @@ export const InboxExternalCreateApiSchema = z.object({
 });
 
 export type InboxItemApi = z.infer<typeof InboxItemApiSchema>;
+export type InboxProjectedItemApi = z.infer<typeof InboxProjectedItemApiSchema>;
 
 export class InboxCountOutput extends createZodDto(InboxCountApiSchema) {}
 export class InboxExternalCreateOutput extends createZodDto(InboxExternalCreateApiSchema) {}

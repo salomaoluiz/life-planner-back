@@ -53,6 +53,9 @@ export const AccountApiSchema = z.object({
   icon: z.string(),
   id: z.uuid(),
   initialBalance: z.number().int(),
+  // Spec 166: net cents and count of the open "To record" items inside `projectedBalance` (only when there are any).
+  inboxAmount: z.number().int().optional(),
+  inboxCount: z.number().int().optional(),
   // Spec 094: the favorite account of the requesting user only.
   isFavorite: z.boolean(),
   name: z.string(),
@@ -87,6 +90,8 @@ export const DailyBalancesApiSchema = z.object({
       accounts: z.array(z.object({ accountId: z.uuid(), balance: z.number().int() })),
       cardsDue: z.number().int(),
       date: z.string(),
+      // Spec 166: net cents of the "To record" items landing on the day (only when not zero).
+      inbox: z.number().int().optional(),
       projected: z.boolean(),
       total: z.number().int(),
     }),

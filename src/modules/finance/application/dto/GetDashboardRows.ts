@@ -7,6 +7,7 @@ import {
   PreloadedSchema,
 } from '@finance/application/dto/FinanceCommon';
 import { TransactionSource } from '@finance/domain/enum';
+import { InboxProjectionItem } from '@finance/domain/service/InboxProjection';
 
 // Spec 046 §7: the parameters every dashboard endpoint shares (period, scope, currency and the 045 filters).
 export const DashboardCommonSchema = z.object({
@@ -24,6 +25,8 @@ export const DashboardCommonSchema = z.object({
     })
     .optional(),
   from: CalendarDateSchema,
+  // Spec 166: open "To record" items already read for the request (none = not counted).
+  inbox: z.array(z.custom<InboxProjectionItem>()).optional(),
   ownerIds: z.array(z.string()).optional(),
   preloaded: PreloadedSchema,
   to: CalendarDateSchema,

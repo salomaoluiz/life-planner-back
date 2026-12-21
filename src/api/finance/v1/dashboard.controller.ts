@@ -32,6 +32,7 @@ function toRequest(query: CommonQuery): DashboardRequest {
       tagIds: toOwnerIds(query.tagId),
     },
     from: query.from,
+    includeInbox: query.includeInbox !== 'false',
     ownerIds: toOwnerIds(query.ownerId),
     to: query.to,
     today: resolveToday(query.today),

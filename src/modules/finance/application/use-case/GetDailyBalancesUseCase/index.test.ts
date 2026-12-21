@@ -284,3 +284,74 @@ describe('preloaded accounts and cards (spec 083)', () => {
     expect(mocks.creditCardRepository.findCreditCards).not.toHaveBeenCalled();
   });
 });
+
+describe('open "To record" items (spec 166 FR 6)', () => {
+  function item(patch: Record<string, unknown>) {
+    return {
+      accountId: mocks.account.id,
+      effectiveDate: '2026-11-10',
+      signed: -10000,
+      ...patch,
+    } as never;
+  }
+
+  it('SHOULD lower the account from the item day on AND report day.inbox only that day (AC 1)', async () => {
+    const result = await setup.execute({ ...mocks.input, inbox: [item({})] });
+
+    expect(day(result.days, '2026-11-09').accounts[0].balance).toBe(70000);
+    expect(day(result.days, '2026-11-10').accounts[0].balance).toBe(60000);
+    expect(day(result.days, '2026-11-10').inbox).toBe(-10000);
+    expect(day(result.days, '2026-11-11').inbox).toBe(0);
+    expect(day(result.days, '2026-11-30').total).toBe(60000);
+  });
+
+  it('SHOULD carry an item counted today (past date) into a later month opening (AC 2)', async () => {
+    const result = await setup.execute({
+      ...mocks.input,
+      inbox: [item({ effectiveDate: '2026-10-20' })],
+    });
+
+    expect(day(result.days, '2026-11-01').accounts[0].balance).toBe(60000);
+  });
+
+  it('SHOULD ignore an item of an account that is not in the view', async () => {
+    const result = await setup.execute({ ...mocks.input, inbox: [item({ accountId: 'other' })] });
+
+    expect(day(result.days, '2026-11-30').total).toBe(70000);
+  });
+
+  it('SHOULD add the card items to the invoice due AND flag only their part as inbox', async () => {
+    mocks.creditCardRepository.findCreditCards.mockResolvedValue([mocks.card]);
+    mocks.compute.execute.mockResolvedValue([
+      {
+        card: mocks.card,
+        invoices: {},
+        payments: [],
+        totals: [
+          {
+            amount: 45000,
+            inboxAmount: 5000,
+            inboxCount: 1,
+            invoiceMonth: '2026-10',
+            projectedAmount: 5000,
+            projectedCount: 1,
+          },
+        ],
+      },
+    ]);
+
+    const result = await setup.execute({ ...mocks.input, inbox: [item({ accountId: null })] });
+
+    expect(day(result.days, '2026-11-05').cardsDue).toBe(-50000);
+    expect(day(result.days, '2026-11-05').inbox).toBe(-5000);
+  });
+
+  it('SHOULD pass the items to the card invoices', async () => {
+    mocks.creditCardRepository.findCreditCards.mockResolvedValue([mocks.card]);
+    const inbox = [item({})];
+
+    await setup.execute({ ...mocks.input, inbox });
+
+    expect(mocks.compute.execute).toHaveBeenCalledWith(expect.objectContaining({ inbox }));
+  });
+});

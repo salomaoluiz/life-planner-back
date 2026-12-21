@@ -176,6 +176,7 @@ it('SHOULD attach the split summaries of the invoices with ONE lookup (spec 130)
   const detail = {
     card,
     credits: [],
+    inbox: [],
     invoice: {
       amount: 100,
       amountDue: 100,
@@ -215,4 +216,142 @@ it('SHOULD attach the split summaries of the invoices with ONE lookup (spec 130)
 
   expect(spies.splitLookupsService.forInvoices).toHaveBeenCalledTimes(1);
   expect(result.invoices[0].splits).toEqual(splits);
+});
+
+describe('open "To record" items (spec 166)', () => {
+  const personal = { owner: 'USER', ownerId: '5fb9220d-9b0f-4d32-a248-6492457c3890' };
+  function item(id: string, patch: Record<string, unknown> = {}) {
+    return {
+      accountId: 'a',
+      amount: 2000,
+      categoryId: null,
+      countsInBalance: true,
+      creditCardId: null,
+      description: `Item ${id}`,
+      effectiveDate: '2026-11-05',
+      id,
+      item: {
+        accountId: 'a',
+        amount: 2000,
+        categoryId: null,
+        createdAt: new Date('2026-11-01T00:00:00.000Z'),
+        creditCardId: null,
+        currency: 'BRL',
+        date: '2026-11-05',
+        description: `Item ${id}`,
+        id,
+        kind: 'EXPENSE',
+        missingFxCount: 0,
+        month: null,
+        owner: 'USER',
+        ownerId: personal.ownerId,
+        source: 'API',
+        sourceText: null,
+        tokenName: 'Wallet',
+      },
+      kind: 'EXPENSE',
+      signed: -2000,
+      sourceText: null,
+      ...patch,
+    };
+  }
+
+  it('SHOULD read the items once AND hand them to the balances, the invoices and the summary', async () => {
+    const items = [item('1')];
+
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce(items);
+
+    await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
+
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'BRL', includeInbox: true, today }),
+    );
+    expect(mocks.getDailyBalancesUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox: items }),
+    );
+    expect(mocks.getInvoicesForListUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox: items }),
+    );
+    expect(mocks.getMonthSummaryUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inbox: items }),
+    );
+  });
+
+  it('SHOULD list only the items of the month that follow the filters, with countsInBalance', async () => {
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([
+      item('in-month'),
+      item('other-month', { effectiveDate: '2026-12-02' }),
+      item('other-account', { accountId: 'b' }),
+      item('no-destination', { accountId: null, countsInBalance: false }),
+    ]);
+
+    const result = await setup.find(
+      mocks.userId,
+      '2026-11',
+      undefined,
+      { accountIds: ['a'] },
+      today,
+    );
+
+    expect(result.inbox?.map((entry) => entry.id)).toEqual(['in-month']);
+    expect(result.inbox?.[0]).toMatchObject({ countsInBalance: true, tokenName: 'Wallet' });
+    expect(result.rows.items.every((row) => row.id !== 'in-month')).toBe(true);
+  });
+
+  it('SHOULD omit inbox and the summary fields WHEN the month has no item, AND ask for none when the switch is off', async () => {
+    const result = await setup.find(
+      mocks.userId,
+      '2026-11',
+      undefined,
+      undefined,
+      today,
+      'BRL',
+      false,
+    );
+
+    expect(result).not.toHaveProperty('inbox');
+    expect(result.summary).not.toHaveProperty('inboxCount');
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ includeInbox: false }),
+    );
+  });
+
+  it('SHOULD expand the category filter to its descendants before matching items', async () => {
+    mocks.expandCategoryIdsUseCase.execute.mockResolvedValueOnce(['parent', 'child']);
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([
+      item('child-item', { categoryId: 'child' }),
+      item('plain'),
+    ]);
+
+    const result = await setup.find(
+      mocks.userId,
+      '2026-11',
+      undefined,
+      { categoryIds: ['parent'] },
+      today,
+    );
+
+    expect(result.inbox?.map((entry) => entry.id)).toEqual(['child-item']);
+  });
+
+  it('SHOULD report the summary inbox fields WHEN there are items', async () => {
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([item('1')]);
+    mocks.getMonthSummaryUseCase.execute.mockResolvedValueOnce({
+      currency: 'BRL',
+      expense: 0,
+      inboxCount: 1,
+      inboxExpense: 2000,
+      inboxIncome: 0,
+      income: 0,
+      projectedExpense: 0,
+      projectedIncome: 0,
+      toPay: 2000,
+      toReceive: 0,
+    });
+
+    const result = await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
+
+    expect(result.summary).toMatchObject({ inboxCount: 1, inboxExpense: 2000, inboxIncome: 0 });
+  });
 });

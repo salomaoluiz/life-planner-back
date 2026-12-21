@@ -51,6 +51,7 @@ beforeEach(async () => {
 
 const mocks = {
   card: cardMock,
+  compute: computeMock,
   creditCardRepository: creditCardRepositoryMock,
   input: inputMock,
   purchase: purchaseMock,

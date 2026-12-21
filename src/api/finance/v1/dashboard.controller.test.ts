@@ -56,6 +56,7 @@ it('SHOULD forward the period, scope, currency AND the 045 filters to the summar
       tagIds: [id],
     },
     from: '2025-11-01',
+    includeInbox: true,
     ownerIds: [id],
     to: '2026-10-31',
     today: '2026-10-20',
@@ -114,5 +115,16 @@ it('SHOULD pass the grouping to the totals AND require the type for category and
   );
   await expect(setup.totals(request, { ...query, groupBy: 'NOPE' })).rejects.toThrow(
     ValidationError,
+  );
+});
+
+it('SHOULD turn the switch off with ?includeInbox=false (spec 166 FR 19)', async () => {
+  const setup = await build();
+
+  await setup.summary(request, { ...query, includeInbox: 'false' });
+
+  expect(serviceMock.getSummary).toHaveBeenLastCalledWith(
+    'user-1',
+    expect.objectContaining({ includeInbox: false }),
   );
 });

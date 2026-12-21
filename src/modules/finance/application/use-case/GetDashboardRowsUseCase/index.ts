@@ -17,6 +17,7 @@ import {
   IFinanceCreditCardRepository,
   IFinanceTransactionRepository,
 } from '@finance/domain/repository';
+import { filterInbox } from '@finance/domain/service/InboxProjection';
 import { addInvoiceMonths, invoiceBuilderFor } from '@finance/domain/service/InvoiceCalculator';
 import { lastDayOfMonth } from '@finance/domain/service/RecurrenceSchedule';
 import { parseAmountQuery } from '@finance/domain/service/TransactionSearch';
@@ -28,8 +29,11 @@ export interface DashboardRow {
   amount: number;
   // `YYYY-MM-DD` the amount counts on: the row date, or the date its invoice was paid / is expected.
   bucketDate: string;
-  categoryId: string;
+  // Spec 166: null for an open item without category.
+  categoryId: null | string;
   count: number;
+  // Spec 166: the amount comes from an open "To record" item (always projected).
+  inbox?: boolean;
   projected: boolean;
   tagId: null | string;
   type: TransactionType;
@@ -154,7 +158,59 @@ export class GetDashboardRowsUseCase implements UseCaseWithParams<
       ];
     });
 
-    return [...stored, ...(await this.projectedRows(input, source, categories))];
+    return [
+      ...stored,
+      ...(await this.projectedRows(input, source, categories)),
+      ...(await this.inboxRows(input, source, categories)),
+    ];
+  }
+
+  // Spec 166 FR 8: an open item is a projected row on its counting day; it never counts as realized.
+  private async inboxRows(
+    input: GetDashboardRowsInput,
+    source: TransactionSource | undefined,
+    categories: CategoryEntity[] | undefined,
+  ): Promise<DashboardRow[]> {
+    const filter = input.filter ?? {};
+
+    if (!input.inbox?.length || filter.tagIds?.length) {
+      return [];
+    }
+
+    const categoryIds = filter.categoryIds?.length
+      ? await this.expandCategoryIdsUseCase.execute({
+          accessibleOwners: input.accessibleOwners,
+          categoryIds: filter.categoryIds,
+          preloaded: categories ? { categories } : undefined,
+        })
+      : undefined;
+    const matching = filterInbox(input.inbox, {
+      accountIds: filter.accountIds,
+      categoryIds,
+      creditCardIds: filter.creditCardIds,
+      paid: filter.paid,
+      q: filter.q,
+    });
+
+    return matching.flatMap((item) =>
+      item.effectiveDate < input.from ||
+      item.effectiveDate > input.to ||
+      (source === TransactionSource.ACCOUNT && item.creditCardId !== null) ||
+      (source === TransactionSource.CARD && item.creditCardId === null)
+        ? []
+        : [
+            {
+              amount: item.amount,
+              bucketDate: item.effectiveDate,
+              categoryId: item.categoryId,
+              count: 1,
+              inbox: true,
+              projected: true,
+              tagId: null,
+              type: item.signed > 0 ? TransactionType.INCOME : TransactionType.EXPENSE,
+            },
+          ],
+    );
   }
 
   // Spec 053 FR 11: the recurrence occurrences after the end of the current month exist only as projections.

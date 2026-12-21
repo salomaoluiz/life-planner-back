@@ -26,6 +26,7 @@ describe('findAllForList', () => {
       [accountId],
       '2026-10-15',
       undefined,
+      true,
     );
     await expect(setup.findAllForList(mocks.request, {})).rejects.toThrow(ValidationError);
     await expect(setup.findAllForList(mocks.request, { month: '2026-13' })).rejects.toThrow(
@@ -56,6 +57,7 @@ describe('findAllForList filters (spec 045)', () => {
         q: 'mercado',
         to: '2025-02-28',
       },
+      true,
     );
   });
 
@@ -77,6 +79,7 @@ describe('findOne', () => {
       cardId,
       '2026-10',
       undefined,
+      true,
     );
     await expect(setup.findOne(mocks.request, cardId, 'oct', {})).rejects.toThrow(ValidationError);
   });

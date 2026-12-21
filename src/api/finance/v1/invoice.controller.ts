@@ -30,6 +30,7 @@ import { FinanceEtag } from '@api/finance/v1/finance-etag';
 import {
   OwnerIdQuerySchema,
   TodayQuerySchema,
+  toIncludeInbox,
   toOwnerIds,
   toTransactionFilter,
   TransactionFilterQueryFields,
@@ -84,7 +85,10 @@ export class InvoiceController {
     @Request() req: JwtPayload & Request,
     @Query() query: Record<string, unknown>,
   ) {
-    const { month, ownerId, today, ...filterQuery } = validate(ListInvoicesQuerySchema, query);
+    const { includeInbox, month, ownerId, today, ...filterQuery } = validate(
+      ListInvoicesQuerySchema,
+      query,
+    );
 
     return this.invoiceService.findForList(
       req.user.id,
@@ -92,6 +96,7 @@ export class InvoiceController {
       toOwnerIds(ownerId),
       today,
       toTransactionFilter(filterQuery),
+      toIncludeInbox(includeInbox),
     );
   }
 
@@ -103,13 +108,14 @@ export class InvoiceController {
     @Param('month') month: string,
     @Query() query: Record<string, unknown>,
   ) {
-    const { today } = validate(TodayQuerySchema, query);
+    const { includeInbox, today } = validate(TodayQuerySchema, query);
 
     return this.invoiceService.findOne(
       req.user.id,
       id,
       validate(InvoiceMonthParamSchema, month),
       today,
+      toIncludeInbox(includeInbox),
     );
   }
 

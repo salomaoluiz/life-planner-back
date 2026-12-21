@@ -159,3 +159,59 @@ describe('categories read once (spec 083)', () => {
     }
   });
 });
+
+describe('GetFinanceTotalsUseCase open items (spec 166 FR 14)', () => {
+  it('SHOULD add the bucket "without category" with inbox true, only at the root level', async () => {
+    mocks.rows.execute.mockResolvedValue([
+      mocks.rowOf({ amount: 300, categoryId: 'food' }),
+      mocks.rowOf({ amount: 4200, categoryId: null, count: 1, inbox: true, projected: true }),
+      mocks.rowOf({ amount: 800, categoryId: null, count: 1, inbox: true, projected: true }),
+    ]);
+
+    const root = await setup.execute({
+      ...mocks.input,
+      groupBy: 'CATEGORY',
+      type: TransactionType.EXPENSE,
+    });
+
+    expect(root).toMatchObject({
+      items: [
+        { categoryId: null, count: 2, inbox: true, projected: 5000, realized: 0, self: false },
+        { categoryId: 'food', realized: 300 },
+      ],
+      total: 5300,
+    });
+
+    const child = await setup.execute({
+      ...mocks.input,
+      groupBy: 'CATEGORY',
+      parentId: 'housing',
+      type: TransactionType.EXPENSE,
+    });
+
+    expect(child).toMatchObject({
+      items: expect.not.arrayContaining([expect.objectContaining({ categoryId: null })]),
+    });
+  });
+
+  it('SHOULD count an item in untagged for the tag grouping', async () => {
+    mocks.rows.execute.mockResolvedValue([
+      mocks.rowOf({
+        amount: 700,
+        categoryId: null,
+        count: 1,
+        inbox: true,
+        projected: true,
+        tagId: null,
+      }),
+    ]);
+
+    const result = await setup.execute({
+      ...mocks.input,
+      groupBy: 'TAG',
+      type: TransactionType.EXPENSE,
+    });
+
+    expect(result).toMatchObject({ untagged: { count: 1, projected: 700, realized: 0 } });
+  });
+});

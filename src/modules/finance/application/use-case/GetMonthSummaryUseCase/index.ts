@@ -2,12 +2,15 @@ import { ProjectedOccurrence } from '@finance/domain/entity/ProjectedOccurrence'
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { InvoiceStatus, TransactionType } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
+import { InboxProjectionItem } from '@finance/domain/service/InboxProjection';
 import { Invoice } from '@finance/domain/service/InvoiceCalculator';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 
 export interface GetMonthSummaryInput {
   // Every account row of the month that matches the filter (not only the first page).
   accountRows: TransactionEntity[];
+  // Spec 166: the open "To record" items of the month that follow the list filters (income +, expense −).
+  inbox?: InboxProjectionItem[];
   // `filtered` is set when the list was filtered (spec 045): only the matching purchases count then.
   invoices: {
     filtered?: { filteredTotal: number };
@@ -25,6 +28,10 @@ export interface GetMonthSummaryInput {
 export interface MonthSummary {
   currency: CurrencyCode;
   expense: number;
+  // Spec 166: open items of the month; their expense is inside `toPay`, their income inside `toReceive`.
+  inboxCount: number;
+  inboxExpense: number;
+  inboxIncome: number;
   income: number;
   projectedExpense: number;
   projectedIncome: number;
@@ -42,6 +49,9 @@ export class GetMonthSummaryUseCase implements UseCaseWithParams<
     const summary: MonthSummary = {
       currency: params.currency,
       expense: 0,
+      inboxCount: 0,
+      inboxExpense: 0,
+      inboxIncome: 0,
       income: 0,
       projectedExpense: 0,
       projectedIncome: 0,
@@ -64,6 +74,18 @@ export class GetMonthSummaryUseCase implements UseCaseWithParams<
       } else {
         summary.expense += row.value;
         summary.toPay += row.paid ? 0 : row.value;
+      }
+    }
+
+    for (const item of params.inbox ?? []) {
+      summary.inboxCount += 1;
+
+      if (item.signed > 0) {
+        summary.inboxIncome += item.amount;
+        summary.toReceive += item.amount;
+      } else {
+        summary.inboxExpense += item.amount;
+        summary.toPay += item.amount;
       }
     }
 

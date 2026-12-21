@@ -9,6 +9,7 @@ import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccoun
 import { GetCreditCardByIdUseCase } from '@finance/application/use-case/GetCreditCardByIdUseCase';
 import { GetCreditCardsOverviewUseCase } from '@finance/application/use-case/GetCreditCardsOverviewUseCase';
 import { GetCreditCardsUseCase } from '@finance/application/use-case/GetCreditCardsUseCase';
+import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { UpdateCreditCardUseCase } from '@finance/application/use-case/UpdateCreditCardUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -99,10 +100,13 @@ const materializeRecurrencesUseCaseMock = { execute: jest.fn().mockResolvedValue
 
 // endregion Mocks
 
+const getInboxProjectionUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
+
 let setup: CreditCardService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  getInboxProjectionUseCaseMock.execute.mockResolvedValue([]);
 
   const module = await Test.createTestingModule({
     providers: [
@@ -114,6 +118,7 @@ beforeEach(async () => {
       { provide: GetCreditCardByIdUseCase, useValue: getByIdUseCaseMock },
       { provide: GetCreditCardsOverviewUseCase, useValue: overviewUseCaseMock },
       { provide: GetCreditCardsUseCase, useValue: getUseCaseMock },
+      { provide: GetInboxProjectionUseCase, useValue: getInboxProjectionUseCaseMock },
       { provide: UpdateCreditCardUseCase, useValue: updateUseCaseMock },
       { provide: MaterializeRecurrencesUseCase, useValue: materializeRecurrencesUseCaseMock },
     ],
@@ -132,6 +137,7 @@ const mocks = {
   financeAccessService: financeAccessServiceMock,
   getAccountsByIdsUseCase: getAccountsByIdsUseCaseMock,
   getByIdUseCase: getByIdUseCaseMock,
+  getInboxProjectionUseCase: getInboxProjectionUseCaseMock,
   getUseCase: getUseCaseMock,
   linkedAccountId,
   materializeRecurrencesUseCase: materializeRecurrencesUseCaseMock,

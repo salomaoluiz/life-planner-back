@@ -56,7 +56,12 @@ describe('findAllOverview', () => {
   it('SHOULD call the service with the normalized owner ids', async () => {
     await setup.findAllOverview(mocks.request as never, {});
 
-    expect(mocks.creditCardService.findOverview).toHaveBeenCalledWith(userId, undefined, undefined);
+    expect(mocks.creditCardService.findOverview).toHaveBeenCalledWith(
+      userId,
+      undefined,
+      undefined,
+      true,
+    );
   });
 
   it('SHOULD forward the client today', async () => {
@@ -66,6 +71,18 @@ describe('findAllOverview', () => {
       userId,
       undefined,
       '2026-10-15',
+      true,
+    );
+  });
+
+  it('SHOULD pass false for ?includeInbox=false (spec 166)', async () => {
+    await setup.findAllOverview(mocks.request as never, { includeInbox: 'false' });
+
+    expect(mocks.creditCardService.findOverview).toHaveBeenLastCalledWith(
+      userId,
+      undefined,
+      undefined,
+      false,
     );
   });
 });
