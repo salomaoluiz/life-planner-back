@@ -61,6 +61,7 @@ import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindIn
 import { FindReinvestmentSettingsUseCase } from '@finance/application/use-case/FindReinvestmentSettingsUseCase';
 import { FindSettlementLinkCandidatesUseCase } from '@finance/application/use-case/FindSettlementLinkCandidatesUseCase';
 import { FindSettlementRowsUseCase } from '@finance/application/use-case/FindSettlementRowsUseCase';
+import { FindTransactionFinancingUseCase } from '@finance/application/use-case/FindTransactionFinancingUseCase';
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { FindTripUnpaidRowsUseCase } from '@finance/application/use-case/FindTripUnpaidRowsUseCase';
@@ -84,6 +85,8 @@ import { GetDescriptionDictionaryUseCase } from '@finance/application/use-case/G
 import { GetFamilyArchiveBlockersUseCase } from '@finance/application/use-case/GetFamilyArchiveBlockersUseCase';
 import { GetFinanceTotalsUseCase } from '@finance/application/use-case/GetFinanceTotalsUseCase';
 import { GetFinancingHistoryUseCase } from '@finance/application/use-case/GetFinancingHistoryUseCase';
+import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/GetFinancingItemPanelsUseCase';
+import { GetFinancingLookupsUseCase } from '@finance/application/use-case/GetFinancingLookupsUseCase';
 import { GetFinancingsUseCase } from '@finance/application/use-case/GetFinancingsUseCase';
 import { GetFinancingUseCase } from '@finance/application/use-case/GetFinancingUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
@@ -146,6 +149,7 @@ import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
 import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/UnlinkRowsFromBookingUseCase';
 import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
+import { UnlinkTransactionFromFinancingUseCase } from '@finance/application/use-case/UnlinkTransactionFromFinancingUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { UpdateCardEarlyPaymentUseCase } from '@finance/application/use-case/UpdateCardEarlyPaymentUseCase';
@@ -366,6 +370,10 @@ const useCases = [
   SimulateFinancingUseCase,
   SyncFinancingItemsUseCase,
   UpdateFinancingUseCase,
+  GetFinancingLookupsUseCase,
+  GetFinancingItemPanelsUseCase,
+  UnlinkTransactionFromFinancingUseCase,
+  FindTransactionFinancingUseCase,
 ];
 
 @Module({

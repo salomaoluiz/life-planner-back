@@ -11,10 +11,12 @@ import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import {
   CreateFinancingEventRepositoryParams,
   CreateFinancingRepositoryParams,
+  FinancingLookup,
   FinancingPaymentRow,
   IFinanceFinancingRepository,
   UpdateFinancingRepositoryParams,
 } from '@finance/domain/repository';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 function toDate(month: string): Date {
   return new Date(`${month.length === 7 ? `${month}-01` : month}T00:00:00.000Z`);
@@ -114,6 +116,19 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
 
   async findFinancingIdOfTransaction(transactionId: string): Promise<null | string> {
     return this.datasource.findTransactionFinancingId(transactionId);
+  }
+
+  async findFinancingLookups(ids: string[]): Promise<FinancingLookup[]> {
+    const rows = await this.datasource.findLookups(ids);
+
+    return rows.map((row) => ({
+      color: row.color,
+      icon: row.icon,
+      id: row.id,
+      name: row.name,
+      owner: OwnerType[row.owner as keyof typeof OwnerType],
+      ownerId: row.owner_id,
+    }));
   }
 
   async findFinancingPayments(financingIds: string[]): Promise<FinancingPaymentRow[]> {

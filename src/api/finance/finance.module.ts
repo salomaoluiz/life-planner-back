@@ -16,6 +16,9 @@ import { DashboardService } from '@api/finance/v1/dashboard.service';
 import { DescriptionDictionaryController } from '@api/finance/v1/description-dictionary.controller';
 import { DescriptionDictionaryService } from '@api/finance/v1/description-dictionary.service';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
+import { FinancingController } from '@api/finance/v1/financing.controller';
+import { FinancingService } from '@api/finance/v1/financing.service';
 import { FxRateController } from '@api/finance/v1/fx-rate.controller';
 import { FxRateService } from '@api/finance/v1/fx-rate.service';
 import { InboxController } from '@api/finance/v1/inbox.controller';
@@ -25,6 +28,7 @@ import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
 import { InvoiceService } from '@api/finance/v1/invoice.service';
 import { FinanceInboxCleanupJob } from '@api/finance/v1/job/FinanceInboxCleanupJob';
+import { FinancingInstallmentsJob } from '@api/finance/v1/job/FinancingInstallmentsJob';
 import { MonthController } from '@api/finance/v1/month.controller';
 import { MonthService } from '@api/finance/v1/month.service';
 import { RecurrenceProjectionController } from '@api/finance/v1/recurrence-projection.controller';
@@ -63,6 +67,7 @@ import { UserModule } from '@user/user.module';
     CategoryIconController,
     InvoiceController,
     // Spec 165: `GET finance/inbox/count` is declared before any `:id` route of its own controller.
+    FinancingController,
     InboxController,
     FxRateController,
     MonthController,
@@ -101,6 +106,9 @@ import { UserModule } from '@user/user.module';
     DashboardService,
     FinanceAccessService,
     FinanceInboxCleanupJob,
+    FinancingInstallmentsJob,
+    FinancingLookupsService,
+    FinancingService,
     InboxService,
     InstallmentPlanService,
     InvoiceService,

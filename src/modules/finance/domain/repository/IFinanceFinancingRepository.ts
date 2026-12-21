@@ -35,6 +35,14 @@ export interface CreateFinancingRepositoryParams {
   startMonth: string;
 }
 export type FinancingEventKind = 'BALANCE_ADJUSTMENT' | 'EXTRA_PAYMENT' | 'TERM_CHANGE';
+export interface FinancingLookup {
+  color: null | string;
+  icon: null | string;
+  id: string;
+  name: string;
+  owner: OwnerType;
+  ownerId: string;
+}
 // A paid, BRL expense row linked to a financing (FR 27). `month` is its `financing_month` (null for an extra payment).
 export interface FinancingPaymentRow {
   amount: number;
@@ -82,6 +90,7 @@ export type IFinanceFinancingRepository = {
   findFinancingEvents(financingIds: string[]): Promise<FinancingEventEntity[]>;
   // The financing a transaction pays, when any (null when none).
   findFinancingIdOfTransaction(transactionId: string): Promise<null | string>;
+  findFinancingLookups(ids: string[]): Promise<FinancingLookup[]>;
   findFinancingPayments(financingIds: string[]): Promise<FinancingPaymentRow[]>;
   findFinancingsByOwners(owners: OwnerAccess[]): Promise<FinancingEntity[]>;
   // Clears `financing_id`/`financing_month` of a payment row (FR 26).

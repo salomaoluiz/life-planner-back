@@ -53,6 +53,24 @@
     "reason": "Needs fixtures beyond the single-record cycle of this slice (cards with invoices, plans, occurrences); no safe create-then-delete recipe yet.",
     "scenario": ""
   },
+  "DELETE /api/v1/finance/financings/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "DELETE /api/v1/finance/financings/:id/events/:eventId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/finance/installment-plans/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -338,11 +356,55 @@
     "scenario": "currency=BRL&from={monthStart}&to={monthEnd}&groupBy=CATEGORY&type=EXPENSE",
     "revalidate": true
   },
-  "GET /api/v1/finance/inbox": {
+  "GET /api/v1/finance/financings": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 5,
+    "p50Ms": null,
+    "scenario": ""
+  },
+  "GET /api/v1/finance/financings #revalidate": {
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
     "maxQueries": 3,
+    "p50Ms": null,
+    "scenario": "",
+    "revalidate": true
+  },
+  "GET /api/v1/finance/financings/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Needs a financing in the perf dataset (perf tests only read, spec 093); the list route covers the shared queries.",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/financings/:id/history": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Needs a financing in the perf dataset (perf tests only read, spec 093); the list route covers the shared queries.",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/fx-rates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 2,
+    "p50Ms": null,
+    "reason": "Calls the market-data providers when the day is not stored: not measured by the perf harness (spec 145: at most 2 queries when stored).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/inbox": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 4,
     "p50Ms": null,
     "scenario": ""
   },
@@ -716,6 +778,15 @@
     "reason": "Needs fixtures beyond the single-record cycle of this slice (cards with invoices, plans, occurrences); no safe create-then-delete recipe yet.",
     "scenario": ""
   },
+  "PATCH /api/v1/finance/financings/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PATCH /api/v1/finance/installment-plans/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -836,6 +907,60 @@
     "reason": "Needs fixtures beyond the single-record cycle of this slice (cards with invoices, plans, occurrences); no safe create-then-delete recipe yet.",
     "scenario": ""
   },
+  "POST /api/v1/finance/financings": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/financings/:id/amortizations": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/financings/:id/balance-adjustments": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/financings/:id/simulate": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/financings/:id/term": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/financings/preview": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "POST /api/v1/finance/inbox": {
     "indexes": null,
     "kind": "unmeasured",
@@ -948,6 +1073,16 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "POST /api/v1/finance/transactions/:id/confirm-amount": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "maxQueriesInTx": 15,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "POST /api/v1/finance/transactions/confirm-amounts": {
     "indexes": null,
     "kind": "unmeasured",
@@ -974,25 +1109,6 @@
     "maxQueriesInTx": 14,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
-    "scenario": ""
-  },
-  "POST /api/v1/finance/transactions/:id/confirm-amount": {
-    "indexes": null,
-    "kind": "unmeasured",
-    "maxBytes": null,
-    "maxQueries": 0,
-    "maxQueriesInTx": 15,
-    "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
-    "scenario": ""
-  },
-  "GET /api/v1/finance/fx-rates": {
-    "indexes": null,
-    "kind": "unmeasured",
-    "maxBytes": null,
-    "maxQueries": 2,
-    "p50Ms": null,
-    "reason": "Calls the market-data providers when the day is not stored: not measured by the perf harness (spec 145: at most 2 queries when stored).",
     "scenario": ""
   }
 }

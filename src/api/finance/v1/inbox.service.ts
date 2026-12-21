@@ -3,10 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { InboxItemApi } from '@api/finance/v1/dto/inbox.dto';
 import { resolveExternalInboxDate } from '@api/finance/v1/external-inbox-date';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { resolveFinancingContext } from '@api/finance/v1/financing.service';
 import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
+import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/GetFinancingItemPanelsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
@@ -30,6 +33,7 @@ export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
     currency: item.currency,
     date: item.date,
     description: item.description,
+    ...(item.financingId ? { financingId: item.financingId } : {}),
     id: item.id,
     kind: item.kind,
     missingFxCount: item.missingFxCount,
@@ -52,8 +56,10 @@ export class InboxService {
     private readonly createExternalInboxItemUseCase: CreateExternalInboxItemUseCase,
     private readonly discardInboxItemUseCase: DiscardInboxItemUseCase,
     private readonly financeAccessService: FinanceAccessService,
+    private readonly getFinancingItemPanelsUseCase: GetFinancingItemPanelsUseCase,
     private readonly getInboxCountUseCase: GetInboxCountUseCase,
     private readonly getInboxItemsUseCase: GetInboxItemsUseCase,
+    private readonly materializeFinancingItemsUseCase: MaterializeFinancingItemsUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly restoreInboxItemUseCase: RestoreInboxItemUseCase,
   ) {}
@@ -114,9 +120,33 @@ export class InboxService {
     ownerIds?: string[],
   ): Promise<{ count: number; items: InboxItemApi[] }> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
-    const items = await this.getInboxItemsUseCase.execute({ accessibleOwners, ownerIds });
+    const today = resolveFinancingContext({}).today;
 
-    return { count: items.length, items: items.map(toInboxItemOutput) };
+    // Spec 167 FR 14: the safety net of the monthly job, gated per owner for the 081 TTL.
+    await this.materializeFinancingItemsUseCase.execute({ owners: accessibleOwners, today });
+
+    const items = await this.getInboxItemsUseCase.execute({ accessibleOwners, ownerIds });
+    const financingIds = items
+      .map((item) => item.financingId)
+      .filter((id): id is string => id !== null);
+    const panels =
+      financingIds.length === 0
+        ? []
+        : await this.getFinancingItemPanelsUseCase.execute({
+            accessibleOwners,
+            financingIds,
+            today,
+          });
+
+    return {
+      count: items.length,
+      items: items.map((item) => ({
+        ...toInboxItemOutput(item),
+        ...(panels.some((panel) => panel.id === item.financingId)
+          ? { financing: panels.find((panel) => panel.id === item.financingId) }
+          : {}),
+      })),
+    };
   }
 
   async restore(userId: string, id: string): Promise<InboxItemApi> {

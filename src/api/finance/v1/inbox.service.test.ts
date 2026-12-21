@@ -1,3 +1,5 @@
+import { faker } from '@faker-js/faker';
+
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 
 import { toInboxItemOutput } from './inbox.service';
@@ -160,5 +162,38 @@ describe('createExternal (spec 165 FR 24-29)', () => {
     expect(mocks.createExternalInboxItemUseCase.execute).toHaveBeenLastCalledWith(
       expect.objectContaining({ amount: undefined, description: undefined }),
     );
+  });
+});
+
+describe('financing items (spec 167)', () => {
+  it('SHOULD materialize the missing items before listing AND attach the record panel', async () => {
+    const financingId = faker.string.uuid();
+    const panel = {
+      amortization: 160000,
+      color: null,
+      fees: 0,
+      icon: null,
+      id: financingId,
+      interest: 59600,
+      mode: 'REDUCE_INSTALLMENT',
+      month: '2027-01',
+      name: 'Car',
+    };
+    mocks.getInboxItemsUseCase.execute.mockResolvedValueOnce([{ ...mocks.item, financingId }]);
+    mocks.getFinancingItemPanelsUseCase.execute.mockResolvedValueOnce([panel]);
+
+    const result = await setup.findAll(mocks.userId);
+
+    expect(mocks.materializeFinancingItemsUseCase.execute).toHaveBeenCalledWith({
+      owners: mocks.accessibleOwners,
+      today: expect.any(String),
+    });
+    expect(result.items[0]).toMatchObject({ financing: panel, financingId });
+  });
+
+  it('SHOULD not read panels for items of other sources', async () => {
+    await setup.findAll(mocks.userId);
+
+    expect(mocks.getFinancingItemPanelsUseCase.execute).not.toHaveBeenCalled();
   });
 });

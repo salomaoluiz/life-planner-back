@@ -118,6 +118,8 @@ export const ConfirmAmountsApiSchema = z.strictObject({
 
 export const UpdateTransactionApiSchema = TransactionFieldsSchema.partial()
   .extend({
+    // Spec 167 FR 26: `null` unlinks the row from its financing.
+    financingId: z.null().optional(),
     local: LocalAmountPatchApiSchema.optional(),
     scope: z.enum(InstallmentEditScope).optional(),
   })
@@ -231,6 +233,8 @@ export const TransactionItemApiSchema = z.strictObject({
   recurrenceFrequency: FrequencyApiSchema.optional(),
   recurrenceId: z.uuid().optional(),
   tagIds: z.array(z.uuid()).optional(),
+  // Spec 167 FR 25: the financing this row pays (`lookups.financings[financingId]`).
+  financingId: z.uuid().optional(),
   // Spec 144: the trip of the row (`lookups.trips[tripId]`).
   tripId: z.uuid().optional(),
   // Spec 119: a part of a split (`lookups.splits[splitId]`); true when the row stores the header description.
@@ -300,6 +304,17 @@ export const TransactionLookupsApiSchema = z.strictObject({
     )
     .optional(),
   tags: z.record(z.uuid(), z.strictObject({ name: z.string() })),
+  // Spec 167: present only when a row pays a financing the caller reads.
+  financings: z
+    .record(
+      z.uuid(),
+      z.strictObject({
+        color: z.string().optional(),
+        icon: z.string().optional(),
+        name: z.string(),
+      }),
+    )
+    .optional(),
   // Spec 144: present only when a row belongs to a trip the caller reads.
   trips: z
     .record(z.uuid(), z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }))

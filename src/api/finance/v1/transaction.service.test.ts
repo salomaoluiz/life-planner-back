@@ -571,3 +571,53 @@ describe('confirmAmounts (spec 163)', () => {
     });
   });
 });
+
+describe('financing payment rows (spec 167)', () => {
+  it('SHOULD unlink the row BEFORE the edit AND keep financingId out of the update', async () => {
+    await setup.update(mocks.userId, 'tx-1', { financingId: null, value: 100 }, '2026-10-15');
+
+    expect(spies.unlinkFromFinancing.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      today: '2026-10-15',
+      transactionId: 'tx-1',
+    });
+    expect(mocks.updateTransactionUseCase.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      id: 'tx-1',
+      today: '2026-10-15',
+      value: 100,
+    });
+  });
+
+  it('SHOULD recalculate the financing WHEN the edited row pays one', async () => {
+    mocks.updateTransactionUseCase.execute.mockResolvedValueOnce({
+      overLimit: false,
+      transaction: { ...mocks.transactionResult, financingId: 'financing-1' },
+    });
+
+    await setup.update(mocks.userId, 'tx-1', { value: 100 }, '2026-10-15');
+
+    expect(spies.syncFinancingItems.execute).toHaveBeenCalledWith({
+      financingIds: ['financing-1'],
+      today: '2026-10-15',
+    });
+  });
+
+  it('SHOULD not sync an ordinary row', async () => {
+    await setup.update(mocks.userId, 'tx-1', { value: 100 }, '2026-10-15');
+
+    expect(spies.syncFinancingItems.execute).not.toHaveBeenCalled();
+    expect(spies.unlinkFromFinancing.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD recalculate the financing AFTER deleting a payment row', async () => {
+    spies.findTransactionFinancing.execute.mockResolvedValueOnce('financing-1');
+
+    await setup.delete(mocks.userId, 'tx-1');
+
+    expect(spies.syncFinancingItems.execute).toHaveBeenCalledWith({
+      financingIds: ['financing-1'],
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+  });
+});

@@ -302,3 +302,7 @@ New routes in `api.md`. The client sends its calendar `today` to the goal GET an
 ## "To record" items in projected numbers (spec 166)
 
 Contract changes for the frontend (all additive; `includeInbox=false` restores the 165 numbers): `inboxAmount|inboxCount` on accounts, invoices and the cards overview (+ aggregate), `inbox` on days of daily balances, `inbox` list and `summary.inbox*` on `/finance/month`, `inbox` block on dashboard summary, `inbox` on series points, the CATEGORY bucket `{ categoryId: null, inbox: true }`, `inbox` list on invoice details, `defaultAccountId|defaultCreditCardId` on API tokens plus `PATCH /api-tokens/:id`.
+
+## Financings (spec 167)
+
+Contract in `api.md`. New enum value `FINANCING` on the inbox `source` and the activity entity type; items and transactions gain `financingId`; env `FINANCE_FINANCING_JOB_ENABLED` (default true) for the monthly job (day 1, 00:10 São Paulo, advisory lock 167001). Frontend: routes `/financial/financing[/id]`.

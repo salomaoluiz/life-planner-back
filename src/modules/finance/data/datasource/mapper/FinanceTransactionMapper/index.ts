@@ -53,6 +53,7 @@ export class FinanceTransactionMapper {
           }
         : null,
       externalLock: raw.external_lock ? TransactionExternalLock[raw.external_lock] : null,
+      financingId: raw.financing_id,
       id: raw.id,
       installmentCount: raw.installment_plan?.installment_count ?? null,
       installmentNumber: raw.installment_number,

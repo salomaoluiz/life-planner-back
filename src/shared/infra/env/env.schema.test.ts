@@ -29,6 +29,7 @@ describe('validateEnvironment', () => {
       FILE_THUMB_SIDE: 320,
       FILE_THUMB_URL_TTL_SECONDS: 3600,
       FILE_URL_TTL_SECONDS: 300,
+      FINANCE_FINANCING_JOB_ENABLED: true,
       FINANCE_INBOX_CLEANUP_JOB_ENABLED: true,
       FINANCE_MATERIALIZATION_GATE_TTL_MS: 60000,
       GOOGLE_AI_API_URL: 'https://generativelanguage.googleapis.com/v1beta',

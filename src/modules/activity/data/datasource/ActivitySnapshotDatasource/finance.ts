@@ -123,6 +123,48 @@ async function creditCard(client: PrismaClient, id: string): Promise<ActivitySna
     owners: [await ownerRef(client, row.owner, row.owner_id)],
   };
 }
+// Spec 167: a financing; the schedule is computed on read, so only its inputs are recorded.
+async function financing(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.financialFinancing.findUnique({
+    include: {
+      account: { select: { name: true } },
+      category: { select: { name: true } },
+      fees: true,
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    currency: row.currency,
+    entityId: row.id,
+    entityType: ActivityEntityType.FINANCING,
+    fields: {
+      account: row.account.name,
+      amortizationMode: row.amortization_mode,
+      archived: row.archived_at !== null,
+      category: row.category.name,
+      color: row.color,
+      fees: row.fees.reduce((total, fee) => total + fee.amount, 0),
+      icon: row.icon,
+      installments: row.installments,
+      notes: row.notes,
+      paymentDay: row.payment_day,
+      principal: Number(row.principal),
+      rateUnit: row.rate_unit,
+      rateValue: Number(row.rate_value),
+      startMonth: row.start_month.toISOString().slice(0, 7),
+    },
+    label: row.name,
+    modules: FINANCE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+    sources: names(row.account.name),
+  };
+}
 // Spec 165: an item of the "To record" inbox. Its token is named only, never its hash or value.
 async function inboxItem(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.financeInboxItem.findUnique({
@@ -527,6 +569,7 @@ export const FINANCE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReade
   [ActivityEntityType.CARD_REFUND]: transaction(ActivityEntityType.CARD_REFUND),
   [ActivityEntityType.CATEGORY]: category,
   [ActivityEntityType.CREDIT_CARD]: creditCard,
+  [ActivityEntityType.FINANCING]: financing,
   [ActivityEntityType.INBOX_ITEM]: inboxItem,
   [ActivityEntityType.INSTALLMENT_PLAN]: installmentPlan,
   [ActivityEntityType.INSTALLMENT_PREPAYMENT]: prepayment,

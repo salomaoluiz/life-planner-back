@@ -98,6 +98,7 @@ interface ITransactionEntity {
   // Spec 098: set on the out, in and fee rows of a transfer.
   transferId?: null | string;
   // Spec 144: the trip the row belongs to (opaque id).
+  financingId?: null | string;
   tripId?: null | string;
   // Set by the export read only.
   tripName?: null | string;
@@ -151,6 +152,7 @@ class TransactionEntity {
   // Description of the refunded purchase or plan.
   descriptionInherited: boolean;
   externalLock: null | TransactionExternalLock;
+  financingId: null | string;
   refundedName: null | string;
   refundedPlanId: null | string;
   refundedTransactionId: null | string;
@@ -210,6 +212,7 @@ class TransactionEntity {
     this.splitPosition = params.splitPosition ?? null;
     this.descriptionInherited = params.descriptionInherited ?? false;
     this.transferId = params.transferId ?? null;
+    this.financingId = params.financingId ?? null;
     this.tripId = params.tripId ?? null;
     this.tripName = params.tripName ?? null;
     this.type = params.type;

@@ -50,6 +50,7 @@ it('SHOULD delete the referencing rows first, then everything of ONE owner in ON
   spies.accountDeleteMany.mockResolvedValue({ count: 2 });
   spies.tagDeleteMany.mockResolvedValue({ count: 5 });
   spies.inboxDeleteMany.mockResolvedValue({ count: 1 });
+  spies.financingDeleteMany.mockResolvedValue({ count: 1 });
   spies.inboxVersionDeleteMany.mockResolvedValue({ count: 1 });
   spies.reinvestmentSettingsDeleteMany.mockResolvedValue({ count: 1 });
 
@@ -69,6 +70,7 @@ it('SHOULD delete the referencing rows first, then everything of ONE owner in ON
     'plan',
   ]);
   expect(spies.inboxDeleteMany).toHaveBeenCalledWith({ where });
+  expect(spies.financingDeleteMany).toHaveBeenCalledWith({ where });
   expect(spies.reinvestmentSettingsDeleteMany).toHaveBeenCalledWith({ where });
   expect(spies.inboxVersionDeleteMany).toHaveBeenCalledWith({ where });
   expect(spies.prepaymentUpdateMany).toHaveBeenCalledWith({
@@ -79,7 +81,7 @@ it('SHOULD delete the referencing rows first, then everything of ONE owner in ON
     where: { paid_from_transaction: { is: where } },
   });
   expect(spies.transactionDeleteMany).toHaveBeenNthCalledWith(4, { where });
-  expect(result).toBe(2 * 4 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 5 + 2 + 1 + 1 + 1);
+  expect(result).toBe(2 * 4 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 5 + 2 + 1 + 1 + 1 + 1);
   expect(spies.tagDeleteMany).toHaveBeenCalledWith({ where });
   // fix-11: the split headers go after the transactions and before the recurrences, cards and accounts they restrict.
   expect(spies.splitDeleteMany).toHaveBeenCalledWith({ where });
@@ -128,6 +130,7 @@ it('SHOULD return 0 WHEN the owner has nothing (second call of a retry)', async 
     spies.creditCardDeleteMany,
     spies.categoryDeleteMany,
     spies.accountDeleteMany,
+    spies.financingDeleteMany,
     spies.inboxDeleteMany,
     spies.inboxVersionDeleteMany,
     spies.reinvestmentSettingsDeleteMany,

@@ -158,3 +158,7 @@ Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked
 - `FinanceTransactionDatasource.create` with `inbox_item_id`: inside the same `$transaction` (after card lock and invoice check) it runs `SELECT ... FROM "finance_inbox_items" WHERE id = $1 FOR UPDATE`; missing or `status != 'OPEN'` throws `409 INBOX_ITEM_NOT_OPEN` before creating the transaction; after the transaction is created it updates the item (`status = RECORDED`, `transaction_id`, `recorded_by`, `recorded_at`, `amount = created.value`). `inbox_item_id`/`recorded_by` are stripped from the transaction `data`.
 - `FinanceOwnerDataDatasource.deleteAllByOwner` also deletes `financeInboxItem`, `investmentReinvestmentSettings` and `financeInboxVersion` of the owner (`PURGED_MODELS.finance`); family delete runs the same finance purge after deleting the family (inbox items/settings never block the delete).
 - Activity: `INBOX_ITEM` and `API_TOKEN` have snapshot readers in `ActivitySnapshotDatasource/finance.ts` (the API token select never reads `token_hash`) and entries in `ENTITY_LOOKUP` (`financeInboxItem`, `apiToken`).
+
+## Financings (spec 167)
+
+`FinanceFinancingDatasource`/`FinanceFinancingRepository`/`FinancingMapper` (`financial_financings` with fees replaced by a nested write, `financial_financing_events`, paid BRL expense rows linked by `financing_id`). `FinanceTransactionDatasource.create` copies `financing_id`/`financing_month` from a FINANCING inbox item inside the recording `$transaction`; the inbox repository reads `findFinancingItems(ids, month)`.

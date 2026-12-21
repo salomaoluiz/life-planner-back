@@ -277,3 +277,7 @@ Migration `20261218100000_travel_trip_weather` (not applied in cloud sessions): 
 ## "To record" items in projected numbers (spec 166)
 
 Migration `20261226100000_finance_inbox_in_balances` (not applied here: no database): `api_tokens.default_account_id|default_credit_card_id` (FK `ON DELETE SET NULL`, CHECK not both), partial indexes `finance_inbox_items_open_account_idx` / `_open_card_idx` (`WHERE status = 'OPEN'`) and the constraint trigger `finance_inbox_items_bump_owner_version` (`finance_bump_direct`) so inbox writes also bump `finance_owner_versions`; the 165 `finance_inbox_versions` trigger stays.
+
+## Financings (spec 167)
+
+Migrations `20261227100000_finance_financing_enums` (`FinanceInboxSource.FINANCING`, `ActivityEntityType.FINANCING`) and `20261227100100_finance_financings` (enums `FinancingRateUnit`/`FinancingAmortizationMode`/`FinancingEventKind`, `financial_financings`, `financial_financing_fees`, `financial_financing_events` with CHECKs by kind, `financial_transactions.financing_id` (SET NULL) + `financing_month` + CHECK + partial index, `finance_inbox_items.financing_id` (CASCADE) + partial unique `(financing_id, month)` where `source = 'FINANCING'`, 092 triggers: `finance_bump_direct` on the financing, `finance_bump_financing_child` on fees and events). Not applied here: no database.

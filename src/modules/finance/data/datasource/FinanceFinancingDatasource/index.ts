@@ -5,6 +5,7 @@ import {
   CreateFinancingDatasourceParams,
   CreateFinancingEventDatasourceParams,
   FinancingEventRow,
+  FinancingLookupRow,
   FinancingOwnerRow,
   FinancingPaymentDatasourceRow,
   FinancingRow,
@@ -89,6 +90,17 @@ export class FinanceFinancingDatasource implements IFinanceFinancingDatasource {
     return this.db.client.financialFinancingEvent.findMany({
       orderBy: [{ date: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
       where: { financing_id: { in: financingIds } },
+    });
+  }
+
+  async findLookups(ids: string[]): Promise<FinancingLookupRow[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financialFinancing.findMany({
+      select: { color: true, icon: true, id: true, name: true, owner: true, owner_id: true },
+      where: { id: { in: ids } },
     });
   }
 

@@ -43,6 +43,14 @@ export interface FinancingFeeInput {
   name: string;
   position: number;
 }
+export interface FinancingLookupRow {
+  color: null | string;
+  icon: null | string;
+  id: string;
+  name: string;
+  owner: OwnerType;
+  owner_id: string;
+}
 export interface FinancingOwnerRow {
   owner: OwnerType;
   owner_id: string;
@@ -88,6 +96,7 @@ export interface IFinanceFinancingDatasource {
   findByOwners(owners: FinancingOwnerRow[]): Promise<FinancingRow[]>;
   findEventById(id: string): Promise<FinancingEventRow | null>;
   findEvents(financingIds: string[]): Promise<FinancingEventRow[]>;
+  findLookups(ids: string[]): Promise<FinancingLookupRow[]>;
   findPayments(financingIds: string[]): Promise<FinancingPaymentDatasourceRow[]>;
   findTransactionFinancingId(transactionId: string): Promise<null | string>;
   unlinkTransaction(transactionId: string): Promise<void>;

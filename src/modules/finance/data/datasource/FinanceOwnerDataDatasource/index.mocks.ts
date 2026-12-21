@@ -20,6 +20,7 @@ jest.mock('@finance/data/datasource/cardInvoiceTotals', () => ({
 const accountDeleteManySpy = jest.fn();
 const categoryDeleteManySpy = jest.fn();
 const creditCardDeleteManySpy = jest.fn();
+const financingDeleteManySpy = jest.fn();
 const inboxDeleteManySpy = jest.fn();
 const inboxVersionDeleteManySpy = jest.fn();
 const reinvestmentSettingsDeleteManySpy = jest.fn();
@@ -43,6 +44,7 @@ const clientMock = {
   financialAccount: { deleteMany: accountDeleteManySpy },
   financialCategory: { deleteMany: categoryDeleteManySpy },
   financialCreditCard: { deleteMany: creditCardDeleteManySpy },
+  financialFinancing: { deleteMany: financingDeleteManySpy },
   financialInstallmentPlan: { deleteMany: planDeleteManySpy },
   financialInstallmentPrepayment: {
     deleteMany: prepaymentDeleteManySpy,
@@ -98,6 +100,7 @@ const spies = {
   accountDeleteMany: accountDeleteManySpy,
   categoryDeleteMany: categoryDeleteManySpy,
   creditCardDeleteMany: creditCardDeleteManySpy,
+  financingDeleteMany: financingDeleteManySpy,
   inboxDeleteMany: inboxDeleteManySpy,
   inboxVersionDeleteMany: inboxVersionDeleteManySpy,
   invoiceTotalsKeysWhere: jest.mocked(invoiceTotalsKeysWhere),

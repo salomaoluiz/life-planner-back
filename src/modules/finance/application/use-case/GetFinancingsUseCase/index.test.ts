@@ -65,3 +65,24 @@ it('SHOULD answer empty without readable owners', async () => {
   expect(result.states).toEqual([]);
   expect(repositories.financing.findFinancingsByOwners).not.toHaveBeenCalled();
 });
+
+it('SHOULD create the missing item of the month while listing AND show it on the state', async () => {
+  repositories.state.syncState.mockResolvedValue({ id: 'item-9', status: 'OPEN' });
+  repositories.state.load.mockResolvedValue([stateOf()]);
+
+  const result = await setup.execute({ accessibleOwners: owners, today: TODAY });
+
+  expect(repositories.state.syncState).toHaveBeenCalledTimes(1);
+  expect(result.states[0].item).toEqual({ id: 'item-9', status: 'OPEN' });
+});
+
+it('SHOULD not write for an archived financing or one that already has its item', async () => {
+  repositories.state.load.mockResolvedValue([
+    stateOf(buildFinancing({ archivedAt: new Date() })),
+    { ...stateOf(), item: { id: 'item-1' } },
+  ]);
+
+  await setup.execute({ accessibleOwners: owners, status: 'PAID_OFF', today: TODAY });
+
+  expect(repositories.state.syncState).not.toHaveBeenCalled();
+});

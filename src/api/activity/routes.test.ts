@@ -3,6 +3,7 @@ import { AccountController } from '@api/finance/v1/account.controller';
 import { CardCreditController } from '@api/finance/v1/card-credit.controller';
 import { CategoryController } from '@api/finance/v1/category.controller';
 import { CreditCardController } from '@api/finance/v1/credit-card.controller';
+import { FinancingController } from '@api/finance/v1/financing.controller';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
@@ -88,6 +89,18 @@ const RECORDED: [Controller, [string, string, string][]][] = [
       ['create', 'CREATE', 'API_TOKEN'],
       ['delete', 'DELETE', 'API_TOKEN'],
       ['update', 'UPDATE', 'API_TOKEN'],
+    ],
+  ],
+  [
+    FinancingController,
+    [
+      ['adjustBalance', 'UPDATE', 'FINANCING'],
+      ['amortize', 'CREATE', 'TRANSACTION'],
+      ['changeTerm', 'UPDATE', 'FINANCING'],
+      ['create', 'CREATE', 'FINANCING'],
+      ['delete', 'DELETE', 'FINANCING'],
+      ['deleteEvent', 'UPDATE', 'FINANCING'],
+      ['update', 'UPDATE', 'FINANCING'],
     ],
   ],
   [

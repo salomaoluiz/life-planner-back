@@ -41,6 +41,15 @@ export class GetFinancingsUseCase implements UseCaseWithParams<GetFinancingsInpu
 
     const financings = await this.financingRepository.findFinancingsByOwners(owners);
     const all = await this.stateService.load(financings, input.today);
+
+    // Spec 167 FR 14: the safety net of the monthly job; writes only when the current month's item is missing.
+    for (const [index, state] of all.entries()) {
+      if (!state.item && state.financing.archivedAt === null) {
+        const created = await this.stateService.syncState(state, input.today);
+
+        all[index] = { ...state, item: created ?? undefined };
+      }
+    }
     const active = all.filter((state) => state.financing.archivedAt === null && !isPaidOff(state));
     const month = input.today.slice(0, 7);
     const year = input.today.slice(0, 4);
