@@ -98,6 +98,17 @@ export class CreateExternalInboxItemUseCase implements UseCaseWithParams<
     private readonly rateLimit: InboxRateLimit,
   ) {}
 
+  private defaultDestination(
+    input: { defaultAccountId?: null | string; defaultCreditCardId?: null | string },
+    kind: FinanceInboxKind,
+  ): { accountId?: string; creditCardId?: string } {
+    if (input.defaultCreditCardId && kind === FinanceInboxKind.EXPENSE) {
+      return { creditCardId: input.defaultCreditCardId };
+    }
+
+    return input.defaultAccountId ? { accountId: input.defaultAccountId } : {};
+  }
+
   async execute(params: CreateExternalInboxItemInput): Promise<CreateExternalInboxItemResult> {
     const input = validate(CreateExternalInboxItemSchema, params);
     const { locale } = input;
@@ -193,7 +204,12 @@ export class CreateExternalInboxItemUseCase implements UseCaseWithParams<
       return invalid(locale, 'INBOX_FULL');
     }
 
-    const suggestion = await this.resolveSourceSuggestion(source, resolvedKind, target);
+    const matched = await this.resolveSourceSuggestion(source, resolvedKind, target);
+    // Spec 166 FR 12: an unmatched source falls back to the token's default destination (cards take expenses only).
+    const suggestion =
+      matched.accountId || matched.creditCardId
+        ? matched
+        : this.defaultDestination(input, resolvedKind);
 
     const item = await this.inboxRepository.createInboxItem({
       accountId: suggestion.accountId ?? null,

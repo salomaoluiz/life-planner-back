@@ -29,6 +29,7 @@ const apiTokenServiceMock = {
   create: jest.fn().mockResolvedValue(createdApiMock),
   findAll: jest.fn().mockResolvedValue({ items: [itemApiMock] }),
   revoke: jest.fn().mockResolvedValue(undefined),
+  update: jest.fn().mockResolvedValue(itemApiMock),
 };
 
 // endregion Mocks
@@ -40,6 +41,7 @@ beforeEach(async () => {
   apiTokenServiceMock.create.mockResolvedValue(createdApiMock);
   apiTokenServiceMock.findAll.mockResolvedValue({ items: [itemApiMock] });
   apiTokenServiceMock.revoke.mockResolvedValue(undefined);
+  apiTokenServiceMock.update.mockResolvedValue(itemApiMock);
 
   const module = await Test.createTestingModule({
     controllers: [ApiTokenController],

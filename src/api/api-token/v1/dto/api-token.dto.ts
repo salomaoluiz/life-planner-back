@@ -10,6 +10,9 @@ export const ApiTokenStateApiSchema = z.enum(['ACTIVE', 'EXPIRED', 'NO_ACCESS', 
 
 export const ApiTokenItemApiSchema = z.object({
   createdAt: z.iso.datetime(),
+  // Spec 166 FR 12: names are resolved by the client from its accounts and cards.
+  defaultAccountId: z.uuid().nullable(),
+  defaultCreditCardId: z.uuid().nullable(),
   expiresAt: z.iso.datetime().nullable(),
   id: z.uuid(),
   lastUsedAt: z.iso.datetime().nullable(),
@@ -28,11 +31,23 @@ export const ApiTokenListApiSchema = z.object({
 });
 
 export const CreateApiTokenApiSchema = z.object({
+  defaultAccountId: z.uuid().nullish(),
+  defaultCreditCardId: z.uuid().nullish(),
   expiresIn: ApiTokenExpiryChoiceApiSchema,
   name: z.string().trim().min(1).max(60),
   ownerId: z.uuid(),
   scope: ApiTokenScopeApiSchema,
 });
+
+export const UpdateApiTokenApiSchema = z
+  .object({
+    defaultAccountId: z.uuid().nullish(),
+    defaultCreditCardId: z.uuid().nullish(),
+    name: z.string().trim().min(1).max(60).optional(),
+  })
+  .refine((value) => !(value.defaultAccountId && value.defaultCreditCardId), {
+    message: 'Only one default destination',
+  });
 
 export const ApiTokenCreatedApiSchema = z.object({
   item: ApiTokenItemApiSchema,
@@ -41,8 +56,10 @@ export const ApiTokenCreatedApiSchema = z.object({
 
 export type ApiTokenItemApi = z.infer<typeof ApiTokenItemApiSchema>;
 export type CreateApiTokenApiInput = z.infer<typeof CreateApiTokenApiSchema>;
+export type UpdateApiTokenApiInput = z.infer<typeof UpdateApiTokenApiSchema>;
 
 export class ApiTokenCreatedOutput extends createZodDto(ApiTokenCreatedApiSchema) {}
 export class ApiTokenItemOutput extends createZodDto(ApiTokenItemApiSchema) {}
 export class ApiTokenListOutput extends createZodDto(ApiTokenListApiSchema) {}
 export class CreateApiTokenBody extends createZodDto(CreateApiTokenApiSchema) {}
+export class UpdateApiTokenBody extends createZodDto(UpdateApiTokenApiSchema) {}

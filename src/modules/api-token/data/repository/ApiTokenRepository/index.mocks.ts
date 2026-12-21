@@ -34,6 +34,7 @@ const tokenDatasourceMock = {
   findByUser: jest.fn().mockResolvedValue([rowMock]),
   revoke: jest.fn().mockResolvedValue(rowMock),
   touchLastUsed: jest.fn().mockResolvedValue(1),
+  update: jest.fn().mockResolvedValue(rowMock),
 };
 const now = new Date('2026-12-17T12:00:00.000Z');
 const olderThan = new Date('2026-12-17T11:59:00.000Z');

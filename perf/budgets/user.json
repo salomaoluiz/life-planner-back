@@ -44,6 +44,15 @@
     "p50Ms": 16,
     "scenario": ""
   },
+  "PATCH /api/v1/api-tokens/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PATCH /api/v1/user/:id": {
     "indexes": null,
     "kind": "unmeasured",

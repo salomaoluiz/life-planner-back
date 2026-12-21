@@ -88,3 +88,24 @@ describe('delete', () => {
     });
   });
 });
+
+describe('update (spec 166)', () => {
+  it('SHOULD answer PATCH :id with the updated item AND record an UPDATE API_TOKEN activity', async () => {
+    const result = await setup.update(mocks.request, mocks.tokenId, { name: 'New' } as never);
+
+    expect(mocks.service.update).toHaveBeenCalledWith(mocks.userId, mocks.tokenId, { name: 'New' });
+    expect(result).toEqual(mocks.itemApi);
+    expect(
+      Reflect.getMetadata(ACTIVITY_METADATA, ApiTokenController.prototype.update),
+    ).toMatchObject({ action: ActivityAction.UPDATE, entityType: ActivityEntityType.API_TOKEN });
+  });
+
+  it('SHOULD refuse an account and a card together', async () => {
+    await expect(
+      setup.update(mocks.request, mocks.tokenId, {
+        defaultAccountId: 'a',
+        defaultCreditCardId: 'b',
+      } as never),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+});

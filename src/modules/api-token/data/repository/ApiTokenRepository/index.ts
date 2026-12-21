@@ -3,7 +3,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ApiTokenMapper } from '@api-token/data/datasource/mapper/ApiTokenMapper';
 import { IApiTokenDatasource } from '@api-token/data/repository/datasource/IApiTokenDatasource';
 import ApiTokenEntity from '@api-token/domain/entity/ApiTokenEntity';
-import { CreateTokenRepositoryParams, IApiTokenRepository } from '@api-token/domain/repository';
+import {
+  CreateTokenRepositoryParams,
+  IApiTokenRepository,
+  UpdateTokenRepositoryParams,
+} from '@api-token/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 @Injectable()
@@ -18,6 +22,8 @@ export class ApiTokenRepository implements IApiTokenRepository {
 
   async createToken(params: CreateTokenRepositoryParams): Promise<ApiTokenEntity> {
     const row = await this.tokenDatasource.create({
+      default_account_id: params.defaultAccountId ?? null,
+      default_credit_card_id: params.defaultCreditCardId ?? null,
       expires_at: params.expiresAt,
       name: params.name,
       owner: params.owner,
@@ -61,5 +67,19 @@ export class ApiTokenRepository implements IApiTokenRepository {
 
   async touchLastUsed(id: string, now: Date, olderThan: Date): Promise<void> {
     await this.tokenDatasource.touchLastUsed(id, now, olderThan);
+  }
+
+  async updateToken(
+    id: string,
+    userId: string,
+    params: UpdateTokenRepositoryParams,
+  ): Promise<ApiTokenEntity | undefined> {
+    const row = await this.tokenDatasource.update(id, userId, {
+      default_account_id: params.defaultAccountId,
+      default_credit_card_id: params.defaultCreditCardId,
+      name: params.name,
+    });
+
+    return row ? ApiTokenMapper.toDomain(row) : undefined;
   }
 }

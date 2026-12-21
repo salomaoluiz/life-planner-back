@@ -5,6 +5,7 @@ import { CreateApiTokenUseCase } from '@api-token/application/use-case/CreateApi
 import { DeleteApiTokensByOwnerUseCase } from '@api-token/application/use-case/DeleteApiTokensByOwnerUseCase';
 import { ListApiTokensUseCase } from '@api-token/application/use-case/ListApiTokensUseCase';
 import { RevokeApiTokenUseCase } from '@api-token/application/use-case/RevokeApiTokenUseCase';
+import { UpdateApiTokenUseCase } from '@api-token/application/use-case/UpdateApiTokenUseCase';
 import { ApiTokenDatasource } from '@api-token/data/datasource/ApiTokenDatasource';
 import { ApiTokenRepository } from '@api-token/data/repository/ApiTokenRepository';
 
@@ -14,6 +15,7 @@ const useCases = [
   DeleteApiTokensByOwnerUseCase,
   ListApiTokensUseCase,
   RevokeApiTokenUseCase,
+  UpdateApiTokenUseCase,
 ];
 
 @Module({

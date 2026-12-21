@@ -1,12 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 
 import { CreateApiTokenUseCase } from '@api-token/application/use-case/CreateApiTokenUseCase';
 import { ListApiTokensUseCase } from '@api-token/application/use-case/ListApiTokensUseCase';
 import { RevokeApiTokenUseCase } from '@api-token/application/use-case/RevokeApiTokenUseCase';
+import { UpdateApiTokenUseCase } from '@api-token/application/use-case/UpdateApiTokenUseCase';
 import ApiTokenEntity from '@api-token/domain/entity/ApiTokenEntity';
 import { stateOf } from '@api-token/domain/service/ApiTokenRules';
-import { ApiTokenItemApi, CreateApiTokenApiInput } from '@api/api-token/v1/dto/api-token.dto';
+import {
+  ApiTokenItemApi,
+  CreateApiTokenApiInput,
+  UpdateApiTokenApiInput,
+} from '@api/api-token/v1/dto/api-token.dto';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
+import { GetCreditCardByIdUseCase } from '@finance/application/use-case/GetCreditCardByIdUseCase';
+import { AccountStatus } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
@@ -23,9 +31,12 @@ export class ApiTokenService {
   constructor(
     private readonly createApiTokenUseCase: CreateApiTokenUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
+    private readonly getAccountsByIdsUseCase: GetAccountsByIdsUseCase,
+    private readonly getCreditCardByIdUseCase: GetCreditCardByIdUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly listApiTokensUseCase: ListApiTokensUseCase,
     private readonly revokeApiTokenUseCase: RevokeApiTokenUseCase,
+    private readonly updateApiTokenUseCase: UpdateApiTokenUseCase,
   ) {}
 
   async create(
@@ -33,6 +44,12 @@ export class ApiTokenService {
     input: CreateApiTokenApiInput,
   ): Promise<{ item: ApiTokenItemApi; token: string }> {
     const context = await this.ownerContext(userId);
+    const target = context.accessibleOwners.find((owner) => owner.ownerId === input.ownerId);
+
+    if (target) {
+      await this.assertDestination(context, target.owner, input.ownerId, input);
+    }
+
     const { item, token } = await this.createApiTokenUseCase.execute({
       ...input,
       accessibleOwners: context.accessibleOwners,
@@ -40,6 +57,54 @@ export class ApiTokenService {
     });
 
     return { item: this.toOutput(item, context), token };
+  }
+
+  // Spec 166 FR 12: the default destination must be an active account or card of the token's owner (422
+  // `DEFAULT_DESTINATION_INVALID`). The check lives here because the token module never imports finance.
+  private async assertDestination(
+    context: OwnerContext,
+    owner: OwnerType,
+    ownerId: string,
+    input: { defaultAccountId?: null | string; defaultCreditCardId?: null | string },
+  ): Promise<void> {
+    function invalid() {
+      return new UnprocessableEntityException({
+        code: 'DEFAULT_DESTINATION_INVALID',
+        message: 'Default destination is invalid',
+        statusCode: 422,
+      });
+    }
+
+    if (input.defaultAccountId) {
+      const [account] = await this.getAccountsByIdsUseCase.execute({
+        accessibleOwners: context.accessibleOwners,
+        ids: [input.defaultAccountId],
+      });
+
+      if (
+        !account ||
+        account.status !== AccountStatus.ACTIVE ||
+        account.owner !== owner ||
+        account.ownerId !== ownerId
+      ) {
+        throw invalid();
+      }
+    }
+
+    if (input.defaultCreditCardId) {
+      const card = await this.getCreditCardByIdUseCase
+        .execute({ accessibleOwners: context.accessibleOwners, id: input.defaultCreditCardId })
+        .catch(() => undefined);
+
+      if (
+        !card ||
+        card.status === AccountStatus.ARCHIVED ||
+        card.owner !== owner ||
+        card.ownerId !== ownerId
+      ) {
+        throw invalid();
+      }
+    }
   }
 
   async findAll(userId: string): Promise<{ items: ApiTokenItemApi[] }> {
@@ -92,6 +157,8 @@ export class ApiTokenService {
 
     return {
       createdAt: token.createdAt.toISOString(),
+      defaultAccountId: token.defaultAccountId,
+      defaultCreditCardId: token.defaultCreditCardId,
       expiresAt: token.expiresAt?.toISOString() ?? null,
       id: token.id,
       lastUsedAt: token.lastUsedAt?.toISOString() ?? null,
@@ -106,5 +173,23 @@ export class ApiTokenService {
         context.now,
       ),
     };
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: UpdateApiTokenApiInput,
+  ): Promise<ApiTokenItemApi> {
+    const context = await this.ownerContext(userId);
+    const tokens = await this.listApiTokensUseCase.execute({ userId });
+    const current = tokens.find((token) => token.id === id);
+
+    if (current) {
+      await this.assertDestination(context, current.owner, current.ownerId, input);
+    }
+
+    const token = await this.updateApiTokenUseCase.execute({ ...input, id, userId });
+
+    return this.toOutput(token, context);
   }
 }

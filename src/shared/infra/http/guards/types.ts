@@ -11,6 +11,8 @@ export interface IUserExistsCheck {
 export const API_TOKEN_AUTH = 'API_TOKEN_AUTH';
 
 export interface ApiTokenAuthContext {
+  defaultAccountId?: null | string;
+  defaultCreditCardId?: null | string;
   id: string;
   owner: 'FAMILY' | 'USER';
   ownerId: string;

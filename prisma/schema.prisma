@@ -166,17 +166,18 @@ model FinancialAccount {
 
   transactions          FinancialTransaction[]
   recurrences           FinancialRecurrence[]
-  incoming_series       FinancialRecurrence[]      @relation("TransferSeriesDestination")
-  transfers_out         FinancialTransfer[]        @relation("TransferFrom")
-  transfers_in          FinancialTransfer[]        @relation("TransferTo")
+  incoming_series       FinancialRecurrence[]            @relation("TransferSeriesDestination")
+  transfers_out         FinancialTransfer[]              @relation("TransferFrom")
+  transfers_in          FinancialTransfer[]              @relation("TransferTo")
   splits                FinancialSplit[]
   invoice_payments      FinancialInvoicePayment[]
-  payment_cards         FinancialCreditCard[]      @relation("CardPaymentAccount")
+  payment_cards         FinancialCreditCard[]            @relation("CardPaymentAccount")
   favorites             FinancialAccountFavorite[]
   investment_operations InvestmentOperation[]
   savingsGoalSources    TripSavingsGoalSource[]
   tripWallets           TripWallet[]
   inbox_items           FinanceInboxItem[]
+  default_for_tokens    ApiToken[]
   reinvestment_settings InvestmentReinvestmentSettings[]
 
   @@index([owner, owner_id])
@@ -228,13 +229,14 @@ model FinancialCreditCard {
   payment_account_id String?
   payment_account    FinancialAccount? @relation("CardPaymentAccount", fields: [payment_account_id], references: [id], onDelete: SetNull)
 
-  splits            FinancialSplit[]
-  transactions      FinancialTransaction[]
-  invoice_payments  FinancialInvoicePayment[]
-  installment_plans FinancialInstallmentPlan[]
-  recurrences       FinancialRecurrence[]
-  invoice_totals    FinancialCardInvoiceTotal[]
-  inbox_items       FinanceInboxItem[]
+  splits             FinancialSplit[]
+  transactions       FinancialTransaction[]
+  invoice_payments   FinancialInvoicePayment[]
+  installment_plans  FinancialInstallmentPlan[]
+  recurrences        FinancialRecurrence[]
+  invoice_totals     FinancialCardInvoiceTotal[]
+  inbox_items        FinanceInboxItem[]
+  default_for_tokens ApiToken[]
 
   @@index([owner, owner_id])
   @@index([payment_account_id])
@@ -270,8 +272,8 @@ model FinancialCategory {
 
   scopes                    FinancialCategoryScope[]
   stock_categories          StockCategory[]
-  parent                    FinancialCategory?         @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: Cascade)
-  children                  FinancialCategory[]        @relation("CategoryTree")
+  parent                    FinancialCategory?               @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: Cascade)
+  children                  FinancialCategory[]              @relation("CategoryTree")
   transactions              FinancialTransaction[]
   installment_plans         FinancialInstallmentPlan[]
   recurrences               FinancialRecurrence[]
@@ -379,8 +381,8 @@ model FinancialTransaction {
   discount_of           FinancialInstallmentPrepayment? @relation("PrepaymentDiscount")
   tags                  FinancialTransactionTag[]
 
-  trip        Trip?        @relation(fields: [trip_id], references: [id], onDelete: SetNull)
-  tripBooking TripBooking? @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
+  trip        Trip?             @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking TripBooking?      @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
   inbox_item  FinanceInboxItem?
 
   @@unique([installment_plan_id, installment_number])
@@ -534,21 +536,26 @@ model InvestmentReinvestmentSettings {
 
 // Spec 165 FR 18-22: a scoped API token of one user targeting one owner. Only the SHA-256 hash is stored.
 model ApiToken {
-  id           String        @id @default(uuid())
-  user_id      String
-  name         String        @db.VarChar(60)
-  scope        ApiTokenScope
-  owner        OwnerType
-  owner_id     String
-  token_hash   String        @unique @db.VarChar(64)
-  prefix       String        @db.VarChar(8)
-  expires_at   DateTime?     @db.Timestamptz(6)
-  last_used_at DateTime?     @db.Timestamptz(6)
-  revoked_at   DateTime?     @db.Timestamptz(6)
-  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  id                     String        @id @default(uuid())
+  user_id                String
+  name                   String        @db.VarChar(60)
+  scope                  ApiTokenScope
+  owner                  OwnerType
+  owner_id               String
+  token_hash             String        @unique @db.VarChar(64)
+  prefix                 String        @db.VarChar(8)
+  expires_at             DateTime?     @db.Timestamptz(6)
+  last_used_at           DateTime?     @db.Timestamptz(6)
+  revoked_at             DateTime?     @db.Timestamptz(6)
+  created_at             DateTime      @default(now()) @db.Timestamptz(6)
+  // Spec 166 FR 12: where an API item goes when its `source` matches no account or card (at most one of the two).
+  default_account_id     String?
+  default_credit_card_id String?
 
-  user        User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  inbox_items FinanceInboxItem[]
+  user                User                 @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  inbox_items         FinanceInboxItem[]
+  default_account     FinancialAccount?    @relation(fields: [default_account_id], references: [id], onDelete: SetNull)
+  default_credit_card FinancialCreditCard? @relation(fields: [default_credit_card_id], references: [id], onDelete: SetNull)
 
   @@index([user_id])
   @@map("api_tokens")
@@ -2434,30 +2441,30 @@ enum TripEstimateMode {
 
 // Spec 143: a trip owned by a user or a family. CHECKs on the dates and the color live in the migration.
 model Trip {
-  id                String     @id @default(uuid())
+  id                String            @id @default(uuid())
   owner             OwnerType
   owner_id          String
   creator_id        String?
-  name              String     @db.VarChar(80)
-  start_date        DateTime?  @db.Date
-  end_date          DateTime?  @db.Date
-  status            TripStatus @default(PLANNING)
-  status_changed_at DateTime   @default(now()) @db.Timestamptz(6)
+  name              String            @db.VarChar(80)
+  start_date        DateTime?         @db.Date
+  end_date          DateTime?         @db.Date
+  status            TripStatus        @default(PLANNING)
+  status_changed_at DateTime          @default(now()) @db.Timestamptz(6)
   // Spec 164: an idea has no exact dates; when, duration, estimate and note stay stored after planning.
-  when_year         Int?       @db.SmallInt
-  when_month        Int?       @db.SmallInt
-  duration_days     Int?       @db.SmallInt
+  when_year         Int?              @db.SmallInt
+  when_month        Int?              @db.SmallInt
+  duration_days     Int?              @db.SmallInt
   estimate_mode     TripEstimateMode?
   estimate_amount   BigInt?
-  notes             String?    @db.VarChar(1000)
+  notes             String?           @db.VarChar(1000)
   when_sort         Int?
   // Spec 163: set while the trip is DONE and nothing is pending (see TripClosing.shouldBeClosed).
-  closed_at         DateTime?  @db.Timestamptz(6)
-  currency          String?    @db.Char(3)
-  color             String     @db.VarChar(7)
-  icon              String     @db.VarChar(64)
-  created_at        DateTime   @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime   @updatedAt @db.Timestamptz(6)
+  closed_at         DateTime?         @db.Timestamptz(6)
+  currency          String?           @db.Char(3)
+  color             String            @db.VarChar(7)
+  icon              String            @db.VarChar(64)
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime          @updatedAt @db.Timestamptz(6)
 
   creator        User?                      @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   destinations   TripDestination[]

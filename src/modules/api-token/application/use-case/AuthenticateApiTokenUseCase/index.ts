@@ -53,6 +53,8 @@ export class AuthenticateApiTokenUseCase implements UseCaseWithParams<
     }
 
     return {
+      defaultAccountId: token.defaultAccountId,
+      defaultCreditCardId: token.defaultCreditCardId,
       id: token.id,
       owner: token.owner,
       ownerId: token.ownerId,

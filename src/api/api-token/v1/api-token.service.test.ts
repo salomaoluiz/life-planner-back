@@ -23,6 +23,8 @@ describe('findAll', () => {
 
     expect(item).toEqual({
       createdAt: '2026-12-16T12:00:00.000Z',
+      defaultAccountId: null,
+      defaultCreditCardId: null,
       expiresAt: null,
       id: 'personal-token',
       lastUsedAt: null,
@@ -76,6 +78,63 @@ describe('revoke', () => {
 
     expect(mocks.revokeApiTokenUseCase.execute).toHaveBeenCalledWith({
       id: 'personal-token',
+      userId: mocks.userId,
+    });
+  });
+});
+
+describe('default destination (spec 166)', () => {
+  const owned = { owner: 'USER', ownerId: mocks.userId, status: 'ACTIVE' };
+
+  it('SHOULD accept an active account of the token owner on create', async () => {
+    mocks.getAccountsByIdsUseCase.execute.mockResolvedValue([owned]);
+
+    await setup.create(mocks.userId, {
+      defaultAccountId: 'account-1',
+      expiresIn: 'NEVER',
+      name: 'Wallet',
+      ownerId: mocks.userId,
+      scope: ApiTokenScope.FINANCE_INBOX_CREATE,
+    });
+
+    expect(mocks.createApiTokenUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultAccountId: 'account-1' }),
+    );
+  });
+
+  it('SHOULD refuse an account of another owner with 422 DEFAULT_DESTINATION_INVALID', async () => {
+    mocks.getAccountsByIdsUseCase.execute.mockResolvedValue([
+      { ...owned, owner: 'FAMILY', ownerId: 'family-1' },
+    ]);
+
+    await expect(
+      setup.create(mocks.userId, {
+        defaultAccountId: 'account-1',
+        expiresIn: 'NEVER',
+        name: 'Wallet',
+        ownerId: mocks.userId,
+        scope: ApiTokenScope.FINANCE_INBOX_CREATE,
+      }),
+    ).rejects.toMatchObject({ response: { code: 'DEFAULT_DESTINATION_INVALID' } });
+    expect(mocks.createApiTokenUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse an archived card on update', async () => {
+    mocks.getCreditCardByIdUseCase.execute.mockResolvedValue({ ...owned, status: 'ARCHIVED' });
+
+    await expect(
+      setup.update(mocks.userId, 'personal-token', { defaultCreditCardId: 'card-1' }),
+    ).rejects.toMatchObject({ response: { code: 'DEFAULT_DESTINATION_INVALID' } });
+    expect(mocks.updateApiTokenUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD update the name only without reading finance', async () => {
+    await setup.update(mocks.userId, 'personal-token', { name: 'New' });
+
+    expect(mocks.getAccountsByIdsUseCase.execute).not.toHaveBeenCalled();
+    expect(mocks.updateApiTokenUseCase.execute).toHaveBeenCalledWith({
+      id: 'personal-token',
+      name: 'New',
       userId: mocks.userId,
     });
   });
