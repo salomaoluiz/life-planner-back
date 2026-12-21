@@ -27,6 +27,8 @@ export const CreateTransactionSchema = z
     description: DescriptionSchema,
     // Spec 095: card purchases only; previous, computed or next invoice of the date. Omitted → computed.
     invoiceMonth: InvoiceMonthSchema.optional(),
+    // Spec 167 FR 20: the financing a paid extra-amortization row belongs to (no `financing_month`).
+    financingId: z.string().min(1).optional(),
     // Spec 165: the "To record" item this create records, and the user who recorded it.
     inboxItemId: z.string().min(1).optional(),
     // Spec 145: amount typed in the trip currency on a BRL source; the row is stored estimated.

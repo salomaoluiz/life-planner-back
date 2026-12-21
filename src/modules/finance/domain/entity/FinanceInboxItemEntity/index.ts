@@ -17,6 +17,8 @@ interface IFinanceInboxItemEntity {
   discardedAmount?: null | number;
   discardedAt?: Date | null;
   discardedBy?: null | string;
+  // Spec 167: the financing of a FINANCING item.
+  financingId?: null | string;
   id: string;
   kind: FinanceInboxKind;
   missingFxCount?: number;
@@ -52,6 +54,7 @@ class FinanceInboxItemEntity {
   discardedAmount: null | number;
   discardedAt: Date | null;
   discardedBy: null | string;
+  financingId: null | string;
   id: string;
   kind: FinanceInboxKind;
   missingFxCount: number;
@@ -83,6 +86,7 @@ class FinanceInboxItemEntity {
     this.discardedAmount = params.discardedAmount ?? null;
     this.discardedAt = params.discardedAt ?? null;
     this.discardedBy = params.discardedBy ?? null;
+    this.financingId = params.financingId ?? null;
     this.id = params.id;
     this.kind = params.kind;
     this.missingFxCount = params.missingFxCount ?? 0;

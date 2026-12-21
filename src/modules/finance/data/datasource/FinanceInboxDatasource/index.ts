@@ -68,6 +68,18 @@ export class FinanceInboxDatasource implements IFinanceInboxDatasource {
     });
   }
 
+  async findFinancingMonth(financingIds: string[], month: Date) {
+    if (financingIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financeInboxItem.findMany({
+      include: WITH_TOKEN,
+      relationLoadStrategy: 'join',
+      where: { financing_id: { in: financingIds }, month, source: 'FINANCING' },
+    });
+  }
+
   async findOpen(owners: InboxOwnerRow[]) {
     if (owners.length === 0) {
       return [];

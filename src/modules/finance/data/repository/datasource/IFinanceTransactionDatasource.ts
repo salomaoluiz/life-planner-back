@@ -37,6 +37,7 @@ export interface CreateTransactionDatasourceParams {
   date: Date;
   description: string;
   // Spec 165 FR 6: inbox item recorded by this create (same transaction; 409 INBOX_ITEM_NOT_OPEN when not OPEN).
+  financing_id?: null | string;
   inbox_item_id?: null | string;
   invoice_month?: null | string;
   local?: LocalAmount;

@@ -24,7 +24,7 @@ export interface FinancingSchedule {
   interestToPay: number;
   lastMonth: null | string;
   months: MonthResult[];
-  // The first month from the current one without a payment: the "next installment".
+  // The first month from the current one whose installment is not settled: the "next installment".
   next: MonthResult | null;
   overpaid: number;
   paidOffMonth: null | string;
@@ -39,11 +39,15 @@ export interface MonthPaid {
   principal: number;
 }
 export interface MonthResult extends ScheduleRow {
+  // Balance adjustments dated in this month: what the bank said minus what the schedule had.
+  adjustments: { difference: number; id: string }[];
   opening: number;
   // null: no payment applied yet (projected, or unpaid when the month is past).
   paid: MonthPaid | null;
   // Installments left at the start of the month, counting it.
   remaining: number;
+  // The month's installment was paid (a recorded installment row), whatever the amount.
+  settled: boolean;
   // Installments of the whole financing as known at this month (`number - 1 + remaining`).
   total: number;
   unpaid: boolean;
@@ -53,7 +57,9 @@ export type ScheduleEvent =
   | { date: string; id: string; installments: number; kind: 'TERM_CHANGE' };
 export interface SchedulePayment {
   amount: number;
-  // Only an EXTRA_PAYMENT event carries its own mode; the rest follows the financing default.
+  // An extra payment (an EXTRA_PAYMENT event row) never settles the month's installment.
+  extra?: boolean;
+  // Only an extra payment carries its own mode; the rest follows the financing default.
   mode?: FinancingMode;
   month: string;
 }
@@ -136,9 +142,16 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
   while (balance > 0 && months.length < MAX_MONTHS) {
     const events = eventsByMonth.get(month) ?? [];
     const payments = paymentsByMonth.get(month) ?? [];
-    const actual = sum(payments.map((payment) => payment.amount));
+    const regular = sum(
+      payments.filter((payment) => !payment.extra).map((payment) => payment.amount),
+    );
+    const extras = sum(
+      payments.filter((payment) => payment.extra).map((payment) => payment.amount),
+    );
+    const actual = regular + extras;
+    const settled = regular > 0;
     const projectable = month >= currentMonth;
-    const termAtStart = projectable && actual === 0;
+    const termAtStart = projectable && !settled;
 
     // A term change with the month's installment still unpaid applies to that installment (FR 22).
     if (termAtStart) {
@@ -162,8 +175,8 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
     const installment = amortization + interest + fees;
     const total = number - 1 + remaining;
     const startRemaining = remaining;
-    const projected = projectable ? installment : 0;
-    const applied = actual > 0 ? actual : projected;
+    const projected = projectable && !settled ? installment : 0;
+    const applied = actual + projected;
     const paidFees = Math.min(applied, fees);
     const paidInterest = Math.min(applied - paidFees, interest);
     const rawPrincipal = applied - paidFees - paidInterest;
@@ -172,6 +185,7 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
     overpaid += rawPrincipal - principal;
 
     const extra = actual > 0 ? Math.max(0, principal - amortization) : 0;
+    const adjustments: MonthResult['adjustments'] = [];
 
     balance = opening - principal + (interest - paidInterest);
     remaining = Math.max(remaining - 1, 0);
@@ -188,6 +202,7 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
     }
     for (const event of events) {
       if (event.kind === 'BALANCE_ADJUSTMENT') {
+        adjustments.push({ difference: Math.max(event.balance, 0) - balance, id: event.id });
         balance = Math.max(event.balance, 0);
         fixedAmortization = null;
       } else if (!termAtStart) {
@@ -197,6 +212,7 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
     }
 
     months.push({
+      adjustments,
       amortization,
       balanceAfter: balance,
       fees,
@@ -210,13 +226,14 @@ export function computeSchedule(input: ComputeScheduleInput): FinancingSchedule 
           ? { amount: actual, extra, fees: paidFees, interest: paidInterest, principal }
           : null,
       remaining: startRemaining,
+      settled,
       total,
-      unpaid: actual === 0 && !projectable,
+      unpaid: !settled && !projectable,
     });
     month = addMonths(month, 1);
   }
 
-  const next = months.find((row) => row.month >= currentMonth && row.paid === null) ?? null;
+  const next = months.find((row) => row.month >= currentMonth && !row.settled) ?? null;
   const lastRow = months[months.length - 1];
   const balanceNow = next ? next.opening : 0;
   const upcoming = next ? months.filter((row) => row.month >= next.month) : [];

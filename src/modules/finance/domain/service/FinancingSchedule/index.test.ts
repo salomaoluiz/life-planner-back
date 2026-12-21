@@ -98,7 +98,7 @@ describe('computeSchedule', () => {
     const schedule = run(mocks.car, {
       payments: [
         { amount: 219600, month: '2027-01' },
-        { amount: 160400, mode: 'REDUCE_TERM', month: '2027-01' },
+        { amount: 160400, extra: true, mode: 'REDUCE_TERM', month: '2027-01' },
       ],
     });
 
@@ -135,6 +135,25 @@ describe('computeSchedule', () => {
     );
     expect(schedule.next?.remaining).toBe(23);
     expect(schedule.interestPaid).toBe(0);
+  });
+
+  it('SHOULD keep the installment open when only an extra payment was made', () => {
+    const schedule = run(mocks.car, {
+      payments: [{ amount: 1000000, extra: true, mode: 'REDUCE_INSTALLMENT', month: '2027-01' }],
+    });
+
+    expect(schedule.months[0]).toMatchObject({ settled: false, unpaid: false });
+    expect(schedule.next?.month).toBe('2027-01');
+    expect(schedule.months[1].opening).toBeLessThan(4000000 - 160000 - 1000000 + 1);
+  });
+
+  it('SHOULD report the difference of a balance adjustment', () => {
+    const schedule = run(mocks.car, {
+      events: [{ balance: 3850000, date: '2027-01-20', id: 'e1', kind: 'BALANCE_ADJUSTMENT' }],
+      payments: [{ amount: 219600, month: '2027-01' }],
+    });
+
+    expect(schedule.months[0].adjustments).toEqual([{ difference: 10000, id: 'e1' }]);
   });
 
   it('SHOULD replace the balance with an adjustment at the close of its month', () => {

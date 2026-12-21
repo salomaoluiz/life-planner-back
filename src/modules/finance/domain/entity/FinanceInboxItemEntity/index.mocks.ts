@@ -19,6 +19,7 @@ const paramsMock: FinanceInboxItemEntity = {
   discardedAmount: null,
   discardedAt: null,
   discardedBy: null,
+  financingId: null,
   id: 'inbox-item-uuid-1',
   kind: FinanceInboxKind.EXPENSE,
   missingFxCount: 0,

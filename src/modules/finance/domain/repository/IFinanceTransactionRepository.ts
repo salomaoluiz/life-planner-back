@@ -185,6 +185,7 @@ interface CreateTransactionRepositoryParams {
   date: string;
   description: string;
   // Spec 165 FR 6: the "To record" item this create records (marks RECORDED in the same transaction).
+  financingId?: string;
   inboxItemId?: string;
   invoiceMonth?: string;
   local?: LocalAmount;
