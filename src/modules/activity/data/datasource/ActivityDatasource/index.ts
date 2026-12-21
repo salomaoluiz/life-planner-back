@@ -40,6 +40,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   CONVERSION: tx('investmentConversion'),
   CORPORATE_EVENT: tx('investmentCorporateEvent'),
   CREDIT_CARD: tx('financialCreditCard'),
+  FINANCING: tx('financialFinancing'),
   FIXED_INCOME_TERMS: { idField: 'asset_id', model: 'investmentFixedIncomeTerms' },
   INBOX_ITEM: tx('financeInboxItem'),
   INCOME: tx('investmentIncome'),

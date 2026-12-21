@@ -22,6 +22,7 @@ const rowMock: FinanceInboxItemWithToken = {
   discarded_amount: null,
   discarded_at: null,
   discarded_by: null,
+  financing_id: null,
   id: 'inbox-1',
   kind: 'EXPENSE',
   missing_fx_count: 0,

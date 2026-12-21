@@ -26,6 +26,8 @@ const rawTransactionMock: FinancialTransactionWithRelations = {
   description_inherited: false,
   early_payment: null,
   external_lock: null,
+  financing_id: null,
+  financing_month: null,
   fx_rate: null,
   fx_rate_source: null,
   id: faker.string.uuid(),
