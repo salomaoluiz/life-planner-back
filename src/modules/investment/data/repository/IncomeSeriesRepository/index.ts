@@ -27,6 +27,10 @@ export class IncomeSeriesRepository implements IIncomeSeriesRepository {
     return this.datasource.countOccurrences(seriesId);
   }
 
+  async countPlannedBySeries(seriesIds: string[]): Promise<Record<string, number>> {
+    return this.datasource.countPlannedBySeries(seriesIds);
+  }
+
   async createSeries(params: CreateSeriesParams): Promise<string> {
     return this.datasource.createSeries(params);
   }

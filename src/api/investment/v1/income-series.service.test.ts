@@ -27,6 +27,13 @@ describe('toIncomeSeriesOutput', () => {
   });
 });
 
+describe('toIncomeSeriesOutput plannedCount', () => {
+  it('SHOULD carry plannedCount WHEN the view has it AND omit it otherwise', () => {
+    expect(toIncomeSeriesOutput({ ...view, plannedCount: 0 }).plannedCount).toBe(0);
+    expect(toIncomeSeriesOutput(view).plannedCount).toBeUndefined();
+  });
+});
+
 describe('IncomeSeriesService', () => {
   it('SHOULD create with the accessible owners AND answer the counts', async () => {
     useCases.create.execute.mockResolvedValue({ ...view, created: { planned: 1, received: 22 } });

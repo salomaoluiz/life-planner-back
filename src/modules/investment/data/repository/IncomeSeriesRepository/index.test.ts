@@ -27,6 +27,7 @@ const row = {
 };
 const datasource = {
   countOccurrences: jest.fn(),
+  countPlannedBySeries: jest.fn(),
   createSeries: jest.fn(),
   deleteSeries: jest.fn(),
   endSeries: jest.fn(),
@@ -78,6 +79,9 @@ it('SHOULD pass the writes and the other reads straight to the datasource', asyn
   datasource.countOccurrences.mockResolvedValue({ planned: 1, received: 2 });
   datasource.findPlannedFrom.mockResolvedValue([{ id: 'a' }]);
 
+  datasource.countPlannedBySeries.mockResolvedValue({ 'series-1': 1 });
+
+  expect(await setup.countPlannedBySeries(['series-1'])).toEqual({ 'series-1': 1 });
   expect(await setup.createSeries(params)).toBe('series-1');
   expect(await setup.countOccurrences('series-1')).toEqual({ planned: 1, received: 2 });
   expect(await setup.findPlannedFrom('series-1', 3)).toEqual([{ id: 'a' }]);

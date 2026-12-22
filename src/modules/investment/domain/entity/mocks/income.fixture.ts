@@ -125,6 +125,7 @@ export function incomeSeriesFixture(
 export function incomeSeriesRepositorySpies(): Record<keyof IIncomeSeriesRepository, jest.Mock> {
   return {
     countOccurrences: jest.fn(),
+    countPlannedBySeries: jest.fn(),
     createSeries: jest.fn(),
     deleteSeries: jest.fn(),
     endSeries: jest.fn(),

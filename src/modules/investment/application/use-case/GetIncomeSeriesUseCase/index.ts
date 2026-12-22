@@ -25,8 +25,9 @@ export class GetIncomeSeriesUseCase implements UseCaseWithParams<
 
     await loadReadableAsset(this.investment, input.assetId, input.accessibleOwners);
 
-    return (await this.seriesRepository.findByAsset(input.assetId)).map((series) =>
-      toSeriesView(series),
-    );
+    const list = await this.seriesRepository.findByAsset(input.assetId);
+    const planned = await this.seriesRepository.countPlannedBySeries(list.map(({ id }) => id));
+
+    return list.map((series) => toSeriesView(series, planned[series.id] ?? 0));
   }
 }

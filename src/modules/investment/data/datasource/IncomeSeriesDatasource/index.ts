@@ -51,6 +51,23 @@ export class IncomeSeriesDatasource {
     return { planned, received };
   }
 
+  // Spec 169 FR 1: ONE grouped query for the pending (not received) incomes of many series.
+  async countPlannedBySeries(seriesIds: string[]): Promise<Record<string, number>> {
+    if (seriesIds.length === 0) {
+      return {};
+    }
+
+    const groups = await this.db.client.investmentIncome.groupBy({
+      _count: { _all: true },
+      by: ['series_id'],
+      where: { received: false, series_id: { in: seriesIds } },
+    });
+
+    return Object.fromEntries(
+      groups.flatMap((group) => (group.series_id ? [[group.series_id, group._count._all]] : [])),
+    );
+  }
+
   async createSeries(params: CreateSeriesParams): Promise<string> {
     return this.db.runInTransaction(async () =>
       createSeriesIn(this.db.client, params, this.reinvestmentSync),
