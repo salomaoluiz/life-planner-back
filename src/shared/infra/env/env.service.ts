@@ -380,6 +380,10 @@ export class EnvService {
 
   // Finance
 
+  get financeFinancingJobEnabled(): Env['FINANCE_FINANCING_JOB_ENABLED'] {
+    return this.nestConfigService.get('FINANCE_FINANCING_JOB_ENABLED');
+  }
+
   get financeInboxCleanupJobEnabled(): Env['FINANCE_INBOX_CLEANUP_JOB_ENABLED'] {
     return this.nestConfigService.get('FINANCE_INBOX_CLEANUP_JOB_ENABLED');
   }

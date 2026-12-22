@@ -133,9 +133,9 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
     const id = await this.db.client.$transaction(async (tx) => {
       await lockCards(tx, params.credit_card_id ? [params.credit_card_id] : []);
       await assertInvoiceNotPaid(tx, params.credit_card_id, params.invoice_month);
-      if (params.inbox_item_id) {
-        await assertInboxItemOpen(tx, params.inbox_item_id);
-      }
+      const item = params.inbox_item_id
+        ? await assertInboxItemOpen(tx, params.inbox_item_id)
+        : undefined;
       const {
         inbox_item_id: inboxItemId,
         local,
@@ -143,16 +143,20 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
         tag_names: tagNames,
         ...rest
       } = params;
+      // Spec 167 FR 16: recording a FINANCING item links the row to the financing and its installment month.
+      const linked = item?.financing_id
+        ? { ...rest, financing_id: item.financing_id, financing_month: item.month }
+        : rest;
       const data = local
         ? {
-            ...rest,
+            ...linked,
             amount_estimated: true,
             fx_rate: local.fxRate,
             fx_rate_source: local.fxRateSource,
             original_amount: local.originalAmount,
             original_currency: local.originalCurrency,
           }
-        : rest;
+        : linked;
       const created = await tx.financialTransaction.create({ data, select: WRITE_SELECT });
       await applyLedgerDeltas(tx, ledgerDeltas(undefined, toLedgerEntry(created)));
       await refreshCardInvoiceTotals(tx, invoiceTotalsKeysOf([created]));
@@ -709,9 +713,14 @@ export class FinanceTransactionDatasource implements IFinanceTransactionDatasour
   }
 }
 // Spec 165 FR 6: locks the inbox item until commit and refuses anything that is no longer OPEN.
-async function assertInboxItemOpen(tx: Prisma.TransactionClient, id: string): Promise<void> {
-  const rows = await tx.$queryRaw<{ id: string; status: string }[]>(
-    Prisma.sql`SELECT "id", "status"::text AS "status" FROM "finance_inbox_items" WHERE "id" = ${id} FOR UPDATE`,
+async function assertInboxItemOpen(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<{ financing_id: null | string; month: Date | null }> {
+  const rows = await tx.$queryRaw<
+    { financing_id: null | string; id: string; month: Date | null; status: string }[]
+  >(
+    Prisma.sql`SELECT "id", "status"::text AS "status", "financing_id", "month" FROM "finance_inbox_items" WHERE "id" = ${id} FOR UPDATE`,
   );
 
   if (rows.length === 0 || rows[0].status !== 'OPEN') {
@@ -721,6 +730,8 @@ async function assertInboxItemOpen(tx: Prisma.TransactionClient, id: string): Pr
       statusCode: 409,
     });
   }
+
+  return { financing_id: rows[0].financing_id, month: rows[0].month };
 }
 
 const ACCENTS = 'áàâãäéèêëíìîïóòôõöúùûüçñ';

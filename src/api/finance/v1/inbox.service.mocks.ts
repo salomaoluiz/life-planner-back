@@ -5,8 +5,10 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
+import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/GetFinancingItemPanelsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 import { FinanceInboxKind, FinanceInboxSource, FinanceInboxStatus } from '@finance/domain/enum';
@@ -83,6 +85,8 @@ const getNotificationPreferencesUseCaseMock = {
   execute: jest.fn().mockResolvedValue({ disabledFamilyIds: [], preferences }),
 };
 const financeAccessServiceMock = { resolve: jest.fn().mockResolvedValue(accessibleOwners) };
+const getFinancingItemPanelsUseCaseMock = { execute: jest.fn().mockResolvedValue([]) };
+const materializeFinancingItemsUseCaseMock = { execute: jest.fn().mockResolvedValue(0) };
 const getInboxCountUseCaseMock = { execute: jest.fn().mockResolvedValue(1) };
 const getInboxItemsUseCaseMock = { execute: jest.fn().mockResolvedValue([itemMock]) };
 
@@ -108,6 +112,8 @@ beforeEach(async () => {
   });
   financeAccessServiceMock.resolve.mockResolvedValue(accessibleOwners);
   getInboxCountUseCaseMock.execute.mockResolvedValue(1);
+  getFinancingItemPanelsUseCaseMock.execute.mockResolvedValue([]);
+  materializeFinancingItemsUseCaseMock.execute.mockResolvedValue(0);
   getInboxItemsUseCaseMock.execute.mockResolvedValue([itemMock]);
 
   const module = await Test.createTestingModule({
@@ -116,6 +122,11 @@ beforeEach(async () => {
       { provide: DiscardInboxItemUseCase, useValue: discardInboxItemUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: GetInboxCountUseCase, useValue: getInboxCountUseCaseMock },
+      { provide: GetFinancingItemPanelsUseCase, useValue: getFinancingItemPanelsUseCaseMock },
+      {
+        provide: MaterializeFinancingItemsUseCase,
+        useValue: materializeFinancingItemsUseCaseMock,
+      },
       { provide: GetInboxItemsUseCase, useValue: getInboxItemsUseCaseMock },
       { provide: RestoreInboxItemUseCase, useValue: restoreInboxItemUseCaseMock },
       { provide: CreateExternalInboxItemUseCase, useValue: createExternalInboxItemUseCaseMock },
@@ -134,11 +145,13 @@ const mocks = {
   createExternalInboxItemUseCase: createExternalInboxItemUseCaseMock,
   discardInboxItemUseCase: discardInboxItemUseCaseMock,
   financeAccessService: financeAccessServiceMock,
+  getFinancingItemPanelsUseCase: getFinancingItemPanelsUseCaseMock,
   getInboxCountUseCase: getInboxCountUseCaseMock,
   getInboxItemsUseCase: getInboxItemsUseCaseMock,
   getNotificationPreferencesUseCase: getNotificationPreferencesUseCaseMock,
   item: itemMock,
   itemApi: itemApiMock,
+  materializeFinancingItemsUseCase: materializeFinancingItemsUseCaseMock,
   preferences,
   restoreInboxItemUseCase: restoreInboxItemUseCaseMock,
   userId,

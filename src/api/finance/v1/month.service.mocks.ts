@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
 import { MonthService } from '@api/finance/v1/month.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
@@ -18,6 +19,9 @@ import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/Mat
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+const financingLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+};
 const tripLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
 };
@@ -77,6 +81,7 @@ beforeEach(async () => {
   materializeRecurrencesUseCaseMock.execute.mockResolvedValue(undefined);
   transferLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   tripLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
+  financingLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.forInvoices.mockImplementation(async (_owners, details) =>
     details.map(() => ({})),
@@ -86,6 +91,7 @@ beforeEach(async () => {
     providers: [
       MonthService,
       { provide: TripLookupsService, useValue: tripLookupsServiceMock },
+      { provide: FinancingLookupsService, useValue: financingLookupsServiceMock },
       { provide: ExpandCategoryIdsUseCase, useValue: expandCategoryIdsUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
       { provide: GetDailyBalancesUseCase, useValue: getDailyBalancesUseCaseMock },

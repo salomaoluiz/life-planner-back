@@ -340,6 +340,7 @@ export function toCreateParams(params: CreateTransactionRepositoryParams) {
     currency: params.currency,
     date: fromCalendarDate(params.date),
     description: params.description,
+    ...(params.financingId === undefined ? {} : { financing_id: params.financingId }),
     ...(params.inboxItemId === undefined ? {} : { inbox_item_id: params.inboxItemId }),
     invoice_month: params.invoiceMonth,
     local: params.local,

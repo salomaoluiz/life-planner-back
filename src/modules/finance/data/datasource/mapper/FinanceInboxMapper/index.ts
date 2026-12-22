@@ -18,6 +18,7 @@ export type FinanceInboxItemRow = {
   discarded_amount: null | number;
   discarded_at: Date | null;
   discarded_by: null | string;
+  financing_id?: null | string;
   id: string;
   kind: string;
   missing_fx_count: number;
@@ -52,6 +53,7 @@ export class FinanceInboxMapper {
       discardedAmount: raw.discarded_amount,
       discardedAt: raw.discarded_at,
       discardedBy: raw.discarded_by,
+      financingId: raw.financing_id,
       id: raw.id,
       kind: FinanceInboxKind[raw.kind as keyof typeof FinanceInboxKind],
       missingFxCount: raw.missing_fx_count,

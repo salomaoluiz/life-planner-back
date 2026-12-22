@@ -42,6 +42,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       date: fromCalendarDate(params.date),
       dedup_key: params.dedupKey,
       description: params.description,
+      financing_id: params.financingId,
       kind: params.kind,
       missing_fx_count: params.missingFxCount,
       month: params.month ? fromCalendarDate(params.month) : null,
@@ -61,6 +62,18 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
 
   async deleteInboxItem(id: string): Promise<void> {
     await this.inboxDatasource.deleteById(id);
+  }
+
+  async findFinancingItems(
+    financingIds: string[],
+    month: string,
+  ): Promise<FinanceInboxItemEntity[]> {
+    const rows = await this.inboxDatasource.findFinancingMonth(
+      financingIds,
+      fromCalendarDate(month),
+    );
+
+    return rows.map((row) => FinanceInboxMapper.toDomain(row));
   }
 
   async findInboxItemById(id: string): Promise<FinanceInboxItemEntity | undefined> {

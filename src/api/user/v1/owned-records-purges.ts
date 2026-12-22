@@ -26,6 +26,7 @@ export const PURGED_MODELS: Record<string, string[]> = {
     'FinancialAccount',
     'FinancialCategory',
     'FinancialCreditCard',
+    'FinancialFinancing',
     'FinancialInstallmentPlan',
     'FinancialInstallmentPrepayment',
     'FinancialInvoicePayment',

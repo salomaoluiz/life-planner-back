@@ -15,6 +15,7 @@ export interface CreateInboxItemRepositoryParams {
   date: string;
   dedupKey?: null | string;
   description: string;
+  financingId?: null | string;
   kind: FinanceInboxKind;
   missingFxCount?: number;
   month?: null | string;
@@ -71,6 +72,8 @@ export type IFinanceInboxRepository = {
   // Daily cleanup: RECORDED/DISCARDED items changed before `before`; returns the rows deleted.
   deleteClosedInboxItems(before: Date): Promise<number>;
   deleteInboxItem(id: string): Promise<void>;
+  // Spec 167 FR 13: the FINANCING items of these financings for one month `YYYY-MM-01`, every status.
+  findFinancingItems(financingIds: string[], month: string): Promise<FinanceInboxItemEntity[]>;
   findInboxItemById(id: string): Promise<FinanceInboxItemEntity | undefined>;
   findOpenInboxItems(owners: OwnerAccess[]): Promise<FinanceInboxItemEntity[]>;
   // REINVESTMENT items of one owner and month, every status (the sync reads the recorded and discarded ones too).

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.29.0] - 2026-12-21
+
+### Added
+
+- Financings (SAC) under `/finance/financings`: create, edit, archive and delete, with the schedule computed on read (constant amortization, interest on the opening balance, monthly fees, rate per month or per year) and a live preview (spec 167).
+- The installment of each month is a "To record" item (`source: FINANCING`) created by a monthly job on day 1 and recalculated by every write that changes the schedule; recording it links the row to the financing (spec 167).
+- Extra amortizations (reduce installment or reduce term), balance adjustments, term changes with undo, and a simulator of an extra payment (spec 167).
+- Payment rows carry `financingId` and `lookups.financings`, and can be unlinked with `financingId: null` (spec 167).
+
 ## [9.28.0] - 2026-12-21
 
 ### Added

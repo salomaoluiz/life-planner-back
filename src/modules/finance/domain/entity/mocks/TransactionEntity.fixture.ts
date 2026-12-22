@@ -105,6 +105,7 @@ class TransactionEntityFixture {
       descriptionInherited: false,
       earlyPayment: null,
       externalLock: null,
+      financingId: null,
       id: faker.string.uuid(),
       installmentCount: null,
       installmentNumber: null,

@@ -8,6 +8,7 @@ import {
   IFinanceAccountRepository,
   IFinanceCategoryRepository,
   IFinanceCreditCardRepository,
+  IFinanceFinancingRepository,
   IFinanceInvoicePaymentRepository,
   IFinanceRecurrenceRepository,
   IFinanceTransactionRepository,
@@ -28,6 +29,8 @@ export class HasFinanceDataByOwnerUseCase implements UseCaseWithParams<
     private readonly categoryRepository: IFinanceCategoryRepository,
     @Inject('IFinanceCreditCardRepository')
     private readonly creditCardRepository: IFinanceCreditCardRepository,
+    @Inject('IFinanceFinancingRepository')
+    private readonly financingRepository: IFinanceFinancingRepository,
     @Inject('IFinanceInvoicePaymentRepository')
     private readonly invoicePaymentRepository: IFinanceInvoicePaymentRepository,
     @Inject('IFinanceRecurrenceRepository')
@@ -43,6 +46,7 @@ export class HasFinanceDataByOwnerUseCase implements UseCaseWithParams<
       this.accountRepository.existsByOwner(input),
       this.categoryRepository.existsByOwner(input),
       this.creditCardRepository.existsByOwner(input),
+      this.financingRepository.countFinancingsByOwner(input).then((count) => count > 0),
       this.invoicePaymentRepository.existsByOwner(input),
       this.recurrenceRepository.existsByOwner(input),
       this.transactionRepository.existsByOwner(input),

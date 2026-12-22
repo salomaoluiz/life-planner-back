@@ -11,6 +11,7 @@ const inputMock = { owner: OwnerType.FAMILY, ownerId: 'family-id' };
 const accountRepositoryMock = { existsByOwner: jest.fn() };
 const categoryRepositoryMock = { existsByOwner: jest.fn() };
 const creditCardRepositoryMock = { existsByOwner: jest.fn() };
+const financingRepositoryMock = { countFinancingsByOwner: jest.fn() };
 const invoicePaymentRepositoryMock = { existsByOwner: jest.fn() };
 const recurrenceRepositoryMock = { existsByOwner: jest.fn() };
 const transactionRepositoryMock = { existsByOwner: jest.fn() };
@@ -24,6 +25,7 @@ beforeEach(async () => {
   accountRepositoryMock.existsByOwner.mockResolvedValue(false);
   categoryRepositoryMock.existsByOwner.mockResolvedValue(false);
   creditCardRepositoryMock.existsByOwner.mockResolvedValue(false);
+  financingRepositoryMock.countFinancingsByOwner.mockResolvedValue(0);
   invoicePaymentRepositoryMock.existsByOwner.mockResolvedValue(false);
   recurrenceRepositoryMock.existsByOwner.mockResolvedValue(false);
   transactionRepositoryMock.existsByOwner.mockResolvedValue(false);
@@ -34,6 +36,7 @@ beforeEach(async () => {
       { provide: 'IFinanceAccountRepository', useValue: accountRepositoryMock },
       { provide: 'IFinanceCategoryRepository', useValue: categoryRepositoryMock },
       { provide: 'IFinanceCreditCardRepository', useValue: creditCardRepositoryMock },
+      { provide: 'IFinanceFinancingRepository', useValue: financingRepositoryMock },
       { provide: 'IFinanceInvoicePaymentRepository', useValue: invoicePaymentRepositoryMock },
       { provide: 'IFinanceRecurrenceRepository', useValue: recurrenceRepositoryMock },
       { provide: 'IFinanceTransactionRepository', useValue: transactionRepositoryMock },
@@ -47,6 +50,7 @@ const mocks = {
   accountRepository: accountRepositoryMock,
   categoryRepository: categoryRepositoryMock,
   creditCardRepository: creditCardRepositoryMock,
+  financingRepository: financingRepositoryMock,
   input: inputMock,
   invoicePaymentRepository: invoicePaymentRepositoryMock,
   recurrenceRepository: recurrenceRepositoryMock,

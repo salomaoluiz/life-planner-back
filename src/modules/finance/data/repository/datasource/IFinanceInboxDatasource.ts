@@ -10,6 +10,7 @@ export interface CreateInboxItemDatasourceParams {
   date: Date;
   dedup_key?: null | string;
   description: string;
+  financing_id?: null | string;
   kind: FinanceInboxItem['kind'];
   missing_fx_count?: number;
   month?: Date | null;
@@ -34,6 +35,8 @@ export interface IFinanceInboxDatasource {
   deleteById(id: string): Promise<void>;
   deleteClosed(before: Date): Promise<number>;
   findById(id: string): Promise<FinanceInboxItemWithToken | null>;
+  // Spec 167: FINANCING items of the financings in one month (every status).
+  findFinancingMonth(financingIds: string[], month: Date): Promise<FinanceInboxItemWithToken[]>;
   findOpen(owners: InboxOwnerRow[]): Promise<FinanceInboxItemWithToken[]>;
   findRecentApiItem(
     params: RecentApiItemDatasourceParams,

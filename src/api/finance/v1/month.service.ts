@@ -4,6 +4,7 @@ import { toDailyBalancesOutput } from '@api/finance/v1/account.service';
 import { MonthOutputShape } from '@api/finance/v1/dto/month.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
+import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
 import { toProjectedInboxOutput } from '@api/finance/v1/inbox-projection-output';
 import { toDetailOutput } from '@api/finance/v1/invoice.service';
 import { toProjectedOutput } from '@api/finance/v1/recurrence.service';
@@ -51,6 +52,7 @@ export class MonthService {
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
     private readonly tripLookupsService: TripLookupsService,
+    private readonly financingLookupsService: FinancingLookupsService,
   ) {}
 
   async find(
@@ -181,10 +183,14 @@ export class MonthService {
         await this.transferLookupsService.attach(
           accessibleOwners,
           page.items,
-          await this.tripLookupsService.attach(
+          await this.financingLookupsService.attach(
             accessibleOwners,
             page.items,
-            toTransactionLookups(page.items),
+            await this.tripLookupsService.attach(
+              accessibleOwners,
+              page.items,
+              toTransactionLookups(page.items),
+            ),
           ),
         ),
       ),

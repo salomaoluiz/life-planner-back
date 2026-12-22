@@ -19,6 +19,21 @@ export const InboxItemApiSchema = z.object({
   currency: CurrencyApiSchema,
   date: CalendarDateApiSchema,
   description: z.string(),
+  // Spec 167: the financing of a FINANCING item and the numbers of its record panel.
+  financing: z
+    .object({
+      amortization: z.number().int(),
+      color: z.string().nullable(),
+      fees: z.number().int(),
+      icon: z.string().nullable(),
+      id: z.uuid(),
+      interest: z.number().int(),
+      mode: z.enum(['REDUCE_INSTALLMENT', 'REDUCE_TERM']),
+      month: z.string(),
+      name: z.string(),
+    })
+    .optional(),
+  financingId: z.uuid().optional(),
   id: z.uuid(),
   kind: z.enum(FinanceInboxKind),
   missingFxCount: z.number().int(),

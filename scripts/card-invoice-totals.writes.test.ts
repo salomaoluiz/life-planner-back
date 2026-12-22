@@ -21,6 +21,8 @@ const REQUIRED_REFRESH_CALLS: Record<string, number> = {
 // the trip link (spec 144) only sets `trip_id`.
 const NO_TOTALS_EFFECT = [
   'FinanceCategoryDatasource',
+  // Spec 167: only clears `financing_id`/`financing_month` of an account row (unlink); no card, no total.
+  'FinanceFinancingDatasource',
   'FinanceInvoicePaymentDatasource',
   // Spec 160: account rows only (never a card row), so no invoice total changes.
   'FinanceSettlementDatasource',

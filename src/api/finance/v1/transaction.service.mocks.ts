@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { ReadActivitySnapshotUseCase } from '@activity/application/use-case/ReadActivitySnapshotUseCase';
 import { RecordActivityUseCase } from '@activity/application/use-case/RecordActivityUseCase';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
+import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransactionService } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
@@ -14,10 +15,13 @@ import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-cas
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
+import { FindTransactionFinancingUseCase } from '@finance/application/use-case/FindTransactionFinancingUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
 import { GetTransactionsUseCase } from '@finance/application/use-case/GetTransactionsUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { ResolveCardRowsPaidUseCase } from '@finance/application/use-case/ResolveCardRowsPaidUseCase';
+import { SyncFinancingItemsUseCase } from '@finance/application/use-case/SyncFinancingItemsUseCase';
+import { UnlinkTransactionFromFinancingUseCase } from '@finance/application/use-case/UnlinkTransactionFromFinancingUseCase';
 import { UpdateTransactionUseCase } from '@finance/application/use-case/UpdateTransactionUseCase';
 import { TransactionType } from '@finance/domain/enum';
 import { FindIncomeByTransactionIdUseCase } from '@investment/application/use-case/FindIncomeByTransactionIdUseCase';
@@ -29,6 +33,14 @@ import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseC
 const tripLinkServiceMock = {
   applyDefaultShare: jest.fn().mockResolvedValue(undefined),
   resolve: jest.fn().mockResolvedValue({}),
+};
+const financingLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+};
+const findTransactionFinancingUseCaseMock = { execute: jest.fn().mockResolvedValue(null) };
+const syncFinancingItemsUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
+const unlinkTransactionFromFinancingUseCaseMock = {
+  execute: jest.fn().mockResolvedValue(undefined),
 };
 const tripLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
@@ -154,6 +166,13 @@ beforeEach(async () => {
       TransactionService,
       { provide: TripLinkService, useValue: tripLinkServiceMock },
       { provide: TripLookupsService, useValue: tripLookupsServiceMock },
+      { provide: FinancingLookupsService, useValue: financingLookupsServiceMock },
+      { provide: FindTransactionFinancingUseCase, useValue: findTransactionFinancingUseCaseMock },
+      { provide: SyncFinancingItemsUseCase, useValue: syncFinancingItemsUseCaseMock },
+      {
+        provide: UnlinkTransactionFromFinancingUseCase,
+        useValue: unlinkTransactionFromFinancingUseCaseMock,
+      },
       {
         provide: ConfirmProjectedTransactionUseCase,
         useValue: confirmProjectedTransactionUseCaseMock,
@@ -209,9 +228,12 @@ const mocks = {
   userId,
 };
 const spies = {
+  findTransactionFinancing: findTransactionFinancingUseCaseMock,
   splitLookupsService: splitLookupsServiceMock,
+  syncFinancingItems: syncFinancingItemsUseCaseMock,
   transferLookupsService: transferLookupsServiceMock,
   tripLinkService: tripLinkServiceMock,
+  unlinkFromFinancing: unlinkTransactionFromFinancingUseCaseMock,
 };
 
 export { mocks, setup, spies };

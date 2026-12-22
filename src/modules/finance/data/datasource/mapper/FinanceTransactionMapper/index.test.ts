@@ -27,6 +27,7 @@ describe('FinanceTransactionMapper.toDomain', () => {
       descriptionInherited: false,
       earlyPayment: null,
       externalLock: null,
+      financingId: null,
       id: mocks.raw.id,
       installmentCount: null,
       installmentNumber: null,

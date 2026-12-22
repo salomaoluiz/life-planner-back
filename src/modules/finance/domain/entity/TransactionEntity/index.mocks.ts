@@ -27,6 +27,7 @@ const paramsMock: TransactionEntity = {
   descriptionInherited: false,
   earlyPayment: null,
   externalLock: null,
+  financingId: null,
   id: 'transaction-uuid-1',
   installmentCount: null,
   installmentNumber: null,

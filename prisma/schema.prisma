@@ -180,6 +180,8 @@ model FinancialAccount {
   default_for_tokens    ApiToken[]
   reinvestment_settings InvestmentReinvestmentSettings[]
 
+  financings FinancialFinancing[]
+
   @@index([owner, owner_id])
   @@map("financial_accounts")
 }
@@ -284,6 +286,8 @@ model FinancialCategory {
   inbox_items               FinanceInboxItem[]
   reinvestment_settings     InvestmentReinvestmentSettings[]
 
+  financings FinancialFinancing[]
+
   @@index([owner, owner_id])
   @@index([parent_id])
   @@map("financial_categories")
@@ -347,6 +351,9 @@ model FinancialTransaction {
   owner_id                 String
   // Spec 144: the trip this row (or group) belongs to; the CHECK and the inheritance trigger live in the migration.
   trip_id                  String?
+  // Spec 167: the financing this row pays (and the installment month); partial index and CHECK in the migration.
+  financing_id             String?
+  financing_month          DateTime?                @db.Date
   // Spec 151: the booking of the trip this row (or group) pays; same-trip CHECK and inheritance live in the migration.
   trip_booking_id          String?
   // Spec 145: local-currency entry on a BRL source; `value` stays the BRL amount (estimated until confirmed).
@@ -381,9 +388,11 @@ model FinancialTransaction {
   discount_of           FinancialInstallmentPrepayment? @relation("PrepaymentDiscount")
   tags                  FinancialTransactionTag[]
 
-  trip        Trip?             @relation(fields: [trip_id], references: [id], onDelete: SetNull)
-  tripBooking TripBooking?      @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
-  inbox_item  FinanceInboxItem?
+  trip            Trip?                    @relation(fields: [trip_id], references: [id], onDelete: SetNull)
+  tripBooking     TripBooking?             @relation(fields: [trip_booking_id], references: [id], onDelete: SetNull)
+  inbox_item      FinanceInboxItem?
+  financing       FinancialFinancing?      @relation(fields: [financing_id], references: [id], onDelete: SetNull)
+  financing_event FinancialFinancingEvent?
 
   @@unique([installment_plan_id, installment_number])
   @@unique([recurrence_id, occurrence_number])
@@ -459,6 +468,7 @@ model FinanceOwnerVersion {
 enum FinanceInboxSource {
   REINVESTMENT
   API
+  FINANCING
 }
 
 enum FinanceInboxKind {
@@ -497,6 +507,8 @@ model FinanceInboxItem {
   status           FinanceInboxStatus @default(OPEN)
   discarded_amount Int?
   transaction_id   String?            @unique
+  // Spec 167: the financing of a FINANCING item (one per financing and month, partial unique index in the migration).
+  financing_id     String?
   dedup_key        String?
   missing_fx_count Int                @default(0)
   created_by       String?
@@ -512,6 +524,7 @@ model FinanceInboxItem {
   credit_card FinancialCreditCard?  @relation(fields: [credit_card_id], references: [id], onDelete: SetNull)
   token       ApiToken?             @relation(fields: [token_id], references: [id], onDelete: SetNull)
   transaction FinancialTransaction? @relation(fields: [transaction_id], references: [id], onDelete: SetNull)
+  financing   FinancialFinancing?   @relation(fields: [financing_id], references: [id], onDelete: Cascade)
 
   @@index([owner, owner_id, status, date])
   @@index([token_id, dedup_key, created_at])
@@ -2111,6 +2124,7 @@ enum ActivityAction {
 }
 
 enum ActivityEntityType {
+  FINANCING
   TRANSACTION
   TRANSFER
   SPLIT
@@ -3299,4 +3313,87 @@ model TripClosingPreference {
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("trip_closing_preferences")
+}
+
+// Spec 167: financings (SAC). The schedule is computed on read; only the inputs, fees and events are stored.
+enum FinancingRateUnit {
+  MONTH
+  YEAR
+}
+
+enum FinancingAmortizationMode {
+  REDUCE_INSTALLMENT
+  REDUCE_TERM
+}
+
+enum FinancingEventKind {
+  EXTRA_PAYMENT
+  BALANCE_ADJUSTMENT
+  TERM_CHANGE
+}
+
+model FinancialFinancing {
+  id                String                    @id @default(uuid())
+  owner             OwnerType
+  owner_id          String
+  name              String                    @db.VarChar(60)
+  icon              String?                   @db.VarChar(60)
+  color             String?                   @db.VarChar(9)
+  principal         BigInt
+  start_month       DateTime                  @db.Date
+  rate_value        Decimal                   @db.Decimal(9, 4)
+  rate_unit         FinancingRateUnit
+  installments      Int
+  amortization_mode FinancingAmortizationMode @default(REDUCE_INSTALLMENT)
+  payment_day       Int
+  account_id        String
+  category_id       String
+  currency          String                    @default("BRL") @db.VarChar(3)
+  notes             String?
+  archived_at       DateTime?                 @db.Timestamptz(6)
+  created_by        String?
+  created_at        DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime                  @updatedAt @db.Timestamptz(6)
+
+  account      FinancialAccount          @relation(fields: [account_id], references: [id], onDelete: Restrict)
+  category     FinancialCategory         @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  fees         FinancialFinancingFee[]
+  events       FinancialFinancingEvent[]
+  transactions FinancialTransaction[]
+  inbox_items  FinanceInboxItem[]
+
+  @@index([owner, owner_id, archived_at])
+  @@map("financial_financings")
+}
+
+model FinancialFinancingFee {
+  id           String @id @default(uuid())
+  financing_id String
+  name         String @db.VarChar(40)
+  amount       Int
+  position     Int
+
+  financing FinancialFinancing @relation(fields: [financing_id], references: [id], onDelete: Cascade)
+
+  @@index([financing_id])
+  @@map("financial_financing_fees")
+}
+
+model FinancialFinancingEvent {
+  id             String                     @id @default(uuid())
+  financing_id   String
+  kind           FinancingEventKind
+  date           DateTime                   @db.Date
+  transaction_id String?                    @unique
+  mode           FinancingAmortizationMode?
+  balance        BigInt?
+  installments   Int?
+  created_by     String?
+  created_at     DateTime                   @default(now()) @db.Timestamptz(6)
+
+  financing   FinancialFinancing    @relation(fields: [financing_id], references: [id], onDelete: Cascade)
+  transaction FinancialTransaction? @relation(fields: [transaction_id], references: [id], onDelete: Cascade)
+
+  @@index([financing_id, date])
+  @@map("financial_financing_events")
 }

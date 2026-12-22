@@ -15,6 +15,8 @@ import {
 } from '@api/finance/v1/dto/transaction.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
+import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
+import { resolveFinancingContext } from '@api/finance/v1/financing.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
@@ -24,10 +26,13 @@ import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-cas
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CreateTransactionUseCase } from '@finance/application/use-case/CreateTransactionUseCase';
 import { DeleteTransactionUseCase } from '@finance/application/use-case/DeleteTransactionUseCase';
+import { FindTransactionFinancingUseCase } from '@finance/application/use-case/FindTransactionFinancingUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
 import { GetTransactionsUseCase } from '@finance/application/use-case/GetTransactionsUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { ResolveCardRowsPaidUseCase } from '@finance/application/use-case/ResolveCardRowsPaidUseCase';
+import { SyncFinancingItemsUseCase } from '@finance/application/use-case/SyncFinancingItemsUseCase';
+import { UnlinkTransactionFromFinancingUseCase } from '@finance/application/use-case/UnlinkTransactionFromFinancingUseCase';
 import { UpdateTransactionUseCase } from '@finance/application/use-case/UpdateTransactionUseCase';
 import { INVESTMENT_KEYS } from '@finance/domain/entity/SystemCategory';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
@@ -137,6 +142,7 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     paid: transaction.paid,
     // Lean payload: only a projected row carries the flag.
     descriptionInherited: transaction.descriptionInherited ? true : undefined,
+    financingId: transaction.financingId ?? undefined,
     projected: transaction.projected ? true : undefined,
     recurrenceFrequency: transaction.recurrenceFrequency ?? undefined,
     recurrenceId: transaction.recurrenceId ?? undefined,
@@ -226,6 +232,10 @@ export class TransactionService {
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
     private readonly tripLookupsService: TripLookupsService,
+    private readonly financingLookupsService: FinancingLookupsService,
+    private readonly findTransactionFinancingUseCase: FindTransactionFinancingUseCase,
+    private readonly syncFinancingItemsUseCase: SyncFinancingItemsUseCase,
+    private readonly unlinkTransactionFromFinancingUseCase: UnlinkTransactionFromFinancingUseCase,
     private readonly updateTransactionUseCase: UpdateTransactionUseCase,
   ) {}
 
@@ -270,7 +280,11 @@ export class TransactionService {
 
     return {
       ...created,
-      lookups: await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+      lookups: await this.financingLookupsService.attach(
+        accessibleOwners,
+        [resolved],
+        await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+      ),
     };
   }
 
@@ -300,7 +314,11 @@ export class TransactionService {
 
     return {
       ...created,
-      lookups: await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+      lookups: await this.financingLookupsService.attach(
+        accessibleOwners,
+        [resolved],
+        await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+      ),
     };
   }
 
@@ -363,7 +381,16 @@ export class TransactionService {
   async delete(userId: string, id: string, scope?: InstallmentEditScope): Promise<void> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
+    const financingId = await this.findTransactionFinancingUseCase.execute({ transactionId: id });
+
     await this.deleteTransactionUseCase.execute({ accessibleOwners, id, scope });
+
+    if (financingId) {
+      await this.syncFinancingItemsUseCase.execute({
+        financingIds: [financingId],
+        today: resolveFinancingContext({}).today,
+      });
+    }
   }
 
   async findAll(
@@ -413,10 +440,14 @@ export class TransactionService {
         await this.transferLookupsService.attach(
           accessibleOwners,
           resolved,
-          await this.tripLookupsService.attach(
+          await this.financingLookupsService.attach(
             accessibleOwners,
             resolved,
-            toTransactionLookups(resolved),
+            await this.tripLookupsService.attach(
+              accessibleOwners,
+              resolved,
+              toTransactionLookups(resolved),
+            ),
           ),
         ),
       ),
@@ -452,7 +483,11 @@ export class TransactionService {
         await this.transferLookupsService.attach(
           accessibleOwners,
           [resolved],
-          await this.tripLookupsService.attach(accessibleOwners, [resolved], withLookups.lookups),
+          await this.financingLookupsService.attach(
+            accessibleOwners,
+            [resolved],
+            await this.tripLookupsService.attach(accessibleOwners, [resolved], withLookups.lookups),
+          ),
         ),
       ),
     };
@@ -484,12 +519,31 @@ export class TransactionService {
   ): Promise<TransactionWithLookups> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
 
+    // Spec 167 FR 26: `financingId: null` unlinks the row (and recalculates the financing) before the edit.
+    const { financingId: unlink, ...fields } = input;
+
+    if (unlink === null) {
+      await this.unlinkTransactionFromFinancingUseCase.execute({
+        accessibleOwners,
+        today: resolveToday(today),
+        transactionId: id,
+      });
+    }
+
     const { invoiceData, overLimit, transaction } = await this.updateTransactionUseCase.execute({
-      ...input,
+      ...fields,
       accessibleOwners,
       id,
       today: resolveToday(today),
     });
+
+    // FR 15: a changed amount, date or paid flag of a payment row recalculates the open item.
+    if (transaction.financingId) {
+      await this.syncFinancingItemsUseCase.execute({
+        financingIds: [transaction.financingId],
+        today: resolveToday(today),
+      });
+    }
     const [resolved] = await this.resolveCardRowsPaidUseCase.execute({
       invoiceData,
       today: resolveToday(today),

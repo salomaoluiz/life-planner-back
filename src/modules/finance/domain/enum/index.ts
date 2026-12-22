@@ -22,6 +22,7 @@ export enum FinanceInboxKind {
 }
 export enum FinanceInboxSource {
   API = 'API',
+  FINANCING = 'FINANCING',
   REINVESTMENT = 'REINVESTMENT',
 }
 export enum FinanceInboxStatus {

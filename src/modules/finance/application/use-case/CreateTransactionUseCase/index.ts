@@ -129,6 +129,7 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       currency: sourceCurrency,
       date: input.date,
       description: input.description,
+      financingId: input.financingId,
       inboxItemId: input.inboxItemId,
       invoiceMonth: card
         ? (input.invoiceMonth ?? invoiceMonthOf(input.date, card.closingDay))

@@ -745,3 +745,53 @@ describe('matrix snapshots (spec 142)', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('financing snapshot (spec 167)', () => {
+  const financingRow = {
+    account: { name: 'Checking' },
+    amortization_mode: 'REDUCE_TERM',
+    archived_at: null,
+    category: { name: 'Financing' },
+    color: '#336699',
+    currency: 'BRL',
+    fees: [{ amount: 6230 }, { amount: 2500 }],
+    icon: 'home',
+    id: 'financing-1',
+    installments: 119,
+    name: 'Apartment',
+    notes: null,
+    owner: 'USER',
+    owner_id: 'u-1',
+    payment_day: 10,
+    principal: BigInt(17850000),
+    rate_unit: 'YEAR',
+    rate_value: '10.5000',
+    start_month: new Date('2027-01-01T00:00:00.000Z'),
+  };
+
+  it('SHOULD read the inputs of a financing, with its fees summed and no schedule', async () => {
+    const snapshot = await build({ financialFinancing: financingRow }).read(
+      ActivityEntityType.FINANCING,
+      'financing-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      entityId: 'financing-1',
+      entityType: ActivityEntityType.FINANCING,
+      fields: {
+        account: 'Checking',
+        archived: false,
+        fees: 8730,
+        principal: 17850000,
+        rateValue: 10.5,
+        startMonth: '2027-01',
+      },
+      label: 'Apartment',
+      modules: [ActivityModule.FINANCE],
+      sources: ['Checking'],
+    });
+    await expect(
+      build({ financialFinancing: null }).read(ActivityEntityType.FINANCING, 'financing-1'),
+    ).resolves.toBeNull();
+  });
+});

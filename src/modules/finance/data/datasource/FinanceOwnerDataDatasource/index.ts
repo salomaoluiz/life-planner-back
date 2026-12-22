@@ -33,6 +33,8 @@ export class FinanceOwnerDataDatasource implements IFinanceOwnerDataDatasource {
       const counts = [
         // Spec 165: inbox items, reinvestment settings and the inbox versions belong to the owner too.
         await tx.financeInboxItem.deleteMany({ where }),
+        // Spec 167: financings (fees and events cascade) point at accounts and categories (Restrict), so they go first.
+        await tx.financialFinancing.deleteMany({ where }),
         await tx.investmentReinvestmentSettings.deleteMany({ where }),
         await tx.financeInboxVersion.deleteMany({ where }),
         await tx.financialTransaction.deleteMany({

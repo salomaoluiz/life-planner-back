@@ -53,6 +53,11 @@ export const envSchema = z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value !== 'false'),
+    // Finance financings (spec 167): the monthly job that creates the installment items on day 1 (00:10 São Paulo)
+    FINANCE_FINANCING_JOB_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
     // Finance (spec 081): seconds-scale cache of the recurrence materialization check, 0 disables it
     FINANCE_MATERIALIZATION_GATE_TTL_MS: optionalInt(0, 60000),
 
