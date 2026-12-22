@@ -604,15 +604,20 @@ describe('allocation snapshots (spec 139)', () => {
   it('SHOULD read the targets of an owner as class → basis points', async () => {
     const snapshot = await reader(
       [
-        { asset_class: 'BR_REIT', target_bp: 3000, ...owner },
-        { asset_class: 'BR_STOCK', target_bp: 7000, ...owner },
+        { asset_class: 'BR_REIT', max_asset_in_class_bp: 2500, target_bp: 3000, ...owner },
+        { asset_class: 'BR_STOCK', max_asset_in_class_bp: null, target_bp: 7000, ...owner },
       ],
       null,
     ).read(ActivityEntityType.ALLOCATION_TARGETS, 'f-1');
 
     expect(snapshot).toMatchObject({
       entityId: 'f-1',
-      fields: { BR_REIT: 3000, BR_STOCK: 7000 },
+      fields: {
+        BR_REIT: 3000,
+        BR_REITMaxAssetInClassBp: 2500,
+        BR_STOCK: 7000,
+        BR_STOCKMaxAssetInClassBp: null,
+      },
       modules: [ActivityModule.INVESTMENT],
     });
     expect(snapshot?.owners[0]?.ownerName).toBe('Família Silva');
@@ -620,12 +625,15 @@ describe('allocation snapshots (spec 139)', () => {
 
   it('SHOULD read the settings of an owner AND nothing without rows', async () => {
     const snapshot = await reader([], {
+      max_asset_portfolio_bp: 1000,
       max_assets: 3,
       min_block_cents: BigInt(70_000),
       ...owner,
     }).read(ActivityEntityType.ALLOCATION_SETTINGS, 'f-1');
 
-    expect(snapshot).toMatchObject({ fields: { maxAssets: 3, minBlockCents: 70_000 } });
+    expect(snapshot).toMatchObject({
+      fields: { maxAssetPortfolioBp: 1000, maxAssets: 3, minBlockCents: 70_000 },
+    });
     await expect(
       reader([], null).read(ActivityEntityType.ALLOCATION_TARGETS, 'f-1'),
     ).resolves.toBeNull();

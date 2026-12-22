@@ -29,6 +29,8 @@ const assetItem = {
   resultBrlFromFx: null,
   resultBrlPercent: null,
   score: null,
+  sector: null,
+  sectorSource: null,
   status: 'ACTIVE',
   ticker: 'ITSA4',
 };

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.32.0] - 2026-12-22
+
+### Added
+
+- The matrix score is now symmetric: it starts at 50 and each Yes adds and each No subtracts the same weight (the group weight divided by its questions), "Don't know" is neutral; stored review scores keep their value, and `perGroup` now carries `no` and `unknown` (spec 170).
+- `POST /investments/assets/:id/reviews` answers 422 `MATRIX_ANSWERS_INCOMPLETE` with `details.missing` while any question of the linked groups is blank (spec 170).
+- `GET /investments/assets/:id/review-context`: concentration against optional limits, sector and largest positions, class vs target and price numbers for the review panel, from stored data only (spec 170).
+- Optional limits per asset in the portfolio (`maxAssetPortfolioBp`) and in each class (`maxAssetInClassBp`), and a sector per asset (automatic from brapi, editable with `sector` / `sectorAuto`); `yarn investment:sectors:backfill` fills existing assets (spec 170).
+
 ## [9.31.0] - 2026-12-22
 
 ### Added

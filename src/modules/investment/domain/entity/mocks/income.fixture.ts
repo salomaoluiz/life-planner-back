@@ -93,6 +93,7 @@ export function incomeRepositorySpies(): Record<keyof IIncomeRepository, jest.Mo
     incomeTotals: jest.fn(),
     rejectSuggestion: jest.fn(),
     runExclusive: jest.fn(),
+    sumReceivedByAsset: jest.fn(),
     upsertEvents: jest.fn(),
     writeIncome: jest.fn(),
   };

@@ -13,6 +13,7 @@ import { SourceChain } from '@investment/application/service/SourceChain';
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { ApproveEventSuggestionUseCase } from '@investment/application/use-case/ApproveEventSuggestionUseCase';
 import { ApproveIncomeSuggestionUseCase } from '@investment/application/use-case/ApproveIncomeSuggestionUseCase';
+import { BackfillAssetSectorsUseCase } from '@investment/application/use-case/BackfillAssetSectorsUseCase';
 import { CopyAnalysisGroupsUseCase } from '@investment/application/use-case/CopyAnalysisGroupsUseCase';
 import { CreateAnalysisGroupUseCase } from '@investment/application/use-case/CreateAnalysisGroupUseCase';
 import { CreateAssetUseCase } from '@investment/application/use-case/CreateAssetUseCase';
@@ -67,6 +68,7 @@ import { GetMarketIndexHistoryUseCase } from '@investment/application/use-case/G
 import { GetMatrixTemplateUseCase } from '@investment/application/use-case/GetMatrixTemplateUseCase';
 import { GetPriceHistoryUseCase } from '@investment/application/use-case/GetPriceHistoryUseCase';
 import { GetReinvestmentTotalsUseCase } from '@investment/application/use-case/GetReinvestmentTotalsUseCase';
+import { GetReviewContextUseCase } from '@investment/application/use-case/GetReviewContextUseCase';
 import { GetReviewsSummaryUseCase } from '@investment/application/use-case/GetReviewsSummaryUseCase';
 import { GetReviewsUseCase } from '@investment/application/use-case/GetReviewsUseCase';
 import { HasInvestmentsByOwnerUseCase } from '@investment/application/use-case/HasInvestmentsByOwnerUseCase';
@@ -205,6 +207,7 @@ const useCases = [
   DeleteFixedIncomeRateUseCase,
   UpsertFixedIncomeAdjustmentUseCase,
   DeleteFixedIncomeAdjustmentUseCase,
+  BackfillAssetSectorsUseCase,
   CreateAssetUseCase,
   CreateOperationUseCase,
   DeleteAssetUseCase,
@@ -217,6 +220,7 @@ const useCases = [
   GetAllocationUseCase,
   GetAssetReviewsUseCase,
   GetAssetsUseCase,
+  GetReviewContextUseCase,
   GetReviewsSummaryUseCase,
   GetReviewsUseCase,
   MarkAssetReviewedUseCase,

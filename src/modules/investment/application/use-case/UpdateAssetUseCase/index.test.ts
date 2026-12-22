@@ -9,7 +9,11 @@ import { analysisGroupSpies } from '@investment/application/service/AnalysisGrou
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { assetFixture } from '@investment/domain/entity/mocks/investment.fixture';
-import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
+import {
+  InvestmentAssetClass,
+  InvestmentAssetStatus,
+  InvestmentSectorSource,
+} from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ValidationError } from '@shared/domain/error/ValidationError';
 import { Decimal8 } from '@shared/infra/decimal';
@@ -19,6 +23,8 @@ import { mocks, setup, spies } from './index.mocks';
 const base = { accessibleOwners: mocks.owners, id: mocks.asset.id };
 
 beforeEach(() => {
+  quoteSpies.validate.mockResolvedValue({ sector: null });
+  quoteSpies.sectorOf.mockResolvedValue(null);
   spies.findAssetById.mockResolvedValue(mocks.detail);
   spies.findAssetByTicker.mockResolvedValue(undefined);
   spies.updateAsset.mockResolvedValue(mocks.asset);
@@ -308,4 +314,97 @@ it('SHOULD reactivate an archived asset that came from a conversion (it is the d
   await setup.execute({ ...base, status: InvestmentAssetStatus.ACTIVE });
 
   expect(spies.updateAsset).toHaveBeenCalled();
+});
+
+describe('sector (spec 170)', () => {
+  const manual = {
+    ...mocks.detail,
+    sector: 'Meu setor',
+    sectorSource: InvestmentSectorSource.MANUAL,
+  };
+  const auto = { ...mocks.detail, sector: 'Financeiro', sectorSource: InvestmentSectorSource.AUTO };
+
+  it('SHOULD store a string as the MANUAL sector (trimmed) AND clear both columns with null', async () => {
+    await setup.execute({ ...base, sector: '  Bancos  ' });
+    await setup.execute({ ...base, sector: null });
+
+    expect(spies.updateAsset).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ sector: 'Bancos', sectorSource: InvestmentSectorSource.MANUAL }),
+    );
+    expect(spies.updateAsset).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ sector: null, sectorSource: null }),
+    );
+  });
+
+  it('SHOULD refuse a sector over 60 characters, an empty one AND sector with sectorAuto', async () => {
+    await expect(setup.execute({ ...base, sector: 'x'.repeat(61) })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(setup.execute({ ...base, sector: '   ' })).rejects.toThrow(ValidationError);
+    await expect(setup.execute({ ...base, sector: 'A', sectorAuto: true })).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('SHOULD re-read the automatic sector WHEN the ticker changes AND the sector is not manual', async () => {
+    spies.findAssetById.mockResolvedValue(auto);
+    quoteSpies.validate.mockResolvedValue({ sector: 'Utilidades públicas' });
+
+    await setup.execute({ ...base, ticker: 'TAEE11' });
+
+    expect(spies.updateAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sector: 'Utilidades públicas',
+        sectorSource: InvestmentSectorSource.AUTO,
+      }),
+    );
+  });
+
+  it('SHOULD drop a stale automatic sector WHEN the new ticker has none', async () => {
+    spies.findAssetById.mockResolvedValue(auto);
+
+    await setup.execute({ ...base, ticker: 'TAEE11' });
+
+    expect(spies.updateAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ sector: null, sectorSource: null }),
+    );
+  });
+
+  it('SHOULD keep a MANUAL sector WHEN the ticker changes', async () => {
+    spies.findAssetById.mockResolvedValue(manual);
+    quoteSpies.validate.mockResolvedValue({ sector: 'Utilidades públicas' });
+
+    await setup.execute({ ...base, ticker: 'TAEE11' });
+
+    const [params] = spies.updateAsset.mock.calls[0];
+
+    expect(params).not.toHaveProperty('sector');
+    expect(params).not.toHaveProperty('sectorSource');
+  });
+
+  it('SHOULD leave the sector alone WHEN neither the ticker nor the class changes', async () => {
+    spies.findAssetById.mockResolvedValue(auto);
+
+    await setup.execute({ ...base, name: 'Only the name' });
+
+    const [params] = spies.updateAsset.mock.calls[0];
+
+    expect(params).not.toHaveProperty('sector');
+    expect(quoteSpies.sectorOf).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD drop the manual value AND run the automatic step again WITH sectorAuto', async () => {
+    spies.findAssetById.mockResolvedValue(manual);
+    quoteSpies.sectorOf.mockResolvedValue('Financeiro');
+
+    await setup.execute({ ...base, sectorAuto: true });
+
+    expect(quoteSpies.sectorOf).toHaveBeenCalledWith(mocks.detail.assetClass, mocks.detail.ticker);
+    expect(quoteSpies.validate).not.toHaveBeenCalled();
+    expect(spies.updateAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ sector: 'Financeiro', sectorSource: InvestmentSectorSource.AUTO }),
+    );
+  });
 });

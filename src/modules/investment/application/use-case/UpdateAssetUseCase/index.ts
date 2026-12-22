@@ -15,10 +15,12 @@ import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSy
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { TICKER_EXISTS_MESSAGE } from '@investment/application/use-case/CreateAssetUseCase';
+import { AssetDetail } from '@investment/domain/entity/AssetEntity';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import {
   InvestmentAssetClass,
   InvestmentAssetStatus,
+  InvestmentSectorSource,
   TICKER_REQUIRED_CLASSES,
 } from '@investment/domain/enum';
 import { IInvestmentRepository } from '@investment/domain/repository';
@@ -107,9 +109,21 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
       }
     }
 
-    if (ticker !== asset.ticker || assetClass !== asset.assetClass) {
-      await this.tickers.validate(assetClass, ticker);
+    const reread = ticker !== asset.ticker || assetClass !== asset.assetClass;
+    let validatedSector: null | string | undefined;
+
+    if (reread) {
+      validatedSector = (await this.tickers.validate(assetClass, ticker)).sector;
     }
+
+    const sector = await this.sectorPatch({
+      asset,
+      assetClass,
+      input,
+      reread,
+      ticker,
+      validatedSector,
+    });
 
     const updated = await this.repository.updateAsset({
       archivedAt: archivedAtFor(input.status, asset.status),
@@ -120,6 +134,7 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
       owner: input.owner,
       ownerId: input.ownerId,
       score: input.score,
+      ...sector,
       status: input.status,
       ticker: input.ticker,
     });
@@ -148,6 +163,40 @@ export class UpdateAssetUseCase implements UseCaseWithParams<UpdateAssetInput, A
     const row = detailToListRow(detail ?? { ...updated, operations: [], valuations: [] });
 
     return toAssetView(row, await this.quotes.load([row]));
+  }
+
+  // Spec 170 FR 24-25: a string sets the MANUAL sector, null clears it; otherwise a ticker or class change (or
+  // `sectorAuto`) re-reads the automatic one unless the stored sector is MANUAL. Nothing to change = `{}`.
+  private async sectorPatch(params: {
+    asset: AssetDetail;
+    assetClass: InvestmentAssetClass;
+    input: { sector?: null | string; sectorAuto?: true };
+    reread: boolean;
+    ticker: null | string;
+    validatedSector: null | string | undefined;
+  }): Promise<{ sector?: null | string; sectorSource?: InvestmentSectorSource | null }> {
+    const { asset, assetClass, input, reread, ticker, validatedSector } = params;
+
+    if (input.sector !== undefined) {
+      return input.sector === null
+        ? { sector: null, sectorSource: null }
+        : { sector: input.sector, sectorSource: InvestmentSectorSource.MANUAL };
+    }
+
+    const keepsManual = asset.sectorSource === InvestmentSectorSource.MANUAL && !input.sectorAuto;
+
+    if ((!reread && !input.sectorAuto) || keepsManual) {
+      return {};
+    }
+
+    const sector =
+      validatedSector === undefined
+        ? await this.tickers.sectorOf(assetClass, ticker)
+        : validatedSector;
+
+    return sector
+      ? { sector, sectorSource: InvestmentSectorSource.AUTO }
+      : { sector: null, sectorSource: null };
   }
 
   // Spec 112 FR 21: an origin stays archived while its conversion exists.

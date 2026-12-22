@@ -477,6 +477,20 @@ describe('BrapiQuotes.getCorporateEvents (spec 108)', () => {
   });
 });
 
+describe('BrapiQuotes.getListings (spec 170)', () => {
+  it('SHOULD return the kind AND the sector of every match from one call, a blank sector as null', async () => {
+    getSpy.mockResolvedValueOnce({ data: { stocks: mocks.rawKinds } });
+
+    const listings = await new BrapiQuotes(envWith('your-token')).getListings('pe');
+
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(listings.PETR4).toEqual({ kind: 'STOCK', sector: 'Energy Minerals' });
+    expect(listings.TAEE11).toEqual({ kind: 'STOCK', sector: null });
+    expect(listings.KNRI11).toEqual({ kind: 'REIT', sector: null });
+    expect(listings['bad symbol']).toBeUndefined();
+  });
+});
+
 describe('BrapiQuotes.getKinds', () => {
   it('SHOULD ask the list endpoint with the token AND map every kind', async () => {
     getSpy.mockResolvedValueOnce({ data: { stocks: mocks.rawKinds } });

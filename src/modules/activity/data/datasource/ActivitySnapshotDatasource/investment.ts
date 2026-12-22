@@ -24,6 +24,8 @@ async function asset(client: PrismaClient, id: string): Promise<ActivitySnapshot
       archived: row.status !== 'ACTIVE',
       assetClass: row.asset_class,
       name: row.name,
+      sector: row.sector,
+      sectorSource: row.sector_source,
       ticker: row.ticker,
     },
     label: row.ticker ?? row.name,
@@ -295,7 +297,11 @@ async function allocationSettings(
   return {
     entityId: id,
     entityType: ActivityEntityType.ALLOCATION_SETTINGS,
-    fields: { maxAssets: row.max_assets, minBlockCents: Number(row.min_block_cents) },
+    fields: {
+      maxAssetPortfolioBp: row.max_asset_portfolio_bp,
+      maxAssets: row.max_assets,
+      minBlockCents: Number(row.min_block_cents),
+    },
     label: 'Where to invest',
     modules: INVESTMENT,
     owners: [await ownerRef(client, row.owner, id)],
@@ -318,7 +324,12 @@ async function allocationTargets(
   return {
     entityId: id,
     entityType: ActivityEntityType.ALLOCATION_TARGETS,
-    fields: Object.fromEntries(rows.map((row) => [row.asset_class, row.target_bp])),
+    fields: Object.fromEntries(
+      rows.flatMap((row) => [
+        [row.asset_class, row.target_bp],
+        [`${row.asset_class}MaxAssetInClassBp`, row.max_asset_in_class_bp],
+      ]),
+    ),
     label: 'Allocation targets',
     modules: INVESTMENT,
     owners: [await ownerRef(client, first.owner, id)],

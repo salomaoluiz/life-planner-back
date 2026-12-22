@@ -15,6 +15,7 @@ import {
   normalizeTicker,
   QuoteResult,
   QuoteSourceUnavailableError,
+  TickerListing,
   TickerSearchResult,
   toSourceError,
 } from '../types';
@@ -38,6 +39,8 @@ interface RawKind {
   close?: null | number;
   logo?: null | string;
   name?: null | string;
+  // Spec 170: brapi's sector of the listing (English name, e.g. "Finance"), absent for some kinds.
+  sector?: null | string;
   stock?: string;
   subType?: null | string;
   type?: null | string;
@@ -252,18 +255,29 @@ export class BrapiQuotes implements IBrapiQuotes {
 
   // Spec 111: one `/quote/list` call gives symbol, name and kind of every match.
   async getKinds(query: string): Promise<Record<string, B3TickerKind>> {
+    const listings = await this.getListings(query);
+
+    return Object.fromEntries(
+      Object.entries(listings).map(([ticker, item]) => [ticker, item.kind]),
+    );
+  }
+
+  // Spec 170: the same ONE `/quote/list` call also carries the sector of every match (no extra HTTP call).
+  async getListings(query: string): Promise<Record<string, TickerListing>> {
     const data = await this.request<{ stocks?: RawKind[] }>('/quote/list', {
       search: query.trim().slice(0, 20),
     });
-    const kinds: Record<string, B3TickerKind> = {};
+    const listings: Record<string, TickerListing> = {};
 
     for (const raw of data.stocks ?? []) {
       if (raw.stock && /^[A-Z0-9.-]{1,12}$/.test(raw.stock)) {
-        kinds[raw.stock] = toTickerKind(raw);
+        const sector = raw.sector?.trim() ?? null;
+
+        listings[raw.stock] = { kind: toTickerKind(raw), sector: sector === '' ? null : sector };
       }
     }
 
-    return kinds;
+    return listings;
   }
 
   // The free plan takes ONE ticker per request: the first `QUOTES_PER_REQUEST_EXCEEDED` answer teaches the limit and

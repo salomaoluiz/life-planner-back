@@ -1136,6 +1136,12 @@ enum InvestmentAssetStatus {
   ARCHIVED
 }
 
+// Spec 170: where the sector of an asset came from.
+enum InvestmentSectorSource {
+  AUTO
+  MANUAL
+}
+
 enum InvestmentOperationType {
   BUY
   SELL
@@ -1336,6 +1342,9 @@ model InvestmentAsset {
   entered_agenda_on DateTime?             @db.Date
   postponed_from_on DateTime?             @db.Date
   postponed_at      DateTime?             @db.Timestamptz(6)
+  // Spec 170: sector (pt-BR label), AUTO from the market data or MANUAL; both null or both set.
+  sector            String?               @db.VarChar(60)
+  sector_source     InvestmentSectorSource?
 
   reviews                  InvestmentAssetReview[]
   analysis_groups          InvestmentAssetAnalysisGroup[]
@@ -2290,6 +2299,8 @@ model InvestmentAllocationTarget {
   owner_id    String
   asset_class InvestmentAssetClass
   target_bp   Int
+  // Spec 170: optional limit of one asset in this class, 1..10000 basis points.
+  max_asset_in_class_bp Int?       @db.SmallInt
   created_at  DateTime             @default(now()) @db.Timestamptz(6)
   updated_at  DateTime             @updatedAt @db.Timestamptz(6)
 
@@ -2302,6 +2313,8 @@ model InvestmentContributionSettings {
   owner           OwnerType
   owner_id        String
   max_assets      Int       @default(2) @db.SmallInt
+  // Spec 170: optional limit of one asset in the portfolio, 1..10000 basis points.
+  max_asset_portfolio_bp Int?     @db.SmallInt
   min_block_cents BigInt    @default(50000)
   updated_at      DateTime  @updatedAt @db.Timestamptz(6)
 

@@ -48,6 +48,8 @@ export class InvestmentRepository implements IInvestmentRepository {
       owner: params.owner,
       owner_id: params.ownerId,
       score: params.score,
+      sector: params.sector,
+      sector_source: params.sectorSource,
       ticker: params.ticker,
       valuation: params.initialValuation
         ? {
@@ -191,6 +193,18 @@ export class InvestmentRepository implements IInvestmentRepository {
     return this.withOperations(await this.datasource.findAssets(owners, status));
   }
 
+  async findAssetsWithoutSector(): Promise<
+    { assetClass: InvestmentAssetClass; id: string; ticker: string }[]
+  > {
+    const rows = await this.datasource.findAssetsWithoutSector();
+
+    return rows.flatMap((row) =>
+      row.ticker
+        ? [{ assetClass: InvestmentAssetClass[row.asset_class], id: row.id, ticker: row.ticker }]
+        : [],
+    );
+  }
+
   async findConversionById(id: string): Promise<ConversionDetail | undefined> {
     const row = await this.datasource.findConversionById(id);
 
@@ -290,6 +304,8 @@ export class InvestmentRepository implements IInvestmentRepository {
       owner: params.owner,
       owner_id: params.ownerId,
       score: params.score,
+      sector: params.sector,
+      sector_source: params.sectorSource,
       status: params.status,
       ticker: params.ticker,
     });

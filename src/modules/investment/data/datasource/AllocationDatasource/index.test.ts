@@ -11,7 +11,9 @@ describe('AllocationDatasource', () => {
   it('SHOULD replace the targets in ONE transaction (delete then insert)', async () => {
     await (
       await setup()
-    ).replaceTargets('USER', 'u', [{ asset_class: 'BR_STOCK', target_bp: 10_000 }]);
+    ).replaceTargets('USER', 'u', [
+      { asset_class: 'BR_STOCK', max_asset_in_class_bp: 2000, target_bp: 10_000 },
+    ]);
 
     expect(spies.transaction).toHaveBeenCalledTimes(1);
     expect(spies.transaction).toHaveBeenCalledWith(['delete-targets', 'create-targets']);
@@ -19,7 +21,15 @@ describe('AllocationDatasource', () => {
       where: { owner: 'USER', owner_id: 'u' },
     });
     expect(spies.targetCreateMany).toHaveBeenCalledWith({
-      data: [{ asset_class: 'BR_STOCK', owner: 'USER', owner_id: 'u', target_bp: 10_000 }],
+      data: [
+        {
+          asset_class: 'BR_STOCK',
+          max_asset_in_class_bp: 2000,
+          owner: 'USER',
+          owner_id: 'u',
+          target_bp: 10_000,
+        },
+      ],
     });
   });
 

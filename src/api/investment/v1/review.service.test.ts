@@ -4,6 +4,7 @@ import { ReviewService } from '@api/investment/v1/review.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FindDueReviewsForOwnersUseCase } from '@investment/application/use-case/FindDueReviewsForOwnersUseCase';
 import { GetAssetReviewsUseCase } from '@investment/application/use-case/GetAssetReviewsUseCase';
+import { GetReviewContextUseCase } from '@investment/application/use-case/GetReviewContextUseCase';
 import { GetReviewsSummaryUseCase } from '@investment/application/use-case/GetReviewsSummaryUseCase';
 import { GetReviewsUseCase } from '@investment/application/use-case/GetReviewsUseCase';
 import { MarkAssetReviewedUseCase } from '@investment/application/use-case/MarkAssetReviewedUseCase';
@@ -15,6 +16,7 @@ import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseC
 
 const spies = {
   assetReviews: jest.fn(),
+  context: jest.fn(),
   families: jest.fn(),
   get: jest.fn(),
   markReviewed: jest.fn(),
@@ -41,6 +43,7 @@ beforeEach(async () => {
       { provide: PostponeReviewUseCase, useValue: { execute: spies.postpone } },
       { provide: UndoPostponeReviewUseCase, useValue: { execute: spies.undo } },
       { provide: GetAssetReviewsUseCase, useValue: { execute: spies.assetReviews } },
+      { provide: GetReviewContextUseCase, useValue: { execute: spies.context } },
       { provide: FindDueReviewsForOwnersUseCase, useValue: { execute: jest.fn() } },
       { provide: GetUserFamilyAccessUseCase, useValue: { execute: spies.families } },
       { provide: FindUserByIdUseCase, useValue: { execute: spies.user } },
@@ -48,6 +51,35 @@ beforeEach(async () => {
   }).compile();
 
   setup = module.get(ReviewService);
+});
+
+describe('ReviewService review-context (spec 170)', () => {
+  it('SHOULD read with the owners of the caller AND serialize the quote time', async () => {
+    spies.context.mockResolvedValue({
+      quotes: { asOf: new Date('2026-12-22T13:05:00Z'), stale: false },
+      sector: { assetCount: 0, name: null, ownerSectors: [], portfolioBp: 0, source: null },
+    });
+
+    const result = await setup.getContext('user-1', 'asset-1', '2026-12-22');
+
+    expect(spies.context).toHaveBeenCalledWith({
+      accessibleOwners: [
+        { owner: 'USER', ownerId: 'user-1' },
+        { archived: true, owner: 'FAMILY', ownerId: 'family-1' },
+      ],
+      id: 'asset-1',
+      today: '2026-12-22',
+    });
+    expect(result.quotes.asOf).toBe('2026-12-22T13:05:00.000Z');
+
+    spies.context.mockResolvedValue({
+      quotes: { asOf: null, stale: true },
+      sector: { assetCount: 0, name: null, ownerSectors: [], portfolioBp: 0, source: null },
+    });
+
+    expect((await setup.getContext('user-1', 'asset-1')).quotes.asOf).toBeNull();
+    expect(spies.context.mock.calls[1]?.[0].today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
 });
 
 describe('ReviewService', () => {

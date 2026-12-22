@@ -8,13 +8,17 @@ export const quoteSpies = {
   findFxOnOrBefore: jest.fn(),
   load: jest.fn(),
   loadIndexes: jest.fn(),
+  sectorOf: jest.fn(),
   validate: jest.fn(),
 };
 
 export const quoteProviders = [
   { provide: IndexSeriesLoader, useValue: { load: quoteSpies.loadIndexes } },
   { provide: QuoteContextLoader, useValue: { load: quoteSpies.load } },
-  { provide: TickerValidator, useValue: { validate: quoteSpies.validate } },
+  {
+    provide: TickerValidator,
+    useValue: { sectorOf: quoteSpies.sectorOf, validate: quoteSpies.validate },
+  },
   {
     provide: 'IQuoteRepository',
     useValue: { findFx: quoteSpies.findFx, findFxOnOrBefore: quoteSpies.findFxOnOrBefore },

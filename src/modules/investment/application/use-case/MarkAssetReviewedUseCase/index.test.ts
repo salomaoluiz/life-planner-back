@@ -43,7 +43,10 @@ describe('MarkAssetReviewedUseCase matrix (spec 142)', () => {
 
     const result = await setup.execute({
       ...input,
-      answers: [{ answer: 'YES' as never, questionId: 'q-1' }],
+      answers: [
+        { answer: 'YES' as never, questionId: 'q-1' },
+        { answer: 'YES' as never, questionId: 'q-2' },
+      ],
     });
 
     expect(unit.insertReview).toHaveBeenCalledWith(
@@ -57,20 +60,76 @@ describe('MarkAssetReviewedUseCase matrix (spec 142)', () => {
             questionId: 'q-1',
             questionText: 'Question 1',
           }),
-          expect.objectContaining({ answer: null, questionHint: 'hint', questionId: 'q-2' }),
+          expect.objectContaining({ answer: 'YES', questionHint: 'hint', questionId: 'q-2' }),
         ],
-        matrix: { answered: 1, failed: false, score: 100, total: 2 },
+        matrix: { answered: 2, failed: false, score: 100, total: 2 },
       }),
     );
-    expect(result.matrix).toMatchObject({ answered: 1, score: 100, total: 2 });
+    expect(result.matrix).toMatchObject({ answered: 2, score: 100, total: 2 });
   });
 
-  it('SHOULD allow every answer blank AND have no matrix for an asset without linked group', async () => {
-    analysisSpies.findAssetGroups.mockResolvedValueOnce([group]);
+  it('SHOULD answer 422 MATRIX_ANSWERS_INCOMPLETE with the missing ids in group then question order', async () => {
+    const later = groupFixture({
+      id: 'group-2',
+      position: 5,
+      questions: [{ hint: null, id: 'q-9', position: 0, text: 'Question 9' }],
+    });
 
-    const blank = await setup.execute(input);
+    analysisSpies.findAssetGroups.mockResolvedValue([later, group]);
 
-    expect(blank.matrix).toMatchObject({ answered: 0, failed: false, score: null, total: 2 });
+    await expect(setup.execute(input)).rejects.toMatchObject({
+      response: { code: 'MATRIX_ANSWERS_INCOMPLETE', details: { missing: ['q-1', 'q-2', 'q-9'] } },
+      status: 422,
+    });
+    await expect(
+      setup.execute({
+        ...input,
+        answers: [
+          { answer: null, questionId: 'q-1' },
+          { answer: 'YES' as never, questionId: 'q-2' },
+          { answer: 'UNKNOWN' as never, questionId: 'q-9' },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'MATRIX_ANSWERS_INCOMPLETE', details: { missing: ['q-1'] } },
+    });
+    expect(unit.insertReview).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD accept UNKNOWN as an answer AND score it neutral', async () => {
+    analysisSpies.findAssetGroups.mockResolvedValue([group]);
+
+    const result = await setup.execute({
+      ...input,
+      answers: [
+        { answer: 'UNKNOWN' as never, questionId: 'q-1' },
+        { answer: 'YES' as never, questionId: 'q-2' },
+      ],
+    });
+
+    expect(result.matrix).toMatchObject({ answered: 1, score: 75, total: 2 });
+  });
+
+  it('SHOULD refuse a blank even when an eliminatory No is answered elsewhere', async () => {
+    const gate = groupFixture({
+      id: 'gate',
+      kind: 'ELIMINATORY' as never,
+      position: 0,
+      questions: [{ hint: null, id: 'g-1', position: 0, text: 'Gate' }],
+      weight: null,
+    });
+
+    analysisSpies.findAssetGroups.mockResolvedValue([gate, group]);
+
+    await expect(
+      setup.execute({ ...input, answers: [{ answer: 'NO' as never, questionId: 'g-1' }] }),
+    ).rejects.toMatchObject({
+      response: { code: 'MATRIX_ANSWERS_INCOMPLETE', details: { missing: ['q-1', 'q-2'] } },
+    });
+  });
+
+  it('SHOULD have no matrix AND no requirement for an asset without linked group', async () => {
+    analysisSpies.findAssetGroups.mockResolvedValue([]);
 
     const none = await setup.execute(input);
 

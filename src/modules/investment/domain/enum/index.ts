@@ -5,6 +5,7 @@ export enum InvestmentAssetClass {
   FOREIGN_STOCK = 'FOREIGN_STOCK',
   PRIVATE = 'PRIVATE',
 }
+// Spec 170: where the sector of an asset came from.
 export enum InvestmentAssetStatus {
   ACTIVE = 'ACTIVE',
   ARCHIVED = 'ARCHIVED',
@@ -28,6 +29,10 @@ export enum InvestmentIncomeType {
   JCP = 'JCP',
   OTHER = 'OTHER',
   YIELD = 'YIELD',
+}
+export enum InvestmentSectorSource {
+  AUTO = 'AUTO',
+  MANUAL = 'MANUAL',
 }
 // Spec 115: why a series stopped producing occurrences.
 export enum IncomeSeriesEndReason {

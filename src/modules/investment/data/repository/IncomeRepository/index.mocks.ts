@@ -26,6 +26,7 @@ const names = [
   'incomeTotals',
   'rejectSuggestion',
   'runExclusive',
+  'sumReceivedByAsset',
   'upsertEvents',
   'writeIncome',
 ] as const;

@@ -17,7 +17,7 @@ describe('GetAllocationUseCase', () => {
     const stock = allocationRow('ITSA4', InvestmentAssetClass.BR_STOCK);
     spies.findAssetsByOwners.mockResolvedValue([reit, stock]);
     allocationSpies.findTargets.mockResolvedValue([
-      { assetClass: InvestmentAssetClass.BR_REIT, targetBp: 5000 },
+      { assetClass: InvestmentAssetClass.BR_REIT, maxAssetInClassBp: 2500, targetBp: 5000 },
     ]);
     allocationSpies.findSettings.mockResolvedValue(undefined);
     quoteSpies.load.mockResolvedValue(allocationContext(['XPLG11', 'ITSA4']));
@@ -27,8 +27,18 @@ describe('GetAllocationUseCase', () => {
     expect(result.ownerId).toBe('user-1');
     expect(result.referenceTotalCents).toBe(105_300);
     expect(result.outsideCents).toBe(105_300);
-    expect(result.settings).toEqual({ maxAssets: 2, minBlockCents: 50_000 });
-    expect(result.classes[1]).toMatchObject({ currentBp: 10_000, status: 'ABOVE', targetBp: 5000 });
+    expect(result.settings).toEqual({
+      maxAssetPortfolioBp: null,
+      maxAssets: 2,
+      minBlockCents: 50_000,
+    });
+    expect(result.classes[1]).toMatchObject({
+      currentBp: 10_000,
+      maxAssetInClassBp: 2500,
+      status: 'ABOVE',
+      targetBp: 5000,
+    });
+    expect(result.classes[0]).toMatchObject({ maxAssetInClassBp: null, status: 'NO_TARGET' });
     expect(result.assets.find((item) => item.ticker === 'XPLG11')?.effectiveScore).toBe(90);
     expect(result.quotes.stale).toBe(false);
     expect(spies.findAssetsByOwners).toHaveBeenCalledWith([allocationOwners[0]], 'ACTIVE');
@@ -45,12 +55,16 @@ describe('GetAllocationUseCase', () => {
       allocationRow('ITSA4', InvestmentAssetClass.BR_STOCK, { operations: [] }),
     ]);
     allocationSpies.findTargets.mockResolvedValue([]);
-    allocationSpies.findSettings.mockResolvedValue({ maxAssets: 3, minBlockCents: 0 });
+    allocationSpies.findSettings.mockResolvedValue({
+      maxAssetPortfolioBp: 800,
+      maxAssets: 3,
+      minBlockCents: 0,
+    });
     quoteSpies.load.mockResolvedValue(allocationContext([]));
 
     const result = await setup.execute(input);
 
     expect(result.assets).toEqual([]);
-    expect(result.settings).toEqual({ maxAssets: 3, minBlockCents: 0 });
+    expect(result.settings).toEqual({ maxAssetPortfolioBp: 800, maxAssets: 3, minBlockCents: 0 });
   });
 });

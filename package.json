@@ -1,6 +1,6 @@
 {
   "name": "life-planner-back",
-  "version": "9.31.0",
+  "version": "9.32.0",
   "description": "",
   "author": "",
   "private": true,
@@ -28,6 +28,7 @@
     "perf": "node scripts/hooks/run-heavy.mjs ts-node -r tsconfig-paths/register scripts/perf/cli.ts",
     "perf:invoice-totals:check": "ts-node -r tsconfig-paths/register scripts/perf/invoice-totals/check.ts",
     "perf:seed": "ts-node -r tsconfig-paths/register scripts/perf/seed.ts",
+    "investment:sectors:backfill": "ts-node -r tsconfig-paths/register scripts/investment/backfill-sectors.ts",
     "stock:embeddings:backfill": "ts-node -r tsconfig-paths/register scripts/stock/backfill-embeddings.ts",
     "version:check": "node scripts/check-version.mjs",
     "test:e2e": "jest --config ./test/jest-e2e.json",

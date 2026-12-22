@@ -160,6 +160,15 @@
     "reason": "Needs an asset with a ticker in the pinned perf dataset (spec 093); the seed gets investments in a later spec. Reads stored closes only (3 queries: asset, history range, rate).",
     "scenario": ""
   },
+  "GET /api/v1/investments/assets/:id/review-context": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "scenario": "",
+    "reason": "Spec 170: path parameter and needs reviews and stored quotes in the pinned perf dataset (spec 093). Stored data only, no external call. Statements: the active assets of the caller's owners with operations and latest valuations (3), the quote context (2), targets, settings, one price-history window and one grouped income sum (4, the last two skipped for fixed income and private assets); payload under 4 KB."
+  },
   "GET /api/v1/investments/assets/:id/reviews": {
     "indexes": null,
     "kind": "unmeasured",

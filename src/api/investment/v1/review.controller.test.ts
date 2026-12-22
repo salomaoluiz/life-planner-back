@@ -14,6 +14,7 @@ const result = { ok: true };
 const service = {
   get: jest.fn(),
   getAssetReviews: jest.fn(),
+  getContext: jest.fn(),
   getSummary: jest.fn(),
   markReviewed: jest.fn(),
   postpone: jest.fn(),
@@ -33,6 +34,20 @@ beforeEach(async () => {
   }).compile();
 
   setup = module.get(ReviewController);
+});
+
+describe('ReviewController review-context (spec 170)', () => {
+  it('SHOULD read the context of the asset with the optional day AND refuse a bad day or id', async () => {
+    expect(await setup.getContext(request, assetId, { today: '2026-12-22' })).toBe(result);
+    expect(service.getContext).toHaveBeenCalledWith(userId, assetId, '2026-12-22');
+
+    await setup.getContext(request, assetId, {});
+
+    expect(service.getContext).toHaveBeenLastCalledWith(userId, assetId, undefined);
+    await expect(setup.getContext(request, assetId, { today: 'tomorrow' })).rejects.toThrow(
+      ValidationError,
+    );
+  });
 });
 
 describe('ReviewController', () => {

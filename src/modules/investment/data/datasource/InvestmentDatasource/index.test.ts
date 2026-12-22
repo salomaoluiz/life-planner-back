@@ -62,6 +62,16 @@ describe('reads', () => {
       where: { id: { in: ['a'] } },
     });
     await setup.findAssetByTicker('USER', 'u', 'ITSA4');
+    await setup.findAssetsWithoutSector();
+    expect(spies.assetFindMany).toHaveBeenLastCalledWith({
+      orderBy: { created_at: 'asc' },
+      select: { asset_class: true, id: true, ticker: true },
+      where: {
+        asset_class: { in: ['BR_REIT', 'BR_STOCK'] },
+        sector: null,
+        ticker: { not: null },
+      },
+    });
     await setup.findLatestValuations(['a']);
     expect(spies.valuationFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ distinct: ['asset_id'] }),

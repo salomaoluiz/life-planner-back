@@ -9,6 +9,7 @@ import { ReviewAgendaSync } from '@investment/application/service/ReviewAgendaSy
 import { TickerValidator } from '@investment/application/service/TickerValidator';
 import { today, todayInSaoPaulo } from '@investment/application/service/Today';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
+import { InvestmentSectorSource } from '@investment/domain/enum';
 import { IInvestmentRepository } from '@investment/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
@@ -41,7 +42,8 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
       throw new ConflictException(TICKER_EXISTS_MESSAGE);
     }
 
-    await this.tickers.validate(input.assetClass, ticker);
+    // Spec 170 FR 24: the sector comes from the same brapi list call (null when none; a failed call never fails).
+    const { sector } = await this.tickers.validate(input.assetClass, ticker);
 
     const asset = await this.repository.createAsset({
       assetClass: input.assetClass,
@@ -53,6 +55,8 @@ export class CreateAssetUseCase implements UseCaseWithParams<CreateAssetInput, A
       owner: input.owner,
       ownerId: input.ownerId,
       score: input.score,
+      sector,
+      sectorSource: sector ? InvestmentSectorSource.AUTO : null,
       ticker,
     });
     // Spec 142 FR 9: a new asset is linked to the default groups of its class.

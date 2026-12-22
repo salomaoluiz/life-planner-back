@@ -14,6 +14,7 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
 export const DEFAULT_ALLOCATION_SETTINGS: AllocationSettings = {
+  maxAssetPortfolioBp: null,
   maxAssets: 2,
   minBlockCents: 50_000,
 };
