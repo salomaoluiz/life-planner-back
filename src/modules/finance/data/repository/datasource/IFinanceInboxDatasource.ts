@@ -3,6 +3,7 @@ import { FinanceInboxItem, OwnerType } from '@db/client';
 export interface CreateInboxItemDatasourceParams {
   account_id?: null | string;
   amount: number;
+  asset_id?: null | string;
   category_id?: null | string;
   created_by?: null | string;
   credit_card_id?: null | string;
@@ -11,6 +12,7 @@ export interface CreateInboxItemDatasourceParams {
   dedup_key?: null | string;
   description: string;
   financing_id?: null | string;
+  goal_id?: null | string;
   kind: FinanceInboxItem['kind'];
   missing_fx_count?: number;
   month?: Date | null;
@@ -18,6 +20,7 @@ export interface CreateInboxItemDatasourceParams {
   owner_id: string;
   source: FinanceInboxItem['source'];
   source_text?: null | string;
+  to_account_id?: null | string;
   token_id?: null | string;
 }
 export type FinanceInboxItemWithToken = {
@@ -34,7 +37,11 @@ export interface IFinanceInboxDatasource {
   // Daily cleanup: RECORDED/DISCARDED items changed before `before`; returns the rows deleted.
   deleteById(id: string): Promise<void>;
   deleteClosed(before: Date): Promise<number>;
+  // Spec 168 FR 20: the OPEN GOAL items of months before `month`.
+  deleteOpenGoalBefore(month: Date, goalIds?: string[]): Promise<number>;
   findById(id: string): Promise<FinanceInboxItemWithToken | null>;
+  // Spec 168: GOAL items of the goals in one month (every status).
+  findGoalMonth(goalIds: string[], month: Date): Promise<FinanceInboxItemWithToken[]>;
   // Spec 167: FINANCING items of the financings in one month (every status).
   findFinancingMonth(financingIds: string[], month: Date): Promise<FinanceInboxItemWithToken[]>;
   findOpen(owners: InboxOwnerRow[]): Promise<FinanceInboxItemWithToken[]>;
@@ -73,16 +80,20 @@ export interface ReinvestmentForSyncRow {
 export interface UpdateInboxItemDatasourceParams {
   account_id?: null | string;
   amount?: number;
+  asset_id?: null | string;
   category_id?: null | string;
   credit_card_id?: null | string;
+  date?: Date;
   description?: string;
   discarded_amount?: null | number;
   discarded_at?: Date | null;
   discarded_by?: null | string;
+  kind?: FinanceInboxItem['kind'];
   missing_fx_count?: number;
   recorded_at?: Date | null;
   recorded_by?: null | string;
   source_text?: null | string;
   status?: FinanceInboxItem['status'];
+  to_account_id?: null | string;
   transaction_id?: null | string;
 }

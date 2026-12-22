@@ -155,6 +155,19 @@ export class GetDailyBalancesUseCase implements UseCaseWithParams<
             ]
           : [],
       ),
+      // Spec 168 FR 21: the other leg of an open TRANSFER item (the account it goes into).
+      ...(input.inbox ?? []).flatMap((item) =>
+        item.toAccountId && included.has(item.toAccountId)
+          ? [
+              {
+                accountId: item.toAccountId,
+                amount: item.amount,
+                date: item.effectiveDate,
+                inbox: true,
+              },
+            ]
+          : [],
+      ),
     ];
     const cardsDue = dues
       .filter((due) => !due.accountId || !included.has(due.accountId))

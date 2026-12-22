@@ -58,6 +58,13 @@ export const envSchema = z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value !== 'false'),
+    // Finance goals (spec 168): seconds-scale cache of the goal item recalculation on reads, 0 disables it
+    FINANCE_GOAL_GATE_TTL_MS: optionalInt(0, 60000),
+    // Finance goals (spec 168): the monthly job that creates the goal items on day 1 (00:15 São Paulo)
+    FINANCE_GOAL_JOB_ENABLED: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value !== 'false'),
     // Finance (spec 081): seconds-scale cache of the recurrence materialization check, 0 disables it
     FINANCE_MATERIALIZATION_GATE_TTL_MS: optionalInt(0, 60000),
 

@@ -1,3 +1,4 @@
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import {
   TripSavingsGoalEntity,
   TripSavingsGoalInput,
@@ -12,6 +13,11 @@ export interface ITripSavingsGoalRepository {
   findByTripId(tripId: string): Promise<null | TripSavingsGoalEntity>;
   // The goals of several trips in ONE read (the Home BEFORE cards).
   findByTripIds(tripIds: string[]): Promise<TripSavingsGoalEntity[]>;
+  // Spec 168 FR 22: the goals of the planned trips of the owners that have not started (ONE read, soonest first).
+  findByOwners(
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[],
+    today: string,
+  ): Promise<TripSavingsGoalEntity[]>;
   // How many sources and whether the transfer link a move to `familyId` would remove.
   previewMove(tripId: string, familyId: string): Promise<TripSavingsMoveImpact>;
   // ONE transaction: the goal fields and the sources (ids kept for an unchanged account or asset); the link of the

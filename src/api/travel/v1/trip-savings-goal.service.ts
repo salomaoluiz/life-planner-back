@@ -32,6 +32,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { requirePlanned } from '@travel/application/service/TripAccess';
 import { ClearTripSavingsTransferUseCase } from '@travel/application/use-case/ClearTripSavingsTransferUseCase';
 import { DeleteTripSavingsGoalUseCase } from '@travel/application/use-case/DeleteTripSavingsGoalUseCase';
+import { OwnerTripGoal } from '@travel/application/use-case/FindOwnerTripSavingsGoalsUseCase';
 import { FindTripSavingsGoalsUseCase } from '@travel/application/use-case/FindTripSavingsGoalsUseCase';
 import { GetTripBudgetUseCase } from '@travel/application/use-case/GetTripBudgetUseCase';
 import { GetTripSavingsGoalUseCase } from '@travel/application/use-case/GetTripSavingsGoalUseCase';
@@ -46,6 +47,19 @@ import {
   SavingsSnapshot,
   SavingsSourceValue,
 } from '@travel/domain/service/TripSavingsPlan';
+
+export interface TripGoalCardView {
+  color: string;
+  deadline: string;
+  icon: string;
+  percentBp: number;
+  perMonth: number;
+  saved: number;
+  state: 'BEHIND' | 'DONE' | 'ON_TRACK' | 'PLAN_ONLY';
+  target: number;
+  tripId: string;
+  tripName: string;
+}
 
 interface Figures {
   accounts: Map<string, AccountSavingsValue>;
@@ -338,6 +352,39 @@ export class TripSavingsGoalService {
         ownerId: familyId,
       })),
     ];
+  }
+
+  // Spec 168 FR 22: the goals of the trips of the owners as the cards of the finance goals list (read only, 161 state).
+  async goalCards(
+    accessibleOwners: OwnerAccess[],
+    entries: OwnerTripGoal[],
+    today: string,
+  ): Promise<TripGoalCardView[]> {
+    const cards = await Promise.all(
+      entries.map(async ({ goal, trip }): Promise<null | TripGoalCardView> => {
+        const view = await this.build({ accessibleOwners, goal, readOnly: true, today, trip });
+        const state = view.goal?.state;
+
+        if (!view.goal || state === undefined || state === TripSavingsGoalState.FINISHED) {
+          return null;
+        }
+
+        return {
+          color: trip.color,
+          deadline: view.goal.deadline.slice(0, 7),
+          icon: trip.icon,
+          percentBp: view.goal.percentBp,
+          perMonth: view.goal.perMonth ?? 0,
+          saved: view.goal.saved,
+          state: state as TripGoalCardView['state'],
+          target: view.goal.target,
+          tripId: trip.id,
+          tripName: trip.name,
+        };
+      }),
+    );
+
+    return cards.flatMap((card) => (card ? [card] : []));
   }
 
   async homeLines(

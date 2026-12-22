@@ -86,6 +86,22 @@ export class FinanceAccountRepository implements IFinanceAccountRepository {
     return rows.map((row) => ({ accountId: row.account_id, amount: row.amount, date: row.date }));
   }
 
+  async findPaidTransferInflows(
+    params: FindPaidInflowsRepositoryParams,
+  ): Promise<{ accountId: string; amount: number; fromAccountId: null | string }[]> {
+    const rows = await this.accountDatasource.findPaidTransferInflows({
+      account_ids: params.accountIds,
+      from: params.from,
+      to: params.to,
+    });
+
+    return rows.map((row) => ({
+      accountId: row.account_id,
+      amount: row.amount,
+      fromAccountId: row.from_account_id,
+    }));
+  }
+
   async findUnpaidSums(params: FindUnpaidSumsRepositoryParams): Promise<UnpaidSums[]> {
     const rows = await this.accountDatasource.findUnpaidSums({
       account_ids: params.accountIds,

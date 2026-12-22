@@ -30,3 +30,9 @@ it('SHOULD answer 0 WITHOUT a query WHEN no owner is readable', async () => {
 it('SHOULD reject an invalid input', async () => {
   await expect(setup.execute({} as never)).rejects.toThrow(ValidationError);
 });
+
+it('SHOULD recalculate the goal items of the owners before counting (spec 168 FR 17)', async () => {
+  await setup.execute({ accessibleOwners: mocks.accessibleOwners });
+
+  expect(mocks.goalItemsGate.run).toHaveBeenCalledWith([mocks.personal, mocks.family]);
+});

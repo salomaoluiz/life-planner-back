@@ -35,6 +35,9 @@ export class FinanceOwnerDataDatasource implements IFinanceOwnerDataDatasource {
         await tx.financeInboxItem.deleteMany({ where }),
         // Spec 167: financings (fees and events cascade) point at accounts and categories (Restrict), so they go first.
         await tx.financialFinancing.deleteMany({ where }),
+        // Spec 168: goals (sources, months and their inbox items cascade); origin accounts are SetNull and the source
+        // accounts and assets cascade, so the order only matters for readability.
+        await tx.financeGoal.deleteMany({ where }),
         await tx.investmentReinvestmentSettings.deleteMany({ where }),
         await tx.financeInboxVersion.deleteMany({ where }),
         await tx.financialTransaction.deleteMany({

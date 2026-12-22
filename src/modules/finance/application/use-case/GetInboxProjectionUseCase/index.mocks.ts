@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { GoalItemsGate } from '@finance/application/service/GoalItemsGate';
 import FinanceInboxItemEntityFixture from '@finance/domain/entity/mocks/FinanceInboxItemEntity.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -17,6 +18,7 @@ const family = { owner: OwnerType.FAMILY, ownerId: 'family-1' };
 const archivedFamily = { archived: true, owner: OwnerType.FAMILY, ownerId: 'archived-1' };
 const accessibleOwners = [personal, family, archivedFamily];
 const inboxRepositoryMock = { findOpenInboxItems: jest.fn().mockResolvedValue([item]) };
+const goalItemsGateMock = { run: jest.fn().mockResolvedValue(undefined) };
 
 // endregion Mocks
 
@@ -30,6 +32,7 @@ beforeEach(async () => {
     providers: [
       GetInboxProjectionUseCase,
       { provide: 'IFinanceInboxRepository', useValue: inboxRepositoryMock },
+      { provide: GoalItemsGate, useValue: goalItemsGateMock },
     ],
   }).compile();
 
@@ -40,6 +43,7 @@ const mocks = {
   accessibleOwners,
   archivedFamily,
   family,
+  goalItemsGate: goalItemsGateMock,
   inboxRepository: inboxRepositoryMock,
   item,
   personal,

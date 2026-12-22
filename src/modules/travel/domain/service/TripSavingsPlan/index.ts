@@ -1,3 +1,9 @@
+import {
+  countedValue,
+  monthsLeftBetween,
+  percentBpOf,
+  perMonthOf,
+} from '@shared/domain/service/SavingsMath';
 import { TripSavingsGoalState } from '@travel/domain/enum';
 
 // Spec 161 FR 8-17, 27: every arithmetic rule of the savings goal. Pure: all inputs are BRL cents and `YYYY-MM-DD`.
@@ -43,25 +49,8 @@ export interface TripSavingsPlanResult {
   transferBelowNeed: boolean;
 }
 
-const CENTS_PER_REAL = 100;
-
-// Negative values count 0, then the cap.
-export function countedValue(source: SavingsSourceValue): number {
-  const value = source.rateMissing ? 0 : Math.max(0, source.value);
-
-  return source.cap === null ? value : Math.min(value, source.cap);
-}
-// The months from the month of `from` to the month of `deadline`, both included; at least 1.
-export function monthsLeftBetween(from: string, deadline: string): number {
-  const months =
-    (Number(deadline.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
-    Number(deadline.slice(5, 7)) -
-    Number(from.slice(5, 7)) +
-    1;
-
-  return Math.max(1, months);
-}
-// Rounded UP to whole reais.
+// Spec 168 FR 8: the arithmetic lives in the shared `SavingsMath`; re-exported so every 161 import keeps working.
+export { countedValue, monthsLeftBetween, percentBpOf, perMonthOf };
 export function computeTripSavingsPlan(input: TripSavingsPlanInput): TripSavingsPlanResult {
   const { target } = input;
 
@@ -138,12 +127,6 @@ export function computeTripSavingsPlan(input: TripSavingsPlanInput): TripSavings
     state: previous?.behind ? TripSavingsGoalState.BEHIND : TripSavingsGoalState.ON_TRACK,
     transferBelowNeed,
   };
-}
-export function percentBpOf(total: number, target: number): number {
-  return target <= 0 ? 0 : Math.round((total * 10000) / target);
-}
-export function perMonthOf(left: number, monthsLeft: number): number {
-  return left <= 0 ? 0 : Math.ceil(left / monthsLeft / CENTS_PER_REAL) * CENTS_PER_REAL;
 }
 
 function previousMonthStart(today: string): string {

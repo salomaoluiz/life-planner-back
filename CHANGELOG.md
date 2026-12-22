@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.30.0] - 2026-12-22
+
+### Added
+
+- Savings goals under `/finance/goals`: create, edit, archive and delete, with sources (accounts and investments, cap and mode "whole balance" or "only what comes in"), the monthly amount rounded up to whole reais, a month-by-month history, the plan to the deadline, a live preview and overlap warnings (spec 168).
+- The monthly amount is a "To record" item (`source: GOAL`, kinds `TRANSFER` and `CONTRIBUTION`) created on day 1 and lowered as money enters the sources; a transfer or a BUY recorded with `inboxItemId` recalculates it in the same request, and skipping a month is the discard of the item (spec 168).
+- The goals list also shows the trip savings goals (161) read only; their arithmetic moved to a shared module with no change of behavior (spec 168).
+
 ## [9.29.0] - 2026-12-21
 
 ### Added

@@ -71,6 +71,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/finance/goals/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "DELETE /api/v1/finance/installment-plans/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -398,6 +407,32 @@
     "maxQueries": 2,
     "p50Ms": null,
     "reason": "Calls the market-data providers when the day is not stored: not measured by the perf harness (spec 145: at most 2 queries when stored).",
+    "scenario": ""
+  },
+  "GET /api/v1/finance/goals": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 12,
+    "p50Ms": null,
+    "scenario": ""
+  },
+  "GET /api/v1/finance/goals #revalidate": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 3,
+    "p50Ms": null,
+    "scenario": "",
+    "revalidate": true
+  },
+  "GET /api/v1/finance/goals/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Needs a goal in the perf dataset (perf tests only read, spec 093); the list route covers the shared queries (budget: 10 queries).",
     "scenario": ""
   },
   "GET /api/v1/finance/inbox": {
@@ -787,6 +822,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "PATCH /api/v1/finance/goals/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
   "PATCH /api/v1/finance/installment-plans/:id": {
     "indexes": null,
     "kind": "unmeasured",
@@ -953,6 +997,24 @@
     "scenario": ""
   },
   "POST /api/v1/finance/financings/preview": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/goals": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/finance/goals/preview": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,

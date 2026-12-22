@@ -193,6 +193,7 @@ export class GetDashboardRowsUseCase implements UseCaseWithParams<
     });
 
     return matching.flatMap((item) =>
+      item.outsideTotals ||
       item.effectiveDate < input.from ||
       item.effectiveDate > input.to ||
       (source === TransactionSource.ACCOUNT && item.creditCardId !== null) ||

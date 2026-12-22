@@ -22,6 +22,8 @@ export interface AssetSavingsValue {
   name: string;
   owner: OwnerType;
   ownerId: string;
+  // Spec 168 FR 4: a USD asset with no dollar rate on the last asked day (its value counts 0).
+  rateMissing: boolean;
   // BRL cents at each asked date: position × price, the estimated net of a calculated title, the latest manual value.
   valueKind: string;
   values: Record<string, number>;
@@ -90,6 +92,7 @@ export class GetAssetValuesAtUseCase implements UseCaseWithParams<
         name: row.name,
         owner: row.owner,
         ownerId: row.ownerId,
+        rateMissing: false,
         valueKind: 'COST',
         values: {},
       }));
@@ -115,12 +118,14 @@ export class GetAssetValuesAtUseCase implements UseCaseWithParams<
       });
       const values: Record<string, number> = {};
       let kind = 'COST';
+      let rateMissing = false;
 
       for (const date of params.dates) {
         const value = valueAssetAt(input, date, curve);
 
         values[date] = value.valueBrl;
         kind = value.valueKind;
+        rateMissing = value.missingFx;
       }
 
       return {
@@ -131,6 +136,7 @@ export class GetAssetValuesAtUseCase implements UseCaseWithParams<
         name: row.name,
         owner: row.owner,
         ownerId: row.ownerId,
+        rateMissing,
         valueKind: kind,
         values,
       };

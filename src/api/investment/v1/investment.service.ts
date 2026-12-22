@@ -16,6 +16,8 @@ import {
   ValuationOutputType,
 } from '@api/investment/v1/dto/investment.dto';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { AssertGoalItemUseCase } from '@finance/application/use-case/AssertGoalItemUseCase';
+import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
 import {
   AssetDetailView,
   AssetView,
@@ -322,6 +324,8 @@ function toEventOperation(
 @Injectable()
 export class InvestmentService {
   constructor(
+    private readonly assertGoalItemUseCase: AssertGoalItemUseCase,
+    private readonly syncGoalItemsUseCase: SyncGoalItemsUseCase,
     private readonly createAssetUseCase: CreateAssetUseCase,
     private readonly createEventUseCase: CreateEventUseCase,
     private readonly createOperationUseCase: CreateOperationUseCase,
@@ -353,16 +357,29 @@ export class InvestmentService {
     input: CreateOperationApiInput,
   ): Promise<ReturnType<typeof toOperationWrite>> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
+    // Spec 168 FR 17: a goal item is recorded by a BUY only (422 INBOX_ITEM_KIND_MISMATCH otherwise); it must be OPEN.
+    const goalId = input.inboxItemId
+      ? await this.assertGoalItemUseCase.execute({
+          accessibleOwners,
+          id: input.inboxItemId,
+          operation: input.type === 'BUY' ? 'BUY' : 'OTHER',
+        })
+      : undefined;
+    const written = isEventInput(input)
+      ? toOperationWrite(
+          await this.createEventUseCase.execute({ ...input, accessibleOwners, assetId }),
+        )
+      : toOperationWrite(
+          await this.createOperationUseCase.execute({ ...input, accessibleOwners, assetId }),
+        );
 
-    if (isEventInput(input)) {
-      return toOperationWrite(
-        await this.createEventUseCase.execute({ ...input, accessibleOwners, assetId }),
-      );
+    // The item is never marked recorded by the create itself: the recalculation lowers or completes it, in the same
+    // ambient transaction the route's `@RecordsActivity` opened.
+    if (goalId) {
+      await this.syncGoalItemsUseCase.execute({ goalIds: [goalId], today: todayInSaoPaulo() });
     }
 
-    return toOperationWrite(
-      await this.createOperationUseCase.execute({ ...input, accessibleOwners, assetId }),
-    );
+    return written;
   }
 
   async deleteAsset(userId: string, id: string): Promise<void> {

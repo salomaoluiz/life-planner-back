@@ -17,12 +17,17 @@ export enum CreditCardBrand {
   VISA = 'VISA',
 }
 export enum FinanceInboxKind {
+  // Spec 168: a GOAL item whose first source is an investment asset (a BUY with a linked finance row).
+  CONTRIBUTION = 'CONTRIBUTION',
   EXPENSE = 'EXPENSE',
   INCOME = 'INCOME',
+  // Spec 168: a GOAL item whose first source is an account (a transfer into it).
+  TRANSFER = 'TRANSFER',
 }
 export enum FinanceInboxSource {
   API = 'API',
   FINANCING = 'FINANCING',
+  GOAL = 'GOAL',
   REINVESTMENT = 'REINVESTMENT',
 }
 export enum FinanceInboxStatus {

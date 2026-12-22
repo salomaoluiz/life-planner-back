@@ -62,6 +62,8 @@ const CreateTradeApiSchema = z.strictObject({
   fees: z.array(FeeApiSchema).max(10).optional(),
   fxRate: FxRateApiSchema.nullish(),
   generateTransaction: z.boolean().optional(),
+  // Spec 168 FR 17: the GOAL item this BUY is recorded from; the item is recalculated in the same request.
+  inboxItemId: z.uuid().optional(),
   quantity: DecimalApiSchema,
   type: z.enum([InvestmentOperationType.BUY, InvestmentOperationType.SELL]),
   unitPrice: DecimalApiSchema,
@@ -73,6 +75,8 @@ const CreateEventApiSchema = z.strictObject({
   bonusUnitCost: DecimalApiSchema.nullish(),
   date: CalendarDateApiSchema,
   generateTransaction: z.literal(false).optional(),
+  // Spec 168 FR 17: only a BUY can be recorded from a goal item (422 INBOX_ITEM_KIND_MISMATCH).
+  inboxItemId: z.uuid().optional(),
   ratioFrom: DecimalApiSchema.optional(),
   ratioTo: DecimalApiSchema.optional(),
   type: z.enum([

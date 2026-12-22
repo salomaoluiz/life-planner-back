@@ -449,3 +449,33 @@ describe('homeLines', () => {
     expect((await setup.homeLines([], [trip], today)).size).toBe(0);
   });
 });
+
+describe('goalCards (spec 168 FR 22)', () => {
+  it('SHOULD give the read only card of each goal AND leave out a trip that already started', async () => {
+    const started = tripFixture({ id: 'trip-3', startDate: '2026-12-01' });
+
+    const cards = await setup.goalCards(
+      [],
+      [
+        { goal, trip },
+        { goal: savingsGoalFixture({ id: 'goal-3', tripId: 'trip-3' }), trip: started },
+      ],
+      today,
+    );
+
+    expect(cards).toEqual([
+      {
+        color: trip.color,
+        deadline: '2027-10',
+        icon: trip.icon,
+        percentBp: 4133,
+        perMonth: 80000,
+        saved: expect.any(Number),
+        state: 'ON_TRACK',
+        target: expect.any(Number),
+        tripId: 'trip-1',
+        tripName: trip.name,
+      },
+    ]);
+  });
+});

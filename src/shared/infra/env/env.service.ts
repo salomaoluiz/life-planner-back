@@ -384,6 +384,14 @@ export class EnvService {
     return this.nestConfigService.get('FINANCE_FINANCING_JOB_ENABLED');
   }
 
+  get financeGoalGateTtlMs(): Env['FINANCE_GOAL_GATE_TTL_MS'] {
+    return this.nestConfigService.get('FINANCE_GOAL_GATE_TTL_MS');
+  }
+
+  get financeGoalJobEnabled(): Env['FINANCE_GOAL_JOB_ENABLED'] {
+    return this.nestConfigService.get('FINANCE_GOAL_JOB_ENABLED');
+  }
+
   get financeInboxCleanupJobEnabled(): Env['FINANCE_INBOX_CLEANUP_JOB_ENABLED'] {
     return this.nestConfigService.get('FINANCE_INBOX_CLEANUP_JOB_ENABLED');
   }

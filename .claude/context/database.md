@@ -281,3 +281,7 @@ Migration `20261226100000_finance_inbox_in_balances` (not applied here: no datab
 ## Financings (spec 167)
 
 Migrations `20261227100000_finance_financing_enums` (`FinanceInboxSource.FINANCING`, `ActivityEntityType.FINANCING`) and `20261227100100_finance_financings` (enums `FinancingRateUnit`/`FinancingAmortizationMode`/`FinancingEventKind`, `financial_financings`, `financial_financing_fees`, `financial_financing_events` with CHECKs by kind, `financial_transactions.financing_id` (SET NULL) + `financing_month` + CHECK + partial index, `finance_inbox_items.financing_id` (CASCADE) + partial unique `(financing_id, month)` where `source = 'FINANCING'`, 092 triggers: `finance_bump_direct` on the financing, `finance_bump_financing_child` on fees and events). Not applied here: no database.
+
+## Savings goals (spec 168)
+
+Migrations `20261228100000_finance_goal_enums` (`FinanceInboxSource.GOAL`, `FinanceInboxKind.TRANSFER|CONTRIBUTION`, `ActivityEntityType.GOAL`) and `20261228100100_finance_goals` (`finance_goals` with CHECKs and the unique `lower(immutable_unaccent(name))` per owner among non-archived, `finance_goal_sources` with the kind/mode/baseline/cap CHECKs, `finance_goal_months`, inbox `goal_id` (CASCADE), `to_account_id` (CASCADE, so an open TRANSFER item never loses its destination), `asset_id` (SET NULL), unique `(goal_id, month)` where `source = 'GOAL'`, 092 triggers on the three tables). Not applied by the agent.

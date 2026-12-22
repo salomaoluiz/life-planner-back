@@ -33,3 +33,12 @@ it('SHOULD read nothing WHEN no owner is readable', async () => {
 it('SHOULD reject an invalid input', async () => {
   await expect(setup.execute({} as never)).rejects.toThrow(ValidationError);
 });
+
+it('SHOULD recalculate the goal items of the owners before reading (spec 168 FR 17)', async () => {
+  await setup.execute({ accessibleOwners: mocks.accessibleOwners });
+
+  expect(mocks.goalItemsGate.run).toHaveBeenCalledWith([mocks.personal, mocks.family]);
+  expect(mocks.goalItemsGate.run.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.inboxRepository.findOpenInboxItems.mock.invocationCallOrder[0],
+  );
+});

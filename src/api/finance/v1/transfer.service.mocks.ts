@@ -5,10 +5,12 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TransferService } from '@api/finance/v1/transfer.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
+import { AssertGoalItemUseCase } from '@finance/application/use-case/AssertGoalItemUseCase';
 import { CreateTransferUseCase } from '@finance/application/use-case/CreateTransferUseCase';
 import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTransferUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
+import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
 import { UpdateTransferUseCase } from '@finance/application/use-case/UpdateTransferUseCase';
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
 import TransferEntityFixture from '@finance/domain/entity/mocks/TransferEntity.fixture';
@@ -30,6 +32,8 @@ const crossCurrency = {
   fee: 350,
 };
 
+const assertGoalItemUseCaseMock = { execute: jest.fn().mockResolvedValue('goal-1') };
+const syncGoalItemsUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const createTransferUseCaseMock = { execute: jest.fn().mockResolvedValue(sameCurrency) };
 const deleteTransferUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const financeAccessServiceMock = { resolve: jest.fn().mockResolvedValue(accessibleOwners) };
@@ -47,11 +51,14 @@ let setup: TransferService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  assertGoalItemUseCaseMock.execute.mockResolvedValue('goal-1');
 
   const module = await Test.createTestingModule({
     providers: [
       TransferService,
       { provide: TripLinkService, useValue: tripLinkServiceMock },
+      { provide: AssertGoalItemUseCase, useValue: assertGoalItemUseCaseMock },
+      { provide: SyncGoalItemsUseCase, useValue: syncGoalItemsUseCaseMock },
       { provide: CreateTransferUseCase, useValue: createTransferUseCaseMock },
       { provide: DeleteTransferUseCase, useValue: deleteTransferUseCaseMock },
       { provide: FinanceAccessService, useValue: financeAccessServiceMock },
@@ -67,10 +74,12 @@ beforeEach(async () => {
 
 const mocks = { accessibleOwners, crossCurrency, row: rowMock, sameCurrency, userId };
 const spies = {
+  assertGoalItem: assertGoalItemUseCaseMock,
   createTransfer: createTransferUseCaseMock,
   deleteTransfer: deleteTransferUseCaseMock,
   getTransaction: getTransactionByIdUseCaseMock,
   getTransfer: getTransferUseCaseMock,
+  syncGoalItems: syncGoalItemsUseCaseMock,
   transferLookupsService: transferLookupsServiceMock,
   updateTransfer: updateTransferUseCaseMock,
 };

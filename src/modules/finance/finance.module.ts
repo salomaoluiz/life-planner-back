@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 
 import { FinancingStateService } from '@finance/application/service/FinancingState';
+import { GoalFiguresService } from '@finance/application/service/GoalFigures';
+import { GoalItemsGate } from '@finance/application/service/GoalItemsGate';
+import { GoalStateService } from '@finance/application/service/GoalState';
 import { InboxRateLimit } from '@finance/application/service/InboxRateLimit';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { AddFamilyToCategoryScopesUseCase } from '@finance/application/use-case/AddFamilyToCategoryScopesUseCase';
@@ -8,6 +11,7 @@ import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFa
 import { AdjustAccountBalanceUseCase } from '@finance/application/use-case/AdjustAccountBalanceUseCase';
 import { AdjustFinancingBalanceUseCase } from '@finance/application/use-case/AdjustFinancingBalanceUseCase';
 import { AmortizeFinancingUseCase } from '@finance/application/use-case/AmortizeFinancingUseCase';
+import { AssertGoalItemUseCase } from '@finance/application/use-case/AssertGoalItemUseCase';
 import { AttachAccountBalancesUseCase } from '@finance/application/use-case/AttachAccountBalancesUseCase';
 import { ChangeFinancingTermUseCase } from '@finance/application/use-case/ChangeFinancingTermUseCase';
 import { CleanupInboxUseCase } from '@finance/application/use-case/CleanupInboxUseCase';
@@ -24,6 +28,7 @@ import { CreateCategoryUseCase } from '@finance/application/use-case/CreateCateg
 import { CreateCreditCardUseCase } from '@finance/application/use-case/CreateCreditCardUseCase';
 import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { CreateFinancingUseCase } from '@finance/application/use-case/CreateFinancingUseCase';
+import { CreateGoalUseCase } from '@finance/application/use-case/CreateGoalUseCase';
 import { CreateInstallmentPlanUseCase } from '@finance/application/use-case/CreateInstallmentPlanUseCase';
 import { CreateRecurrenceUseCase } from '@finance/application/use-case/CreateRecurrenceUseCase';
 import { CreateSettlementRowUseCase } from '@finance/application/use-case/CreateSettlementRowUseCase';
@@ -39,6 +44,7 @@ import { DeleteCreditCardUseCase } from '@finance/application/use-case/DeleteCre
 import { DeleteFinanceDataByOwnerUseCase } from '@finance/application/use-case/DeleteFinanceDataByOwnerUseCase';
 import { DeleteFinancingEventUseCase } from '@finance/application/use-case/DeleteFinancingEventUseCase';
 import { DeleteFinancingUseCase } from '@finance/application/use-case/DeleteFinancingUseCase';
+import { DeleteGoalUseCase } from '@finance/application/use-case/DeleteGoalUseCase';
 import { DeleteInstallmentPlanUseCase } from '@finance/application/use-case/DeleteInstallmentPlanUseCase';
 import { DeleteOccurrenceUseCase } from '@finance/application/use-case/DeleteOccurrenceUseCase';
 import { DeleteRecurrenceUseCase } from '@finance/application/use-case/DeleteRecurrenceUseCase';
@@ -65,6 +71,7 @@ import { FindTransactionFinancingUseCase } from '@finance/application/use-case/F
 import { FindTripLinkCandidatesUseCase } from '@finance/application/use-case/FindTripLinkCandidatesUseCase';
 import { FindTripRowsUseCase } from '@finance/application/use-case/FindTripRowsUseCase';
 import { FindTripUnpaidRowsUseCase } from '@finance/application/use-case/FindTripUnpaidRowsUseCase';
+import { FreezeGoalMonthsUseCase } from '@finance/application/use-case/FreezeGoalMonthsUseCase';
 import { GetAccountFavoriteUseCase } from '@finance/application/use-case/GetAccountFavoriteUseCase';
 import { GetAccountsByIdsUseCase } from '@finance/application/use-case/GetAccountsByIdsUseCase';
 import { GetAccountsSavingsValuesUseCase } from '@finance/application/use-case/GetAccountsSavingsValuesUseCase';
@@ -89,6 +96,9 @@ import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/Get
 import { GetFinancingLookupsUseCase } from '@finance/application/use-case/GetFinancingLookupsUseCase';
 import { GetFinancingsUseCase } from '@finance/application/use-case/GetFinancingsUseCase';
 import { GetFinancingUseCase } from '@finance/application/use-case/GetFinancingUseCase';
+import { GetGoalItemPanelsUseCase } from '@finance/application/use-case/GetGoalItemPanelsUseCase';
+import { GetGoalsUseCase } from '@finance/application/use-case/GetGoalsUseCase';
+import { GetGoalUseCase } from '@finance/application/use-case/GetGoalUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
 import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
@@ -127,11 +137,13 @@ import { LinkRowsToTripUseCase } from '@finance/application/use-case/LinkRowsToT
 import { LinkSettlementRowUseCase } from '@finance/application/use-case/LinkSettlementRowUseCase';
 import { LoadFilterCategoriesUseCase } from '@finance/application/use-case/LoadFilterCategoriesUseCase';
 import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
+import { MaterializeGoalItemsUseCase } from '@finance/application/use-case/MaterializeGoalItemsUseCase';
 import { MaterializeOccurrenceUseCase } from '@finance/application/use-case/MaterializeOccurrenceUseCase';
 import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/MaterializeRecurrencesUseCase';
 import { PayInvoiceUseCase } from '@finance/application/use-case/PayInvoiceUseCase';
 import { PrepayInstallmentPlanUseCase } from '@finance/application/use-case/PrepayInstallmentPlanUseCase';
 import { PreviewFinancingUseCase } from '@finance/application/use-case/PreviewFinancingUseCase';
+import { PreviewGoalUseCase } from '@finance/application/use-case/PreviewGoalUseCase';
 import { ReleaseSettlementRowUseCase } from '@finance/application/use-case/ReleaseSettlementRowUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
@@ -142,8 +154,10 @@ import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/R
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import { SetReinvestmentSettingsUseCase } from '@finance/application/use-case/SetReinvestmentSettingsUseCase';
 import { SimulateFinancingUseCase } from '@finance/application/use-case/SimulateFinancingUseCase';
+import { SkipGoalMonthUseCase } from '@finance/application/use-case/SkipGoalMonthUseCase';
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
 import { SyncFinancingItemsUseCase } from '@finance/application/use-case/SyncFinancingItemsUseCase';
+import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
 import { SyncReinvestmentUseCase } from '@finance/application/use-case/SyncReinvestmentUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
@@ -158,6 +172,7 @@ import { UpdateCategorySubtreeAppearanceUseCase } from '@finance/application/use
 import { UpdateCategoryUseCase } from '@finance/application/use-case/UpdateCategoryUseCase';
 import { UpdateCreditCardUseCase } from '@finance/application/use-case/UpdateCreditCardUseCase';
 import { UpdateFinancingUseCase } from '@finance/application/use-case/UpdateFinancingUseCase';
+import { UpdateGoalUseCase } from '@finance/application/use-case/UpdateGoalUseCase';
 import { UpdateInstallmentPlanUseCase } from '@finance/application/use-case/UpdateInstallmentPlanUseCase';
 import { UpdateRecurrenceUseCase } from '@finance/application/use-case/UpdateRecurrenceUseCase';
 import { UpdateSettlementRowUseCase } from '@finance/application/use-case/UpdateSettlementRowUseCase';
@@ -172,6 +187,7 @@ import { FinanceCategoryDatasource } from '@finance/data/datasource/FinanceCateg
 import { FinanceCategoryIconDatasource } from '@finance/data/datasource/FinanceCategoryIconDatasource';
 import { FinanceCreditCardDatasource } from '@finance/data/datasource/FinanceCreditCardDatasource';
 import { FinanceFinancingDatasource } from '@finance/data/datasource/FinanceFinancingDatasource';
+import { FinanceGoalDatasource } from '@finance/data/datasource/FinanceGoalDatasource';
 import { FinanceInboxDatasource } from '@finance/data/datasource/FinanceInboxDatasource';
 import { FinanceInboxVersionDatasource } from '@finance/data/datasource/FinanceInboxVersionDatasource';
 import { FinanceInstallmentPlanDatasource } from '@finance/data/datasource/FinanceInstallmentPlanDatasource';
@@ -194,6 +210,7 @@ import { FinanceCategoryIconRepository } from '@finance/data/repository/FinanceC
 import { FinanceCategoryRepository } from '@finance/data/repository/FinanceCategoryRepository';
 import { FinanceCreditCardRepository } from '@finance/data/repository/FinanceCreditCardRepository';
 import { FinanceFinancingRepository } from '@finance/data/repository/FinanceFinancingRepository';
+import { FinanceGoalRepository } from '@finance/data/repository/FinanceGoalRepository';
 import { FinanceInboxRepository } from '@finance/data/repository/FinanceInboxRepository';
 import { FinanceInboxVersionRepository } from '@finance/data/repository/FinanceInboxVersionRepository';
 import { FinanceInstallmentPlanRepository } from '@finance/data/repository/FinanceInstallmentPlanRepository';
@@ -374,13 +391,28 @@ const useCases = [
   GetFinancingItemPanelsUseCase,
   UnlinkTransactionFromFinancingUseCase,
   FindTransactionFinancingUseCase,
+  AssertGoalItemUseCase,
+  CreateGoalUseCase,
+  DeleteGoalUseCase,
+  FreezeGoalMonthsUseCase,
+  GetGoalItemPanelsUseCase,
+  GetGoalUseCase,
+  GetGoalsUseCase,
+  MaterializeGoalItemsUseCase,
+  PreviewGoalUseCase,
+  SkipGoalMonthUseCase,
+  SyncGoalItemsUseCase,
+  UpdateGoalUseCase,
 ];
 
 @Module({
-  exports: [...useCases, FinancingStateService],
+  exports: [...useCases, FinancingStateService, GoalItemsGate],
   providers: [
     ...useCases,
     FinancingStateService,
+    GoalFiguresService,
+    GoalItemsGate,
+    GoalStateService,
     InboxRateLimit,
     MaterializationGate,
     { provide: 'IFinanceAccountFavoriteDatasource', useClass: FinanceAccountFavoriteDatasource },
@@ -397,6 +429,8 @@ const useCases = [
     { provide: 'IFinanceCreditCardDatasource', useClass: FinanceCreditCardDatasource },
     { provide: 'IFinanceFinancingRepository', useClass: FinanceFinancingRepository },
     { provide: 'IFinanceFinancingDatasource', useClass: FinanceFinancingDatasource },
+    { provide: 'IFinanceGoalRepository', useClass: FinanceGoalRepository },
+    { provide: 'IFinanceGoalDatasource', useClass: FinanceGoalDatasource },
     { provide: 'IFinanceInboxRepository', useClass: FinanceInboxRepository },
     { provide: 'IFinanceInboxDatasource', useClass: FinanceInboxDatasource },
     { provide: 'IFinanceInboxVersionDatasource', useClass: FinanceInboxVersionDatasource },

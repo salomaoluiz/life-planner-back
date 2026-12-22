@@ -55,6 +55,7 @@ import { DeleteTripUseCase } from '@travel/application/use-case/DeleteTripUseCas
 import { EnsureTripNotIdeaUseCase } from '@travel/application/use-case/EnsureTripNotIdeaUseCase';
 import { FindActiveFxAlertsUseCase } from '@travel/application/use-case/FindActiveFxAlertsUseCase';
 import { FindHomeTripsUseCase } from '@travel/application/use-case/FindHomeTripsUseCase';
+import { FindOwnerTripSavingsGoalsUseCase } from '@travel/application/use-case/FindOwnerTripSavingsGoalsUseCase';
 import { FindSettlementByTransactionUseCase } from '@travel/application/use-case/FindSettlementByTransactionUseCase';
 import { FindTripCurrencyPlansUseCase } from '@travel/application/use-case/FindTripCurrencyPlansUseCase';
 import { FindTripNoticeDataUseCase } from '@travel/application/use-case/FindTripNoticeDataUseCase';
@@ -289,6 +290,7 @@ const useCases = [
   SetTripWalletOpeningRateUseCase,
   UnmarkTripWalletUseCase,
   GetTripSavingsGoalUseCase,
+  FindOwnerTripSavingsGoalsUseCase,
   FindTripSavingsGoalsUseCase,
   PreviewTripSavingsMoveUseCase,
   SetTripSavingsGoalUseCase,

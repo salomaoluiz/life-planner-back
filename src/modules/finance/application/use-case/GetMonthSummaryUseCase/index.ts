@@ -80,6 +80,10 @@ export class GetMonthSummaryUseCase implements UseCaseWithParams<
     for (const item of params.inbox ?? []) {
       summary.inboxCount += 1;
 
+      // Spec 168 FR 21: a goal TRANSFER or CONTRIBUTION item never changes income or expense.
+      if (item.outsideTotals) {
+        continue;
+      }
       if (item.signed > 0) {
         summary.inboxIncome += item.amount;
         summary.toReceive += item.amount;

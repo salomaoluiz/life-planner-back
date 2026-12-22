@@ -53,6 +53,8 @@ class EnvServiceFixture {
       fileUrlSecret: 'your-file-url-secret-0123456789-abcdef',
       fileUrlTtlSeconds: 300,
       financeFinancingJobEnabled: true,
+      financeGoalGateTtlMs: 60000,
+      financeGoalJobEnabled: true,
       financeInboxCleanupJobEnabled: true,
       financeMaterializationGateTtlMs: 60000,
       finnhubToken: undefined,

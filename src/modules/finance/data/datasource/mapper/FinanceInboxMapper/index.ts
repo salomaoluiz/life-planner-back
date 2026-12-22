@@ -7,6 +7,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export type FinanceInboxItemRow = {
   account_id: null | string;
   amount: number;
+  asset_id?: null | string;
   category_id: null | string;
   created_at: Date;
   created_by: null | string;
@@ -19,6 +20,7 @@ export type FinanceInboxItemRow = {
   discarded_at: Date | null;
   discarded_by: null | string;
   financing_id?: null | string;
+  goal_id?: null | string;
   id: string;
   kind: string;
   missing_fx_count: number;
@@ -30,6 +32,7 @@ export type FinanceInboxItemRow = {
   source: string;
   source_text: null | string;
   status: string;
+  to_account_id?: null | string;
   token?: { name: string } | null;
   token_id: null | string;
   transaction_id: null | string;
@@ -42,6 +45,7 @@ export class FinanceInboxMapper {
     return new FinanceInboxItemEntity({
       accountId: raw.account_id,
       amount: raw.amount,
+      assetId: raw.asset_id,
       categoryId: raw.category_id,
       createdAt: raw.created_at,
       createdBy: raw.created_by,
@@ -54,6 +58,7 @@ export class FinanceInboxMapper {
       discardedAt: raw.discarded_at,
       discardedBy: raw.discarded_by,
       financingId: raw.financing_id,
+      goalId: raw.goal_id,
       id: raw.id,
       kind: FinanceInboxKind[raw.kind as keyof typeof FinanceInboxKind],
       missingFxCount: raw.missing_fx_count,
@@ -65,6 +70,7 @@ export class FinanceInboxMapper {
       source: FinanceInboxSource[raw.source as keyof typeof FinanceInboxSource],
       sourceText: raw.source_text,
       status: FinanceInboxStatus[raw.status as keyof typeof FinanceInboxStatus],
+      toAccountId: raw.to_account_id,
       tokenId: raw.token_id,
       tokenName: raw.token?.name ?? null,
       transactionId: raw.transaction_id,

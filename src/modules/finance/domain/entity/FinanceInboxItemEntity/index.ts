@@ -5,6 +5,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 interface IFinanceInboxItemEntity {
   accountId?: null | string;
   amount: number;
+  assetId?: null | string;
   categoryId?: null | string;
   createdAt: Date;
   createdBy?: null | string;
@@ -19,6 +20,8 @@ interface IFinanceInboxItemEntity {
   discardedBy?: null | string;
   // Spec 167: the financing of a FINANCING item.
   financingId?: null | string;
+  // Spec 168: the goal of a GOAL item, the account a TRANSFER item goes to and the asset a CONTRIBUTION item buys.
+  goalId?: null | string;
   id: string;
   kind: FinanceInboxKind;
   missingFxCount?: number;
@@ -31,6 +34,7 @@ interface IFinanceInboxItemEntity {
   source: FinanceInboxSource;
   sourceText?: null | string;
   status?: FinanceInboxStatus;
+  toAccountId?: null | string;
   tokenId?: null | string;
   tokenName?: null | string;
   transactionId?: null | string;
@@ -42,6 +46,7 @@ class FinanceInboxItemEntity {
   accountId: null | string;
   // Integer cents, always > 0.
   amount: number;
+  assetId: null | string;
   categoryId: null | string;
   createdAt: Date;
   createdBy: null | string;
@@ -55,6 +60,7 @@ class FinanceInboxItemEntity {
   discardedAt: Date | null;
   discardedBy: null | string;
   financingId: null | string;
+  goalId: null | string;
   id: string;
   kind: FinanceInboxKind;
   missingFxCount: number;
@@ -66,6 +72,7 @@ class FinanceInboxItemEntity {
   source: FinanceInboxSource;
   sourceText: null | string;
   status: FinanceInboxStatus;
+  toAccountId: null | string;
   tokenId: null | string;
   // Name of the token that created an API item (join, read only).
   tokenName: null | string;
@@ -75,6 +82,7 @@ class FinanceInboxItemEntity {
   constructor(params: IFinanceInboxItemEntity) {
     this.accountId = params.accountId ?? null;
     this.amount = params.amount;
+    this.assetId = params.assetId ?? null;
     this.categoryId = params.categoryId ?? null;
     this.createdAt = params.createdAt;
     this.createdBy = params.createdBy ?? null;
@@ -87,6 +95,7 @@ class FinanceInboxItemEntity {
     this.discardedAt = params.discardedAt ?? null;
     this.discardedBy = params.discardedBy ?? null;
     this.financingId = params.financingId ?? null;
+    this.goalId = params.goalId ?? null;
     this.id = params.id;
     this.kind = params.kind;
     this.missingFxCount = params.missingFxCount ?? 0;
@@ -98,6 +107,7 @@ class FinanceInboxItemEntity {
     this.source = params.source;
     this.sourceText = params.sourceText ?? null;
     this.status = params.status ?? FinanceInboxStatus.OPEN;
+    this.toAccountId = params.toAccountId ?? null;
     this.tokenId = params.tokenId ?? null;
     this.tokenName = params.tokenName ?? null;
     this.transactionId = params.transactionId ?? null;

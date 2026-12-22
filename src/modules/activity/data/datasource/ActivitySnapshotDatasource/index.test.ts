@@ -795,3 +795,47 @@ describe('financing snapshot (spec 167)', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('goal snapshot (spec 168)', () => {
+  const goalRow = {
+    archived_at: null,
+    color: '#336699',
+    currency: 'BRL',
+    deadline_month: new Date('2027-06-01T00:00:00.000Z'),
+    icon: 'printer',
+    id: 'goal-1',
+    item_day: 1,
+    name: 'Printer',
+    notes: null,
+    origin_account: { name: 'Checking' },
+    owner: 'USER',
+    owner_id: 'u-1',
+    sources: [
+      { account: null, asset: { name: 'Stock' }, position: 1 },
+      { account: { name: 'Savings' }, asset: null, position: 0 },
+    ],
+    target: BigInt(300000),
+  };
+
+  it('SHOULD read the inputs of a goal with its sources in order and no computed value', async () => {
+    const snapshot = await build({ financeGoal: goalRow }).read(ActivityEntityType.GOAL, 'goal-1');
+
+    expect(snapshot).toMatchObject({
+      entityId: 'goal-1',
+      entityType: ActivityEntityType.GOAL,
+      fields: {
+        archived: false,
+        deadlineMonth: '2027-06',
+        origin: 'Checking',
+        sources: 'Savings, Stock',
+        target: 300000,
+      },
+      label: 'Printer',
+      modules: [ActivityModule.FINANCE],
+      sources: ['Savings', 'Stock'],
+    });
+    await expect(
+      build({ financeGoal: null }).read(ActivityEntityType.GOAL, 'goal-1'),
+    ).resolves.toBeNull();
+  });
+});

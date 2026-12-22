@@ -57,3 +57,10 @@ it('SHOULD answer true WHEN the owner only has financings (spec 167)', async () 
   expect(await setup.execute(mocks.input)).toBe(true);
   expect(mocks.financingRepository.countFinancingsByOwner).toHaveBeenCalledWith(mocks.input);
 });
+
+it('SHOULD answer true WHEN the owner only has goals (spec 168)', async () => {
+  mocks.goalRepository.countGoalsByOwner.mockResolvedValueOnce(1);
+
+  expect(await setup.execute(mocks.input)).toBe(true);
+  expect(mocks.goalRepository.countGoalsByOwner).toHaveBeenCalledWith(mocks.input);
+});

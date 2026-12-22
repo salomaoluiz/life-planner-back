@@ -31,6 +31,7 @@ export function savingsGoalRepositorySpies(): Record<keyof ITripSavingsGoalRepos
   return {
     clearTransfer: jest.fn(),
     delete: jest.fn(),
+    findByOwners: jest.fn(),
     findByTripId: jest.fn(),
     findByTripIds: jest.fn(),
     previewMove: jest.fn(),

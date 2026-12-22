@@ -5,6 +5,7 @@ import { TripSavingsGoalRepository } from './index';
 const datasource = {
   clearTransfer: jest.fn(),
   delete: jest.fn(),
+  findByOwners: jest.fn(),
   findByTripId: jest.fn(),
   findByTripIds: jest.fn(),
   previewMove: jest.fn(),
@@ -92,5 +93,17 @@ describe('TripSavingsGoalRepository', () => {
       sourcesRemoved: 1,
       transferUnlinked: false,
     });
+  });
+
+  it('SHOULD read the goals of the owners that start after a day with snake_case owners (spec 168)', async () => {
+    datasource.findByOwners.mockResolvedValue([row]);
+
+    await expect(
+      repository.findByOwners([{ owner: 'USER' as never, ownerId: 'u1' }], '2026-12-03'),
+    ).resolves.toEqual([entity]);
+    expect(datasource.findByOwners).toHaveBeenCalledWith(
+      [{ owner: 'USER', owner_id: 'u1' }],
+      new Date('2026-12-03T00:00:00.000Z'),
+    );
   });
 });

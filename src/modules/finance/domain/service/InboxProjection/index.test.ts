@@ -84,6 +84,58 @@ describe('filterInbox', () => {
   });
 });
 
+describe('goal items (spec 168 FR 21)', () => {
+  const transfer = build({
+    accountId: 'origin',
+    amount: 30000,
+    kind: FinanceInboxKind.TRANSFER,
+    toAccountId: 'savings',
+  });
+  const contribution = build({
+    accountId: null,
+    amount: 20000,
+    assetId: 'asset-1',
+    kind: FinanceInboxKind.CONTRIBUTION,
+  });
+
+  it('SHOULD keep a transfer outside the totals, out of the origin and counting in the balance', () => {
+    const [item] = toProjectionItems([transfer], '2026-12-17');
+
+    expect(item).toMatchObject({
+      countsInBalance: true,
+      outsideTotals: true,
+      signed: -30000,
+      toAccountId: 'savings',
+    });
+  });
+
+  it('SHOULD count a transfer without origin in the destination and a contribution without origin nowhere', () => {
+    const [withoutOrigin, withoutAccount] = toProjectionItems(
+      [{ ...transfer, accountId: null }, contribution],
+      '2026-12-17',
+    );
+
+    expect(withoutOrigin.countsInBalance).toBe(true);
+    expect(withoutAccount).toMatchObject({ countsInBalance: false, outsideTotals: true });
+  });
+
+  it('SHOULD not mark expenses and incomes as outside the totals', () => {
+    const [expense] = toProjectionItems([build({ amount: 100 })], '2026-12-17');
+
+    expect(expense.outsideTotals).toBe(false);
+  });
+
+  it('SHOULD match kind=TRANSFER on transfer items only AND the account filter on the destination', () => {
+    const items = toProjectionItems([transfer, contribution], '2026-12-17');
+
+    expect(filterInbox(items, { kind: 'TRANSFER' }).map((item) => item.kind)).toEqual([
+      FinanceInboxKind.TRANSFER,
+    ]);
+    expect(filterInbox(items, { accountIds: ['savings'] })).toHaveLength(1);
+    expect(filterInbox(items, { accountIds: ['origin'] })).toHaveLength(1);
+  });
+});
+
 describe('inboxShare', () => {
   it('SHOULD sum the net AND report the items without destination', () => {
     const items = toProjectionItems(

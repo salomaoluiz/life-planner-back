@@ -25,6 +25,8 @@ export const CreateTransferApiSchema = z.strictObject({
   description: DescriptionApiSchema,
   fee: ValueApiSchema.optional(),
   fromAccountId: z.uuid(),
+  // Spec 168 FR 17: the GOAL item this transfer is recorded from; the item is recalculated in the same request.
+  inboxItemId: z.uuid().optional(),
   notes: NotesApiSchema.optional(),
   paid: z.boolean(),
   tripId: z.uuid().optional(),

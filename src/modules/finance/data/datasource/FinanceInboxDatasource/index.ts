@@ -60,6 +60,23 @@ export class FinanceInboxDatasource implements IFinanceInboxDatasource {
     return result.count;
   }
 
+  async deleteOpenGoalBefore(month: Date, goalIds?: string[]): Promise<number> {
+    if (goalIds && goalIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.db.client.financeInboxItem.deleteMany({
+      where: {
+        ...(goalIds ? { goal_id: { in: goalIds } } : {}),
+        month: { lt: month },
+        source: 'GOAL',
+        status: 'OPEN',
+      },
+    });
+
+    return result.count;
+  }
+
   async findById(id: string) {
     return this.db.client.financeInboxItem.findUnique({
       include: WITH_TOKEN,
@@ -77,6 +94,18 @@ export class FinanceInboxDatasource implements IFinanceInboxDatasource {
       include: WITH_TOKEN,
       relationLoadStrategy: 'join',
       where: { financing_id: { in: financingIds }, month, source: 'FINANCING' },
+    });
+  }
+
+  async findGoalMonth(goalIds: string[], month: Date) {
+    if (goalIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financeInboxItem.findMany({
+      include: WITH_TOKEN,
+      relationLoadStrategy: 'join',
+      where: { goal_id: { in: goalIds }, month, source: 'GOAL' },
     });
   }
 

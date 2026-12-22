@@ -12,6 +12,7 @@ const accountRepositoryMock = { existsByOwner: jest.fn() };
 const categoryRepositoryMock = { existsByOwner: jest.fn() };
 const creditCardRepositoryMock = { existsByOwner: jest.fn() };
 const financingRepositoryMock = { countFinancingsByOwner: jest.fn() };
+const goalRepositoryMock = { countGoalsByOwner: jest.fn() };
 const invoicePaymentRepositoryMock = { existsByOwner: jest.fn() };
 const recurrenceRepositoryMock = { existsByOwner: jest.fn() };
 const transactionRepositoryMock = { existsByOwner: jest.fn() };
@@ -26,6 +27,7 @@ beforeEach(async () => {
   categoryRepositoryMock.existsByOwner.mockResolvedValue(false);
   creditCardRepositoryMock.existsByOwner.mockResolvedValue(false);
   financingRepositoryMock.countFinancingsByOwner.mockResolvedValue(0);
+  goalRepositoryMock.countGoalsByOwner.mockResolvedValue(0);
   invoicePaymentRepositoryMock.existsByOwner.mockResolvedValue(false);
   recurrenceRepositoryMock.existsByOwner.mockResolvedValue(false);
   transactionRepositoryMock.existsByOwner.mockResolvedValue(false);
@@ -37,6 +39,7 @@ beforeEach(async () => {
       { provide: 'IFinanceCategoryRepository', useValue: categoryRepositoryMock },
       { provide: 'IFinanceCreditCardRepository', useValue: creditCardRepositoryMock },
       { provide: 'IFinanceFinancingRepository', useValue: financingRepositoryMock },
+      { provide: 'IFinanceGoalRepository', useValue: goalRepositoryMock },
       { provide: 'IFinanceInvoicePaymentRepository', useValue: invoicePaymentRepositoryMock },
       { provide: 'IFinanceRecurrenceRepository', useValue: recurrenceRepositoryMock },
       { provide: 'IFinanceTransactionRepository', useValue: transactionRepositoryMock },
@@ -51,6 +54,7 @@ const mocks = {
   categoryRepository: categoryRepositoryMock,
   creditCardRepository: creditCardRepositoryMock,
   financingRepository: financingRepositoryMock,
+  goalRepository: goalRepositoryMock,
   input: inputMock,
   invoicePaymentRepository: invoicePaymentRepositoryMock,
   recurrenceRepository: recurrenceRepositoryMock,

@@ -49,6 +49,7 @@ export interface IFinanceAccountDatasource {
   findByOwners(owners: OwnerAccess[]): Promise<FinancialAccount[]>;
   findPaidInflows(params: FindPaidInflowsDatasourceParams): Promise<InflowSumRow[]>;
   findPaidSumsFrom(params: FindPaidSumsDatasourceParams): Promise<DatedSumRow[]>;
+  findPaidTransferInflows(params: FindPaidInflowsDatasourceParams): Promise<TransferInflowRow[]>;
   findUnpaidSums(params: FindUnpaidSumsDatasourceParams): Promise<UnpaidSumsRow[]>;
   findUnpaidSumsUntil(params: FindUnpaidSumsUntilDatasourceParams): Promise<DatedSumRow[]>;
   update(params: UpdateAccountDatasourceParams): Promise<FinancialAccount>;
@@ -56,6 +57,11 @@ export interface IFinanceAccountDatasource {
 export interface InflowSumRow {
   account_id: string;
   amount: number;
+}
+export interface TransferInflowRow {
+  account_id: string;
+  amount: number;
+  from_account_id: null | string;
 }
 export interface UnpaidSumsRow {
   account_id: string;

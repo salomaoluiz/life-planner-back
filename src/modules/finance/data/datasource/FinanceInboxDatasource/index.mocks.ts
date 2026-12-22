@@ -11,6 +11,7 @@ const date = new Date('2026-12-16T00:00:00.000Z');
 const rowMock: FinanceInboxItemWithToken = {
   account_id: null,
   amount: 1234,
+  asset_id: null,
   category_id: null,
   created_at: new Date('2026-12-16T15:02:11.000Z'),
   created_by: null,
@@ -23,6 +24,7 @@ const rowMock: FinanceInboxItemWithToken = {
   discarded_at: null,
   discarded_by: null,
   financing_id: null,
+  goal_id: null,
   id: 'inbox-1',
   kind: 'EXPENSE',
   missing_fx_count: 0,
@@ -34,6 +36,7 @@ const rowMock: FinanceInboxItemWithToken = {
   source: 'API',
   source_text: 'Blue card',
   status: 'OPEN',
+  to_account_id: null,
   token: { name: 'iPhone Wallet' },
   token_id: 'token-1',
   transaction_id: null,
