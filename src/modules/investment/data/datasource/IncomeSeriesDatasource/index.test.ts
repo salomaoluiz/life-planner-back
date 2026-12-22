@@ -454,6 +454,26 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD count the planned incomes of many series in ONE grouped query', async () => {
+    spies.incomeGroupBy.mockResolvedValue([
+      { _count: { _all: 2 }, series_id: 'series-1' },
+      { _count: { _all: 5 }, series_id: null },
+    ]);
+
+    expect(await setup.countPlannedBySeries(['series-1', 'series-2'])).toEqual({ 'series-1': 2 });
+    expect(spies.incomeGroupBy).toHaveBeenCalledTimes(1);
+    expect(spies.incomeGroupBy).toHaveBeenCalledWith({
+      _count: { _all: true },
+      by: ['series_id'],
+      where: { received: false, series_id: { in: ['series-1', 'series-2'] } },
+    });
+  });
+
+  it('SHOULD NOT query WHEN there is no series to count', async () => {
+    expect(await setup.countPlannedBySeries([])).toEqual({});
+    expect(spies.incomeGroupBy).not.toHaveBeenCalled();
+  });
+
   it('SHOULD count planned and received occurrences', async () => {
     spies.incomeCount.mockResolvedValueOnce(22).mockResolvedValueOnce(1);
 

@@ -142,6 +142,8 @@ export function planSeries(params: {
 // FR 12: the first occurrence needs a position at its ex-date.
 export interface IncomeSeriesView {
   nextPaymentDate: null | string;
+  // Spec 169: pending incomes of the series, only on the list read.
+  plannedCount?: number;
   series: IncomeSeriesEntity;
 }
 
@@ -165,6 +167,10 @@ export function assertPositionAtStart(asset: AssetDetail, draft: SeriesDraft): v
     });
   }
 }
-export function toSeriesView(series: IncomeSeriesEntity): IncomeSeriesView {
-  return { nextPaymentDate: nextPaymentDateOf(series), series };
+export function toSeriesView(series: IncomeSeriesEntity, plannedCount?: number): IncomeSeriesView {
+  return {
+    nextPaymentDate: nextPaymentDateOf(series),
+    ...(plannedCount === undefined ? {} : { plannedCount }),
+    series,
+  };
 }

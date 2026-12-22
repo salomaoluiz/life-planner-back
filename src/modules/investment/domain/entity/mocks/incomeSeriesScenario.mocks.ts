@@ -84,6 +84,7 @@ export function wireSeriesSpies(scenario: ReturnType<typeof incomeSeriesScenario
   seriesRepository.findActiveByOwners.mockResolvedValue([scenario.series]);
   seriesRepository.findAllActive.mockResolvedValue([scenario.series]);
   seriesRepository.findByAsset.mockResolvedValue([scenario.series]);
+  seriesRepository.countPlannedBySeries.mockResolvedValue({ [scenario.series.id]: 1 });
 
   return {
     gate: {

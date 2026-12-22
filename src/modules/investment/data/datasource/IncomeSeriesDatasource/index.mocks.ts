@@ -14,6 +14,7 @@ const spies = {
   incomeDeleteMany: jest.fn(),
   incomeFindMany: jest.fn(),
   incomeFindUnique: jest.fn(),
+  incomeGroupBy: jest.fn(),
   incomeUpdate: jest.fn(),
   queryRaw: jest.fn(),
   reinvestmentSync: jest.fn(),
@@ -46,6 +47,7 @@ const tx = {
     deleteMany: spies.incomeDeleteMany,
     findMany: spies.incomeFindMany,
     findUnique: spies.incomeFindUnique,
+    groupBy: spies.incomeGroupBy,
     update: spies.incomeUpdate,
   },
   investmentIncomeSeries: {

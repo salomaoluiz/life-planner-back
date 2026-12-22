@@ -38,6 +38,7 @@ export function toIncomeSeriesOutput(view: IncomeSeriesView): IncomeSeriesOutput
     lastGeneratedNumber: series.lastGeneratedNumber,
     nextPaymentDate: view.nextPaymentDate ?? undefined,
     notes: series.notes ?? undefined,
+    plannedCount: view.plannedCount,
     type: series.type,
     withFinance: series.withFinance,
   };

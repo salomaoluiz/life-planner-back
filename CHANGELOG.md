@@ -3,6 +3,12 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.31.0] - 2026-12-22
+
+### Added
+
+- `GET /api/v1/investments/income-series?assetId=` returns `plannedCount` on each series: the number of its incomes not received yet, read with one grouped query for the whole asset (spec 169).
+
 ## [9.30.0] - 2026-12-22
 
 ### Added

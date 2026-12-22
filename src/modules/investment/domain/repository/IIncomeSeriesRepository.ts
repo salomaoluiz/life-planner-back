@@ -12,6 +12,8 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export type IIncomeSeriesRepository = {
   // The planned occurrences of the series from `fromNumber` on (FR 24-25), ascending.
   countOccurrences(seriesId: string): Promise<SeriesOccurrenceCounts>;
+  // Spec 169 FR 1: pending (not received) incomes per series id; a series with none is absent from the map.
+  countPlannedBySeries(seriesIds: string[]): Promise<Record<string, number>>;
   createSeries(params: CreateSeriesParams): Promise<string>;
   findPlannedFrom(seriesId: string, fromNumber: number): Promise<PlannedOccurrence[]>;
   // FR 25 `ALL`: the series and every occurrence, received ones included, with their rows (ledger adjusted).

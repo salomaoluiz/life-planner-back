@@ -75,6 +75,7 @@ export const IncomeSeriesApiSchema = z.strictObject({
   lastGeneratedNumber: z.number().int(),
   nextPaymentDate: z.string().optional(),
   notes: z.string().optional(),
+  plannedCount: z.number().int().min(0).optional(),
   type: IncomeTypeApiSchema,
   withFinance: z.boolean(),
 });
