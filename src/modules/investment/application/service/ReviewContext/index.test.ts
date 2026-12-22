@@ -207,6 +207,37 @@ describe('price', () => {
     expect(price.incomes12mCents).toBe(0);
   });
 
+  it('SHOULD use the latest close on or before the reference day AND ignore a zero close', () => {
+    function close(date: string, value: string) {
+      return {
+        close: Decimal8.parse(value),
+        date,
+        market: QuoteMarket.B3,
+        source: QuoteSource.BRAPI,
+        ticker: 'ITSA4',
+      };
+    }
+
+    const latest = buildReviewContext(
+      input({ history: [close('2025-12-01', '5'), close('2025-12-19', '9')] }),
+    );
+    const zero = buildReviewContext(input({ history: [close('2025-12-19', '0')] }));
+
+    expect(latest.price.change12mBp).toBe(1700);
+    expect(zero.price.change12mBp).toBeNull();
+  });
+
+  it('SHOULD answer null incomes WHEN the incomes were not read OR a currency has no rate', () => {
+    const unread = buildReviewContext(input({ incomes: null }));
+    const unknown = buildReviewContext(
+      input({ incomes: [{ currency: 'EUR', netAmount: 100 } as never] }),
+    );
+
+    expect(unread.price.incomes12mCents).toBeNull();
+    expect(unread.price.yieldOnCostBp).toBeNull();
+    expect(unknown.price.incomes12mCents).toBeNull();
+  });
+
   it('SHOULD answer only the result for fixed income and private assets', () => {
     const private1 = allocationRow('PRV1', InvestmentAssetClass.PRIVATE);
     const { price } = buildReviewContext(
