@@ -96,7 +96,14 @@ import { UserModule } from '@user/user.module';
     UserModule,
   ],
   // Spec 157: the notification tick reads travel through these two (the notification module stays generic).
-  exports: [TravelClosingSource, TravelFxAlertSource, TravelNoticeCollector, TravelReminderSource],
+  exports: [
+    TravelClosingSource,
+    TravelFxAlertSource,
+    TravelNoticeCollector,
+    TravelReminderSource,
+    // Spec 168 FR 22: the finance goals list shows the 161 goals read only.
+    TripSavingsGoalService,
+  ],
   providers: [
     AttachmentFilesService,
     BookingPaymentsService,

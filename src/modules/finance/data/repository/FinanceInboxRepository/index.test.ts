@@ -23,6 +23,24 @@ describe('reads', () => {
     ]);
   });
 
+  it('SHOULD read the GOAL items of a month with the first-day date AND map the rows (spec 168)', async () => {
+    await expect(setup.findGoalItems(['goal-1'], '2026-12-01')).resolves.toEqual([
+      mocks.inboxEntity,
+    ]);
+    expect(mocks.inboxDatasource.findGoalMonth).toHaveBeenCalledWith(
+      ['goal-1'],
+      new Date('2026-12-01T00:00:00.000Z'),
+    );
+  });
+
+  it('SHOULD delete the OPEN GOAL items before a month with a first-day date (spec 168 FR 20)', async () => {
+    await expect(setup.deleteOpenGoalItemsBefore('2027-01-01', ['goal-1'])).resolves.toBe(2);
+    expect(mocks.inboxDatasource.deleteOpenGoalBefore).toHaveBeenCalledWith(
+      new Date('2027-01-01T00:00:00.000Z'),
+      ['goal-1'],
+    );
+  });
+
   it('SHOULD map the item by id, or return undefined WHEN not found', async () => {
     await expect(setup.findInboxItemById('inbox-1')).resolves.toBe(mocks.inboxEntity);
 

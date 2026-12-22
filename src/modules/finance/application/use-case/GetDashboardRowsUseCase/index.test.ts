@@ -354,6 +354,10 @@ describe('open "To record" items (spec 166 FR 8)', () => {
     ]);
   });
 
+  it('SHOULD leave a goal TRANSFER or CONTRIBUTION item out of the rows (spec 168 FR 21)', async () => {
+    expect(await withInbox([inboxItem({ outsideTotals: true })])).toEqual([]);
+  });
+
   it('SHOULD keep an item without category (AC 7) AND an item without destination', async () => {
     const rows = await withInbox([
       inboxItem({ accountId: null, categoryId: null, countsInBalance: false }),

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '@db/client';
+import { OwnerType, Prisma } from '@db/client';
 import { Database } from '@shared/infra/db/Database';
 import {
   ITripSavingsGoalDatasource,
@@ -33,6 +33,27 @@ export class TripSavingsGoalDatasource implements ITripSavingsGoalDatasource {
     });
 
     return count > 0;
+  }
+
+  async findByOwners(
+    owners: { owner: OwnerType; owner_id: string }[],
+    today: Date,
+  ): Promise<TripSavingsGoalRow[]> {
+    if (owners.length === 0) {
+      return [];
+    }
+
+    return this.db.client.tripSavingsGoal.findMany({
+      include: TRIP_SAVINGS_GOAL_INCLUDE,
+      orderBy: { deadline: 'asc' },
+      where: {
+        trip: {
+          OR: owners.map((row) => ({ owner: row.owner, owner_id: row.owner_id })),
+          start_date: { gt: today },
+          status: { notIn: ['CANCELLED', 'IDEA'] },
+        },
+      },
+    });
   }
 
   async findByTripId(tripId: string): Promise<null | TripSavingsGoalRow> {

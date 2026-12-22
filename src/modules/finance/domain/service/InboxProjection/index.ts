@@ -21,12 +21,17 @@ export interface InboxProjectionItem {
   // The stored item, for the payloads that list it (month `inbox`, invoice detail).
   item: FinanceInboxItemEntity;
   kind: FinanceInboxKind;
+  // Spec 168 FR 21: a TRANSFER and a CONTRIBUTION item move money between the owner's own accounts and investments:
+  // they never change the income and expense totals (only the balances).
+  outsideTotals: boolean;
   owner: OwnerType;
   ownerId: string;
-  // Income +, expense −.
+  // Income +, expense −. A TRANSFER or CONTRIBUTION item is the amount leaving its origin account.
   signed: number;
   source: string;
   sourceText: null | string;
+  // Spec 168: the account a TRANSFER item goes into (+amount on its day).
+  toAccountId: null | string;
 }
 
 // The list filters an item follows (spec 166 FR 16).
@@ -54,7 +59,8 @@ export interface InboxShare {
 export function effectiveDateOf(date: string, today: string): string {
   return date > today ? date : today;
 }
-// Items that follow the filters. `paid=true` and `kind=TRANSFER` never match an item (it is neither paid nor a transfer).
+// Items that follow the filters. `paid=true` never matches an item (it is not paid); `kind=TRANSFER` keeps the GOAL
+// transfer items only (spec 168), and the account filter also matches the account a transfer item goes into.
 export function filterInbox(
   items: InboxProjectionItem[],
   filter?: InboxItemFilter,
@@ -62,7 +68,7 @@ export function filterInbox(
   if (!filter) {
     return items;
   }
-  if (filter.paid === true || filter.kind === 'TRANSFER') {
+  if (filter.paid === true) {
     return [];
   }
 
@@ -72,8 +78,13 @@ export function filterInbox(
   const q = filter.q?.trim();
 
   return items.filter((item) => {
+    if (filter.kind === 'TRANSFER' && item.kind !== FinanceInboxKind.TRANSFER) {
+      return false;
+    }
     if (accountIds || cardIds) {
-      const inAccount = accountIds && item.accountId && accountIds.has(item.accountId);
+      const inAccount =
+        accountIds !== undefined &&
+        (isIn(accountIds, item.accountId) || isIn(accountIds, item.toAccountId));
       const inCard = cardIds && item.creditCardId && cardIds.has(item.creditCardId);
 
       if (!inAccount && !inCard) {
@@ -86,6 +97,10 @@ export function filterInbox(
 
     return !q || matchesText(item.description, q) || matchesText(item.sourceText ?? '', q);
   });
+}
+
+function isIn(ids: Set<string>, id: null | string | undefined): boolean {
+  return id !== null && id !== undefined && ids.has(id);
 }
 // Spec 166 FR 9: the expense items of one BRL card by the invoice month they land on: the month the closing rule gives
 // the item date, or the first later month without a payment record. Income items never sit on a card.
@@ -129,6 +144,9 @@ export function inboxShare(items: InboxProjectionItem[]): InboxShare {
     },
   };
 }
+export function isOutsideTotals(kind: FinanceInboxKind): boolean {
+  return kind === FinanceInboxKind.TRANSFER || kind === FinanceInboxKind.CONTRIBUTION;
+}
 export function signedAmountOf(item: Pick<FinanceInboxItemEntity, 'amount' | 'kind'>): number {
   return item.kind === FinanceInboxKind.INCOME ? item.amount : -item.amount;
 }
@@ -140,7 +158,8 @@ export function toProjectionItems(
     accountId: item.accountId,
     amount: item.amount,
     categoryId: item.categoryId,
-    countsInBalance: item.accountId !== null || item.creditCardId !== null,
+    countsInBalance:
+      item.accountId !== null || item.creditCardId !== null || item.toAccountId !== null,
     creditCardId: item.creditCardId,
     date: item.date,
     description: item.description,
@@ -148,10 +167,12 @@ export function toProjectionItems(
     id: item.id,
     item,
     kind: item.kind,
+    outsideTotals: isOutsideTotals(item.kind),
     owner: item.owner,
     ownerId: item.ownerId,
     signed: signedAmountOf(item),
     source: item.source,
     sourceText: item.sourceText,
+    toAccountId: item.toAccountId,
   }));
 }

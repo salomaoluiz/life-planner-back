@@ -8,6 +8,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export interface CreateInboxItemRepositoryParams {
   accountId?: null | string;
   amount: number;
+  assetId?: null | string;
   categoryId?: null | string;
   createdBy?: null | string;
   creditCardId?: null | string;
@@ -16,6 +17,7 @@ export interface CreateInboxItemRepositoryParams {
   dedupKey?: null | string;
   description: string;
   financingId?: null | string;
+  goalId?: null | string;
   kind: FinanceInboxKind;
   missingFxCount?: number;
   month?: null | string;
@@ -23,6 +25,7 @@ export interface CreateInboxItemRepositoryParams {
   ownerId: string;
   source: FinanceInboxSource;
   sourceText?: null | string;
+  toAccountId?: null | string;
   tokenId?: null | string;
 }
 export interface FindReinvestmentMonthRepositoryParams {
@@ -51,17 +54,23 @@ export interface ReinvestmentSyncState {
 export interface UpdateInboxItemRepositoryParams {
   accountId?: null | string;
   amount?: number;
+  assetId?: null | string;
   categoryId?: null | string;
   creditCardId?: null | string;
+  // Spec 168: `YYYY-MM-DD`, a GOAL item follows the item day of its goal.
+  date?: string;
   description?: string;
   discardedAmount?: null | number;
   discardedAt?: Date | null;
   discardedBy?: null | string;
+  // Spec 168: a GOAL item switches between TRANSFER and CONTRIBUTION when its first source changes.
+  kind?: FinanceInboxKind;
   missingFxCount?: number;
   recordedAt?: Date | null;
   recordedBy?: null | string;
   sourceText?: null | string;
   status?: FinanceInboxStatus;
+  toAccountId?: null | string;
   transactionId?: null | string;
 }
 
@@ -71,9 +80,13 @@ export type IFinanceInboxRepository = {
   createInboxItem(params: CreateInboxItemRepositoryParams): Promise<FinanceInboxItemEntity>;
   // Daily cleanup: RECORDED/DISCARDED items changed before `before`; returns the rows deleted.
   deleteClosedInboxItems(before: Date): Promise<number>;
+  // Spec 168 FR 20: the OPEN GOAL items of months before `month` (`YYYY-MM-01`), of the goals or of every goal.
   deleteInboxItem(id: string): Promise<void>;
+  deleteOpenGoalItemsBefore(month: string, goalIds?: string[]): Promise<number>;
   // Spec 167 FR 13: the FINANCING items of these financings for one month `YYYY-MM-01`, every status.
   findFinancingItems(financingIds: string[], month: string): Promise<FinanceInboxItemEntity[]>;
+  // Spec 168 FR 14: the GOAL items of these goals for one month `YYYY-MM-01`, every status.
+  findGoalItems(goalIds: string[], month: string): Promise<FinanceInboxItemEntity[]>;
   findInboxItemById(id: string): Promise<FinanceInboxItemEntity | undefined>;
   findOpenInboxItems(owners: OwnerAccess[]): Promise<FinanceInboxItemEntity[]>;
   // REINVESTMENT items of one owner and month, every status (the sync reads the recorded and discarded ones too).

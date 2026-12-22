@@ -143,6 +143,28 @@ it('SHOULD return the currency it was given (spec 103)', async () => {
   expect(result.currency).toBe('USD');
 });
 
+it('SHOULD count a goal TRANSFER or CONTRIBUTION item but keep it out of every amount (spec 168 FR 21)', async () => {
+  const result = await setup.execute({
+    accountRows: [],
+    currency: 'BRL',
+    inbox: [
+      { amount: 30000, outsideTotals: true, signed: -30000 },
+      { amount: 2000, outsideTotals: true, signed: -2000 },
+    ] as never,
+    invoices: [],
+    month: mocks.month,
+    projections: [],
+  });
+
+  expect(result).toMatchObject({
+    inboxCount: 2,
+    inboxExpense: 0,
+    inboxIncome: 0,
+    toPay: 0,
+    toReceive: 0,
+  });
+});
+
 it('SHOULD add the open "To record" items to toPay and toReceive AND report them apart (spec 166 FR 7)', async () => {
   const result = await setup.execute({
     accountRows: [mocks.row(EXPENSE, 200, false)],

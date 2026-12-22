@@ -51,6 +51,15 @@ export class AttachAccountBalancesUseCase implements UseCaseWithParams<
           count: current.count + 1,
         });
       }
+      // Spec 168 FR 21: an open TRANSFER item also raises the account it goes into.
+      if (item.toAccountId && item.effectiveDate <= monthEnd) {
+        const current = inboxByAccount.get(item.toAccountId) ?? { amount: 0, count: 0 };
+
+        inboxByAccount.set(item.toAccountId, {
+          amount: current.amount + item.amount,
+          count: current.count + 1,
+        });
+      }
     }
 
     return input.accounts.map((account) =>

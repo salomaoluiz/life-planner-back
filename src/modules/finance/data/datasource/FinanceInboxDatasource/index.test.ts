@@ -37,6 +37,35 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD delete only the OPEN GOAL items of earlier months (spec 168 FR 20)', async () => {
+    spies.deleteMany.mockResolvedValue({ count: 2 });
+
+    await expect(setup.deleteOpenGoalBefore(mocks.date, ['goal-1'])).resolves.toBe(2);
+    expect(spies.deleteMany).toHaveBeenCalledWith({
+      where: {
+        goal_id: { in: ['goal-1'] },
+        month: { lt: mocks.date },
+        source: 'GOAL',
+        status: 'OPEN',
+      },
+    });
+    await expect(setup.deleteOpenGoalBefore(mocks.date, [])).resolves.toBe(0);
+    expect(spies.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD read the GOAL items of the goals in one month AND skip the read without goals (spec 168)', async () => {
+    spies.findMany.mockResolvedValue([mocks.row]);
+
+    await expect(setup.findGoalMonth(['goal-1'], mocks.date)).resolves.toEqual([mocks.row]);
+    expect(spies.findMany).toHaveBeenCalledWith({
+      include: mocks.include,
+      relationLoadStrategy: 'join',
+      where: { goal_id: { in: ['goal-1'] }, month: mocks.date, source: 'GOAL' },
+    });
+    await expect(setup.findGoalMonth([], mocks.date)).resolves.toEqual([]);
+    expect(spies.findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD read the REINVESTMENT items of one owner and month', async () => {
     spies.findMany.mockResolvedValue([mocks.row]);
 

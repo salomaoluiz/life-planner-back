@@ -4,6 +4,7 @@ import {
   ITripSavingsGoalDatasource,
   TripSavingsGoalRow,
 } from '@travel/data/repository/datasource/ITripSavingsGoalDatasource';
+import { OwnerAccess } from '@travel/domain/entity/OwnerAccess';
 import {
   TripSavingsGoalEntity,
   TripSavingsGoalInput,
@@ -48,6 +49,18 @@ export class TripSavingsGoalRepository implements ITripSavingsGoalRepository {
 
   async delete(tripId: string): Promise<boolean> {
     return this.datasource.delete(tripId);
+  }
+
+  async findByOwners(
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[],
+    today: string,
+  ): Promise<TripSavingsGoalEntity[]> {
+    const rows = await this.datasource.findByOwners(
+      owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })),
+      new Date(`${today}T00:00:00.000Z`),
+    );
+
+    return rows.map(toEntity);
   }
 
   async findByTripId(tripId: string): Promise<null | TripSavingsGoalEntity> {

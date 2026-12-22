@@ -4,6 +4,7 @@ import { CardCreditController } from '@api/finance/v1/card-credit.controller';
 import { CategoryController } from '@api/finance/v1/category.controller';
 import { CreditCardController } from '@api/finance/v1/credit-card.controller';
 import { FinancingController } from '@api/finance/v1/financing.controller';
+import { GoalController } from '@api/finance/v1/goal.controller';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
@@ -101,6 +102,14 @@ const RECORDED: [Controller, [string, string, string][]][] = [
       ['delete', 'DELETE', 'FINANCING'],
       ['deleteEvent', 'UPDATE', 'FINANCING'],
       ['update', 'UPDATE', 'FINANCING'],
+    ],
+  ],
+  [
+    GoalController,
+    [
+      ['create', 'CREATE', 'GOAL'],
+      ['delete', 'DELETE', 'GOAL'],
+      ['update', 'UPDATE', 'GOAL'],
     ],
   ],
   [

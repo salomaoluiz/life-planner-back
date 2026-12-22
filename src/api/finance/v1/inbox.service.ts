@@ -7,10 +7,12 @@ import { resolveFinancingContext } from '@api/finance/v1/financing.service';
 import { CreateExternalInboxItemUseCase } from '@finance/application/use-case/CreateExternalInboxItemUseCase';
 import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
 import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/GetFinancingItemPanelsUseCase';
+import { GetGoalItemPanelsUseCase } from '@finance/application/use-case/GetGoalItemPanelsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
 import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
+import { SkipGoalMonthUseCase } from '@finance/application/use-case/SkipGoalMonthUseCase';
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { localMoment } from '@notification/domain/service/NotificationClock';
@@ -27,6 +29,7 @@ export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
   return {
     accountId: item.accountId,
     amount: item.amount,
+    ...(item.assetId ? { assetId: item.assetId } : {}),
     categoryId: item.categoryId,
     createdAt: item.createdAt.toISOString(),
     creditCardId: item.creditCardId,
@@ -34,6 +37,7 @@ export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
     date: item.date,
     description: item.description,
     ...(item.financingId ? { financingId: item.financingId } : {}),
+    ...(item.goalId ? { goalId: item.goalId } : {}),
     id: item.id,
     kind: item.kind,
     missingFxCount: item.missingFxCount,
@@ -42,6 +46,7 @@ export function toInboxItemOutput(item: FinanceInboxItemEntity): InboxItemApi {
     ownerId: item.ownerId,
     source: item.source,
     sourceText: item.sourceText,
+    ...(item.toAccountId ? { toAccountId: item.toAccountId } : {}),
     tokenName: item.tokenName,
   };
 }
@@ -57,11 +62,13 @@ export class InboxService {
     private readonly discardInboxItemUseCase: DiscardInboxItemUseCase,
     private readonly financeAccessService: FinanceAccessService,
     private readonly getFinancingItemPanelsUseCase: GetFinancingItemPanelsUseCase,
+    private readonly getGoalItemPanelsUseCase: GetGoalItemPanelsUseCase,
     private readonly getInboxCountUseCase: GetInboxCountUseCase,
     private readonly getInboxItemsUseCase: GetInboxItemsUseCase,
     private readonly materializeFinancingItemsUseCase: MaterializeFinancingItemsUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly restoreInboxItemUseCase: RestoreInboxItemUseCase,
+    private readonly skipGoalMonthUseCase: SkipGoalMonthUseCase,
   ) {}
 
   async count(userId: string, ownerIds?: string[]): Promise<{ count: number }> {
@@ -112,6 +119,16 @@ export class InboxService {
       userId,
     });
 
+    // Spec 168 FR 19: skipping a goal item marks its month; the month's stored amount never changes.
+    if (item.goalId && item.month) {
+      await this.skipGoalMonthUseCase.execute({
+        goalId: item.goalId,
+        month: item.month,
+        skipped: true,
+        today: resolveFinancingContext({}).today,
+      });
+    }
+
     return toInboxItemOutput(item);
   }
 
@@ -138,12 +155,21 @@ export class InboxService {
             today,
           });
 
+    const goalIds = items.flatMap((item) => (item.goalId ? [item.goalId] : []));
+    const goalPanels =
+      goalIds.length === 0
+        ? []
+        : await this.getGoalItemPanelsUseCase.execute({ accessibleOwners, goalIds, today });
+
     return {
       count: items.length,
       items: items.map((item) => ({
         ...toInboxItemOutput(item),
         ...(panels.some((panel) => panel.id === item.financingId)
           ? { financing: panels.find((panel) => panel.id === item.financingId) }
+          : {}),
+        ...(goalPanels.some((panel) => panel.id === item.goalId)
+          ? { goal: goalPanels.find((panel) => panel.id === item.goalId) }
           : {}),
       })),
     };
@@ -152,6 +178,16 @@ export class InboxService {
   async restore(userId: string, id: string): Promise<InboxItemApi> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
     const item = await this.restoreInboxItemUseCase.execute({ accessibleOwners, id });
+
+    // Spec 168 FR 19: undoing the skip recalculates the month (the amount follows what came in).
+    if (item.goalId && item.month) {
+      await this.skipGoalMonthUseCase.execute({
+        goalId: item.goalId,
+        month: item.month,
+        skipped: false,
+        today: resolveFinancingContext({}).today,
+      });
+    }
 
     return toInboxItemOutput(item);
   }

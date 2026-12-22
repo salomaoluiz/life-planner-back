@@ -306,3 +306,7 @@ Contract changes for the frontend (all additive; `includeInbox=false` restores t
 ## Financings (spec 167)
 
 Contract in `api.md`. New enum value `FINANCING` on the inbox `source` and the activity entity type; items and transactions gain `financingId`; env `FINANCE_FINANCING_JOB_ENABLED` (default true) for the monthly job (day 1, 00:10 São Paulo, advisory lock 167001). Frontend: routes `/financial/financing[/id]`.
+
+## Savings goals (spec 168)
+
+Contract in `api.md`. New values `GOAL` (inbox source, activity entity), `TRANSFER` and `CONTRIBUTION` (inbox kinds); items gain `goalId`, `toAccountId`, `assetId`, `goal`; transfer and BUY creates accept `inboxItemId`; env `FINANCE_GOAL_JOB_ENABLED` (default true, day 1 at 00:15 São Paulo, advisory lock 168001) and `FINANCE_GOAL_GATE_TTL_MS` (default 60000, 0 disables). Frontend: routes `/financial/goals[/id]`, modal `goal-form`, record modals with a `goal` context.

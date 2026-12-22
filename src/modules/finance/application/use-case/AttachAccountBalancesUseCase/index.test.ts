@@ -84,4 +84,21 @@ describe('spec 166: open inbox items', () => {
     });
     expect(b).toMatchObject({ inboxAmount: -300, inboxCount: 1, projectedBalance: -600 });
   });
+
+  it('SHOULD lower the origin AND raise the account a TRANSFER item goes into (spec 168 FR 21)', async () => {
+    mocks.accountRepository.findUnpaidSums.mockResolvedValue([]);
+
+    const [a, b] = await setup.execute({
+      accounts: [mocks.accountA, mocks.accountB],
+      inbox: [
+        item({ amount: 30000, signed: -30000, toAccountId: 'account-b' }),
+        // No origin: only the destination counts.
+        item({ accountId: null, amount: 5000, signed: -5000, toAccountId: 'account-b' }),
+      ],
+      today: '2026-10-15',
+    });
+
+    expect(a).toMatchObject({ inboxAmount: -30000, inboxCount: 1 });
+    expect(b).toMatchObject({ inboxAmount: 35000, inboxCount: 2 });
+  });
 });

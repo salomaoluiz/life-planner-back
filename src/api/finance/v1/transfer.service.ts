@@ -11,10 +11,12 @@ import { resolveToday } from '@api/finance/v1/finance-query';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
+import { AssertGoalItemUseCase } from '@finance/application/use-case/AssertGoalItemUseCase';
 import { CreateTransferUseCase } from '@finance/application/use-case/CreateTransferUseCase';
 import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTransferUseCase';
 import { GetTransactionByIdUseCase } from '@finance/application/use-case/GetTransactionByIdUseCase';
 import { GetTransferUseCase } from '@finance/application/use-case/GetTransferUseCase';
+import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
 import { UpdateTransferUseCase } from '@finance/application/use-case/UpdateTransferUseCase';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransferEntity from '@finance/domain/entity/TransferEntity';
@@ -52,6 +54,8 @@ export { toTransferItem };
 export class TransferService {
   constructor(
     private readonly tripLinkService: TripLinkService,
+    private readonly assertGoalItemUseCase: AssertGoalItemUseCase,
+    private readonly syncGoalItemsUseCase: SyncGoalItemsUseCase,
     private readonly createTransferUseCase: CreateTransferUseCase,
     private readonly deleteTransferUseCase: DeleteTransferUseCase,
     private readonly financeAccessService: FinanceAccessService,
@@ -67,7 +71,15 @@ export class TransferService {
     today?: string,
   ): Promise<TransferWithRows> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
-    const { tripId, ...fields } = input;
+    const { inboxItemId, tripId, ...fields } = input;
+    // Spec 168 FR 17: a transfer recorded from a GOAL item must come from an OPEN item the caller can write.
+    const goalId = inboxItemId
+      ? await this.assertGoalItemUseCase.execute({
+          accessibleOwners,
+          id: inboxItemId,
+          operation: 'TRANSFER',
+        })
+      : undefined;
     const transfer = await this.createTransferUseCase.execute({
       ...fields,
       ...(await this.tripLinkService.resolve(accessibleOwners, tripId)),
@@ -75,6 +87,12 @@ export class TransferService {
       requesterId: userId,
       today: resolveToday(today),
     });
+
+    // The item is never marked recorded by the create itself: the recalculation lowers or completes it, in the same
+    // ambient transaction the route's `@RecordsActivity` opened.
+    if (goalId) {
+      await this.syncGoalItemsUseCase.execute({ goalIds: [goalId], today: resolveToday(today) });
+    }
 
     return this.toResponse(accessibleOwners, transfer);
   }

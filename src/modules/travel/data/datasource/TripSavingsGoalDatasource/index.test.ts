@@ -69,6 +69,28 @@ describe('reads and simple writes', () => {
     expect(spies.goalFindMany).toHaveBeenCalledTimes(1);
   });
 
+  it('SHOULD read the goals of the planned, not started trips of the owners in ONE query (spec 168)', async () => {
+    spies.goalFindMany.mockResolvedValue([{ id: 'g1' }]);
+    const today = new Date('2026-12-03T00:00:00.000Z');
+
+    await expect(setup.findByOwners([{ owner: 'USER', owner_id: 'u1' }], today)).resolves.toEqual([
+      { id: 'g1' },
+    ]);
+    expect(spies.goalFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          trip: {
+            OR: [{ owner: 'USER', owner_id: 'u1' }],
+            start_date: { gt: today },
+            status: { notIn: ['CANCELLED', 'IDEA'] },
+          },
+        },
+      }),
+    );
+    await expect(setup.findByOwners([], today)).resolves.toEqual([]);
+    expect(spies.goalFindMany).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD tell whether delete, clear and set touched a goal', async () => {
     spies.goalDeleteMany.mockResolvedValue({ count: 1 });
     spies.goalUpdateMany.mockResolvedValue({ count: 0 });

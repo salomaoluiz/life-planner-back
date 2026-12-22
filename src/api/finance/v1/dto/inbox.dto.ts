@@ -13,6 +13,8 @@ import { FinanceInboxKind, FinanceInboxSource } from '@finance/domain/enum';
 export const InboxItemApiSchema = z.object({
   accountId: z.uuid().nullable(),
   amount: z.number().int(),
+  // Spec 168: the asset a CONTRIBUTION item buys.
+  assetId: z.uuid().optional(),
   categoryId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   creditCardId: z.uuid().nullable(),
@@ -34,6 +36,22 @@ export const InboxItemApiSchema = z.object({
     })
     .optional(),
   financingId: z.uuid().optional(),
+  // Spec 168: the goal of a GOAL item and the numbers of its record panel (the sources feed the "Guardar em" toggle).
+  goal: z
+    .object({
+      cameIn: z.number().int(),
+      color: z.string().nullable(),
+      icon: z.string().nullable(),
+      id: z.uuid(),
+      month: z.string(),
+      name: z.string(),
+      needed: z.number().int(),
+      sources: z.array(
+        z.object({ id: z.uuid(), kind: z.enum(['ACCOUNT', 'ASSET']), name: z.string() }),
+      ),
+    })
+    .optional(),
+  goalId: z.uuid().optional(),
   id: z.uuid(),
   kind: z.enum(FinanceInboxKind),
   missingFxCount: z.number().int(),
@@ -42,6 +60,8 @@ export const InboxItemApiSchema = z.object({
   ownerId: OwnerIdApiSchema,
   source: z.enum(FinanceInboxSource),
   sourceText: z.string().nullable(),
+  // Spec 168: the account a TRANSFER item goes into.
+  toAccountId: z.uuid().optional(),
   tokenName: z.string().nullable(),
 });
 

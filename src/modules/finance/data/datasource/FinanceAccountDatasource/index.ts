@@ -12,6 +12,7 @@ import {
   FindUnpaidSumsUntilDatasourceParams,
   IFinanceAccountDatasource,
   InflowSumRow,
+  TransferInflowRow,
   UnpaidSumsRow,
   UpdateAccountDatasourceParams,
 } from '@finance/data/repository/datasource/IFinanceAccountDatasource';
@@ -74,6 +75,35 @@ export class FinanceAccountDatasource implements IFinanceAccountDatasource {
     );
 
     return rows.map((row) => ({ account_id: row.account_id, amount: Number(row.amount) }));
+  }
+
+  // Spec 168 FR 7: the paid transfer-in rows (098) of the accounts between two days, grouped by destination and origin
+  // account, ONE query served by the (account_id, date) index. Balance adjustments are never transfer rows.
+  async findPaidTransferInflows(
+    params: FindPaidInflowsDatasourceParams,
+  ): Promise<TransferInflowRow[]> {
+    if (params.account_ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db.client.$queryRaw<
+      { account_id: string; amount: bigint; from_account_id: null | string }[]
+    >(
+      Prisma.sql`
+        SELECT t."account_id", tr."from_account_id", COALESCE(SUM(t."value"), 0) AS "amount"
+        FROM "financial_transactions" t
+        JOIN "financial_transfers" tr ON tr."id" = t."transfer_id"
+        WHERE t."account_id" IN (${Prisma.join(params.account_ids)}) AND t."paid" = true
+          AND t."type" = 'INCOME' AND tr."to_account_id" = t."account_id"
+          AND t."date" >= ${params.from}::date AND t."date" <= ${params.to}::date
+        GROUP BY t."account_id", tr."from_account_id"`,
+    );
+
+    return rows.map((row) => ({
+      account_id: row.account_id,
+      amount: Number(row.amount),
+      from_account_id: row.from_account_id,
+    }));
   }
 
   // Signed sums per account and day of the PAID rows dated from `from` on (spec 035 FR 15), ONE grouped query

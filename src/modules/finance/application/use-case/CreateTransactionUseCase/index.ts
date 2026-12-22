@@ -20,7 +20,7 @@ import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-ca
 import AccountEntity from '@finance/domain/entity/AccountEntity';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import TransactionEntity from '@finance/domain/entity/TransactionEntity';
-import { TransactionType } from '@finance/domain/enum';
+import { FinanceInboxSource, TransactionType } from '@finance/domain/enum';
 import { IFinanceInboxRepository, IFinanceTransactionRepository } from '@finance/domain/repository';
 import {
   invoiceMonthOf,
@@ -89,6 +89,15 @@ export class CreateTransactionUseCase implements UseCaseWithParams<
       }
 
       ensureOwnerWritable(input.accessibleOwners, item);
+
+      // Spec 168: a GOAL item is recorded by a transfer or a BUY, never by a plain transaction.
+      if (item.source === FinanceInboxSource.GOAL) {
+        throw new UnprocessableEntityException({
+          code: 'INBOX_ITEM_KIND_MISMATCH',
+          message: 'A goal item is recorded by a transfer or an investment operation',
+          statusCode: 422,
+        });
+      }
     }
 
     const { account, card } = await this.ensureTransactionConsistencyUseCase.execute({

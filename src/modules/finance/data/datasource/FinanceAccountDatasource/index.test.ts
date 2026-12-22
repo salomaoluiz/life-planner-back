@@ -208,6 +208,41 @@ describe('Method findPaidInflows', () => {
   });
 });
 
+describe('Method findPaidTransferInflows (spec 168)', () => {
+  it('SHOULD run ONE grouped query over the paid transfer-in rows, grouped by destination and origin', async () => {
+    spies.queryRaw.mockResolvedValue([
+      { account_id: 'acc-1', amount: BigInt(20000), from_account_id: 'acc-9' },
+      { account_id: 'acc-1', amount: BigInt(500), from_account_id: null },
+    ]);
+
+    const result = await setup.findPaidTransferInflows({
+      account_ids: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+
+    expect(result).toEqual([
+      { account_id: 'acc-1', amount: 20000, from_account_id: 'acc-9' },
+      { account_id: 'acc-1', amount: 500, from_account_id: null },
+    ]);
+    const query = spies.queryRaw.mock.calls[0][0];
+    expect(query.sql).toContain('"financial_transfers"');
+    expect(query.sql).toContain(`t."type" = 'INCOME'`);
+    expect(query.values).toEqual(expect.arrayContaining(['acc-1', '2026-12-01', '2026-12-11']));
+  });
+
+  it('SHOULD not query WHEN there are no accounts', async () => {
+    expect(
+      await setup.findPaidTransferInflows({
+        account_ids: [],
+        from: '2026-12-01',
+        to: '2026-12-11',
+      }),
+    ).toEqual([]);
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});
+
 describe('Method findUnpaidSumsUntil', () => {
   it('SHOULD run ONE grouped query over the unpaid rows up to the date', async () => {
     spies.queryRaw.mockResolvedValue([

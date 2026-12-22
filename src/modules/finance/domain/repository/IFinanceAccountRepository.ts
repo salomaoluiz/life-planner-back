@@ -17,6 +17,11 @@ export type IFinanceAccountRepository = {
   findPaidInflows(
     params: FindPaidInflowsRepositoryParams,
   ): Promise<{ accountId: string; amount: number }[]>;
+  // Spec 168 FR 7: ONE grouped query: the paid transfer-in rows between two days per destination account and per
+  // origin account (null when the origin was deleted), so a goal can leave out the transfers from its own sources.
+  findPaidTransferInflows(
+    params: FindPaidInflowsRepositoryParams,
+  ): Promise<{ accountId: string; amount: number; fromAccountId: null | string }[]>;
   // ONE grouped query: signed PAID rows dated `from` or later, per account and day.
   findPaidSumsFrom(params: FindPaidSumsFromRepositoryParams): Promise<DatedAmount[]>;
   // ONE grouped query over the unpaid rows dated up to the end of `today`'s month; accounts without such rows are not returned.

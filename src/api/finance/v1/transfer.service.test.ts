@@ -68,3 +68,45 @@ it('SHOULD update AND delete with the accessible owners', async () => {
     scope: 'THIS_AND_NEXT',
   });
 });
+
+describe('recorded from a goal item (spec 168 FR 17)', () => {
+  it('SHOULD check the item, create the transfer without the item id AND recalculate the goal', async () => {
+    await setup.create(mocks.userId, { ...body, inboxItemId: 'item-1' }, '2026-11-09');
+
+    expect(spies.assertGoalItem.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      id: 'item-1',
+      operation: 'TRANSFER',
+    });
+    expect(spies.createTransfer.execute).toHaveBeenCalledWith(
+      expect.not.objectContaining({ inboxItemId: expect.anything() }),
+    );
+    expect(spies.syncGoalItems.execute).toHaveBeenCalledWith({
+      goalIds: ['goal-1'],
+      today: '2026-11-09',
+    });
+    expect(spies.assertGoalItem.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      spies.createTransfer.execute.mock.invocationCallOrder[0],
+    );
+    expect(spies.createTransfer.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      spies.syncGoalItems.execute.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('SHOULD create nothing WHEN the item is not open or not a goal item', async () => {
+    spies.assertGoalItem.execute.mockRejectedValueOnce(new Error('INBOX_ITEM_NOT_OPEN'));
+
+    await expect(
+      setup.create(mocks.userId, { ...body, inboxItemId: 'item-1' }, '2026-11-09'),
+    ).rejects.toThrow('INBOX_ITEM_NOT_OPEN');
+    expect(spies.createTransfer.execute).not.toHaveBeenCalled();
+    expect(spies.syncGoalItems.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD not touch goals for a transfer without an item', async () => {
+    await setup.create(mocks.userId, body, '2026-11-09');
+
+    expect(spies.assertGoalItem.execute).not.toHaveBeenCalled();
+    expect(spies.syncGoalItems.execute).not.toHaveBeenCalled();
+  });
+});

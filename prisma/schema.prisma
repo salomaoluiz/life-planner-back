@@ -176,11 +176,16 @@ model FinancialAccount {
   investment_operations InvestmentOperation[]
   savingsGoalSources    TripSavingsGoalSource[]
   tripWallets           TripWallet[]
-  inbox_items           FinanceInboxItem[]
+  inbox_items           FinanceInboxItem[]            @relation("InboxAccount")
   default_for_tokens    ApiToken[]
   reinvestment_settings InvestmentReinvestmentSettings[]
 
   financings FinancialFinancing[]
+
+  // Spec 168: goals that keep their money here (sources), leave from here (origin) and the TRANSFER items into it.
+  goal_sources     FinanceGoalSource[]
+  goal_origins     FinanceGoal[]
+  goal_inbox_items FinanceInboxItem[]  @relation("InboxToAccount")
 
   @@index([owner, owner_id])
   @@map("financial_accounts")
@@ -469,11 +474,14 @@ enum FinanceInboxSource {
   REINVESTMENT
   API
   FINANCING
+  GOAL
 }
 
 enum FinanceInboxKind {
   EXPENSE
   INCOME
+  TRANSFER
+  CONTRIBUTION
 }
 
 enum FinanceInboxStatus {
@@ -509,6 +517,11 @@ model FinanceInboxItem {
   transaction_id   String?            @unique
   // Spec 167: the financing of a FINANCING item (one per financing and month, partial unique index in the migration).
   financing_id     String?
+  // Spec 168: the goal of a GOAL item (one per goal and month, partial unique index in the migration), the account a
+  // TRANSFER item goes to and the asset a CONTRIBUTION item buys.
+  goal_id          String?
+  to_account_id    String?
+  asset_id         String?
   dedup_key        String?
   missing_fx_count Int                @default(0)
   created_by       String?
@@ -520,11 +533,14 @@ model FinanceInboxItem {
   updated_at       DateTime           @updatedAt @db.Timestamptz(6)
 
   category    FinancialCategory?    @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  account     FinancialAccount?     @relation(fields: [account_id], references: [id], onDelete: SetNull)
+  account     FinancialAccount?     @relation("InboxAccount", fields: [account_id], references: [id], onDelete: SetNull)
   credit_card FinancialCreditCard?  @relation(fields: [credit_card_id], references: [id], onDelete: SetNull)
   token       ApiToken?             @relation(fields: [token_id], references: [id], onDelete: SetNull)
   transaction FinancialTransaction? @relation(fields: [transaction_id], references: [id], onDelete: SetNull)
   financing   FinancialFinancing?   @relation(fields: [financing_id], references: [id], onDelete: Cascade)
+  goal        FinanceGoal?          @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  to_account  FinancialAccount?     @relation("InboxToAccount", fields: [to_account_id], references: [id], onDelete: SetNull)
+  asset       InvestmentAsset?      @relation(fields: [asset_id], references: [id], onDelete: SetNull)
 
   @@index([owner, owner_id, status, date])
   @@index([token_id, dedup_key, created_at])
@@ -1335,6 +1351,8 @@ model InvestmentAsset {
   conversion_out           InvestmentConversion?             @relation("ConversionFrom")
   conversions_in           InvestmentConversion[]            @relation("ConversionTo")
   savingsGoalSources       TripSavingsGoalSource[]
+  goalSources              FinanceGoalSource[]
+  goalInboxItems           FinanceInboxItem[]
 
   @@index([owner, owner_id])
   @@index([owner, owner_id, next_review_on], map: "investment_assets_owner_next_review_idx")
@@ -2124,6 +2142,7 @@ enum ActivityAction {
 }
 
 enum ActivityEntityType {
+  GOAL
   FINANCING
   TRANSACTION
   TRANSFER
@@ -3396,4 +3415,80 @@ model FinancialFinancingEvent {
 
   @@index([financing_id, date])
   @@map("financial_financing_events")
+}
+
+// Spec 168: savings goals. The monthly amount is stored per month (`finance_goal_months`); everything else (saved, state,
+// plan) is computed on read from the sources.
+enum FinanceGoalSourceKind {
+  ACCOUNT
+  ASSET
+}
+
+enum FinanceGoalSourceMode {
+  WHOLE_BALANCE
+  SINCE_START
+}
+
+model FinanceGoal {
+  id                String    @id @default(uuid())
+  owner             OwnerType
+  owner_id          String
+  name              String    @db.VarChar(60)
+  icon              String?   @db.VarChar(60)
+  color             String?   @db.VarChar(9)
+  target            BigInt
+  deadline_month    DateTime  @db.Date
+  origin_account_id String?
+  item_day          Int       @default(1)
+  currency          String    @default("BRL") @db.VarChar(3)
+  notes             String?
+  archived_at       DateTime? @db.Timestamptz(6)
+  created_by        String?
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @updatedAt @db.Timestamptz(6)
+
+  origin_account FinancialAccount?  @relation(fields: [origin_account_id], references: [id], onDelete: SetNull)
+  sources        FinanceGoalSource[]
+  months         FinanceGoalMonth[]
+  inbox_items    FinanceInboxItem[]
+
+  @@index([owner, owner_id, archived_at])
+  @@map("finance_goals")
+}
+
+model FinanceGoalSource {
+  id          String                @id @default(uuid())
+  goal_id     String
+  kind        FinanceGoalSourceKind
+  account_id  String?
+  asset_id    String?
+  mode        FinanceGoalSourceMode @default(WHOLE_BALANCE)
+  baseline    BigInt?
+  baseline_at DateTime?             @db.Timestamptz(6)
+  cap         BigInt?
+  position    Int
+
+  goal    FinanceGoal       @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  account FinancialAccount? @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  asset   InvestmentAsset?  @relation(fields: [asset_id], references: [id], onDelete: Cascade)
+
+  @@unique([goal_id, account_id])
+  @@unique([goal_id, asset_id])
+  @@index([account_id])
+  @@index([asset_id])
+  @@map("finance_goal_sources")
+}
+
+model FinanceGoalMonth {
+  goal_id        String
+  month          DateTime @db.Date
+  needed         BigInt
+  saved_at_start BigInt
+  came_in        BigInt?
+  skipped        Boolean  @default(false)
+
+  goal FinanceGoal @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+
+  @@id([goal_id, month])
+  @@map("finance_goal_months")
 }

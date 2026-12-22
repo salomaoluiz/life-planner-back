@@ -169,3 +169,24 @@ describe('findPaidInflows', () => {
     expect(result).toEqual([{ accountId: 'acc-1', amount: 900 }]);
   });
 });
+
+describe('findPaidTransferInflows (spec 168)', () => {
+  it('SHOULD translate the params AND map the rows to camelCase', async () => {
+    mocks.accountDatasource.findPaidTransferInflows.mockResolvedValue([
+      { account_id: 'acc-1', amount: 900, from_account_id: 'acc-2' },
+    ]);
+
+    const result = await setup.findPaidTransferInflows({
+      accountIds: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+
+    expect(mocks.accountDatasource.findPaidTransferInflows).toHaveBeenCalledWith({
+      account_ids: ['acc-1'],
+      from: '2026-12-01',
+      to: '2026-12-11',
+    });
+    expect(result).toEqual([{ accountId: 'acc-1', amount: 900, fromAccountId: 'acc-2' }]);
+  });
+});

@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 
 import { InvestmentService } from '@api/investment/v1/investment.service';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { AssertGoalItemUseCase } from '@finance/application/use-case/AssertGoalItemUseCase';
+import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
 import { AssetDetailView, AssetView } from '@investment/application/service/AssetView';
 import { CreateAssetUseCase } from '@investment/application/use-case/CreateAssetUseCase';
 import { CreateEventUseCase } from '@investment/application/use-case/CreateEventUseCase';
@@ -84,6 +86,7 @@ const positionApi = {
 };
 
 const useCaseMocks = {
+  assertGoalItem: { execute: jest.fn() },
   createAsset: { execute: jest.fn() },
   createEvent: { execute: jest.fn() },
   createOperation: { execute: jest.fn() },
@@ -99,6 +102,7 @@ const useCaseMocks = {
   materialize: { execute: jest.fn() },
   refreshQuotesNow: { execute: jest.fn() },
   searchTickers: { execute: jest.fn() },
+  syncGoalItems: { execute: jest.fn() },
   updateAsset: { execute: jest.fn() },
   updateOperation: { execute: jest.fn() },
   upsertValuation: { execute: jest.fn() },
@@ -115,6 +119,8 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       InvestmentService,
+      { provide: AssertGoalItemUseCase, useValue: useCaseMocks.assertGoalItem },
+      { provide: SyncGoalItemsUseCase, useValue: useCaseMocks.syncGoalItems },
       { provide: CreateAssetUseCase, useValue: useCaseMocks.createAsset },
       { provide: CreateEventUseCase, useValue: useCaseMocks.createEvent },
       { provide: CreateOperationUseCase, useValue: useCaseMocks.createOperation },

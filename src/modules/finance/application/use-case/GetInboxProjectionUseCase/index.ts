@@ -4,6 +4,7 @@ import {
   GetInboxProjectionInput,
   GetInboxProjectionSchema,
 } from '@finance/application/dto/GetInboxProjection';
+import { GoalItemsGate } from '@finance/application/service/GoalItemsGate';
 import { narrowOwners } from '@finance/domain/entity/OwnerAccess';
 import { DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
 import { IFinanceInboxRepository } from '@finance/domain/repository';
@@ -20,6 +21,7 @@ export class GetInboxProjectionUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IFinanceInboxRepository')
     private readonly inboxRepository: IFinanceInboxRepository,
+    @Inject(GoalItemsGate) private readonly goalItemsGate: GoalItemsGate,
   ) {}
 
   async execute(params: GetInboxProjectionInput): Promise<InboxProjectionItem[]> {
@@ -34,6 +36,9 @@ export class GetInboxProjectionUseCase implements UseCaseWithParams<
     if (owners.length === 0) {
       return [];
     }
+
+    // Spec 168 FR 17: the 166 figures count the goal items, which follow the inflows.
+    await this.goalItemsGate.run(owners, input.today);
 
     const items = await this.inboxRepository.findOpenInboxItems(owners);
 

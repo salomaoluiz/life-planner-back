@@ -22,6 +22,7 @@ const accountDatasourceMock = {
   findByOwners: jest.fn().mockResolvedValue([accountPersistenceMock]),
   findPaidInflows: jest.fn().mockResolvedValue([]),
   findPaidSumsFrom: jest.fn().mockResolvedValue([]),
+  findPaidTransferInflows: jest.fn().mockResolvedValue([]),
   findUnpaidSums: jest.fn().mockResolvedValue([]),
   findUnpaidSumsUntil: jest.fn().mockResolvedValue([]),
   update: jest.fn().mockResolvedValue(accountPersistenceMock),

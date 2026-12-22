@@ -47,3 +47,20 @@ describe('execute', () => {
     expect(mocks.inboxRepository.findOpenInboxItems).not.toHaveBeenCalled();
   });
 });
+
+describe('goal items (spec 168 FR 17)', () => {
+  it('SHOULD recalculate the goal items of the owners before reading', async () => {
+    await setup.execute(base);
+
+    expect(mocks.goalItemsGate.run).toHaveBeenCalledWith(
+      [mocks.personal, mocks.family],
+      '2026-12-17',
+    );
+  });
+
+  it('SHOULD not recalculate WHEN the view reads no inbox', async () => {
+    await setup.execute({ ...base, includeInbox: false });
+
+    expect(mocks.goalItemsGate.run).not.toHaveBeenCalled();
+  });
+});

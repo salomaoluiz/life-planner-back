@@ -1,4 +1,4 @@
-import { Prisma } from '@db/client';
+import { OwnerType, Prisma } from '@db/client';
 import { TripSavingsGoalInput } from '@travel/domain/entity/TripSavingsGoalEntity';
 
 export const TRIP_SAVINGS_GOAL_INCLUDE = {
@@ -10,6 +10,11 @@ export interface ITripSavingsGoalDatasource {
   delete(tripId: string): Promise<boolean>;
   findByTripId(tripId: string): Promise<null | TripSavingsGoalRow>;
   findByTripIds(tripIds: string[]): Promise<TripSavingsGoalRow[]>;
+  // Spec 168 FR 22: the goals of the planned trips of the owners that start after `today` (cancelled trips left out).
+  findByOwners(
+    owners: { owner: OwnerType; owner_id: string }[],
+    today: Date,
+  ): Promise<TripSavingsGoalRow[]>;
   previewMove(
     tripId: string,
     familyId: string,

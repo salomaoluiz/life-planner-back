@@ -21,12 +21,15 @@ import { FinancingController } from '@api/finance/v1/financing.controller';
 import { FinancingService } from '@api/finance/v1/financing.service';
 import { FxRateController } from '@api/finance/v1/fx-rate.controller';
 import { FxRateService } from '@api/finance/v1/fx-rate.service';
+import { GoalController } from '@api/finance/v1/goal.controller';
+import { GoalService } from '@api/finance/v1/goal.service';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
 import { InstallmentPlanService } from '@api/finance/v1/installment-plan.service';
 import { InvoiceController } from '@api/finance/v1/invoice.controller';
 import { InvoiceService } from '@api/finance/v1/invoice.service';
+import { FinanceGoalItemsJob } from '@api/finance/v1/job/FinanceGoalItemsJob';
 import { FinanceInboxCleanupJob } from '@api/finance/v1/job/FinanceInboxCleanupJob';
 import { FinancingInstallmentsJob } from '@api/finance/v1/job/FinancingInstallmentsJob';
 import { MonthController } from '@api/finance/v1/month.controller';
@@ -68,6 +71,7 @@ import { UserModule } from '@user/user.module';
     InvoiceController,
     // Spec 165: `GET finance/inbox/count` is declared before any `:id` route of its own controller.
     FinancingController,
+    GoalController,
     InboxController,
     FxRateController,
     MonthController,
@@ -105,10 +109,12 @@ import { UserModule } from '@user/user.module';
     CreditCardService,
     DashboardService,
     FinanceAccessService,
+    FinanceGoalItemsJob,
     FinanceInboxCleanupJob,
     FinancingInstallmentsJob,
     FinancingLookupsService,
     FinancingService,
+    GoalService,
     InboxService,
     InstallmentPlanService,
     InvoiceService,

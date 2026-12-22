@@ -35,6 +35,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
     const row = await this.inboxDatasource.create({
       account_id: params.accountId,
       amount: params.amount,
+      asset_id: params.assetId,
       category_id: params.categoryId,
       created_by: params.createdBy,
       credit_card_id: params.creditCardId,
@@ -43,6 +44,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       dedup_key: params.dedupKey,
       description: params.description,
       financing_id: params.financingId,
+      goal_id: params.goalId,
       kind: params.kind,
       missing_fx_count: params.missingFxCount,
       month: params.month ? fromCalendarDate(params.month) : null,
@@ -50,6 +52,7 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       owner_id: params.ownerId,
       source: params.source,
       source_text: params.sourceText,
+      to_account_id: params.toAccountId,
       token_id: params.tokenId,
     });
 
@@ -64,6 +67,10 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
     await this.inboxDatasource.deleteById(id);
   }
 
+  async deleteOpenGoalItemsBefore(month: string, goalIds?: string[]): Promise<number> {
+    return this.inboxDatasource.deleteOpenGoalBefore(fromCalendarDate(month), goalIds);
+  }
+
   async findFinancingItems(
     financingIds: string[],
     month: string,
@@ -72,6 +79,12 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
       financingIds,
       fromCalendarDate(month),
     );
+
+    return rows.map((row) => FinanceInboxMapper.toDomain(row));
+  }
+
+  async findGoalItems(goalIds: string[], month: string): Promise<FinanceInboxItemEntity[]> {
+    const rows = await this.inboxDatasource.findGoalMonth(goalIds, fromCalendarDate(month));
 
     return rows.map((row) => FinanceInboxMapper.toDomain(row));
   }
@@ -157,17 +170,21 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
     const row = await this.inboxDatasource.update(id, {
       account_id: params.accountId,
       amount: params.amount,
+      asset_id: params.assetId,
       category_id: params.categoryId,
       credit_card_id: params.creditCardId,
+      date: params.date ? fromCalendarDate(params.date) : undefined,
       description: params.description,
       discarded_amount: params.discardedAmount,
       discarded_at: params.discardedAt,
       discarded_by: params.discardedBy,
+      kind: params.kind,
       missing_fx_count: params.missingFxCount,
       recorded_at: params.recordedAt,
       recorded_by: params.recordedBy,
       source_text: params.sourceText,
       status: params.status,
+      to_account_id: params.toAccountId,
       transaction_id: params.transactionId,
     });
 

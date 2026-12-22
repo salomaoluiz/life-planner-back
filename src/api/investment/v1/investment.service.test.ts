@@ -664,3 +664,63 @@ describe('conversion operations (spec 112)', () => {
     expect(mapped).not.toHaveProperty('gross');
   });
 });
+
+describe('recorded from a goal item (spec 168 FR 17)', () => {
+  const buy = {
+    date: '2026-06-10',
+    inboxItemId: 'item-1',
+    quantity: '1',
+    type: 'BUY' as never,
+    unitPrice: '1',
+  };
+
+  beforeEach(() => {
+    mocks.useCases.assertGoalItem.execute.mockResolvedValue('goal-1');
+    mocks.useCases.createOperation.execute.mockResolvedValue({
+      asset: mocks.view,
+      operation: { costRemoved: null, operation: mocks.operation, realizedResult: null },
+    });
+  });
+
+  it('SHOULD check the item, create the BUY AND recalculate the goal afterwards', async () => {
+    await setup.createOperation(mocks.userId, mocks.asset.id, buy);
+
+    expect(mocks.useCases.assertGoalItem.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      id: 'item-1',
+      operation: 'BUY',
+    });
+    expect(mocks.useCases.syncGoalItems.execute).toHaveBeenCalledWith({
+      goalIds: ['goal-1'],
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(mocks.useCases.createOperation.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.useCases.syncGoalItems.execute.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('SHOULD ask for a BUY WHEN the operation is a sale or an event', async () => {
+    await setup.createOperation(mocks.userId, mocks.asset.id, { ...buy, type: 'SELL' as never });
+
+    expect(mocks.useCases.assertGoalItem.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'OTHER' }),
+    );
+  });
+
+  it('SHOULD write nothing WHEN the item is refused', async () => {
+    mocks.useCases.assertGoalItem.execute.mockRejectedValue(new Error('INBOX_ITEM_KIND_MISMATCH'));
+
+    await expect(setup.createOperation(mocks.userId, mocks.asset.id, buy)).rejects.toThrow(
+      'INBOX_ITEM_KIND_MISMATCH',
+    );
+    expect(mocks.useCases.createOperation.execute).not.toHaveBeenCalled();
+    expect(mocks.useCases.syncGoalItems.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD not touch goals WHEN the operation has no item', async () => {
+    await setup.createOperation(mocks.userId, mocks.asset.id, { ...buy, inboxItemId: undefined });
+
+    expect(mocks.useCases.assertGoalItem.execute).not.toHaveBeenCalled();
+    expect(mocks.useCases.syncGoalItems.execute).not.toHaveBeenCalled();
+  });
+});

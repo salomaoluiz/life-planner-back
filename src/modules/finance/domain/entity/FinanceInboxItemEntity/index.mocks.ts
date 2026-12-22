@@ -8,6 +8,7 @@ import FinanceInboxItemEntity from './index';
 const paramsMock: FinanceInboxItemEntity = {
   accountId: null,
   amount: 1234,
+  assetId: null,
   categoryId: null,
   createdAt: new Date('2026-12-16T15:02:11.000Z'),
   createdBy: null,
@@ -20,6 +21,7 @@ const paramsMock: FinanceInboxItemEntity = {
   discardedAt: null,
   discardedBy: null,
   financingId: null,
+  goalId: null,
   id: 'inbox-item-uuid-1',
   kind: FinanceInboxKind.EXPENSE,
   missingFxCount: 0,
@@ -31,6 +33,7 @@ const paramsMock: FinanceInboxItemEntity = {
   source: FinanceInboxSource.API,
   sourceText: 'Blue card',
   status: FinanceInboxStatus.OPEN,
+  toAccountId: null,
   tokenId: 'token-uuid-1',
   tokenName: 'iPhone Wallet',
   transactionId: null,

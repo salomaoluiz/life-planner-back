@@ -396,6 +396,18 @@ describe('inbox recording (spec 165)', () => {
     );
   });
 
+  it('SHOULD refuse a GOAL item AND create nothing (spec 168)', async () => {
+    mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce({
+      ...inboxItem(),
+      source: 'GOAL',
+    });
+
+    await expect(
+      setup.execute({ ...mocks.input, inboxItemId: 'inbox-1', recordedBy: 'user-1' }),
+    ).rejects.toMatchObject({ response: { code: 'INBOX_ITEM_KIND_MISMATCH' } });
+    expect(mocks.transactionRepository.createTransaction).not.toHaveBeenCalled();
+  });
+
   it('SHOULD answer 404 AND create nothing WHEN the item is missing or belongs to another owner', async () => {
     mocks.inboxRepository.findInboxItemById.mockResolvedValueOnce(undefined);
 

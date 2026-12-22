@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 
 import FinanceInboxItemEntity from '@finance/domain/entity/FinanceInboxItemEntity';
+import { FinanceInboxKind, FinanceInboxSource, FinanceInboxStatus } from '@finance/domain/enum';
 
 import { toInboxItemOutput } from './inbox.service';
 import { mocks, setup } from './inbox.service.mocks';
@@ -195,5 +196,84 @@ describe('financing items (spec 167)', () => {
     await setup.findAll(mocks.userId);
 
     expect(mocks.getFinancingItemPanelsUseCase.execute).not.toHaveBeenCalled();
+  });
+});
+
+describe('goal items (spec 168)', () => {
+  const goalId = faker.string.uuid();
+  const toAccountId = faker.string.uuid();
+  const goalItem = {
+    ...mocks.item,
+    goalId,
+    kind: FinanceInboxKind.TRANSFER,
+    month: '2026-12-01',
+    source: FinanceInboxSource.GOAL,
+    toAccountId,
+  };
+
+  it('SHOULD list the goal fields AND attach the record panel of the goal', async () => {
+    const panel = {
+      cameIn: 34000,
+      color: null,
+      icon: 'printer',
+      id: goalId,
+      month: '2026-12',
+      name: 'Printer',
+      needed: 30000,
+      sources: [{ id: toAccountId, kind: 'ACCOUNT', name: 'Savings' }],
+    };
+
+    mocks.getInboxItemsUseCase.execute.mockResolvedValueOnce([goalItem]);
+    mocks.getGoalItemPanelsUseCase.execute.mockResolvedValueOnce([panel]);
+
+    const result = await setup.findAll(mocks.userId);
+
+    expect(mocks.getGoalItemPanelsUseCase.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      goalIds: [goalId],
+      today: expect.any(String),
+    });
+    expect(result.items[0]).toMatchObject({
+      goal: panel,
+      goalId,
+      kind: 'TRANSFER',
+      source: 'GOAL',
+      toAccountId,
+    });
+  });
+
+  it('SHOULD not read goal panels WHEN no item belongs to a goal', async () => {
+    await setup.findAll(mocks.userId);
+
+    expect(mocks.getGoalItemPanelsUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD mark the month skipped on discard AND recalculate it on restore (AC 7)', async () => {
+    mocks.discardInboxItemUseCase.execute.mockResolvedValueOnce({
+      ...goalItem,
+      status: FinanceInboxStatus.DISCARDED,
+    });
+    await setup.discard(mocks.userId, goalItem.id);
+
+    expect(mocks.skipGoalMonthUseCase.execute).toHaveBeenLastCalledWith({
+      goalId,
+      month: '2026-12-01',
+      skipped: true,
+      today: expect.any(String),
+    });
+
+    mocks.restoreInboxItemUseCase.execute.mockResolvedValueOnce(goalItem);
+    await setup.restore(mocks.userId, goalItem.id);
+
+    expect(mocks.skipGoalMonthUseCase.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ goalId, skipped: false }),
+    );
+  });
+
+  it('SHOULD not touch goals WHEN the item is not a goal item', async () => {
+    await setup.discard(mocks.userId, mocks.item.id);
+    await setup.restore(mocks.userId, mocks.item.id);
+
+    expect(mocks.skipGoalMonthUseCase.execute).not.toHaveBeenCalled();
   });
 });

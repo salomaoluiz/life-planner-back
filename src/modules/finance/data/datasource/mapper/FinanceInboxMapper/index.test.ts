@@ -90,4 +90,23 @@ describe('FinanceInboxMapper', () => {
       status: FinanceInboxStatus.DISCARDED,
     });
   });
+
+  it('SHOULD map the goal, the destination account and the asset of a GOAL item (spec 168)', () => {
+    const entity = FinanceInboxMapper.toDomain({
+      ...row,
+      asset_id: 'asset-1',
+      goal_id: 'goal-1',
+      kind: 'CONTRIBUTION',
+      source: 'GOAL',
+      to_account_id: 'account-2',
+    });
+
+    expect(entity).toMatchObject({
+      assetId: 'asset-1',
+      goalId: 'goal-1',
+      kind: FinanceInboxKind.CONTRIBUTION,
+      source: FinanceInboxSource.GOAL,
+      toAccountId: 'account-2',
+    });
+  });
 });

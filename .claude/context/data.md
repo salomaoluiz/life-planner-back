@@ -162,3 +162,7 @@ Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked
 ## Financings (spec 167)
 
 `FinanceFinancingDatasource`/`FinanceFinancingRepository`/`FinancingMapper` (`financial_financings` with fees replaced by a nested write, `financial_financing_events`, paid BRL expense rows linked by `financing_id`). `FinanceTransactionDatasource.create` copies `financing_id`/`financing_month` from a FINANCING inbox item inside the recording `$transaction`; the inbox repository reads `findFinancingItems(ids, month)`.
+
+## Savings goals (spec 168)
+
+`FinanceGoalDatasource`/`FinanceGoalRepository`/`GoalMapper` (goals with sources written by one nested statement group that keeps the ids of the sources that stay; `finance_goal_months` upsert/freeze/skip). Inbox datasource/repository gain `findGoalItems`, `deleteOpenGoalItemsBefore` and the goal columns; the account repository gains `findPaidTransferInflows` (paid transfer-in rows grouped by destination and origin); the trip savings goal repository gains `findByOwners` (planned trips not started).

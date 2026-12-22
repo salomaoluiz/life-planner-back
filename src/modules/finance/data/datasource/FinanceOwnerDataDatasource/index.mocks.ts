@@ -21,6 +21,7 @@ const accountDeleteManySpy = jest.fn();
 const categoryDeleteManySpy = jest.fn();
 const creditCardDeleteManySpy = jest.fn();
 const financingDeleteManySpy = jest.fn();
+const goalDeleteManySpy = jest.fn();
 const inboxDeleteManySpy = jest.fn();
 const inboxVersionDeleteManySpy = jest.fn();
 const reinvestmentSettingsDeleteManySpy = jest.fn();
@@ -39,6 +40,7 @@ const transactionSpy = jest.fn();
 
 const clientMock = {
   $transaction: transactionSpy,
+  financeGoal: { deleteMany: goalDeleteManySpy },
   financeInboxItem: { deleteMany: inboxDeleteManySpy },
   financeInboxVersion: { deleteMany: inboxVersionDeleteManySpy },
   financialAccount: { deleteMany: accountDeleteManySpy },
@@ -101,6 +103,7 @@ const spies = {
   categoryDeleteMany: categoryDeleteManySpy,
   creditCardDeleteMany: creditCardDeleteManySpy,
   financingDeleteMany: financingDeleteManySpy,
+  goalDeleteMany: goalDeleteManySpy,
   inboxDeleteMany: inboxDeleteManySpy,
   inboxVersionDeleteMany: inboxVersionDeleteManySpy,
   invoiceTotalsKeysWhere: jest.mocked(invoiceTotalsKeysWhere),

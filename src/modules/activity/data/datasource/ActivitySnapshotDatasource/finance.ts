@@ -165,6 +165,57 @@ async function financing(client: PrismaClient, id: string): Promise<ActivitySnap
     sources: names(row.account.name),
   };
 }
+// Spec 168: a savings goal; saved and the monthly amount are computed on read, so only its inputs are recorded.
+async function goal(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.financeGoal.findUnique({
+    include: {
+      origin_account: { select: { name: true } },
+      sources: {
+        include: { account: { select: { name: true } }, asset: { select: { name: true } } },
+      },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  const sources = [...row.sources].sort((a, b) => a.position - b.position);
+
+  return {
+    currency: row.currency,
+    entityId: row.id,
+    entityType: ActivityEntityType.GOAL,
+    fields: {
+      archived: row.archived_at !== null,
+      color: row.color,
+      deadlineMonth: row.deadline_month.toISOString().slice(0, 7),
+      icon: row.icon,
+      itemDay: row.item_day,
+      notes: row.notes,
+      origin: row.origin_account?.name ?? null,
+      sources: sources.map((source) => source.account?.name ?? source.asset?.name ?? '').join(', '),
+      target: Number(row.target),
+    },
+    label: row.name,
+    modules: FINANCE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+    sources: sources.flatMap((source) => {
+      const name = source.account?.name ?? source.asset?.name;
+
+      return name ? [name] : [];
+    }),
+  };
+}
+// A goal contribution leaves the origin like an expense; a goal transfer moves money between accounts, so it keeps its sign.
+function inboxSigned(
+  value: number,
+  kind: 'CONTRIBUTION' | 'EXPENSE' | 'INCOME' | 'TRANSFER',
+): number {
+  return signed(value, kind === 'EXPENSE' || kind === 'CONTRIBUTION' ? 'EXPENSE' : 'INCOME');
+}
 // Spec 165: an item of the "To record" inbox. Its token is named only, never its hash or value.
 async function inboxItem(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.financeInboxItem.findUnique({
@@ -178,13 +229,13 @@ async function inboxItem(client: PrismaClient, id: string): Promise<ActivitySnap
   }
 
   return {
-    amountCents: signed(row.amount, row.kind),
+    amountCents: inboxSigned(row.amount, row.kind),
     bookingDate: day(row.date),
     currency: row.currency,
     entityId: row.id,
     entityType: ActivityEntityType.INBOX_ITEM,
     fields: {
-      amountCents: signed(row.amount, row.kind),
+      amountCents: inboxSigned(row.amount, row.kind),
       currency: row.currency,
       date: day(row.date),
       description: row.description,
@@ -570,6 +621,7 @@ export const FINANCE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReade
   [ActivityEntityType.CATEGORY]: category,
   [ActivityEntityType.CREDIT_CARD]: creditCard,
   [ActivityEntityType.FINANCING]: financing,
+  [ActivityEntityType.GOAL]: goal,
   [ActivityEntityType.INBOX_ITEM]: inboxItem,
   [ActivityEntityType.INSTALLMENT_PLAN]: installmentPlan,
   [ActivityEntityType.INSTALLMENT_PREPAYMENT]: prepayment,

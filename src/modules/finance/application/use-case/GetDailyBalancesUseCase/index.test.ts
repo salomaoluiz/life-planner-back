@@ -314,6 +314,16 @@ describe('open "To record" items (spec 166 FR 6)', () => {
     expect(day(result.days, '2026-11-01').accounts[0].balance).toBe(60000);
   });
 
+  it('SHOULD move a TRANSFER item from its origin to its destination on its day (spec 168 FR 21)', async () => {
+    const result = await setup.execute({
+      ...mocks.input,
+      inbox: [item({ signed: -10000, toAccountId: 'other' })],
+    });
+
+    // The destination is not in the view: only the origin leg lowers the total.
+    expect(day(result.days, '2026-11-30').total).toBe(60000);
+  });
+
   it('SHOULD ignore an item of an account that is not in the view', async () => {
     const result = await setup.execute({ ...mocks.input, inbox: [item({ accountId: 'other' })] });
 
