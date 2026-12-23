@@ -65,3 +65,11 @@ export const FindDueReviewsSchema = z.object({
   localDate: TodaySchema,
 });
 export type FindDueReviewsInput = z.input<typeof FindDueReviewsSchema>;
+
+// Spec 170 section 7: the panel numbers of one asset.
+export const GetReviewContextSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+  today: TodaySchema,
+});
+export type GetReviewContextInput = z.input<typeof GetReviewContextSchema>;

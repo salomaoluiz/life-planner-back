@@ -8,7 +8,7 @@ import { analysisGroupSpies } from '@investment/application/service/AnalysisGrou
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 import { reviewAgendaSpies } from '@investment/application/service/ReviewAgendaSync/index.mocks';
 import { valuationFixture } from '@investment/domain/entity/mocks/investment.fixture';
-import { InvestmentAssetClass } from '@investment/domain/enum';
+import { InvestmentAssetClass, InvestmentSectorSource } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ValidationError } from '@shared/domain/error/ValidationError';
 
@@ -24,6 +24,7 @@ const input = {
 };
 
 beforeEach(() => {
+  quoteSpies.validate.mockResolvedValue({ sector: null });
   spies.findAssetByTicker.mockResolvedValue(undefined);
   spies.createAsset.mockResolvedValue(mocks.asset);
   spies.findAssetById.mockResolvedValue({ ...mocks.asset, operations: [], valuations: [] });
@@ -147,4 +148,22 @@ it('SHOULD NOT save the asset WHEN the ticker is not found', async () => {
 
   await expect(setup.execute(input)).rejects.toBeInstanceOf(UnprocessableEntityException);
   expect(spies.createAsset).not.toHaveBeenCalled();
+});
+
+it('SHOULD store the sector read while validating the ticker as AUTO (spec 170)', async () => {
+  quoteSpies.validate.mockResolvedValue({ sector: 'Financeiro' });
+
+  await setup.execute(input);
+
+  expect(spies.createAsset).toHaveBeenCalledWith(
+    expect.objectContaining({ sector: 'Financeiro', sectorSource: InvestmentSectorSource.AUTO }),
+  );
+});
+
+it('SHOULD save the asset without a sector WHEN the market data has none (spec 170)', async () => {
+  await setup.execute(input);
+
+  expect(spies.createAsset).toHaveBeenCalledWith(
+    expect.objectContaining({ sector: null, sectorSource: null }),
+  );
 });

@@ -1,6 +1,10 @@
 import { OperationEntity } from '@investment/domain/entity/OperationEntity';
 import { ValuationEntity } from '@investment/domain/entity/ValuationEntity';
-import { InvestmentAssetClass, InvestmentAssetStatus } from '@investment/domain/enum';
+import {
+  InvestmentAssetClass,
+  InvestmentAssetStatus,
+  InvestmentSectorSource,
+} from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface AssetEntity {
@@ -14,6 +18,9 @@ export interface AssetEntity {
   ownerId: string;
   // Spec 139: 0..100; null = not scored (counts as 50).
   score: null | number;
+  // Spec 170: 1-60 characters; null together with `sectorSource`.
+  sector: null | string;
+  sectorSource: InvestmentSectorSource | null;
   status: InvestmentAssetStatus;
   ticker: null | string;
 }

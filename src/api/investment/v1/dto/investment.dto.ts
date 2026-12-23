@@ -10,6 +10,7 @@ import {
   InvestmentFixedIncomeRateMode,
   InvestmentFixedIncomeRedemptionKind,
   InvestmentOperationType,
+  InvestmentSectorSource,
   InvestmentValuationSource,
 } from '@investment/domain/enum';
 import { SUPPORTED_CURRENCIES } from '@investment/domain/enum/Currency';
@@ -51,6 +52,9 @@ export const UpdateAssetApiSchema = z
     owner: OwnerTypeApiSchema,
     ownerId: z.uuid(),
     score: ScoreApiSchema.nullable(),
+    // Spec 170 FR 25: a string sets it MANUAL (null clears it); `sectorAuto: true` goes back to the automatic one.
+    sector: z.string().nullable(),
+    sectorAuto: z.literal(true),
     status: z.enum(InvestmentAssetStatus),
     ticker: z.string().nullable(),
   })
@@ -245,6 +249,9 @@ export const AssetItemApiSchema = z.strictObject({
   resultBrlFromFx: z.number().int().nullable(),
   resultBrlPercent: z.number().nullable(),
   score: ScoreApiSchema.nullable(),
+  // Spec 170: sector of the asset (pt-BR label) and where it came from.
+  sector: z.string().nullable(),
+  sectorSource: z.enum(InvestmentSectorSource).nullable(),
   status: z.enum(InvestmentAssetStatus),
   ticker: z.string().nullable(),
 });

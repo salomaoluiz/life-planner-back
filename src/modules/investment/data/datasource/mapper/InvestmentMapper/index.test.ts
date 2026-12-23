@@ -37,6 +37,8 @@ describe('InvestmentMapper', () => {
       postponed_at: null,
       postponed_from_on: null,
       score: 7,
+      sector: 'Financeiro',
+      sector_source: 'AUTO',
       status: 'ACTIVE',
       ticker: 'ITSA4',
       updated_at: new Date('2026-01-01T00:00:00Z'),
@@ -46,6 +48,8 @@ describe('InvestmentMapper', () => {
       assetClass: InvestmentAssetClass.BR_STOCK,
       ownerId: 'owner',
       score: 7,
+      sector: 'Financeiro',
+      sectorSource: 'AUTO',
       status: 'ACTIVE',
       ticker: 'ITSA4',
     });

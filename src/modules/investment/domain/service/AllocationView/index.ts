@@ -31,6 +31,8 @@ export interface AllocationClassView {
   assetClass: InvestmentAssetClass;
   currentBp: null | number;
   gapCents: null | number;
+  // Spec 170: optional limit of one asset in this class (basis points), null when none.
+  maxAssetInClassBp: null | number;
   status: AllocationStatus;
   targetBp: null | number;
   valueCents: number;
@@ -38,6 +40,7 @@ export interface AllocationClassView {
 export type AllocationStatus = 'ABOVE' | 'BELOW' | 'NO_TARGET' | 'ON_TARGET';
 export interface AllocationTarget {
   assetClass: InvestmentAssetClass;
+  maxAssetInClassBp?: null | number;
   targetBp: number;
 }
 export interface AllocationView {
@@ -71,6 +74,9 @@ export function buildAllocationView(input: {
   targets: AllocationTarget[];
 }): AllocationView {
   const targetOf = new Map(input.targets.map((target) => [target.assetClass, target.targetBp]));
+  const limitOf = new Map(
+    input.targets.map((target) => [target.assetClass, target.maxAssetInClassBp ?? null]),
+  );
   const valueOf = classValueOf.bind(null, input.assets);
   const referenceTotalCents = ALLOCATION_CLASS_ORDER.filter((item) => targetOf.has(item)).reduce(
     (sum, item) => sum + valueOf(item),
@@ -87,6 +93,7 @@ export function buildAllocationView(input: {
         assetClass,
         currentBp: null,
         gapCents: null,
+        maxAssetInClassBp: null,
         status: 'NO_TARGET',
         targetBp: null,
         valueCents,
@@ -101,6 +108,7 @@ export function buildAllocationView(input: {
       assetClass,
       currentBp,
       gapCents: Math.round((targetBp * referenceTotalCents) / 10_000) - valueCents,
+      maxAssetInClassBp: limitOf.get(assetClass) ?? null,
       status: statusOf(difference, referenceTotalCents),
       targetBp,
       valueCents,

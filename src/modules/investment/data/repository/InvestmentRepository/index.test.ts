@@ -3,6 +3,7 @@ import {
   InvestmentAssetClass,
   InvestmentAssetStatus,
   InvestmentOperationType,
+  InvestmentSectorSource,
 } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Decimal8 } from '@shared/infra/decimal';
@@ -576,5 +577,51 @@ describe('conversions (spec 112)', () => {
     await setup.deleteConversion('conv-1');
 
     expect(spies.deleteConversion).toHaveBeenCalledWith('conv-1');
+  });
+});
+
+describe('sector (spec 170)', () => {
+  it('SHOULD map the sector columns AND list the assets without one', async () => {
+    spies.findAssetByTicker.mockResolvedValueOnce({
+      ...mocks.asset,
+      sector: 'Financeiro',
+      sector_source: 'AUTO',
+    });
+    spies.findAssetsWithoutSector.mockResolvedValue([
+      { asset_class: 'BR_STOCK', id: 'a-1', ticker: 'ITSA4' },
+      { asset_class: 'BR_REIT', id: 'a-2', ticker: null },
+    ]);
+
+    expect(await setup.findAssetByTicker(OwnerType.USER, 'o', 'ITSA4')).toMatchObject({
+      sector: 'Financeiro',
+      sectorSource: 'AUTO',
+    });
+    expect(await setup.findAssetsWithoutSector()).toEqual([
+      { assetClass: 'BR_STOCK', id: 'a-1', ticker: 'ITSA4' },
+    ]);
+  });
+
+  it('SHOULD pass the sector columns to the datasource on create AND update', async () => {
+    spies.createAsset.mockResolvedValue(mocks.asset);
+    spies.updateAsset.mockResolvedValue(mocks.asset);
+
+    await setup.createAsset({
+      assetClass: InvestmentAssetClass.BR_STOCK,
+      currency: 'BRL',
+      name: 'Itausa',
+      owner: OwnerType.USER,
+      ownerId: 'o',
+      sector: 'Financeiro',
+      sectorSource: InvestmentSectorSource.AUTO,
+      ticker: 'ITSA4',
+    });
+    await setup.updateAsset({ id: 'asset-1', sector: null, sectorSource: null });
+
+    expect(spies.createAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ sector: 'Financeiro', sector_source: 'AUTO' }),
+    );
+    expect(spies.updateAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ sector: null, sector_source: null }),
+    );
   });
 });

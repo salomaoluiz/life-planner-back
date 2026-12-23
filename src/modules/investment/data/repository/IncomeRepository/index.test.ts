@@ -137,6 +137,19 @@ it('SHOULD convert the dates it sends to the datasource', async () => {
   });
 });
 
+it('SHOULD convert the period of the received sum (spec 170)', async () => {
+  spies.sumReceivedByAsset.mockResolvedValue([{ currency: 'BRL', netAmount: 5 }]);
+
+  expect(await setup.sumReceivedByAsset('asset-1', '2025-12-22', '2026-12-22')).toEqual([
+    { currency: 'BRL', netAmount: 5 },
+  ]);
+  expect(spies.sumReceivedByAsset).toHaveBeenCalledWith(
+    'asset-1',
+    new Date('2025-12-22T00:00:00Z'),
+    new Date('2026-12-22T00:00:00Z'),
+  );
+});
+
 it('SHOULD translate suggestion rows AND delegate the writes', async () => {
   spies.createSuggestions.mockResolvedValue(1);
   spies.upsertEvents.mockResolvedValue([mocks.event]);

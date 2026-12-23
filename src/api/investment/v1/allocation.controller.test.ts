@@ -13,10 +13,11 @@ it('SHOULD refuse a read without a valid owner', async () => {
 });
 
 it('SHOULD save targets, settings AND simulate with the validated body', async () => {
-  const targets = [{ assetClass: 'BR_STOCK', targetBp: 10_000 }];
+  const targets = [{ assetClass: 'BR_STOCK', maxAssetInClassBp: 2000, targetBp: 10_000 }];
 
   await setup.setTargets(mocks.request, { ownerId: mocks.ownerId, targets });
   await setup.setSettings(mocks.request, {
+    maxAssetPortfolioBp: 1000,
     maxAssets: 2,
     minBlockCents: 50_000,
     ownerId: mocks.ownerId,
@@ -28,6 +29,7 @@ it('SHOULD save targets, settings AND simulate with the validated body', async (
     targets,
   });
   expect(mocks.service.setSettings).toHaveBeenCalledWith(mocks.userId, {
+    maxAssetPortfolioBp: 1000,
     maxAssets: 2,
     minBlockCents: 50_000,
     ownerId: mocks.ownerId,

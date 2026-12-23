@@ -36,6 +36,11 @@ export interface ReceivedIncomeGroup {
   netAmount: number;
   paymentDate: string;
 }
+// Spec 170: net amount (minor units of `currency`) received by one asset in a period.
+export interface ReceivedIncomeSum {
+  currency: string;
+  netAmount: number;
+}
 // Spec 107. Every write runs in ONE database transaction with the finance row and the account ledger.
 export type IIncomeRepository = {
   countPendingSuggestions(assetId: string, today: string): Promise<number>;
@@ -90,6 +95,8 @@ export type IIncomeRepository = {
   ): Promise<IncomeSuggestionInputs>;
   incomeTotals(assetId: string, yearFrom: string, yearTo: string): Promise<IncomeSummaryTotals>;
   rejectSuggestion(id: string, userId: string): Promise<void>;
+  // Spec 170 FR 20: the incomes of ONE asset received in [from, to], one grouped query, summed per currency.
+  sumReceivedByAsset(assetId: string, from: string, to: string): Promise<ReceivedIncomeSum[]>;
   // Runs `fn` only when no other instance holds the advisory lock; false when skipped.
   runExclusive(key: number, fn: () => Promise<void>): Promise<boolean>;
   upsertEvents(rows: IncomeEventUpsert[]): Promise<IncomeEventEntity[]>;

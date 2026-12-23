@@ -38,12 +38,17 @@ it('SHOULD save the targets THEN answer the allocation', async () => {
 });
 
 it('SHOULD save the settings AND simulate with the same owners', async () => {
-  spies.setSettings.mockResolvedValue({ maxAssets: 2, minBlockCents: 0 });
+  spies.setSettings.mockResolvedValue({
+    maxAssetPortfolioBp: 1000,
+    maxAssets: 2,
+    minBlockCents: 0,
+  });
   spies.simulate.mockResolvedValue({ blocks: [], quotes });
 
   expect(
     await setup.setSettings('user-1', { maxAssets: 2, minBlockCents: 0, ownerId: 'x' }),
   ).toEqual({
+    maxAssetPortfolioBp: 1000,
     maxAssets: 2,
     minBlockCents: 0,
   });

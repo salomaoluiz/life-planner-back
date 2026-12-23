@@ -41,6 +41,8 @@ export interface MatrixGroupResult {
   groupId: null | string;
   kind: AnalysisGroupKind;
   name: string;
+  no: number;
+  unknown: number;
   weight: null | number;
   yes: number;
 }
@@ -49,7 +51,7 @@ export interface MatrixResult {
   failed: boolean;
   failingQuestions: MatrixFailingQuestion[];
   perGroup: MatrixGroupResult[];
-  // 0 when failed, null when no weighted question was answered.
+  // 0 when failed, null when there is no weighted group (spec 170: nothing answered is 50).
   score: null | number;
   total: number;
   // The weighted percentage that is hidden by a failure ("would be N").

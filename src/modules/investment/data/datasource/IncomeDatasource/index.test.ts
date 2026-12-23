@@ -447,6 +447,27 @@ describe('reads', () => {
     ).toEqual({ planned: 0, received: 128460 });
   });
 
+  it('SHOULD sum the received incomes of one asset per currency in ONE grouped query (spec 170)', async () => {
+    spies.incomeGroupBy.mockResolvedValue([
+      { _sum: { net_amount: 31_200 }, currency: 'BRL' },
+      { _sum: { net_amount: null }, currency: 'USD' },
+    ]);
+
+    expect(
+      await setup.sumReceivedByAsset('asset-1', new Date('2025-12-22'), new Date('2026-12-22')),
+    ).toEqual([
+      { currency: 'BRL', netAmount: 31_200 },
+      { currency: 'USD', netAmount: 0 },
+    ]);
+    expect(spies.incomeGroupBy).toHaveBeenCalledTimes(1);
+    expect(spies.incomeGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ['currency'],
+        where: expect.objectContaining({ received: true }),
+      }),
+    );
+  });
+
   it('SHOULD look up by id, transaction id, category, events AND suggestions', async () => {
     spies.incomeFindUnique.mockResolvedValue({ id: 'inc-1' });
     spies.categoryFindUnique.mockResolvedValue({ id: 'cat-1' });

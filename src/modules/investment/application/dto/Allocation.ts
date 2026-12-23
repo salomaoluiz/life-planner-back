@@ -9,6 +9,8 @@ import {
 // Spec 139 FR 9: R$ 10.000.000 in cents.
 export const MAX_CONTRIBUTION_CENTS = 1_000_000_000;
 
+// Spec 170 FR 22: optional limits, 1..10000 basis points or null.
+const LimitBpSchema = z.number().int().min(1).max(10_000).nullable();
 const MaxAssetsSchema = z.number().int().min(1).max(3);
 const MinBlockSchema = z.number().int().min(0).max(MAX_CONTRIBUTION_CENTS);
 
@@ -23,7 +25,11 @@ export const SetAllocationTargetsSchema = z.object({
   ownerId: OwnerIdSchema,
   targets: z
     .array(
-      z.object({ assetClass: AssetClassSchema, targetBp: z.number().int().min(1).max(10_000) }),
+      z.object({
+        assetClass: AssetClassSchema,
+        maxAssetInClassBp: LimitBpSchema.optional(),
+        targetBp: z.number().int().min(1).max(10_000),
+      }),
     )
     .max(5)
     .refine(
@@ -37,6 +43,7 @@ export type SetAllocationTargetsInput = z.input<typeof SetAllocationTargetsSchem
 
 export const SetContributionSettingsSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
+  maxAssetPortfolioBp: LimitBpSchema.optional(),
   maxAssets: MaxAssetsSchema,
   minBlockCents: MinBlockSchema,
   ownerId: OwnerIdSchema,

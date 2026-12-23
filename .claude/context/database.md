@@ -285,3 +285,7 @@ Migrations `20261227100000_finance_financing_enums` (`FinanceInboxSource.FINANCI
 ## Savings goals (spec 168)
 
 Migrations `20261228100000_finance_goal_enums` (`FinanceInboxSource.GOAL`, `FinanceInboxKind.TRANSFER|CONTRIBUTION`, `ActivityEntityType.GOAL`) and `20261228100100_finance_goals` (`finance_goals` with CHECKs and the unique `lower(immutable_unaccent(name))` per owner among non-archived, `finance_goal_sources` with the kind/mode/baseline/cap CHECKs, `finance_goal_months`, inbox `goal_id` (CASCADE), `to_account_id` (CASCADE, so an open TRANSFER item never loses its destination), `asset_id` (SET NULL), unique `(goal_id, month)` where `source = 'GOAL'`, 092 triggers on the three tables). Not applied by the agent.
+
+## Investment review limits and sector (spec 170)
+
+Migration `20261229100000_investment_review_limits_and_sector` (not applied here: no database): enum `InvestmentSectorSource` (`AUTO|MANUAL`), `investment_assets.sector varchar(60)` + `sector_source` with CHECK `(sector IS NULL) = (sector_source IS NULL)`, `investment_contribution_settings.max_asset_portfolio_bp` and `investment_allocation_targets.max_asset_in_class_bp` (smallint, CHECK 1..10000 or null). Non-destructive, no SQL backfill (`yarn investment:sectors:backfill` fills the sectors). Activity snapshots: `ALLOCATION_SETTINGS` carries `maxAssetPortfolioBp`, `ALLOCATION_TARGETS` adds `<CLASS>MaxAssetInClassBp`, `ASSET` adds `sector`/`sectorSource`.

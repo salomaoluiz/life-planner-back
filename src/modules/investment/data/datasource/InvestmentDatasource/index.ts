@@ -285,6 +285,20 @@ export class InvestmentDatasource implements IInvestmentDatasource {
     });
   }
 
+  async findAssetsWithoutSector(): Promise<
+    Pick<InvestmentAsset, 'asset_class' | 'id' | 'ticker'>[]
+  > {
+    return this.db.client.investmentAsset.findMany({
+      orderBy: { created_at: 'asc' },
+      select: { asset_class: true, id: true, ticker: true },
+      where: {
+        asset_class: { in: ['BR_REIT', 'BR_STOCK'] },
+        sector: null,
+        ticker: { not: null },
+      },
+    });
+  }
+
   async findConversionById(id: string): Promise<ConversionRow | null> {
     return this.db.client.investmentConversion.findUnique({
       include: CONVERSION_INCLUDE,

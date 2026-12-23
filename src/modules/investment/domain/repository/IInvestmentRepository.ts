@@ -15,6 +15,7 @@ import {
   InvestmentAssetStatus,
   InvestmentFixedIncomeRedemptionKind,
   InvestmentOperationType,
+  InvestmentSectorSource,
 } from '@investment/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Decimal8 } from '@shared/infra/decimal';
@@ -27,6 +28,8 @@ export interface CreateAssetRepositoryParams {
   owner: OwnerType;
   ownerId: string;
   score?: null | number;
+  sector?: null | string;
+  sectorSource?: InvestmentSectorSource | null;
   ticker: null | string;
 }
 // Spec 105: the contribution of a new calculated title (the asset id exists only after the insert).
@@ -84,6 +87,10 @@ export type IInvestmentRepository = {
     ownerId: string,
     ticker: string,
   ): Promise<AssetEntity | undefined>;
+  // Spec 170 FR 26: BR_STOCK / BR_REIT assets with a ticker and no sector, any owner, for the one-off backfill.
+  findAssetsWithoutSector(): Promise<
+    { assetClass: InvestmentAssetClass; id: string; ticker: string }[]
+  >;
   // Spec 134: id, ticker, name and class of each asset, one query (none for no ids).
   findAssetLookups(ids: string[]): Promise<AssetLookup[]>;
   findAssetsByOwners(owners: OwnerAccess[], status: InvestmentAssetStatus): Promise<AssetListRow[]>;
@@ -126,6 +133,8 @@ export interface UpdateAssetRepositoryParams {
   owner?: OwnerType;
   ownerId?: string;
   score?: null | number;
+  sector?: null | string;
+  sectorSource?: InvestmentSectorSource | null;
   status?: InvestmentAssetStatus;
   ticker?: null | string;
 }

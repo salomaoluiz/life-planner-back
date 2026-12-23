@@ -27,6 +27,7 @@ import {
   InvestmentFixedIncomeRateMode,
   InvestmentFixedIncomeRedemptionKind,
   InvestmentOperationType,
+  InvestmentSectorSource,
   InvestmentValuationSource,
 } from '@investment/domain/enum';
 import { PositionOperation } from '@investment/domain/service/PositionCalculator';
@@ -102,6 +103,8 @@ export class InvestmentMapper {
       owner: OwnerType[row.owner],
       ownerId: row.owner_id,
       score: row.score,
+      sector: row.sector,
+      sectorSource: row.sector_source ? InvestmentSectorSource[row.sector_source] : null,
       status: InvestmentAssetStatus[row.status],
       ticker: row.ticker,
     };

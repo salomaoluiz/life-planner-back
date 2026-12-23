@@ -246,6 +246,14 @@ export class IncomeRepository implements IIncomeRepository {
     return this.datasource.runExclusive(key, fn);
   }
 
+  async sumReceivedByAsset(assetId: string, from: string, to: string) {
+    return this.datasource.sumReceivedByAsset(
+      assetId,
+      InvestmentMapper.fromCalendarDate(from),
+      InvestmentMapper.fromCalendarDate(to),
+    );
+  }
+
   async upsertEvents(rows: IncomeEventUpsert[]): Promise<IncomeEventEntity[]> {
     const events = await this.datasource.upsertEvents(rows);
 

@@ -11,14 +11,15 @@ import { SourceChain } from '@investment/application/service/SourceChain';
 import { MarketDataKind, MarketDataProvider } from '@investment/domain/enum/MarketData';
 import { QuoteMarket, QuoteSource } from '@investment/domain/enum/QuoteMarket';
 import { marketOfClass } from '@investment/domain/service/QuoteResolver';
+import { sectorLabel } from '@investment/domain/service/SectorLabels';
 import { classOfTickerKind } from '@investment/domain/service/TickerKind';
 import {
-  B3TickerKind,
   IBrapiQuotes,
   IFinnhubQuotes,
   IYahooQuotes,
   QuoteResult,
   QuoteSourceNoDataError,
+  TickerListing,
 } from '@shared/infra/quotes/types';
 
 export const TICKER_NOT_FOUND_CODE = 'TICKER_NOT_FOUND';
@@ -34,6 +35,11 @@ const CLASS_LABEL: Record<string, string> = {
   BR_REIT: 'REITs (FII)',
   BR_STOCK: 'Stocks / ETFs (B3)',
 };
+
+// Spec 170: what the validation learned about the ticker besides its existence; the sector label is pt-BR.
+export interface ValidatedTicker {
+  sector: null | string;
+}
 
 export function sourceUnavailable(): ServiceUnavailableException {
   return new ServiceUnavailableException({
@@ -55,11 +61,11 @@ export class TickerValidator {
     private readonly backfill: HistoryBackfill,
   ) {}
 
-  async validate(assetClass: string, ticker: null | string): Promise<void> {
+  async validate(assetClass: string, ticker: null | string): Promise<ValidatedTicker> {
     const market = marketOfClass(assetClass);
 
     if (!market || !ticker) {
-      return;
+      return { sector: null };
     }
 
     let results: QuoteResult[];
@@ -88,12 +94,23 @@ export class TickerValidator {
       });
     }
 
-    if (market === QuoteMarket.B3) {
-      await this.ensureClassMatches(assetClass, ticker);
-    }
+    const sector =
+      market === QuoteMarket.B3 ? await this.ensureClassMatches(assetClass, ticker) : null;
 
     await this.fetcher.save(market, found, new Date(), SOURCE[provider] ?? QuoteSource.BRAPI);
     this.backfill.queue(market, ticker);
+
+    return { sector };
+  }
+
+  // Spec 170 FR 24-25: the automatic sector of a B3 ticker from the one brapi list call (null for any other class,
+  // when the source has none or fails: a failed call never fails the write).
+  async sectorOf(assetClass: string, ticker: null | string): Promise<null | string> {
+    if (!ticker || marketOfClass(assetClass) !== QuoteMarket.B3) {
+      return null;
+    }
+
+    return (await this.listing(ticker))?.sector ?? null;
   }
 
   // A source that answers "nothing" is a clean "not found", not a failure (the chain only moves on after errors).
@@ -118,19 +135,10 @@ export class TickerValidator {
   }
 
   // Spec 111 rule 5: a B3 ticker of a known kind only saves under the class that kind requires; Fiagro, unknown
-  // kinds and a failed kind list (fail open) have no rule.
-  private async ensureClassMatches(assetClass: string, ticker: string): Promise<void> {
-    let kinds: Record<string, B3TickerKind> | undefined;
-
-    try {
-      kinds = await this.chain.callProvider(MarketDataProvider.BRAPI, 'USER', async () =>
-        this.brapi.getKinds(ticker),
-      );
-    } catch {
-      return;
-    }
-
-    const expectedClass = classOfTickerKind(kinds?.[ticker] ?? 'UNKNOWN');
+  // kinds and a failed kind list (fail open) have no rule. Returns the sector of the same listing (spec 170).
+  private async ensureClassMatches(assetClass: string, ticker: string): Promise<null | string> {
+    const listing = await this.listing(ticker);
+    const expectedClass = classOfTickerKind(listing?.kind ?? 'UNKNOWN');
 
     if (expectedClass && expectedClass !== assetClass) {
       throw new UnprocessableEntityException({
@@ -138,6 +146,26 @@ export class TickerValidator {
         details: { expectedClass },
         message: `"${ticker}" is a ${expectedClass === 'BR_REIT' ? 'FII' : 'stock'} on B3. Use the class ${CLASS_LABEL[expectedClass]}.`,
       });
+    }
+
+    return listing?.sector ?? null;
+  }
+
+  // ONE brapi `/quote/list` call: the kind and the sector label of the ticker; `undefined` when the call fails.
+  private async listing(
+    ticker: string,
+  ): Promise<{ kind: TickerListing['kind']; sector: null | string } | undefined> {
+    try {
+      const listings = await this.chain.callProvider(MarketDataProvider.BRAPI, 'USER', async () =>
+        this.brapi.getListings(ticker),
+      );
+      const item = listings?.[ticker];
+
+      return item
+        ? { kind: item.kind, sector: item.sector ? sectorLabel(item.sector) : null }
+        : undefined;
+    } catch {
+      return undefined;
     }
   }
 }

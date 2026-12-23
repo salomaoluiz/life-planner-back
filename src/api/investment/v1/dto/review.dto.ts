@@ -71,6 +71,7 @@ export const MarkReviewedBodySchema = z.strictObject({
   today: DateApiSchema.optional(),
 });
 export const PostponeReviewBodySchema = z.strictObject({ today: DateApiSchema.optional() });
+export const ReviewContextQuerySchema = z.object({ today: DateApiSchema.optional() });
 export const AssetReviewsQuerySchema = z.object({ cursor: z.string().max(200).optional() });
 
 const ReviewsApiSchema = z.strictObject({
@@ -143,6 +144,51 @@ const MarkReviewedApiSchema = z.strictObject({
   nextReviewOn: DateApiSchema,
   review: ReviewApiSchema,
 });
+// Spec 170 section 7: the numbers of the panel "Dados para responder". Amounts in BRL cents, shares in basis points.
+const ReviewContextApiSchema = z.strictObject({
+  assetClass: z.strictObject({
+    assetClass: AssetClassApiSchema,
+    currentBp: z.number().int(),
+    gapCents: z.number().int().nullable(),
+    status: z.enum(['ABOVE', 'BELOW', 'NO_TARGET', 'ON_TARGET']),
+    targetBp: z.number().int().nullable(),
+  }),
+  concentration: z.strictObject({
+    classBp: z.number().int(),
+    classRoomCents: z.number().int().nullable(),
+    idealInClassBp: z.number().int().nullable(),
+    maxClassBp: z.number().int().nullable(),
+    maxPortfolioBp: z.number().int().nullable(),
+    portfolioBp: z.number().int(),
+    portfolioRoomCents: z.number().int().nullable(),
+  }),
+  price: z.strictObject({
+    averagePriceCents: z.number().int().nullable(),
+    change12mBp: z.number().int().nullable(),
+    incomes12mCents: z.number().int().nullable(),
+    resultBp: z.number().int().nullable(),
+    unitPriceCents: z.number().int().nullable(),
+    yieldOnCostBp: z.number().int().nullable(),
+  }),
+  quotes: QuotesApiSchema,
+  sector: z.strictObject({
+    assetCount: z.number().int(),
+    name: z.string().nullable(),
+    ownerSectors: z.array(z.string()),
+    portfolioBp: z.number().int(),
+    source: z.enum(['AUTO', 'MANUAL']).nullable(),
+  }),
+  topPositions: z.array(
+    z.strictObject({
+      assetId: z.uuid(),
+      name: z.string(),
+      portfolioBp: z.number().int(),
+      sameSector: z.boolean(),
+      sector: z.string().nullable(),
+      ticker: z.string().nullable(),
+    }),
+  ),
+});
 const PostponeApiSchema = z.strictObject({
   nextReviewOn: DateApiSchema,
   undoUntil: z.iso.datetime(),
@@ -159,6 +205,7 @@ export type AssetReviewsOutputType = z.infer<typeof AssetReviewsApiSchema>;
 export type MarkReviewedOutputType = z.infer<typeof MarkReviewedApiSchema>;
 export type PostponeOutputType = z.infer<typeof PostponeApiSchema>;
 export type ReviewApiType = z.infer<typeof ReviewApiSchema>;
+export type ReviewContextOutputType = z.infer<typeof ReviewContextApiSchema>;
 export type ReviewSettingsOutputType = z.infer<typeof ReviewSettingsApiSchema>;
 export type ReviewsOutputType = z.infer<typeof ReviewsApiSchema>;
 export type ReviewsSummaryOutputType = z.infer<typeof ReviewsSummaryApiSchema>;
@@ -167,6 +214,7 @@ export type UndoOutputType = z.infer<typeof UndoApiSchema>;
 export class AssetReviewsOutput extends createZodDto(AssetReviewsApiSchema) {}
 export class MarkReviewedOutput extends createZodDto(MarkReviewedApiSchema) {}
 export class PostponeOutput extends createZodDto(PostponeApiSchema) {}
+export class ReviewContextOutput extends createZodDto(ReviewContextApiSchema) {}
 export class ReviewSettingsOutput extends createZodDto(ReviewSettingsApiSchema) {}
 export class ReviewsOutput extends createZodDto(ReviewsApiSchema) {}
 export class ReviewsSummaryOutput extends createZodDto(ReviewsSummaryApiSchema) {}

@@ -34,6 +34,8 @@ const PerGroupApiSchema = z.strictObject({
   groupId: z.string().nullable(),
   kind: KindApiSchema,
   name: z.string(),
+  no: z.number().int(),
+  unknown: z.number().int(),
   weight: z.number().int().nullable(),
   yes: z.number().int(),
 });

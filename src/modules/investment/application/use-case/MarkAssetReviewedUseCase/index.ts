@@ -33,6 +33,7 @@ import { validate } from '@shared/infra/validation';
 export const REVIEW_NOT_ENABLED_CODE = 'REVIEW_NOT_ENABLED';
 export const ASSET_NOT_ACTIVE_CODE = 'ASSET_NOT_ACTIVE';
 export const NOTES_TOO_LONG_CODE = 'NOTES_TOO_LONG';
+export const MATRIX_ANSWERS_INCOMPLETE_CODE = 'MATRIX_ANSWERS_INCOMPLETE';
 
 export interface MarkAssetReviewedResult {
   // Spec 142: recomputed from the stored answers; null when the asset has no linked group.
@@ -88,6 +89,22 @@ export class MarkAssetReviewedUseCase implements UseCaseWithParams<
     }
 
     const answerRows = await this.answerRows(asset.id, input.answers ?? []);
+
+    // Spec 170 FR 10: every question needs an answer (UNKNOWN counts); checked before scoring, so a blank wins over an
+    // eliminatory No. Uses the rows already built, no extra query.
+    const missing = answerRows
+      .filter((row) => row.answer === null)
+      .sort((a, b) => a.groupPosition - b.groupPosition || a.questionPosition - b.questionPosition)
+      .map((row) => row.questionId);
+
+    if (missing.length > 0) {
+      throw new UnprocessableEntityException({
+        code: MATRIX_ANSWERS_INCOMPLETE_CODE,
+        details: { missing },
+        message: 'Answer every question to mark the asset as reviewed',
+      });
+    }
+
     const matrix = answerRows.length > 0 ? computeMatrix(answerRows) : null;
     const score = input.score === undefined ? numbers.snapshot.score : input.score;
 

@@ -5,6 +5,7 @@ import {
   MarkReviewedOutputType,
   PostponeOutputType,
   ReviewApiType,
+  ReviewContextOutputType,
   ReviewSettingsOutputType,
   ReviewsOutputType,
   ReviewsSummaryOutputType,
@@ -13,6 +14,7 @@ import {
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { todayInSaoPaulo } from '@investment/application/service/Today';
 import { GetAssetReviewsUseCase } from '@investment/application/use-case/GetAssetReviewsUseCase';
+import { GetReviewContextUseCase } from '@investment/application/use-case/GetReviewContextUseCase';
 import { GetReviewsSummaryUseCase } from '@investment/application/use-case/GetReviewsSummaryUseCase';
 import { GetReviewsUseCase } from '@investment/application/use-case/GetReviewsUseCase';
 import { MarkAssetReviewedUseCase } from '@investment/application/use-case/MarkAssetReviewedUseCase';
@@ -47,6 +49,7 @@ export class ReviewService {
     private readonly postponeReviewUseCase: PostponeReviewUseCase,
     private readonly undoPostponeReviewUseCase: UndoPostponeReviewUseCase,
     private readonly getAssetReviewsUseCase: GetAssetReviewsUseCase,
+    private readonly getReviewContextUseCase: GetReviewContextUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
   ) {}
@@ -85,6 +88,21 @@ export class ReviewService {
     });
 
     return { ...result, items: result.items.map(toReviewOutput) };
+  }
+
+  // Spec 170 section 7: stored data only; `today` defaults to São Paulo.
+  async getContext(userId: string, id: string, today?: string): Promise<ReviewContextOutputType> {
+    const result = await this.getReviewContextUseCase.execute({
+      accessibleOwners: await this.getAccessibleOwners(userId),
+      id,
+      today: today ?? todayInSaoPaulo(),
+    });
+
+    return {
+      ...result,
+      quotes: { ...result.quotes, asOf: result.quotes.asOf?.toISOString() ?? null },
+      sector: { ...result.sector, source: result.sector.source as 'AUTO' | 'MANUAL' | null },
+    };
   }
 
   async getSummary(

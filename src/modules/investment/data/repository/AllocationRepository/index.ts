@@ -3,13 +3,25 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IAllocationDatasource } from '@investment/data/repository/datasource/IAllocationDatasource';
 import { OwnerAccess } from '@investment/domain/entity/OwnerAccess';
 import { InvestmentAssetClass } from '@investment/domain/enum';
-import { AllocationSettings, IAllocationRepository } from '@investment/domain/repository';
+import {
+  AllocationSettings,
+  AllocationSettingsInput,
+  IAllocationRepository,
+} from '@investment/domain/repository';
 import { AllocationTarget } from '@investment/domain/service/AllocationView';
 
 type Access = Pick<OwnerAccess, 'owner' | 'ownerId'>;
 
-function toSettings(row: { max_assets: number; min_block_cents: bigint }): AllocationSettings {
-  return { maxAssets: row.max_assets, minBlockCents: Number(row.min_block_cents) };
+function toSettings(row: {
+  max_asset_portfolio_bp: null | number;
+  max_assets: number;
+  min_block_cents: bigint;
+}): AllocationSettings {
+  return {
+    maxAssetPortfolioBp: row.max_asset_portfolio_bp,
+    maxAssets: row.max_assets,
+    minBlockCents: Number(row.min_block_cents),
+  };
 }
 
 @Injectable()
@@ -32,6 +44,7 @@ export class AllocationRepository implements IAllocationRepository {
     const rows = await this.datasource.findTargets(access.owner, access.ownerId);
     return rows.map((row) => ({
       assetClass: InvestmentAssetClass[row.asset_class],
+      maxAssetInClassBp: row.max_asset_in_class_bp,
       targetBp: row.target_bp,
     }));
   }
@@ -40,13 +53,21 @@ export class AllocationRepository implements IAllocationRepository {
     await this.datasource.replaceTargets(
       access.owner,
       access.ownerId,
-      targets.map((target) => ({ asset_class: target.assetClass, target_bp: target.targetBp })),
+      targets.map((target) => ({
+        asset_class: target.assetClass,
+        max_asset_in_class_bp: target.maxAssetInClassBp ?? null,
+        target_bp: target.targetBp,
+      })),
     );
   }
 
-  async upsertSettings(access: Access, settings: AllocationSettings): Promise<AllocationSettings> {
+  async upsertSettings(
+    access: Access,
+    settings: AllocationSettingsInput,
+  ): Promise<AllocationSettings> {
     return toSettings(
       await this.datasource.upsertSettings(access.owner, access.ownerId, {
+        max_asset_portfolio_bp: settings.maxAssetPortfolioBp,
         max_assets: settings.maxAssets,
         min_block_cents: settings.minBlockCents,
       }),

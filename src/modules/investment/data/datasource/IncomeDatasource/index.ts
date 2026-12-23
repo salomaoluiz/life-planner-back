@@ -414,6 +414,16 @@ export class IncomeDatasource implements IIncomeDatasource {
     });
   }
 
+  async sumReceivedByAsset(assetId: string, from: Date, to: Date) {
+    const rows = await this.db.client.investmentIncome.groupBy({
+      _sum: { net_amount: true },
+      by: ['currency'],
+      where: { asset_id: assetId, payment_date: { gte: from, lte: to }, received: true },
+    });
+
+    return rows.map((row) => ({ currency: row.currency, netAmount: row._sum.net_amount ?? 0 }));
+  }
+
   // Holds a transaction-level advisory lock for the whole run: it is released when the transaction ends.
   async runExclusive(key: number, fn: () => Promise<void>): Promise<boolean> {
     return this.db.client.$transaction(

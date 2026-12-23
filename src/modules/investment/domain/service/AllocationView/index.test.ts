@@ -48,6 +48,7 @@ describe('buildAllocationView', () => {
       assetClass: 'BR_STOCK',
       currentBp: 8000,
       gapCents: -100_000,
+      maxAssetInClassBp: null,
       status: 'ABOVE',
       targetBp: 7000,
       valueCents: 800_000,
@@ -57,6 +58,7 @@ describe('buildAllocationView', () => {
       assetClass: 'PRIVATE',
       currentBp: null,
       gapCents: null,
+      maxAssetInClassBp: null,
       status: 'NO_TARGET',
       targetBp: null,
       valueCents: 50_000,
@@ -104,5 +106,25 @@ describe('buildAllocationView', () => {
       gapCents: 0,
       status: 'ON_TARGET',
     });
+  });
+});
+
+describe('class limits (spec 170)', () => {
+  it('SHOULD carry the per-class asset limit AND null without a target or a limit', () => {
+    const view = buildAllocationView({
+      assets: [],
+      targets: [
+        { assetClass: InvestmentAssetClass.BR_REIT, maxAssetInClassBp: 2000, targetBp: 3000 },
+        { assetClass: InvestmentAssetClass.BR_STOCK, targetBp: 7000 },
+      ],
+    });
+
+    function limit(assetClass: InvestmentAssetClass) {
+      return view.classes.find((item) => item.assetClass === assetClass)?.maxAssetInClassBp;
+    }
+
+    expect(limit(InvestmentAssetClass.BR_REIT)).toBe(2000);
+    expect(limit(InvestmentAssetClass.BR_STOCK)).toBeNull();
+    expect(limit(InvestmentAssetClass.PRIVATE)).toBeNull();
   });
 });

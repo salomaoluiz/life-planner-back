@@ -66,6 +66,11 @@ export type IIncomeDatasource = {
   ): Promise<{ planned: number; received: number }>;
   rejectSuggestion(id: string, userId: string): Promise<void>;
   runExclusive(key: number, fn: () => Promise<void>): Promise<boolean>;
+  sumReceivedByAsset(
+    assetId: string,
+    from: Date,
+    to: Date,
+  ): Promise<{ currency: string; netAmount: number }[]>;
   upsertEvents(rows: IncomeEventUpsert[]): Promise<InvestmentIncomeEvent[]>;
   writeIncome(params: WriteIncomeParams): Promise<string>;
 };

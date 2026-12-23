@@ -17,8 +17,14 @@ function envWith(brapiToken?: string) {
 }
 
 const rawKinds = [
-  { name: 'PETROBRAS PN', stock: 'PETR4', subType: 'stock', type: 'stock' },
-  { name: 'TAESA UNT', stock: 'TAEE11', subType: 'unit', type: 'stock' },
+  {
+    name: 'PETROBRAS PN',
+    sector: 'Energy Minerals',
+    stock: 'PETR4',
+    subType: 'stock',
+    type: 'stock',
+  },
+  { name: 'TAESA UNT', sector: '  ', stock: 'TAEE11', subType: 'unit', type: 'stock' },
   { name: 'ISHARES IBOVESPA', stock: 'BOVA11', subType: 'etf', type: 'fund' },
   { name: 'APPLE BDR', stock: 'AAPL34', subType: 'bdr', type: 'bdr' },
   { name: 'FII KINEA', stock: 'KNRI11', subType: 'fii', type: 'fund' },

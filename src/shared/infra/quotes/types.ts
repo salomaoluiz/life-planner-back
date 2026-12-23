@@ -36,6 +36,10 @@ export interface IYahooQuotes {
   getQuotes(symbols: string[], market: YahooMarket): Promise<QuoteResult[]>;
   search(query: string, market: YahooMarket): Promise<TickerSearchResult>;
 }
+export interface TickerListing {
+  kind: B3TickerKind;
+  sector: null | string;
+}
 export interface TickerSearchResult {
   kinds: Record<string, B3TickerKind>;
   results: QuoteResult[];
@@ -58,6 +62,8 @@ export interface IBrapiQuotes {
   getIncomeEvents(symbol: string): Promise<IncomeEventResult[]>;
   // Kinds of the B3 symbols that match `query` (spec 111); rejects when the source fails.
   getKinds(query: string): Promise<Record<string, B3TickerKind>>;
+  // Spec 170: kinds and brapi sectors of the matches from the same one call; rejects when the source fails.
+  getListings(query: string): Promise<Record<string, TickerListing>>;
   getQuotes(symbols: string[]): Promise<QuoteResult[]>;
   search(query: string): Promise<QuoteResult[]>;
 }

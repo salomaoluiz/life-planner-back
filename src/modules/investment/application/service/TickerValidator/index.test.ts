@@ -79,7 +79,7 @@ describe('TickerValidator.validate', () => {
 
     it('SHOULD answer 422 TICKER_CLASS_MISMATCH WHEN a FII is saved as BR_STOCK', async () => {
       spies.brapi.getQuotes.mockResolvedValue(fii);
-      spies.brapi.getKinds.mockResolvedValue({ BTHF11: 'REIT' });
+      spies.brapi.getListings.mockResolvedValue({ BTHF11: { kind: 'REIT', sector: null } });
 
       await expect(setup.validate('BR_STOCK', 'BTHF11')).rejects.toBeInstanceOf(
         UnprocessableEntityException,
@@ -97,7 +97,7 @@ describe('TickerValidator.validate', () => {
 
     it('SHOULD answer 422 TICKER_CLASS_MISMATCH WHEN a stock is saved as BR_REIT', async () => {
       spies.brapi.getQuotes.mockResolvedValue(found);
-      spies.brapi.getKinds.mockResolvedValue({ ITSA4: 'STOCK' });
+      spies.brapi.getListings.mockResolvedValue({ ITSA4: { kind: 'STOCK', sector: null } });
 
       await expect(setup.validate('BR_REIT', 'ITSA4')).rejects.toMatchObject({
         response: {
@@ -110,21 +110,21 @@ describe('TickerValidator.validate', () => {
 
     it('SHOULD accept the matching class AND save the quote', async () => {
       spies.brapi.getQuotes.mockResolvedValue(fii);
-      spies.brapi.getKinds.mockResolvedValue({ BTHF11: 'REIT' });
+      spies.brapi.getListings.mockResolvedValue({ BTHF11: { kind: 'REIT', sector: null } });
 
       await setup.validate('BR_REIT', 'BTHF11');
 
-      expect(spies.brapi.getKinds).toHaveBeenCalledWith('BTHF11');
+      expect(spies.brapi.getListings).toHaveBeenCalledWith('BTHF11');
       expect(spies.fetcher.save).toHaveBeenCalled();
     });
 
     it.each([
-      ['a Fiagro', { RZAG11: 'FIAGRO' }],
-      ['an unknown kind', { RZAG11: 'UNKNOWN' }],
+      ['a Fiagro', { RZAG11: { kind: 'FIAGRO', sector: null } }],
+      ['an unknown kind', { RZAG11: { kind: 'UNKNOWN', sector: null } }],
       ['a ticker missing from the list', {}],
-    ])('SHOULD accept %s under any B3 class', async (_name, kinds) => {
+    ])('SHOULD accept %s under any B3 class', async (_name, listings) => {
       spies.brapi.getQuotes.mockResolvedValue([{ price: '90', ticker: 'RZAG11' }]);
-      spies.brapi.getKinds.mockResolvedValue(kinds);
+      spies.brapi.getListings.mockResolvedValue(listings);
 
       await setup.validate('BR_STOCK', 'RZAG11');
       await setup.validate('BR_REIT', 'RZAG11');
@@ -134,7 +134,7 @@ describe('TickerValidator.validate', () => {
 
     it('SHOULD fail open WHEN the kind list fails', async () => {
       spies.brapi.getQuotes.mockResolvedValue(fii);
-      spies.brapi.getKinds.mockRejectedValue(new Error('down'));
+      spies.brapi.getListings.mockRejectedValue(new Error('down'));
 
       await setup.validate('BR_STOCK', 'BTHF11');
 
@@ -146,7 +146,52 @@ describe('TickerValidator.validate', () => {
 
       await setup.validate('FOREIGN_STOCK', 'AAPL');
 
-      expect(spies.brapi.getKinds).not.toHaveBeenCalled();
+      expect(spies.brapi.getListings).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sector of a B3 ticker (spec 170)', () => {
+    it('SHOULD return the pt-BR sector label from the SAME list call that checks the class', async () => {
+      spies.brapi.getQuotes.mockResolvedValue(found);
+      spies.brapi.getListings.mockResolvedValue({ ITSA4: { kind: 'STOCK', sector: 'Finance' } });
+
+      await expect(setup.validate('BR_STOCK', 'ITSA4')).resolves.toEqual({ sector: 'Financeiro' });
+      expect(spies.brapi.getListings).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD return a null sector WHEN the list has none, fails OR the class is not B3', async () => {
+      spies.brapi.getQuotes.mockResolvedValue(found);
+      spies.brapi.getListings.mockResolvedValueOnce({ ITSA4: { kind: 'STOCK', sector: null } });
+      await expect(setup.validate('BR_STOCK', 'ITSA4')).resolves.toEqual({ sector: null });
+
+      spies.brapi.getListings.mockRejectedValueOnce(new Error('down'));
+      await expect(setup.validate('BR_STOCK', 'ITSA4')).resolves.toEqual({ sector: null });
+
+      spies.finnhub.getQuotes.mockResolvedValue([{ price: '231.4', ticker: 'AAPL' }]);
+      await expect(setup.validate('FOREIGN_STOCK', 'AAPL')).resolves.toEqual({ sector: null });
+      await expect(setup.validate('FIXED_INCOME', null)).resolves.toEqual({ sector: null });
+    });
+
+    it('SHOULD keep an unknown brapi sector name as received', async () => {
+      spies.brapi.getQuotes.mockResolvedValue(found);
+      spies.brapi.getListings.mockResolvedValue({
+        ITSA4: { kind: 'STOCK', sector: 'Fake Sector' },
+      });
+
+      await expect(setup.validate('BR_STOCK', 'ITSA4')).resolves.toEqual({ sector: 'Fake Sector' });
+    });
+
+    it('SHOULD read the sector alone (sectorOf) with no quote validation AND never throw', async () => {
+      spies.brapi.getListings.mockResolvedValueOnce({
+        ITSA4: { kind: 'STOCK', sector: 'Utilities' },
+      });
+      await expect(setup.sectorOf('BR_STOCK', 'ITSA4')).resolves.toBe('Utilidades públicas');
+      expect(spies.fetcher.save).not.toHaveBeenCalled();
+
+      spies.brapi.getListings.mockRejectedValueOnce(new Error('down'));
+      await expect(setup.sectorOf('BR_STOCK', 'ITSA4')).resolves.toBeNull();
+      await expect(setup.sectorOf('FOREIGN_STOCK', 'AAPL')).resolves.toBeNull();
+      await expect(setup.sectorOf('BR_STOCK', null)).resolves.toBeNull();
     });
   });
 });

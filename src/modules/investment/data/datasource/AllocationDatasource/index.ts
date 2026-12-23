@@ -40,7 +40,11 @@ export class AllocationDatasource implements IAllocationDatasource {
   async replaceTargets(
     owner: OwnerType,
     ownerId: string,
-    targets: { asset_class: InvestmentAssetClass; target_bp: number }[],
+    targets: {
+      asset_class: InvestmentAssetClass;
+      max_asset_in_class_bp: null | number;
+      target_bp: number;
+    }[],
   ): Promise<void> {
     await this.db.client.$transaction([
       this.db.client.investmentAllocationTarget.deleteMany({ where: { owner, owner_id: ownerId } }),
@@ -53,7 +57,11 @@ export class AllocationDatasource implements IAllocationDatasource {
   async upsertSettings(
     owner: OwnerType,
     ownerId: string,
-    settings: { max_assets: number; min_block_cents: number },
+    settings: {
+      max_asset_portfolio_bp?: null | number;
+      max_assets: number;
+      min_block_cents: number;
+    },
   ): Promise<InvestmentContributionSettings> {
     return this.db.client.investmentContributionSettings.upsert({
       create: { ...settings, owner, owner_id: ownerId },

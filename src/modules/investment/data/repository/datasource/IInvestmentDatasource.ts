@@ -11,6 +11,7 @@ import {
   InvestmentOperation,
   InvestmentOperationFee,
   InvestmentOperationType,
+  InvestmentSectorSource,
   InvestmentValuation,
   OwnerType,
 } from '@db/client';
@@ -31,6 +32,8 @@ export interface CreateAssetDatasourceParams {
   owner: OwnerType;
   owner_id: string;
   score?: null | number;
+  sector?: null | string;
+  sector_source?: InvestmentSectorSource | null;
   ticker: null | string;
   // First valuation, dated by the caller; `unit_price` is a decimal string.
   valuation?: { date: Date; unit_price: string };
@@ -75,6 +78,7 @@ export interface IInvestmentDatasource {
   findAssetsByIds(
     ids: string[],
   ): Promise<Pick<InvestmentAsset, 'asset_class' | 'id' | 'name' | 'ticker'>[]>;
+  findAssetsWithoutSector(): Promise<Pick<InvestmentAsset, 'asset_class' | 'id' | 'ticker'>[]>;
   findConversionById(id: string): Promise<ConversionRow | null>;
   findConversionsByAssetIds(assetIds: string[]): Promise<ConversionRow[]>;
   findFixedIncomeAdjustmentById(id: string): Promise<InvestmentFixedIncomeAdjustment | null>;
@@ -120,6 +124,8 @@ export interface UpdateAssetDatasourceParams {
   owner?: OwnerType;
   owner_id?: string;
   score?: null | number;
+  sector?: null | string;
+  sector_source?: InvestmentSectorSource | null;
   status?: InvestmentAssetStatus;
   ticker?: null | string;
 }

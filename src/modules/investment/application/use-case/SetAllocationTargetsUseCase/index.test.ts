@@ -27,6 +27,26 @@ describe('SetAllocationTargetsUseCase', () => {
     );
   });
 
+  it('SHOULD save the per-class asset limit AND refuse values outside 1..10000 (spec 170)', async () => {
+    const withLimit = [
+      { assetClass: InvestmentAssetClass.BR_STOCK, maxAssetInClassBp: 2000, targetBp: 6000 },
+      { assetClass: InvestmentAssetClass.BR_REIT, maxAssetInClassBp: null, targetBp: 4000 },
+    ];
+
+    await setup.execute({ ...base, targets: withLimit });
+
+    expect(spies.replaceTargets).toHaveBeenCalledWith(allocationOwners[0], withLimit);
+
+    for (const value of [0, 10_001, 1.5]) {
+      await expect(
+        setup.execute({
+          ...base,
+          targets: [{ ...withLimit[0], maxAssetInClassBp: value } as never],
+        }),
+      ).rejects.toThrow();
+    }
+  });
+
   it('SHOULD answer 422 TARGETS_SUM_INVALID with the sum WHEN it is 95%', async () => {
     const error = await setup
       .execute({ ...base, targets: targets(3500, 3000, 2000, 1000) })

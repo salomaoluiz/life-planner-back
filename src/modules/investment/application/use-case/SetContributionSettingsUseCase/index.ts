@@ -26,6 +26,7 @@ export class SetContributionSettingsUseCase implements UseCaseWithParams<
     ensureOwnerWritable(input.accessibleOwners, owner);
 
     return this.allocation.upsertSettings(owner, {
+      maxAssetPortfolioBp: input.maxAssetPortfolioBp,
       maxAssets: input.maxAssets,
       minBlockCents: input.minBlockCents,
     });

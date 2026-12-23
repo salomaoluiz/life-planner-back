@@ -25,6 +25,8 @@ import {
   MarkReviewedOutput,
   PostponeOutput,
   PostponeReviewBodySchema,
+  ReviewContextOutput,
+  ReviewContextQuerySchema,
   ReviewSettingsOutput,
   ReviewsOutput,
   ReviewsQuerySchema,
@@ -65,6 +67,21 @@ export class ReviewController {
       req.user.id,
       id,
       validate(AssetReviewsQuerySchema, query).cursor,
+    );
+  }
+
+  // Spec 170: the numbers the review modal shows while answering (stored data only, 404 when not readable).
+  @Get('assets/:id/review-context')
+  @ZodResponse({ status: 200, type: ReviewContextOutput })
+  async getContext(
+    @Request() req: JwtPayload & Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.reviewService.getContext(
+      req.user.id,
+      id,
+      validate(ReviewContextQuerySchema, query).today,
     );
   }
 
