@@ -1,0 +1,104 @@
+import {
+  routineFixture,
+  routineRepositorySpies,
+  taskFixture,
+} from '@routine/domain/entity/mocks/routine.fixture';
+import { RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+import {
+  assertIcon,
+  assertRoutineWritable,
+  ensureOwnerWritable,
+  isOwnerArchived,
+  loadReadableRoutine,
+  loadReadableTask,
+  withRoutineErrors,
+} from './index';
+
+const owners = [
+  { owner: OwnerType.USER, ownerId: 'user-1' },
+  { archived: true, owner: OwnerType.FAMILY, ownerId: 'fam-1' },
+];
+
+describe('RoutineAccess', () => {
+  it('SHOULD turn a RoutineError into a 422 with its code AND pass other errors', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.TASK_LIMIT, 'too many');
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'TASK_LIMIT', statusCode: 422 },
+      status: 422,
+    });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    await expect(withRoutineErrors(async () => 1)).resolves.toBe(1);
+  });
+
+  it('SHOULD tell an archived family AND refuse a write on it', () => {
+    const family = { owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+
+    expect(isOwnerArchived(owners, family)).toBe(true);
+    expect(isOwnerArchived(owners, { owner: OwnerType.USER, ownerId: 'user-1' })).toBe(false);
+    expect(() => ensureOwnerWritable(owners, family)).toThrow(
+      expect.objectContaining({ status: 422 }),
+    );
+    expect(() =>
+      ensureOwnerWritable(owners, { owner: OwnerType.USER, ownerId: 'user-1' }),
+    ).not.toThrow();
+  });
+
+  it('SHOULD load a readable routine AND answer 404 for a missing or unreadable one', async () => {
+    const spies = routineRepositorySpies();
+
+    spies.findRoutineById
+      .mockResolvedValueOnce(routineFixture())
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(routineFixture({ ownerId: 'someone-else' }));
+
+    await expect(loadReadableRoutine(spies as never, owners, 'routine-1')).resolves.toMatchObject({
+      id: 'routine-1',
+    });
+    await expect(loadReadableRoutine(spies as never, owners, 'x')).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(loadReadableRoutine(spies as never, owners, 'y')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('SHOULD load a task through its routine AND answer 404 for a missing task', async () => {
+    const spies = routineRepositorySpies();
+
+    spies.findTaskById.mockResolvedValueOnce(taskFixture()).mockResolvedValueOnce(null);
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+
+    await expect(loadReadableTask(spies as never, owners, 'task-1')).resolves.toMatchObject({
+      task: { id: 'task-1' },
+    });
+    await expect(loadReadableTask(spies as never, owners, 'nope')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('SHOULD refuse a write on an archived routine with ROUTINE_ARCHIVED', () => {
+    expect(() => assertRoutineWritable(routineFixture(), owners)).not.toThrow();
+    expect(() => assertRoutineWritable(routineFixture({ archivedAt: new Date() }), owners)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'ROUTINE_ARCHIVED' }) }),
+    );
+  });
+
+  it('SHOULD check only a client-sent icon against the catalog', () => {
+    expect(() => assertIcon(undefined, undefined)).not.toThrow();
+    expect(() => assertIcon('home', ['home'])).not.toThrow();
+    expect(() => assertIcon('nope', ['home'])).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'ICON_NOT_FOUND' }) }),
+    );
+    expect(() => assertIcon('home', undefined)).toThrow(expect.objectContaining({ status: 422 }));
+  });
+});
