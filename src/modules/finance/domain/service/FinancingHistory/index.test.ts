@@ -88,3 +88,47 @@ it('SHOULD list a payment change with the term it replaced AND a return to SAC (
     type: 'PAYMENT_CHANGE',
   });
 });
+
+it('SHOULD omit the amounts of change events that carry none and the previous term of a SAC financing', () => {
+  const financing = buildFinancing({ installments: 24 });
+  const events = [
+    buildEvent({
+      id: 'e-pay',
+      installmentAmount: null,
+      installments: null,
+      kind: 'PAYMENT_CHANGE',
+    }),
+    buildEvent({ date: '2027-01-12', id: 'e-sac', installments: null }),
+  ];
+  const schedule = scheduleOf(financing, [], events, '2027-01');
+  const items = buildFinancingHistory({ events, financing, payments: [], schedule });
+
+  expect(items.find((item) => item.id === 'e-pay')).toMatchObject({
+    previous: { installments: 24, termKind: 'SAC' },
+    type: 'PAYMENT_CHANGE',
+  });
+  expect(items.find((item) => item.id === 'e-sac')).toMatchObject({
+    previous: { installmentAmount: undefined, termKind: 'FIXED_INSTALLMENT' },
+    type: 'TERM_CHANGE',
+  });
+});
+
+it('SHOULD list an extra payment of a fixed financing without its own mode', () => {
+  const financing = buildFinancing({
+    installmentAmount: null,
+    installments: 24,
+    termKind: 'FIXED_INSTALLMENT',
+  });
+  const events = [
+    buildEvent({ id: 'e-extra', installments: null, kind: 'EXTRA_PAYMENT', mode: null }),
+  ];
+  const schedule = scheduleOf(financing, [], events, '2027-01');
+  const items = buildFinancingHistory({
+    events,
+    financing,
+    payments: [buildPayment({ eventId: 'e-extra', month: null })],
+    schedule,
+  });
+
+  expect(items.find((item) => item.id === 'e-extra')).toMatchObject({ mode: undefined });
+});

@@ -88,3 +88,13 @@ describe('fixed installment (spec 171)', () => {
     expect((await setup.execute(input)).installmentAmount).toBeNull();
   });
 });
+
+it('SHOULD answer zeros after the last installment', async () => {
+  repositories.state.load.mockResolvedValue([
+    stateOf(buildFinancing({ installments: 1 }), [], [], '2027-01'),
+  ]);
+
+  const simulation = await setup.execute({ ...input, amount: 3840000 });
+
+  expect(simulation).toMatchObject({ installments: 0, nextAmortization: 0, nextInstallment: 0 });
+});
