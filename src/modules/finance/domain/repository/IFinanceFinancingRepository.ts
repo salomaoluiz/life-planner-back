@@ -1,7 +1,11 @@
 import FinancingEntity, { FinancingFee } from '@finance/domain/entity/FinancingEntity';
 import FinancingEventEntity from '@finance/domain/entity/FinancingEventEntity';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { FinancingMode, FinancingRateUnit } from '@finance/domain/service/FinancingSchedule';
+import {
+  FinancingMode,
+  FinancingRateUnit,
+  FinancingTermKind,
+} from '@finance/domain/service/FinancingSchedule';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface CreateFinancingEventRepositoryParams {
@@ -9,6 +13,7 @@ export interface CreateFinancingEventRepositoryParams {
   createdBy?: null | string;
   date: string;
   financingId: string;
+  installmentAmount?: null | number;
   installments?: null | number;
   kind: FinancingEventKind;
   mode?: FinancingMode | null;
@@ -22,6 +27,7 @@ export interface CreateFinancingRepositoryParams {
   createdBy?: null | string;
   fees: Omit<FinancingFee, 'id'>[];
   icon?: null | string;
+  installmentAmount?: null | number;
   installments: number;
   name: string;
   notes?: null | string;
@@ -33,8 +39,13 @@ export interface CreateFinancingRepositoryParams {
   rateValue: number;
   // `YYYY-MM`
   startMonth: string;
+  termKind?: FinancingTermKind;
 }
-export type FinancingEventKind = 'BALANCE_ADJUSTMENT' | 'EXTRA_PAYMENT' | 'TERM_CHANGE';
+export type FinancingEventKind =
+  | 'BALANCE_ADJUSTMENT'
+  | 'EXTRA_PAYMENT'
+  | 'PAYMENT_CHANGE'
+  | 'TERM_CHANGE';
 export interface FinancingLookup {
   color: null | string;
   icon: null | string;
@@ -64,6 +75,7 @@ export interface UpdateFinancingRepositoryParams {
   color?: null | string;
   fees?: Omit<FinancingFee, 'id'>[];
   icon?: null | string;
+  installmentAmount?: null | number;
   installments?: number;
   name?: string;
   notes?: null | string;
@@ -72,6 +84,7 @@ export interface UpdateFinancingRepositoryParams {
   rateUnit?: FinancingRateUnit;
   rateValue?: number;
   startMonth?: string;
+  termKind?: FinancingTermKind;
 }
 
 // Spec 167: financings, their fees and events, and the payment rows linked to them.

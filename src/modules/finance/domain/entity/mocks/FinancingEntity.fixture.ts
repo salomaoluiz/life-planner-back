@@ -40,6 +40,23 @@ export function buildFinancing(
     ...overrides,
   });
 }
+// Spec 171: the apartment paid with a fixed installment (R$ 178.500,00, 10,5% a.a., fees R$ 87,30, 87 months).
+export function buildFixedFinancing(
+  overrides: Partial<ConstructorParameters<typeof FinancingEntity>[0]> = {},
+) {
+  return buildFinancing({
+    amortizationMode: 'REDUCE_TERM',
+    fees: [{ amount: 8730, id: 'fee-1', name: 'Admin' }],
+    installmentAmount: 300000,
+    installments: 87,
+    name: 'Apartment',
+    principal: 17850000,
+    rateUnit: 'YEAR',
+    rateValue: 10.5,
+    termKind: 'FIXED_INSTALLMENT',
+    ...overrides,
+  });
+}
 export function buildPayment(overrides: Partial<FinancingPaymentRow> = {}): FinancingPaymentRow {
   return {
     amount: 219600,

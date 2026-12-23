@@ -129,6 +129,11 @@ async function financing(client: PrismaClient, id: string): Promise<ActivitySnap
     include: {
       account: { select: { name: true } },
       category: { select: { name: true } },
+      events: {
+        orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
+        take: 1,
+        where: { kind: { in: ['PAYMENT_CHANGE', 'TERM_CHANGE'] } },
+      },
       fees: true,
     },
     relationLoadStrategy: 'join',
@@ -138,6 +143,13 @@ async function financing(client: PrismaClient, id: string): Promise<ActivitySnap
   if (!row) {
     return null;
   }
+
+  // Spec 171 FR 20: the term in force is the latest TERM_CHANGE / PAYMENT_CHANGE, else the financing's own.
+  const change = row.events[0];
+  const fixedNow = change
+    ? change.kind === 'PAYMENT_CHANGE'
+    : row.term_kind === 'FIXED_INSTALLMENT';
+  const amountNow = change ? change.installment_amount : row.installment_amount;
 
   return {
     currency: row.currency,
@@ -151,13 +163,15 @@ async function financing(client: PrismaClient, id: string): Promise<ActivitySnap
       color: row.color,
       fees: row.fees.reduce((total, fee) => total + fee.amount, 0),
       icon: row.icon,
-      installments: row.installments,
+      installmentAmount: fixedNow && amountNow !== null ? Number(amountNow) : null,
+      installments: change?.kind === 'TERM_CHANGE' ? change.installments : row.installments,
       notes: row.notes,
       paymentDay: row.payment_day,
       principal: Number(row.principal),
       rateUnit: row.rate_unit,
       rateValue: Number(row.rate_value),
       startMonth: row.start_month.toISOString().slice(0, 7),
+      termKind: fixedNow ? 'FIXED_INSTALLMENT' : 'SAC',
     },
     label: row.name,
     modules: FINANCE,

@@ -5,6 +5,7 @@ import {
   FinancingAmortizationMode,
   FinancingEventKind,
   FinancingRateUnit,
+  FinancingTermKind,
   OwnerType,
 } from '@db/client';
 
@@ -16,6 +17,7 @@ export interface CreateFinancingDatasourceParams {
   created_by?: null | string;
   fees: FinancingFeeInput[];
   icon?: null | string;
+  installment_amount?: bigint | null;
   installments: number;
   name: string;
   notes?: null | string;
@@ -26,12 +28,14 @@ export interface CreateFinancingDatasourceParams {
   rate_unit: FinancingRateUnit;
   rate_value: number;
   start_month: Date;
+  term_kind?: FinancingTermKind;
 }
 export interface CreateFinancingEventDatasourceParams {
   balance?: bigint | null;
   created_by?: null | string;
   date: Date;
   financing_id: string;
+  installment_amount?: bigint | null;
   installments?: null | number;
   kind: FinancingEventKind;
   mode?: FinancingAmortizationMode | null;
@@ -73,6 +77,7 @@ export interface UpdateFinancingDatasourceParams {
   color?: null | string;
   fees?: FinancingFeeInput[];
   icon?: null | string;
+  installment_amount?: bigint | null;
   installments?: number;
   name?: string;
   notes?: null | string;
@@ -81,6 +86,7 @@ export interface UpdateFinancingDatasourceParams {
   rate_unit?: FinancingRateUnit;
   rate_value?: number;
   start_month?: Date;
+  term_kind?: FinancingTermKind;
 }
 
 // Spec 167: `financial_financings` (+ fees, events) and the payment rows linked to them.

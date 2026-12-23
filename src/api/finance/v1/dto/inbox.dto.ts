@@ -29,10 +29,13 @@ export const InboxItemApiSchema = z.object({
       fees: z.number().int(),
       icon: z.string().nullable(),
       id: z.uuid(),
+      // Spec 171: the fixed installment in force this month (null: SAC).
+      installmentAmount: z.number().int().nullable(),
       interest: z.number().int(),
       mode: z.enum(['REDUCE_INSTALLMENT', 'REDUCE_TERM']),
       month: z.string(),
       name: z.string(),
+      termKind: z.enum(['FIXED_INSTALLMENT', 'SAC']),
     })
     .optional(),
   financingId: z.uuid().optional(),

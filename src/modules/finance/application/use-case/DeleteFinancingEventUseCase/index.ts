@@ -11,7 +11,7 @@ import { IFinanceFinancingRepository } from '@finance/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
-// Spec 167 FR 23: undo of a balance adjustment or a term change; an extra payment goes with its row.
+// Spec 167 FR 23, 171 FR 12: undo of a balance adjustment, a term change or a payment change; an extra payment goes with its row.
 export class DeleteFinancingEventUseCase implements UseCaseWithParams<
   DeleteFinancingEventInput,
   FinancingState

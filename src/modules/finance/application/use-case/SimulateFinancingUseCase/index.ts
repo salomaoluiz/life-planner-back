@@ -14,9 +14,12 @@ import { validate } from '@shared/infra/validation';
 
 export interface FinancingSimulation {
   balance: number;
+  // Spec 171: the fixed installment after the change (kept for reduce term, the new one for reduce installment); null in SAC.
+  installmentAmount: null | number;
   installments: number;
   interestSaved: number;
   lastMonth: null | string;
+  nextAmortization: number;
   nextInstallment: number;
 }
 
@@ -71,9 +74,11 @@ export class SimulateFinancingUseCase implements UseCaseWithParams<
 
     return {
       balance: after?.opening ?? 0,
+      installmentAmount: after?.installmentAmount ?? null,
       installments: after ? simulated.months.filter((row) => row.month >= after.month).length : 0,
       interestSaved: state.schedule.interestToPay - simulated.interestToPay,
       lastMonth: simulated.lastMonth,
+      nextAmortization: after?.amortization ?? 0,
       nextInstallment: after?.installment ?? 0,
     };
   }

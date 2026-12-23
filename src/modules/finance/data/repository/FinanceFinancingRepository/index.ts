@@ -18,6 +18,9 @@ import {
 } from '@finance/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+function toBigInt(value: null | number | undefined): bigint | null | undefined {
+  return value === undefined || value === null ? value : BigInt(value);
+}
 function toDate(month: string): Date {
   return new Date(`${month.length === 7 ? `${month}-01` : month}T00:00:00.000Z`);
 }
@@ -45,6 +48,7 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
       created_by: params.createdBy,
       fees: toFees(params.fees),
       icon: params.icon,
+      installment_amount: toBigInt(params.installmentAmount),
       installments: params.installments,
       name: params.name,
       notes: params.notes,
@@ -55,6 +59,7 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
       rate_unit: params.rateUnit,
       rate_value: params.rateValue,
       start_month: toDate(params.startMonth),
+      term_kind: params.termKind,
     });
 
     return FinancingMapper.toDomain(row);
@@ -69,6 +74,7 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
       created_by: params.createdBy,
       date: toDate(params.date),
       financing_id: params.financingId,
+      installment_amount: toBigInt(params.installmentAmount),
       installments: params.installments,
       kind: params.kind,
       mode: params.mode,
@@ -161,6 +167,7 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
       color: params.color,
       fees: params.fees === undefined ? undefined : toFees(params.fees),
       icon: params.icon,
+      installment_amount: toBigInt(params.installmentAmount),
       installments: params.installments,
       name: params.name,
       notes: params.notes,
@@ -169,6 +176,7 @@ export class FinanceFinancingRepository implements IFinanceFinancingRepository {
       rate_unit: params.rateUnit,
       rate_value: params.rateValue,
       start_month: params.startMonth === undefined ? undefined : toDate(params.startMonth),
+      term_kind: params.termKind,
     });
 
     return FinancingMapper.toDomain(row);

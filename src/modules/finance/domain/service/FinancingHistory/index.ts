@@ -1,6 +1,11 @@
+import FinancingEntity from '@finance/domain/entity/FinancingEntity';
 import FinancingEventEntity from '@finance/domain/entity/FinancingEventEntity';
 import { FinancingPaymentRow } from '@finance/domain/repository';
-import { FinancingMode, FinancingSchedule } from '@finance/domain/service/FinancingSchedule';
+import {
+  FinancingMode,
+  FinancingSchedule,
+  FinancingTermKind,
+} from '@finance/domain/service/FinancingSchedule';
 
 export interface FinancingHistoryItem {
   amortization?: number;
@@ -9,24 +14,64 @@ export interface FinancingHistoryItem {
   difference?: number;
   extra?: number;
   id: string;
+  installmentAmount?: number;
   installments?: number;
   interest?: number;
   mode?: FinancingMode;
+  // Spec 171 FR 12: the term in force before a TERM_CHANGE / PAYMENT_CHANGE.
+  previous?: FinancingHistoryPrevious;
   transactionId?: string;
-  type: 'BALANCE_ADJUSTMENT' | 'EXTRA_PAYMENT' | 'INSTALLMENT' | 'TERM_CHANGE';
+  type: 'BALANCE_ADJUSTMENT' | 'EXTRA_PAYMENT' | 'INSTALLMENT' | 'PAYMENT_CHANGE' | 'TERM_CHANGE';
+}
+export interface FinancingHistoryPrevious {
+  installmentAmount?: number;
+  installments?: number;
+  termKind: FinancingTermKind;
 }
 
 export const FINANCING_HISTORY_PAGE = 30;
+
+// Spec 171 FR 12: the term in force before each term/payment change (events come ordered like the schedule reads them).
+function previousTerms(
+  financing: FinancingEntity,
+  events: FinancingEventEntity[],
+): Map<string, FinancingHistoryPrevious> {
+  const result = new Map<string, FinancingHistoryPrevious>();
+  let current: FinancingHistoryPrevious =
+    financing.termKind === 'FIXED_INSTALLMENT'
+      ? {
+          installmentAmount: financing.installmentAmount ?? undefined,
+          termKind: 'FIXED_INSTALLMENT',
+        }
+      : { installments: financing.installments, termKind: 'SAC' };
+
+  for (const event of events) {
+    if (event.kind === 'PAYMENT_CHANGE') {
+      result.set(event.id, current);
+      current = {
+        installmentAmount: event.installmentAmount ?? undefined,
+        termKind: 'FIXED_INSTALLMENT',
+      };
+    } else if (event.kind === 'TERM_CHANGE') {
+      result.set(event.id, current);
+      current = { installments: event.installments ?? undefined, termKind: 'SAC' };
+    }
+  }
+
+  return result;
+}
 
 // Spec 167 FR 30: "Pagamentos feitos", newest first (date, then id). An installment carries the interest /
 // amortization split the schedule computed for its month.
 export function buildFinancingHistory(params: {
   events: FinancingEventEntity[];
+  financing: FinancingEntity;
   payments: FinancingPaymentRow[];
   schedule: FinancingSchedule;
 }): FinancingHistoryItem[] {
-  const { events, payments, schedule } = params;
+  const { events, financing, payments, schedule } = params;
   const items: FinancingHistoryItem[] = [];
+  const previous = previousTerms(financing, events);
   const differences = new Map(
     schedule.months.flatMap((month) =>
       month.adjustments.map((adjustment) => [adjustment.id, adjustment.difference] as const),
@@ -80,11 +125,20 @@ export function buildFinancingHistory(params: {
         id: event.id,
         type: 'BALANCE_ADJUSTMENT',
       });
+    } else if (event.kind === 'PAYMENT_CHANGE') {
+      items.push({
+        date: event.date,
+        id: event.id,
+        installmentAmount: event.installmentAmount ?? undefined,
+        previous: previous.get(event.id),
+        type: 'PAYMENT_CHANGE',
+      });
     } else {
       items.push({
         date: event.date,
         id: event.id,
         installments: event.installments ?? undefined,
+        previous: previous.get(event.id),
         type: 'TERM_CHANGE',
       });
     }

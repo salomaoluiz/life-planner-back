@@ -83,3 +83,50 @@ it('SHOULD refuse an owner the caller cannot read, an archived family AND invali
     response: { code: 'FINANCING_ACCOUNT_INVALID' },
   });
 });
+
+describe('fixed installment (spec 171)', () => {
+  const fixedForm = {
+    ...form,
+    installmentAmount: 300000,
+    installments: undefined,
+  };
+
+  it('SHOULD store the amount, the months computed now AND the REDUCE_TERM default (AC 1)', async () => {
+    await setup.execute(fixedForm);
+
+    expect(repositories.financing.createFinancing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amortizationMode: 'REDUCE_TERM',
+        installmentAmount: 300000,
+        installments: 87,
+        termKind: 'FIXED_INSTALLMENT',
+      }),
+    );
+  });
+
+  it('SHOULD refuse an amount under the minimum with the minimum in the body (AC 2)', async () => {
+    await expect(setup.execute({ ...fixedForm, installmentAmount: 157870 })).rejects.toMatchObject({
+      response: { code: 'FINANCING_INSTALLMENT_TOO_LOW', minimum: 157871 },
+    });
+    // At the minimum the amount is not "too low"; it only fails the 600 months limit.
+    await expect(setup.execute({ ...fixedForm, installmentAmount: 157871 })).rejects.toMatchObject({
+      response: { code: 'FINANCING_TERM_INVALID' },
+    });
+    expect(repositories.financing.createFinancing).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse more than one term field AND an amount above the limit', async () => {
+    await expect(setup.execute({ ...fixedForm, installments: 119 })).rejects.toMatchObject({
+      response: { code: 'FINANCING_TERM_INVALID' },
+    });
+    await expect(setup.execute({ ...fixedForm, installmentAmount: 10000000001 })).rejects.toThrow();
+  });
+
+  it('SHOULD accept an amount that pays the financing off in one installment', async () => {
+    await setup.execute({ ...fixedForm, installmentAmount: 20000000, principal: 100000 });
+
+    expect(repositories.financing.createFinancing).toHaveBeenCalledWith(
+      expect.objectContaining({ installments: 1, termKind: 'FIXED_INSTALLMENT' }),
+    );
+  });
+});

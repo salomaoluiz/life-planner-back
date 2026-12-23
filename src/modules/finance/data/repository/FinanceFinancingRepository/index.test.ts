@@ -120,3 +120,32 @@ it('SHOULD delegate counts, deletes and the unlink', async () => {
   expect(spies.datasource.deleteEvent).toHaveBeenCalledWith('event-1');
   expect(spies.datasource.unlinkTransaction).toHaveBeenCalledWith('t1');
 });
+
+it('SHOULD store the fixed installment amount as a bigint on create, update AND PAYMENT_CHANGE (spec 171)', async () => {
+  spies.datasource.create.mockResolvedValue({});
+  spies.datasource.update.mockResolvedValue({});
+  spies.datasource.createEvent.mockResolvedValue({});
+
+  await setup.createFinancing({
+    ...createParams,
+    installmentAmount: 300000,
+    termKind: 'FIXED_INSTALLMENT',
+  });
+  expect(spies.datasource.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({ installment_amount: BigInt(300000), term_kind: 'FIXED_INSTALLMENT' }),
+  );
+  await setup.updateFinancing('financing-1', { installmentAmount: null, termKind: 'SAC' });
+  expect(spies.datasource.update).toHaveBeenLastCalledWith(
+    'financing-1',
+    expect.objectContaining({ installment_amount: null, term_kind: 'SAC' }),
+  );
+  await setup.createFinancingEvent({
+    date: '2027-01-20',
+    financingId: 'f',
+    installmentAmount: 350000,
+    kind: 'PAYMENT_CHANGE',
+  });
+  expect(spies.datasource.createEvent).toHaveBeenLastCalledWith(
+    expect.objectContaining({ installment_amount: BigInt(350000), kind: 'PAYMENT_CHANGE' }),
+  );
+});

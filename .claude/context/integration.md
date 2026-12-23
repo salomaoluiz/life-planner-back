@@ -307,6 +307,10 @@ Contract changes for the frontend (all additive; `includeInbox=false` restores t
 
 Contract in `api.md`. New enum value `FINANCING` on the inbox `source` and the activity entity type; items and transactions gain `financingId`; env `FINANCE_FINANCING_JOB_ENABLED` (default true) for the monthly job (day 1, 00:10 São Paulo, advisory lock 167001). Frontend: routes `/financial/financing[/id]`.
 
+### Fixed installment (spec 171)
+
+Contract in `api.md` ("Fixed installment"): the financing form sends exactly one of `installments | monthlyAmortization | installmentAmount` (create, preview, `POST /:id/term`; edit at most one); new 422 `FINANCING_INSTALLMENT_TOO_LOW { minimum }`; summaries/detail carry `termKind`, `installmentAmount`, `belowMinimum`, `minimumInstallment`; history has `PAYMENT_CHANGE` (undo through the same `DELETE /events/:eventId`) and `previous`; the inbox financing panel and the simulation carry the fixed amount. Everything is additive: a client that never sends `installmentAmount` behaves as 167. New enum values: `FinancingEventKind.PAYMENT_CHANGE`, `FinancingTermKind`.
+
 ## Savings goals (spec 168)
 
 Contract in `api.md`. New values `GOAL` (inbox source, activity entity), `TRANSFER` and `CONTRIBUTION` (inbox kinds); items gain `goalId`, `toAccountId`, `assetId`, `goal`; transfer and BUY creates accept `inboxItemId`; env `FINANCE_GOAL_JOB_ENABLED` (default true, day 1 at 00:15 São Paulo, advisory lock 168001) and `FINANCE_GOAL_GATE_TTL_MS` (default 60000, 0 disables). Frontend: routes `/financial/goals[/id]`, modal `goal-form`, record modals with a `goal` context.

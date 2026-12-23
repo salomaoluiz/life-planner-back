@@ -3,6 +3,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { PreviewFinancingInput, PreviewFinancingSchema } from '@finance/application/dto/Financing';
 import {
   assertStartMonth,
+  assertTermFields,
   FinancingPreview,
   previewOf,
 } from '@finance/application/service/FinancingRules';
@@ -22,11 +23,15 @@ export class PreviewFinancingUseCase implements UseCaseWithParams<
       throw new ForbiddenException('Owner not accessible');
     }
 
+    assertTermFields(input, true);
     assertStartMonth(input.startMonth, input.today);
 
     return previewOf({
-      amortizationMode: input.amortizationMode,
+      amortizationMode:
+        input.amortizationMode ??
+        (input.installmentAmount === undefined ? 'REDUCE_INSTALLMENT' : 'REDUCE_TERM'),
       feesTotal: input.fees.reduce((total, fee) => total + fee.amount, 0),
+      installmentAmount: input.installmentAmount,
       installments: input.installments,
       monthlyAmortization: input.monthlyAmortization,
       principal: input.principal,

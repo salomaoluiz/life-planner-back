@@ -3,9 +3,12 @@ import {
   computeSchedule,
   equivalentRate,
   installmentsFromAmortization,
+  minimumInstallmentOf,
   monthlyRate,
   monthsBetween,
+  monthsToPayOff,
   paymentDateOf,
+  reducedInstallmentAmount,
   ScheduleFinancing,
 } from './index';
 
@@ -29,19 +32,29 @@ const carMock: ScheduleFinancing = {
   rateValue: 1.49,
   startMonth: '2027-01',
 };
+// Spec 171: the apartment paid with a fixed installment of R$ 3.000,00.
+const fixedMock: ScheduleFinancing = {
+  ...apartmentMock,
+  installmentAmount: 300000,
+  installments: 87,
+  termKind: 'FIXED_INSTALLMENT',
+};
 
 // endregion Mocks
 
-const mocks = { apartment: apartmentMock, car: carMock };
+const mocks = { apartment: apartmentMock, car: carMock, fixed: fixedMock };
 const spies = {};
 const setup = {
   addMonths,
   computeSchedule,
   equivalentRate,
   installmentsFromAmortization,
+  minimumInstallmentOf,
   monthlyRate,
   monthsBetween,
+  monthsToPayOff,
   paymentDateOf,
+  reducedInstallmentAmount,
 };
 
 export { mocks, setup, spies };

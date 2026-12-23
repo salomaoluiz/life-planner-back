@@ -1,4 +1,8 @@
-import { buildEvent, buildPayment } from '@finance/domain/entity/mocks/FinancingEntity.fixture';
+import {
+  buildEvent,
+  buildFixedFinancing,
+  buildPayment,
+} from '@finance/domain/entity/mocks/FinancingEntity.fixture';
 import { FinanceInboxStatus } from '@finance/domain/enum';
 
 import { scheduleOf } from './index';
@@ -145,5 +149,55 @@ describe('sync', () => {
     const state = await setup.sync(buildFinancing(), '2027-01-15');
 
     expect(state.item?.status).toBe('OPEN');
+  });
+});
+
+describe('fixed installment (spec 171)', () => {
+  it('SHOULD bring R$ 3.000,00 every month, described with the projected total (AC 3)', async () => {
+    await setup.sync(buildFixedFinancing(), '2027-01-15');
+
+    expect(spies.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 300000, description: 'Apartment · parcela 1 de 87' }),
+    );
+  });
+
+  it('SHOULD bring the remainder in the last month (AC 3)', async () => {
+    spies.findFinancingPayments.mockResolvedValue(
+      Array.from({ length: 86 }, (_, index) =>
+        buildPayment({
+          amount: 300000,
+          month: `${2027 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`,
+          transactionId: `t${index}`,
+        }),
+      ),
+    );
+
+    await setup.sync(buildFixedFinancing(), '2034-03-02');
+
+    expect(spies.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 77102, description: 'Apartment · parcela 87 de 87' }),
+    );
+  });
+
+  it('SHOULD keep the amount and shrink the total after paying more (AC 4)', async () => {
+    spies.findFinancingPayments.mockResolvedValue([
+      buildPayment({ amount: 350000, month: '2027-01' }),
+    ]);
+
+    await setup.sync(buildFixedFinancing(), '2027-02-05');
+
+    expect(spies.createInboxItem).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 300000, description: 'Apartment · parcela 2 de 86' }),
+    );
+  });
+
+  it('SHOULD use the amount of a payment change on the open item (AC 8)', async () => {
+    spies.findFinancingEvents.mockResolvedValue([
+      buildEvent({ installmentAmount: 350000, installments: null, kind: 'PAYMENT_CHANGE' }),
+    ]);
+
+    await setup.sync(buildFixedFinancing(), '2027-01-15');
+
+    expect(spies.createInboxItem).toHaveBeenCalledWith(expect.objectContaining({ amount: 350000 }));
   });
 });

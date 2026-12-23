@@ -5,7 +5,11 @@ import {
 } from '@api/finance/v1/dto/financing.dto';
 import { FinancingState } from '@finance/application/service/FinancingState';
 import { FinanceInboxStatus } from '@finance/domain/enum';
-import { equivalentRate, monthlyRate } from '@finance/domain/service/FinancingSchedule';
+import {
+  equivalentRate,
+  FinancingTermKind,
+  monthlyRate,
+} from '@finance/domain/service/FinancingSchedule';
 
 export function toScheduleRows(state: FinancingState): ScheduleRowApi[] {
   const first = state.schedule.next?.month;
@@ -23,8 +27,22 @@ export function toScheduleRows(state: FinancingState): ScheduleRowApi[] {
     }));
 }
 
+// Spec 171: the term in force now (the next installment's, or the last month's once paid off).
 function round4(value: number): number {
   return Math.round(value * 10000) / 10000;
+}
+function termOf(state: FinancingState): {
+  installmentAmount: null | number;
+  termKind: FinancingTermKind;
+} {
+  const { financing, schedule } = state;
+  const row = schedule.next ?? schedule.months[schedule.months.length - 1];
+  const installmentAmount = row ? row.installmentAmount : financing.installmentAmount;
+
+  return {
+    installmentAmount,
+    termKind: installmentAmount === null ? 'SAC' : 'FIXED_INSTALLMENT',
+  };
 }
 
 // Spec 167 FR 29: the status pill of the current month.
@@ -60,11 +78,13 @@ export function toFinancingDetail(state: FinancingState, today: string): Financi
 }
 export function toFinancingSummary(state: FinancingState, today: string): FinancingSummaryApi {
   const { financing, schedule } = state;
+  const term = termOf(state);
 
   return {
     accountId: financing.accountId,
     amortizedTotal: schedule.amortizedTotal,
     balance: schedule.balance,
+    belowMinimum: schedule.belowMinimum,
     categoryId: financing.categoryId,
     color: financing.color,
     current: toCurrent(state, today),
@@ -72,8 +92,10 @@ export function toFinancingSummary(state: FinancingState, today: string): Financ
     feesTotal: financing.feesTotal,
     icon: financing.icon,
     id: financing.id,
+    installmentAmount: term.installmentAmount,
     interestPaid: schedule.interestPaid,
     lastMonth: schedule.lastMonth,
+    minimumInstallment: schedule.minimumInstallment,
     mode: financing.amortizationMode,
     monthlyRate: round4(monthlyRate(financing.rateValue, financing.rateUnit) * 100),
     name: financing.name,
@@ -87,6 +109,7 @@ export function toFinancingSummary(state: FinancingState, today: string): Financ
     rateValue: financing.rateValue,
     remainingInstallments: schedule.remaining,
     status: toStatus(state),
+    termKind: term.termKind,
   };
 }
 

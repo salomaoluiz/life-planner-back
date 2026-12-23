@@ -22,6 +22,7 @@ export class FinancingMapper {
       date: isoDate(raw.date),
       financingId: raw.financing_id,
       id: raw.id,
+      installmentAmount: raw.installment_amount === null ? null : Number(raw.installment_amount),
       installments: raw.installments,
       kind: raw.kind,
       mode: raw.mode,
@@ -57,6 +58,7 @@ export class FinancingMapper {
         .map((fee) => ({ amount: fee.amount, id: fee.id, name: fee.name })),
       icon: raw.icon,
       id: raw.id,
+      installmentAmount: raw.installment_amount === null ? null : Number(raw.installment_amount),
       installments: raw.installments,
       name: raw.name,
       notes: raw.notes,
@@ -67,6 +69,7 @@ export class FinancingMapper {
       rateUnit: raw.rate_unit,
       rateValue: Number(raw.rate_value),
       startMonth: isoDate(raw.start_month).slice(0, 7),
+      termKind: raw.term_kind,
       updatedAt: raw.updated_at,
     });
   }

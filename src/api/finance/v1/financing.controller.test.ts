@@ -108,3 +108,35 @@ describe('writes', () => {
     ).rejects.toThrow(ValidationError);
   });
 });
+
+describe('fixed installment (spec 171)', () => {
+  it('SHOULD forward installmentAmount on create, preview AND term change', async () => {
+    const fixed = { ...form, installmentAmount: 300000, installments: undefined };
+
+    await setup.create(mocks.request, fixed as never, {});
+    await setup.preview(mocks.request, fixed as never, {});
+    await setup.changeTerm(mocks.request, mocks.id, { installmentAmount: 350000 }, {});
+    await setup.changeTerm(mocks.request, mocks.id, { monthlyAmortization: 150000 }, {});
+
+    expect(mocks.service.create).toHaveBeenLastCalledWith(
+      mocks.userId,
+      expect.objectContaining({ installmentAmount: 300000 }),
+      expect.anything(),
+    );
+    expect(mocks.service.changeTerm).toHaveBeenCalledWith(
+      mocks.userId,
+      mocks.id,
+      { installmentAmount: 350000 },
+      expect.anything(),
+    );
+  });
+
+  it('SHOULD refuse a non-integer amount AND an unknown term field', async () => {
+    await expect(
+      setup.changeTerm(mocks.request, mocks.id, { installmentAmount: 1.5 } as never, {}),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      setup.changeTerm(mocks.request, mocks.id, { amount: 1 } as never, {}),
+    ).rejects.toThrow(ValidationError);
+  });
+});
