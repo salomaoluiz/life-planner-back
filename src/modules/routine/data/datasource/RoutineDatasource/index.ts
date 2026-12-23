@@ -398,9 +398,11 @@ export class RoutineDatasource implements IRoutineDatasource {
             break;
           case 'SINGLE':
             await tx.routineTaskRotation.deleteMany({ where: { task_id: row.id } });
+            // Prisma runs a nested `deleteMany` after the `create`, which would drop the new row: delete first.
+            await tx.routineTaskAssignee.deleteMany({ where: { task_id: row.id } });
             await tx.routineTask.update({
               data: {
-                assignees: { create: [{ user_id: outcome.userId }], deleteMany: {} },
+                assignees: { create: [{ user_id: outcome.userId }] },
                 assignment_mode: RoutineAssignmentMode.ASSIGNEES,
               },
               where: { id: row.id },
@@ -458,6 +460,11 @@ export class RoutineDatasource implements IRoutineDatasource {
           });
         }
 
+        if (update.assigneeIds !== undefined) {
+          // Prisma runs a nested `deleteMany` after the `create`, which would drop the new rows: delete first.
+          await tx.routineTaskAssignee.deleteMany({ where: { task_id: id } });
+        }
+
         return tx.routineTask.update({
           data: {
             ...taskData(update),
@@ -465,10 +472,7 @@ export class RoutineDatasource implements IRoutineDatasource {
             ...(update.assigneeIds === undefined
               ? {}
               : {
-                  assignees: {
-                    create: update.assigneeIds.map((user_id) => ({ user_id })),
-                    deleteMany: {},
-                  },
+                  assignees: { create: update.assigneeIds.map((user_id) => ({ user_id })) },
                 }),
           },
           include: TASK_INCLUDE,

@@ -188,10 +188,12 @@ describe('RoutineDatasource', () => {
 
     await datasource.updateTask('t-1', { assigneeIds: ['u2'], endDate: null });
 
+    // The old rows go first: a nested deleteMany would run after the create and drop the new one.
+    expect(spies.assigneeDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-1' } });
     expect(spies.taskUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
-          assignees: { create: [{ user_id: 'u2' }], deleteMany: {} },
+          assignees: { create: [{ user_id: 'u2' }] },
           end_date: null,
         },
       }),
@@ -351,7 +353,7 @@ describe('RoutineDatasource', () => {
 
     expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-1' } });
     expect(spies.taskUpdate.mock.calls[0][0].data).toMatchObject({
-      assignees: { create: [{ user_id: 'u1' }], deleteMany: {} },
+      assignees: { create: [{ user_id: 'u1' }] },
       assignment_mode: 'ASSIGNEES',
     });
   });
@@ -456,7 +458,7 @@ describe('RoutineDatasource', () => {
       expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-4' } });
       expect(spies.taskUpdate).toHaveBeenCalledWith({
         data: {
-          assignees: { create: [{ user_id: 'u3' }], deleteMany: {} },
+          assignees: { create: [{ user_id: 'u3' }] },
           assignment_mode: 'ASSIGNEES',
         },
         where: { id: 't-3' },
