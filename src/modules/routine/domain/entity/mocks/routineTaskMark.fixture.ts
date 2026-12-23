@@ -1,0 +1,47 @@
+import { DayTask } from '@routine/domain/entity/DayTask';
+import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { RoutineMarkStatus } from '@routine/domain/enum';
+import { IRoutineMarkRepository } from '@routine/domain/repository';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+export function dayTaskFixture(overrides: Partial<DayTask> = {}): DayTask {
+  return {
+    ...taskFixture(),
+    routine: {
+      archived: false,
+      color: '#4F5BD5',
+      icon: 'clock-outline',
+      id: 'routine-1',
+      name: 'House',
+      ownerId: 'user-1',
+      ownerType: OwnerType.USER,
+    },
+    ...overrides,
+  };
+}
+export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): RoutineTaskMarkEntity {
+  return {
+    doneById: 'user-1',
+    doneOn: '2026-12-21',
+    dueDate: '2026-12-21',
+    id: 'mark-1',
+    markedAt: new Date('2026-12-21T12:00:00.000Z'),
+    markedById: 'user-1',
+    skipReason: null,
+    skipReasonKey: null,
+    status: RoutineMarkStatus.DONE,
+    taskId: 'task-1',
+    ...overrides,
+  };
+}
+export function routineMarkRepositorySpies(): Record<keyof IRoutineMarkRepository, jest.Mock> {
+  return {
+    countByRoutine: jest.fn().mockResolvedValue(0),
+    countByTasks: jest.fn().mockResolvedValue(new Map()),
+    findDayTasks: jest.fn().mockResolvedValue([]),
+    findMarks: jest.fn().mockResolvedValue([]),
+    findTaskForMark: jest.fn(),
+    withTaskLock: jest.fn(),
+  };
+}

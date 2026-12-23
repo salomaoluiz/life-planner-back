@@ -3,11 +3,12 @@ import { Database } from '@shared/infra/db/Database';
 
 import { ActivitySnapshotDatasource } from './index';
 
-function reader(routine: unknown, task: unknown = null) {
+function reader(routine: unknown, task: unknown = null, mark: unknown = null) {
   const client = {
     family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
     routine: { findUnique: jest.fn().mockResolvedValue(routine) },
     routineTask: { findUnique: jest.fn().mockResolvedValue(task) },
+    routineTaskMark: { findUnique: jest.fn().mockResolvedValue(mark) },
     user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
   };
 
@@ -88,5 +89,62 @@ describe('routine snapshots', () => {
 
     expect(snapshot?.fields).toMatchObject({ endDate: '2027-01-01', time: null });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK, 'x')).resolves.toBeNull();
+  });
+});
+
+describe('routine mark snapshots', () => {
+  const row = {
+    done_by: { name: 'Marina' },
+    done_on: new Date('2026-12-21T00:00:00.000Z'),
+    due_date: new Date('2026-12-24T00:00:00.000Z'),
+    id: 'm-1',
+    marked_by: { name: 'Ana' },
+    skip_reason: null,
+    skip_reason_key: null,
+    status: 'DONE',
+    task: { name: 'Trash', routine: { name: 'House', owner: 'USER', owner_id: 'u-1' } },
+  };
+
+  it('SHOULD describe a mark with names only', async () => {
+    const snapshot = await reader(null, null, row).read(
+      ActivityEntityType.ROUTINE_TASK_MARK,
+      'm-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      bookingDate: '2026-12-24',
+      entityId: 'm-1',
+      fields: {
+        doneBy: 'Marina',
+        doneOn: '2026-12-21',
+        dueDate: '2026-12-24',
+        markedBy: 'Ana',
+        routine: 'House',
+        status: 'DONE',
+        task: 'Trash',
+      },
+      label: 'Trash',
+      modules: [ActivityModule.ROUTINE],
+      owners: [{ ownerId: 'u-1', ownerType: 'USER' }],
+    });
+  });
+
+  it('SHOULD show null names when the users are gone AND answer null for a missing mark', async () => {
+    const snapshot = await reader(null, null, {
+      ...row,
+      done_by: null,
+      marked_by: null,
+      skip_reason: 'No time',
+      skip_reason_key: 'NO_TIME',
+      status: 'SKIPPED',
+    }).read(ActivityEntityType.ROUTINE_TASK_MARK, 'm-1');
+
+    expect(snapshot?.fields).toMatchObject({
+      doneBy: null,
+      markedBy: null,
+      skipReason: 'No time',
+      skipReasonKey: 'NO_TIME',
+    });
+    await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK_MARK, 'x')).resolves.toBeNull();
   });
 });

@@ -1,0 +1,233 @@
+import { DayTask } from '@routine/domain/entity/DayTask';
+import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import {
+  OccurrenceStateValue,
+  RecurrenceUnit,
+  RoutineDayPeriod,
+  RoutineFrequencyKind,
+  RoutineMarkStatus,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
+
+import { build } from './index';
+
+const clock = { minutes: 600, today: '2026-12-21' };
+const daily: Pick<DayTask, 'frequency' | 'startDate'> = {
+  frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+  startDate: '2026-01-01',
+};
+function dayTask(id: string, overrides: Partial<DayTask> = {}): DayTask {
+  return dayTaskFixture({ ...daily, id, name: id, ...overrides });
+}
+function once(startDate: string, id = 'task-once'): DayTask {
+  return dayTaskFixture({
+    frequency: { kind: RoutineFrequencyKind.ONCE },
+    id,
+    name: id,
+    startDate,
+  });
+}
+function run(tasks = [dayTask('task-1')], marks = [markFixture()], date = clock.today) {
+  return build({ clock, date, marks, tasks });
+}
+function weekly(times: number, id = 'task-w'): DayTask {
+  return dayTaskFixture({
+    frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: times },
+    id,
+    name: id,
+    startDate: '2026-12-01',
+  });
+}
+
+describe('DayOccurrences.build', () => {
+  it('SHOULD list a daily task as pending', () => {
+    const day = run([dayTask('task-1')], []);
+
+    expect(day.items).toHaveLength(1);
+    expect(day.items[0]).toMatchObject({ dueDate: '2026-12-21', mark: null, state: 'PENDING' });
+    expect(day.summary).toEqual({ done: 0, due: 1, skipped: 0 });
+  });
+
+  it('SHOULD put an unmarked occurrence of yesterday in previous AND not one of 8 days ago', () => {
+    const day = run([dayTask('task-1')], []);
+
+    expect(day.previous.map((item) => item.dueDate)).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(day.previous.every((item) => item.state === OccurrenceStateValue.OVERDUE)).toBe(true);
+  });
+
+  it('SHOULD keep a ONCE of 20 days ago in previous until it is marked', () => {
+    const task = once('2026-12-01');
+
+    expect(run([task], []).previous.map((item) => item.dueDate)).toEqual(['2026-12-01']);
+    expect(
+      run([task], [markFixture({ dueDate: '2026-12-01', taskId: 'task-once' })]).previous,
+    ).toEqual([]);
+  });
+
+  it('SHOULD show nothing in previous or upcoming on a day that is not today', () => {
+    const day = run([dayTask('task-1')], [], '2026-12-23');
+
+    expect(day.previous).toEqual([]);
+    expect(day.upcoming).toEqual([]);
+    expect(day.items[0]).toMatchObject({ dueDate: '2026-12-23', state: 'PENDING' });
+  });
+
+  it('SHOULD list the next 7 days, unmarked only, INTERVAL and ONCE only, capped at 20', () => {
+    const many = Array.from({ length: 5 }, (_, index) => dayTask(`task-${index}`));
+    const day = run(
+      [...many, weekly(2)],
+      [markFixture({ dueDate: '2026-12-22', taskId: 'task-0' })],
+    );
+
+    expect(day.upcoming).toHaveLength(20);
+    expect(day.upcoming.every((item) => item.dueDate > '2026-12-21')).toBe(true);
+    expect(day.upcoming.some((item) => item.task.id === 'task-w')).toBe(false);
+    expect(
+      day.upcoming.some((item) => item.task.id === 'task-0' && item.dueDate === '2026-12-22'),
+    ).toBe(false);
+  });
+
+  it('SHOULD show a TIMES_PER_WEEK task with its counter on each day while the target is open', () => {
+    const task = weekly(2);
+
+    expect(run([task], [], '2026-12-23').items[0]).toMatchObject({
+      state: 'PENDING',
+      week: { done: 0, target: 2 },
+    });
+    expect(run([task], []).previous).toEqual([]);
+  });
+
+  it('SHOULD move a TIMES_PER_WEEK task to week goals when the target is met', () => {
+    const task = weekly(2);
+    const marks = [
+      markFixture({
+        dueDate: '2026-12-21',
+        markedAt: new Date('2026-12-21T08:00:00Z'),
+        taskId: 'task-w',
+      }),
+      markFixture({
+        dueDate: '2026-12-23',
+        id: 'm2',
+        markedAt: new Date('2026-12-23T08:00:00Z'),
+        taskId: 'task-w',
+      }),
+    ];
+    const thursday = run([task], marks, '2026-12-24');
+
+    expect(thursday.items).toEqual([]);
+    expect(thursday.weekGoals).toHaveLength(1);
+    expect(thursday.weekGoals[0]).toMatchObject({
+      dueDate: '2026-12-23',
+      state: 'DONE',
+      week: { done: 2, target: 2 },
+    });
+
+    const monday = run([task], marks, '2026-12-21');
+
+    expect(monday.weekGoals).toEqual([]);
+    expect(monday.items[0]).toMatchObject({ state: 'DONE', week: { done: 2, target: 2 } });
+  });
+
+  it('SHOULD NOT count skipped marks toward the week target', () => {
+    const marks = [
+      markFixture({ status: RoutineMarkStatus.SKIPPED, taskId: 'task-w' }),
+      markFixture({
+        dueDate: '2026-12-22',
+        id: 'm2',
+        status: RoutineMarkStatus.SKIPPED,
+        taskId: 'task-w',
+      }),
+    ];
+    const day = run([weekly(2)], marks, '2026-12-23');
+
+    expect(day.items[0].week).toEqual({ done: 0, target: 2 });
+    expect(day.weekGoals).toEqual([]);
+  });
+
+  it('SHOULD show a mark done ahead on its due date AND keep the next occurrence on schedule', () => {
+    const task = dayTask('task-3', {
+      frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+      startDate: '2026-12-18',
+    });
+    const mark = markFixture({ doneOn: '2026-12-21', dueDate: '2026-12-24', taskId: 'task-3' });
+
+    expect(run([task], [mark], '2026-12-24').items[0]).toMatchObject({ state: 'DONE' });
+    expect(run([task], [mark], '2026-12-27').items[0]).toMatchObject({
+      dueDate: '2026-12-27',
+      state: 'PENDING',
+    });
+  });
+
+  it('SHOULD show a mark nowhere when its date is no longer due', () => {
+    const task = dayTask('task-1', {
+      frequency: { interval: 2, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+      startDate: '2026-12-21',
+    });
+    const mark = markFixture({ dueDate: '2026-12-22', taskId: 'task-1' });
+    const day = run([task], [mark], '2026-12-22');
+
+    expect(day.items).toEqual([]);
+    expect(run([task], [mark]).upcoming.map((item) => item.dueDate)).not.toContain('2026-12-22');
+  });
+
+  it('SHOULD leave skipped out of due AND count done, ignoring previous and upcoming', () => {
+    const tasks = [dayTask('task-1'), dayTask('task-2'), dayTask('task-3')];
+    const marks = [
+      markFixture({ taskId: 'task-1' }),
+      markFixture({ id: 'm2', status: RoutineMarkStatus.SKIPPED, taskId: 'task-2' }),
+    ];
+
+    expect(run(tasks, marks).summary).toEqual({ done: 1, due: 2, skipped: 1 });
+  });
+
+  it('SHOULD never mark a future day overdue AND respect start and end dates', () => {
+    const ended = dayTask('task-end', { endDate: '2026-12-20' });
+    const later = dayTask('task-later', { startDate: '2026-12-25' });
+    const day = run([ended, later, dayTask('task-1')], [], '2026-12-26');
+
+    expect(day.items.map((item) => item.task.id)).toEqual(['task-1', 'task-later']);
+    expect(day.items.every((item) => item.state === 'PENDING')).toBe(true);
+  });
+
+  it('SHOULD order EXACT by time, then PERIOD, then ANY, then names without accents', () => {
+    function at(id: string, time: DayTask['time'], name = id): DayTask {
+      return dayTask(id, { name, time });
+    }
+    const tasks = [
+      at('any', { kind: RoutineTimeKind.ANY }),
+      at('evening', { kind: RoutineTimeKind.PERIOD, period: RoutineDayPeriod.EVENING }),
+      at('morning', { kind: RoutineTimeKind.PERIOD, period: RoutineDayPeriod.MORNING }),
+      at('late', { kind: RoutineTimeKind.EXACT, time: '15:00' }),
+      at('early', { kind: RoutineTimeKind.EXACT, time: '08:00' }),
+      at('b', { kind: RoutineTimeKind.ANY }, 'Banho'),
+      at('a', { kind: RoutineTimeKind.ANY }, 'água'),
+    ];
+
+    expect(run(tasks, []).items.map((item) => item.task.id)).toEqual([
+      'early',
+      'late',
+      'morning',
+      'evening',
+      'a',
+      'any',
+      'b',
+    ]);
+  });
+
+  it('SHOULD order previous by due date', () => {
+    const day = run([dayTask('task-b'), dayTask('task-a')], []);
+
+    expect(day.previous.slice(0, 2).map((item) => `${item.dueDate}/${item.task.id}`)).toEqual([
+      '2026-12-14/task-a',
+      '2026-12-14/task-b',
+    ]);
+  });
+});

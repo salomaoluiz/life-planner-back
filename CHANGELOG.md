@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.36.0] - 2026-12-23
+
+### Added
+
+- Routine marks API (spec 174): `PUT|DELETE /routines/tasks/:taskId/marks/:dueDate` mark an occurrence done (by the user or by another member) or skipped (reason key and/or text up to 200), replace it, or undo it; stored in `routine_task_marks`, one row per task and due date, with a row lock so two members cannot pass a `TIMES_PER_WEEK` target.
+- `GET /routines/day`: the occurrences of a day (today by default, 7 back, 7 ahead) with their state (`PENDING`, `OVERDUE`, `DONE`, `SKIPPED`) in the user's time zone, previous days, next days, week goals and the progress summary; `timeZone` is added to the answer.
+- `GET /routines/:id` returns `markCount` on the routine and on each task (the delete confirmation shows how many marks go with it).
+- History entity `ROUTINE_TASK_MARK`; migrations `20261231100300_activity_routine_mark_type` and `20261231100400_routine_task_marks` (additive: new type, table, CHECKs and indexes only).
+
 ## [9.35.0] - 2026-12-23
 
 ### Added

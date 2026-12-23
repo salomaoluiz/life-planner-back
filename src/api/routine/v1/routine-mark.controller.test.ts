@@ -1,0 +1,104 @@
+import { faker } from '@faker-js/faker';
+import { Test } from '@nestjs/testing';
+
+import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
+import { ACTIVITY_METADATA, ActivityDescriptor } from '@api/activity/ActivityRecorder';
+import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
+import { RoutineService } from '@api/routine/v1/routine.service';
+import { markId } from '@routine/domain/service/MarkRules';
+import { ValidationError } from '@shared/domain/error/ValidationError';
+import { JwtPayload } from '@shared/infra/jwt/types';
+
+const userId = faker.string.uuid();
+const taskId = faker.string.uuid();
+const ownerId = faker.string.uuid();
+const request = { user: { id: userId } } as JwtPayload & Request;
+const result = { ok: true };
+const service = { day: jest.fn(), deleteMark: jest.fn(), setMark: jest.fn() };
+let controller: RoutineMarkController;
+
+function context(startedAt = new Date()) {
+  return {
+    body: {},
+    params: { dueDate: '2026-12-21', taskId },
+    query: {},
+    response: undefined,
+    startedAt,
+    userId,
+  };
+}
+function descriptor(method: keyof RoutineMarkController): ActivityDescriptor {
+  return Reflect.getMetadata(ACTIVITY_METADATA, RoutineMarkController.prototype[method]);
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  Object.values(service).forEach((spy) => spy.mockResolvedValue(result));
+
+  const module = await Test.createTestingModule({
+    controllers: [RoutineMarkController],
+    providers: [{ provide: RoutineService, useValue: service }],
+  }).compile();
+
+  controller = module.get(RoutineMarkController);
+});
+
+describe('RoutineMarkController', () => {
+  it('SHOULD read the day with the validated query', async () => {
+    expect(await controller.day(request, {})).toBe(result);
+    await controller.day(request, { date: '2026-12-22', ownerId });
+
+    expect(service.day).toHaveBeenNthCalledWith(1, userId, {});
+    expect(service.day).toHaveBeenNthCalledWith(2, userId, { date: '2026-12-22', ownerId });
+    await expect(controller.day(request, { date: '22/12' })).rejects.toThrow(ValidationError);
+    await expect(controller.day(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD pass the mark routes to the service with the caller', async () => {
+    await controller.setMark(request, taskId, '2026-12-21', { status: 'DONE' });
+    await controller.delete(request, taskId, '2026-12-21');
+
+    expect(service.setMark).toHaveBeenCalledWith(userId, taskId, '2026-12-21', { status: 'DONE' });
+    expect(service.deleteMark).toHaveBeenCalledWith(userId, taskId, '2026-12-21');
+  });
+
+  it('SHOULD register the routes under routines with the day route static', () => {
+    expect(Reflect.getMetadata('path', RoutineMarkController)).toBe('routines');
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.day)).toBe('day');
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.setMark)).toBe(
+      'tasks/:taskId/marks/:dueDate',
+    );
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.delete)).toBe(
+      'tasks/:taskId/marks/:dueDate',
+    );
+  });
+
+  it('SHOULD record the PUT as a CREATE without a before AND an UPDATE with one, on the mark id', () => {
+    const put = descriptor('setMark');
+    const snapshot = { entityId: 'x' } as never;
+
+    expect(put.entityType).toBe(ActivityEntityType.ROUTINE_TASK_MARK);
+    expect(put.idFrom?.(context(), null)).toBe(markId(taskId, '2026-12-21'));
+    expect(
+      (put.entryAction as (c: unknown, s: unknown) => ActivityAction)(context(), {
+        after: snapshot,
+        before: null,
+      }),
+    ).toBe(ActivityAction.CREATE);
+    expect(
+      (put.entryAction as (c: unknown, s: unknown) => ActivityAction)(context(), {
+        after: snapshot,
+        before: snapshot,
+      }),
+    ).toBe(ActivityAction.UPDATE);
+  });
+
+  it('SHOULD record the DELETE only when a mark existed', () => {
+    const del = descriptor('delete');
+
+    expect(del.action).toBe(ActivityAction.DELETE);
+    expect(del.idFrom?.(context(), null)).toBe(markId(taskId, '2026-12-21'));
+    expect(del.skipWhen?.(context(), null)).toBe(true);
+    expect(del.skipWhen?.(context(), { entityId: 'x' } as never)).toBe(false);
+  });
+});

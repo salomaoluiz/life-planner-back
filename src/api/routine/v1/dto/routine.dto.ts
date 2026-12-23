@@ -2,9 +2,12 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import {
+  OccurrenceStateValue,
   RecurrenceUnit,
   RoutineDayPeriod,
   RoutineFrequencyKind,
+  RoutineMarkStatus,
+  RoutineSkipReasonKey,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -20,6 +23,12 @@ const BooleanQuery = z
 export const ListQuerySchema = z.object({
   archived: BooleanQuery,
   cursor: z.string().max(300).optional(),
+  ownerId: z.uuid().optional(),
+});
+
+// Spec 174: `GET /routines/day`.
+export const DayQueryApiSchema = z.object({
+  date: DaySchema.optional(),
   ownerId: z.uuid().optional(),
 });
 
@@ -75,6 +84,56 @@ const TaskApiSchema = z.strictObject({
   startDate: DaySchema,
   time: TimeApiSchema,
 });
+// Spec 174: tasks of the detail carry the marks a delete would take with them.
+const TaskDetailApiSchema = TaskApiSchema.extend({ markCount: z.number().int() });
+const MarkApiSchema = z.strictObject({
+  doneById: z.string().nullable(),
+  doneOn: DaySchema,
+  id: z.uuid(),
+  markedAt: z.string(),
+  markedById: z.string().nullable(),
+  skipReason: z.string().nullable(),
+  skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
+  status: z.enum(RoutineMarkStatus),
+});
+const OccurrenceApiSchema = z.strictObject({
+  dueDate: DaySchema,
+  mark: MarkApiSchema.nullable(),
+  routineId: z.uuid(),
+  state: z.enum(OccurrenceStateValue),
+  task: z.strictObject({
+    assigneeIds: z.array(z.string()),
+    frequencyKind: z.enum(RoutineFrequencyKind),
+    name: z.string(),
+    time: TimeApiSchema,
+  }),
+  taskId: z.uuid(),
+  week: z.strictObject({ done: z.number().int(), target: z.number().int() }).nullable(),
+});
+const RoutineRefApiSchema = z.strictObject({
+  color: z.string(),
+  icon: z.string(),
+  name: z.string(),
+  owner: z.strictObject({ id: z.string(), name: z.string(), type: z.enum(OwnerType) }),
+  readOnly: z.boolean(),
+});
+const DayApiSchema = z.strictObject({
+  date: DaySchema,
+  items: z.array(OccurrenceApiSchema),
+  previous: z.array(OccurrenceApiSchema),
+  routines: z.record(z.string(), RoutineRefApiSchema),
+  summary: z.strictObject({
+    done: z.number().int(),
+    due: z.number().int(),
+    skipped: z.number().int(),
+  }),
+  // Additive to the spec contract: the user's time zone, so the client can recompute OVERDUE every minute.
+  timeZone: z.string(),
+  today: DaySchema,
+  upcoming: z.array(OccurrenceApiSchema),
+  weekGoals: z.array(OccurrenceApiSchema),
+});
+const MarkItemApiSchema = z.strictObject({ item: OccurrenceApiSchema });
 const RoutinesApiSchema = z.strictObject({
   counts: z.strictObject({ active: z.number().int(), archived: z.number().int() }),
   items: z.array(RoutineApiSchema),
@@ -85,11 +144,14 @@ const RoutineDetailApiSchema = z.strictObject({
   archivedTasks: z.array(
     z.strictObject({ archivedAt: z.string(), id: z.uuid(), name: z.string() }),
   ),
-  item: RoutineApiSchema,
-  tasks: z.array(TaskApiSchema),
+  item: RoutineApiSchema.extend({ markCount: z.number().int() }),
+  tasks: z.array(TaskDetailApiSchema),
 });
 const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
 
+export type DayApiType = z.infer<typeof DayApiSchema>;
+export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
+export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
 export type RoutineApiType = z.infer<typeof RoutineApiSchema>;
 export type RoutineDetailApiType = z.infer<typeof RoutineDetailApiSchema>;
 export type RoutineItemApiType = z.infer<typeof RoutineItemApiSchema>;
@@ -97,6 +159,8 @@ export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
 export type TaskItemApiType = z.infer<typeof TaskItemApiSchema>;
 
+export class DayOutput extends createZodDto(DayApiSchema) {}
+export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}
 export class RoutineItemOutput extends createZodDto(RoutineItemApiSchema) {}
 export class RoutinesOutput extends createZodDto(RoutinesApiSchema) {}

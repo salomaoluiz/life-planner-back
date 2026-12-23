@@ -1,10 +1,15 @@
 import {
+  PERIOD_END_MINUTES,
   RecurrenceUnit,
   ROUTINE_DEFAULT_COLOR,
   ROUTINE_INTERVAL_LIMITS,
+  ROUTINE_MARK_NAMESPACE,
+  ROUTINE_MARK_WINDOW_DAYS,
   RoutineDayPeriod,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineMarkStatus,
+  RoutineSkipReasonKey,
   RoutineTimeKind,
 } from './index';
 
@@ -22,17 +27,23 @@ describe('routine enums', () => {
         'ASSIGNEE_DUPLICATED',
         'ASSIGNEE_NOT_ALLOWED',
         'ASSIGNEE_NOT_MEMBER',
+        'DATE_OUT_OF_RANGE',
         'FREQUENCY_INVALID',
         'ICON_NOT_FOUND',
+        'MARK_DATE_NOT_DUE',
+        'MARK_DATE_OUT_OF_RANGE',
+        'MARK_DONE_BY_INVALID',
         'ROUTINE_ARCHIVED',
         'ROUTINE_LIMIT',
         'ROUTINE_NAME_TAKEN',
         'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
+        'SKIP_REASON_TOO_LONG',
         'TASK_ARCHIVED',
         'TASK_DATES_INVALID',
         'TASK_LIMIT',
         'TASK_NAME_TAKEN',
         'TIME_INVALID',
+        'WEEK_TARGET_REACHED',
       ].sort(),
     );
   });
@@ -40,5 +51,13 @@ describe('routine enums', () => {
   it('SHOULD use the 114 interval limits AND a #RRGGBB default color', () => {
     expect(ROUTINE_INTERVAL_LIMITS).toEqual({ DAY: 365, MONTH: 24, WEEK: 52, YEAR: 10 });
     expect(ROUTINE_DEFAULT_COLOR).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it('SHOULD keep the mark enums AND constants of spec 174', () => {
+    expect(Object.values(RoutineMarkStatus)).toEqual(['DONE', 'SKIPPED']);
+    expect(Object.values(RoutineSkipReasonKey)).toEqual(['NO_TIME', 'NOT_NEEDED', 'TRAVELING']);
+    expect(ROUTINE_MARK_WINDOW_DAYS).toBe(7);
+    expect(ROUTINE_MARK_NAMESPACE).toMatch(/^[0-9a-f-]{36}$/);
+    expect(PERIOD_END_MINUTES).toEqual({ AFTERNOON: 1080, EVENING: 1440, MORNING: 720 });
   });
 });
