@@ -86,6 +86,8 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         status: input.status as RoutineMarkStatus,
         taskId: task.id,
         turnUserId: null,
+        // Spec 176: every upsert of a family task stores the current task weight (personal tasks: null).
+        weight: routine.owner === OwnerType.FAMILY ? task.weight : null,
       };
       const target = weekTarget(task);
       const week = weekBounds(input.dueDate);

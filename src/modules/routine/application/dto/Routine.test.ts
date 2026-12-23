@@ -158,6 +158,21 @@ describe('routine DTOs', () => {
       );
     });
 
+    it('SHOULD count weight as something to update AND accept expectedAssigneeIds with it', () => {
+      expect(UpdateTaskSchema.safeParse({ ...base, weight: 3 }).success).toBe(true);
+      expect(
+        UpdateTaskSchema.safeParse({ ...base, assigneeIds: ['b'], expectedAssigneeIds: ['a'] })
+          .success,
+      ).toBe(true);
+      expect(UpdateTaskSchema.safeParse({ ...base, expectedAssigneeIds: ['a'] }).success).toBe(
+        false,
+      );
+      expect(UpdateTaskSchema.safeParse({ ...base, extra: 1, name: 'x' }).success).toBe(false);
+      expect(UpdateTaskSchema.safeParse({ ...base, archived: true, weight: 3 }).success).toBe(
+        false,
+      );
+    });
+
     it('SHOULD refuse an empty update AND archived with a field', () => {
       expect(UpdateTaskSchema.safeParse(base).success).toBe(false);
       expect(UpdateTaskSchema.safeParse({ ...base, archived: true, name: 'x' }).success).toBe(

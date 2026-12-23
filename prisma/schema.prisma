@@ -3584,6 +3584,8 @@ model RoutineTask {
   time_kind          RoutineTimeKind
   time_of_day        DateTime?             @db.Time(0)
   day_period         RoutineDayPeriod?
+  // Spec 176: effort 1-5 (default 2), CHECK in the database.
+  weight             Int                   @default(2) @db.SmallInt
   archived_at        DateTime?             @db.Timestamptz(6)
   created_at         DateTime              @default(now()) @db.Timestamptz(6)
   updated_at         DateTime              @updatedAt @db.Timestamptz(6)
@@ -3635,6 +3637,8 @@ model RoutineTaskMark {
   done_on         DateTime           @db.Date
   skip_reason_key RoutineSkipReason?
   skip_reason     String?            @db.VarChar(200)
+  // Spec 176: the task weight when the mark was written (null: personal or legacy mark).
+  weight          Int?               @db.SmallInt
   created_at      DateTime           @default(now()) @db.Timestamptz(6)
   updated_at      DateTime           @updatedAt @db.Timestamptz(6)
 

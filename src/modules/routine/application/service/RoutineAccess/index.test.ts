@@ -101,4 +101,20 @@ describe('RoutineAccess', () => {
     );
     expect(() => assertIcon('home', undefined)).toThrow(expect.objectContaining({ status: 422 }));
   });
+
+  it('SHOULD answer TASK_ASSIGNEES_CHANGED as a 409 AND keep the 422 for the other codes', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.TASK_ASSIGNEES_CHANGED, 'changed');
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'TASK_ASSIGNEES_CHANGED', statusCode: 409 },
+      status: 409,
+    });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.WEIGHT_INVALID, 'bad');
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+  });
 });

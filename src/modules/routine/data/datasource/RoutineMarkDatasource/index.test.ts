@@ -19,6 +19,7 @@ const write = {
   status: 'SKIPPED',
   taskId: 't1',
   turnUserId: null,
+  weight: 4,
 } as RoutineMarkWrite;
 
 describe('RoutineMarkDatasource', () => {
@@ -137,12 +138,14 @@ describe('RoutineMarkDatasource', () => {
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
+      weight: 4,
     });
     expect(call.create).toMatchObject({
       id: 'm1',
       status: 'SKIPPED',
       task_id: 't1',
       turn_user_id: null,
+      weight: 4,
     });
   });
 
@@ -225,5 +228,24 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.taskFindUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 't1' } }),
     );
+  });
+
+  it('SHOULD sum the done weights with ONE raw query keyed by the family AND the range', async () => {
+    const datasource = await setup();
+
+    spies.queryRaw.mockResolvedValue([{ doneById: 'u1', marks: 2, taskId: 't1', weight: 3 }]);
+
+    await expect(
+      datasource.sumDoneWeights({ familyId: 'f1', from: '2026-12-21', to: '2026-12-27' }),
+    ).resolves.toEqual([{ doneById: 'u1', marks: 2, taskId: 't1', weight: 3 }]);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+    const [strings, ...values] = spies.queryRaw.mock.calls[0];
+    const text = (strings as string[]).join('?');
+
+    expect(text).toContain('COALESCE(m."weight", t."weight")');
+    expect(text).toContain('GROUP BY');
+    expect(text).toContain(`m."status" = 'DONE'`);
+    expect(values).toEqual(['f1', '2026-12-21', '2026-12-27']);
   });
 });

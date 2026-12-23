@@ -76,6 +76,8 @@ export interface RoutineRotationWrite {
 }
 export interface RoutineTaskUpdate extends Partial<RoutineTaskWrite> {
   archivedAt?: Date | null;
+  // Spec 176: the assignees the client saw; the update fails with TASK_ASSIGNEES_CHANGED when they differ (order ignored).
+  expectedAssigneeIds?: string[];
 }
 export interface RoutineTaskWrite {
   assigneeIds: string[];
@@ -87,6 +89,8 @@ export interface RoutineTaskWrite {
   rotation?: null | RoutineRotationWrite;
   startDate: string;
   time: TaskTimeOfDay;
+  // Spec 176: 1-5; absent on create = the database default (2), absent on update = unchanged.
+  weight?: number;
 }
 export interface RoutineUpdate {
   archivedAt?: Date | null;

@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineController } from '@api/routine/v1/routine.controller';
@@ -88,7 +89,12 @@ describe('RoutineTaskController', () => {
       jest.requireActual('@api/routine/routine.module').RoutineAPIModule,
     ) as unknown[];
 
-    expect(controllers).toEqual([RoutineMarkController, RoutineTaskController, RoutineController]);
+    expect(controllers).toEqual([
+      RoutineBalanceController,
+      RoutineMarkController,
+      RoutineTaskController,
+      RoutineController,
+    ]);
   });
 
   it('SHOULD route PATCH routines/tasks/<uuid> to the task controller (path metadata)', () => {

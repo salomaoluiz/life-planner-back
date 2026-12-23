@@ -13,4 +13,5 @@ export interface RoutineTaskMarkEntity {
   status: RoutineMarkStatus;
   taskId: string;
   turnUserId: null | string;
+  weight: null | number;
 }

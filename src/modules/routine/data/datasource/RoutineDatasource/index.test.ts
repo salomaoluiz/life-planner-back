@@ -472,4 +472,79 @@ describe('RoutineDatasource', () => {
       expect(spies.taskFindMany).not.toHaveBeenCalled();
     });
   });
+
+  it('SHOULD write the weight on create AND on update only when sent', async () => {
+    const datasource = await setup();
+
+    spies.taskCreate.mockResolvedValue({ id: 't-1' });
+    spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+    await datasource.updateTask('t-1', { weight: 4 });
+    await datasource.updateTask('t-1', { name: 'B' });
+
+    expect(spies.taskUpdate.mock.calls[0][0].data).toEqual({ weight: 4 });
+    expect(spies.taskUpdate.mock.calls[1][0].data).toEqual({ name: 'B' });
+  });
+
+  describe('expectedAssigneeIds guard', () => {
+    it('SHOULD lock the row AND pass when the set is the same in another order', async () => {
+      const datasource = await setup();
+
+      spies.taskFindUnique.mockResolvedValue({
+        assignees: [{ user_id: 'u2' }],
+        assignment_mode: 'ASSIGNEES',
+      });
+      spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+      await datasource.updateTask('t-1', { assigneeIds: ['u3'], expectedAssigneeIds: ['u2'] });
+
+      expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+      expect(spies.taskUpdate).toHaveBeenCalledTimes(1);
+      expect(spies.taskUpdate.mock.calls[0][0].data).not.toHaveProperty('expectedAssigneeIds');
+    });
+
+    it('SHOULD ignore the order of several assignees', async () => {
+      const datasource = await setup();
+
+      spies.taskFindUnique.mockResolvedValue({
+        assignees: [{ user_id: 'u2' }, { user_id: 'u1' }],
+        assignment_mode: 'ASSIGNEES',
+      });
+      spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+      await expect(
+        datasource.updateTask('t-1', { expectedAssigneeIds: ['u1', 'u2'], weight: 3 }),
+      ).resolves.toBeDefined();
+    });
+
+    it.each([
+      ['a different set', { assignees: [{ user_id: 'u9' }], assignment_mode: 'ASSIGNEES' }],
+      [
+        'a longer stored set',
+        { assignees: [{ user_id: 'u2' }, { user_id: 'u1' }], assignment_mode: 'ASSIGNEES' },
+      ],
+      ['a rotation task', { assignees: [{ user_id: 'u2' }], assignment_mode: 'ROTATION' }],
+      ['a deleted task', null],
+    ])('SHOULD throw TASK_ASSIGNEES_CHANGED AND write nothing for %s', async (_name, stored) => {
+      const datasource = await setup();
+
+      spies.taskFindUnique.mockResolvedValue(stored);
+
+      await expect(
+        datasource.updateTask('t-1', { assigneeIds: ['u3'], expectedAssigneeIds: ['u2'] }),
+      ).rejects.toMatchObject({ code: RoutineErrorCode.TASK_ASSIGNEES_CHANGED });
+      expect(spies.taskUpdate).not.toHaveBeenCalled();
+      expect(spies.assigneeDeleteMany).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD take no extra read when expectedAssigneeIds is absent', async () => {
+      const datasource = await setup();
+
+      spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+      await datasource.updateTask('t-1', { name: 'B' });
+
+      expect(spies.queryRaw).not.toHaveBeenCalled();
+      expect(spies.taskFindUnique).not.toHaveBeenCalled();
+    });
+  });
 });

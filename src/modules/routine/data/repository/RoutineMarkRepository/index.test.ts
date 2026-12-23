@@ -10,6 +10,7 @@ const datasource = {
   findDayTasks: jest.fn(),
   findMarks: jest.fn(),
   findTaskForMark: jest.fn(),
+  sumDoneWeights: jest.fn(),
   withTaskLock: jest.fn(),
 };
 const at = new Date('2026-12-21T10:00:00.000Z');
@@ -48,6 +49,7 @@ const taskRow = {
   times_per_week: null,
   updated_at: at,
   weekdays: null,
+  weight: 2,
 };
 const markRow = {
   created_at: at,
@@ -143,5 +145,36 @@ describe('RoutineMarkRepository', () => {
     expect(result).toMatchObject({ count: 1, deleted: true, missing: null });
     expect(result.found).toMatchObject({ id: 'm-1' });
     expect(result.upserted).toMatchObject({ doneOn: '2026-12-21' });
+  });
+
+  it('SHOULD read the family tasks through the one joined day query', async () => {
+    const repository = await setup();
+
+    datasource.findDayTasks.mockResolvedValue([
+      { ...taskRow, routine: { ...routineRow, owner: 'FAMILY', owner_id: 'f1' } },
+    ]);
+
+    const tasks = await repository.findFamilyTasks('f1');
+
+    expect(datasource.findDayTasks).toHaveBeenCalledTimes(1);
+    expect(datasource.findDayTasks).toHaveBeenCalledWith([{ owner: 'FAMILY', ownerId: 'f1' }]);
+    expect(tasks[0]).toMatchObject({ id: 't-1', weight: 2 });
+  });
+
+  it('SHOULD cast the counts AND weights of the done weight rows to numbers', async () => {
+    const repository = await setup();
+
+    datasource.sumDoneWeights.mockResolvedValue([
+      { doneById: 'u1', marks: '2', taskId: 't-1', weight: '3' },
+    ]);
+
+    await expect(
+      repository.sumDoneWeights({ familyId: 'f1', from: '2026-12-21', to: '2026-12-27' }),
+    ).resolves.toEqual([{ doneById: 'u1', marks: 2, taskId: 't-1', weight: 3 }]);
+    expect(datasource.sumDoneWeights).toHaveBeenCalledWith({
+      familyId: 'f1',
+      from: '2026-12-21',
+      to: '2026-12-27',
+    });
   });
 });

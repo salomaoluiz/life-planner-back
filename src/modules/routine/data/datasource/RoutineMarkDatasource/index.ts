@@ -14,7 +14,7 @@ import {
 } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineMarkStatus } from '@routine/domain/enum';
-import { RoutineMarkWrite } from '@routine/domain/repository';
+import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
 type Tx = Prisma.TransactionClient;
@@ -122,6 +122,24 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
       include: { ...TASK_INCLUDE, routine: true },
       where: { id: taskId },
     });
+  }
+
+  // Spec 176: ONE raw query; the weight of a mark is its stored weight or, for older marks, the current task weight.
+  async sumDoneWeights(input: {
+    familyId: string;
+    from: string;
+    to: string;
+  }): Promise<DoneWeightRow[]> {
+    return this.db.client.$queryRaw<DoneWeightRow[]>`
+      SELECT m."done_by_id" AS "doneById", m."task_id" AS "taskId",
+        COALESCE(m."weight", t."weight")::int AS "weight", count(*)::int AS "marks"
+      FROM "routine_task_marks" m
+      JOIN "routine_tasks" t ON t."id" = m."task_id"
+      JOIN "routines" r ON r."id" = t."routine_id"
+      WHERE r."owner" = 'FAMILY'::"OwnerType" AND r."owner_id" = ${input.familyId}
+        AND m."status" = 'DONE'::"RoutineMarkStatus"
+        AND m."due_date" BETWEEN ${input.from}::date AND ${input.to}::date
+      GROUP BY m."done_by_id", m."task_id", COALESCE(m."weight", t."weight")`;
   }
 
   // The task row is locked FOR UPDATE first: two writers of the same task run one after the other, so the week

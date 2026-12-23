@@ -9,7 +9,7 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
-import { IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
+import { DoneWeightRow, IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 @Injectable()
@@ -45,6 +45,10 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     }));
   }
 
+  async findFamilyTasks(familyId: string): Promise<DayTask[]> {
+    return this.findDayTasks([{ owner: OwnerType.FAMILY, ownerId: familyId }]);
+  }
+
   async findMarks(input: {
     from: string;
     onceTaskIds: string[];
@@ -60,6 +64,21 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     const row = await this.datasource.findTaskForMark(taskId);
 
     return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
+  }
+
+  async sumDoneWeights(input: {
+    familyId: string;
+    from: string;
+    to: string;
+  }): Promise<DoneWeightRow[]> {
+    const rows = await this.datasource.sumDoneWeights(input);
+
+    return rows.map((row) => ({
+      doneById: row.doneById,
+      marks: Number(row.marks),
+      taskId: row.taskId,
+      weight: Number(row.weight),
+    }));
   }
 
   async withTaskLock<T>(taskId: string, work: (marks: MarkTx) => Promise<T>): Promise<T> {

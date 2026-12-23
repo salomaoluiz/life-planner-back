@@ -33,6 +33,7 @@ export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): Rou
     status: RoutineMarkStatus.DONE,
     taskId: 'task-1',
     turnUserId: null,
+    weight: null,
     ...overrides,
   };
 }
@@ -41,8 +42,10 @@ export function routineMarkRepositorySpies(): Record<keyof IRoutineMarkRepositor
     countByRoutine: jest.fn().mockResolvedValue(0),
     countByTasks: jest.fn().mockResolvedValue(new Map()),
     findDayTasks: jest.fn().mockResolvedValue([]),
+    findFamilyTasks: jest.fn().mockResolvedValue([]),
     findMarks: jest.fn().mockResolvedValue([]),
     findTaskForMark: jest.fn(),
+    sumDoneWeights: jest.fn().mockResolvedValue([]),
     withTaskLock: jest.fn(),
   };
 }

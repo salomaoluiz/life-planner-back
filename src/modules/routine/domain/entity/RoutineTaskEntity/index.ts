@@ -25,6 +25,7 @@ export interface RoutineTaskEntity {
   startDate: string;
   time: TaskTimeOfDay;
   updatedAt: Date;
+  weight: number;
 }
 
 // FR 16: a task counts as archived when it or its routine is archived.

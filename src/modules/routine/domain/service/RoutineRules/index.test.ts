@@ -4,6 +4,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import {
   assertAssigneesForOwner,
   assertDates,
+  assertWeight,
   maskToWeekdays,
   nameKey,
   normalizeName,
@@ -87,6 +88,38 @@ describe('RoutineRules', () => {
       expect(() =>
         assertAssigneesForOwner({ ...family, assigneeIds: many, memberIds: many }),
       ).toThrow(expect.objectContaining({ code: RoutineErrorCode.ASSIGNEE_NOT_MEMBER }));
+    });
+  });
+
+  describe('assertWeight', () => {
+    it.each([0, 6, 2.5, NaN, -1])(
+      'SHOULD refuse %p as WEIGHT_INVALID (family AND personal)',
+      (weight) => {
+        for (const ownerType of [OwnerType.FAMILY, OwnerType.USER]) {
+          expect(() => assertWeight({ ownerType, weight })).toThrow(
+            expect.objectContaining({ code: RoutineErrorCode.WEIGHT_INVALID }),
+          );
+        }
+      },
+    );
+
+    it.each([1, 2, 3, 4, 5])('SHOULD accept %p on a family task', (weight) => {
+      expect(assertWeight({ ownerType: OwnerType.FAMILY, weight })).toBe(weight);
+    });
+
+    it('SHOULD accept the stored (or default) weight on a personal task AND refuse another', () => {
+      expect(assertWeight({ ownerType: OwnerType.USER, weight: 2 })).toBe(2);
+      expect(assertWeight({ current: 3, ownerType: OwnerType.USER, weight: 3 })).toBe(3);
+      expect(() => assertWeight({ ownerType: OwnerType.USER, weight: 3 })).toThrow(
+        expect.objectContaining({ code: RoutineErrorCode.WEIGHT_NOT_ALLOWED }),
+      );
+      expect(() => assertWeight({ current: 2, ownerType: OwnerType.USER, weight: 4 })).toThrow(
+        expect.objectContaining({ code: RoutineErrorCode.WEIGHT_NOT_ALLOWED }),
+      );
+    });
+
+    it('SHOULD return undefined when no weight is sent', () => {
+      expect(assertWeight({ ownerType: OwnerType.USER, weight: undefined })).toBeUndefined();
     });
   });
 });

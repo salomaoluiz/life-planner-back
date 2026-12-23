@@ -12,7 +12,11 @@ import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { ROUTINE_LIMITS, RoutineErrorCode } from '@routine/domain/enum';
 import { IRoutineRepository, RoutineRotationWrite } from '@routine/domain/repository';
 import { anchorFor, assertValid } from '@routine/domain/service/RotationRules';
-import { assertAssigneesForOwner, assertDates } from '@routine/domain/service/RoutineRules';
+import {
+  assertAssigneesForOwner,
+  assertDates,
+  assertWeight,
+} from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -61,6 +65,8 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
             })
           : [];
 
+      const weight = assertWeight({ ownerType: routine.owner, weight: input.weight });
+
       if (await this.routines.existsTaskName(routine.id, input.name)) {
         throw routineRefusal(RoutineErrorCode.TASK_NAME_TAKEN, 'A task with this name exists');
       }
@@ -80,6 +86,7 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
           ...(rotation === undefined ? {} : { rotation }),
           startDate: input.startDate,
           time,
+          ...(weight === undefined ? {} : { weight }),
         },
         input.userId,
       );

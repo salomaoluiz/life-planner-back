@@ -35,6 +35,7 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     times_per_week: null,
     updated_at: at,
     weekdays: 21,
+    weight: 2,
     ...overrides,
   };
 }
@@ -188,5 +189,10 @@ describe('RoutineTaskMapper', () => {
       time_kind: 'ANY',
       time_of_day: null,
     });
+  });
+
+  it('SHOULD map the weight (default 2) to the entity', () => {
+    expect(toTaskEntity(row()).weight).toBe(2);
+    expect(toTaskEntity(row({ weight: 5 })).weight).toBe(5);
   });
 });

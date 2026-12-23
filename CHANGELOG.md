@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.38.0] - 2026-12-23
+
+### Added
+
+- Routine task weight (spec 176): family tasks carry a weight from 1 to 5 (default 2; `weight` on `POST /routines/:id/tasks` and `PATCH /routines/tasks/:taskId`, on the task view and on the mark), stored on every family mark so past loads stay stable; `422 WEIGHT_INVALID` and `422 WEIGHT_NOT_ALLOWED` (personal tasks keep 2).
+- `GET /routines/balance?familyId=&week=`: the planned and done load of each accepted member for one Monday-Sunday week, tasks nobody owns alone, a balanced or unbalanced status and up to 3 suggestions that move a single-assignee task to a lighter member (`422 WEEK_NOT_MONDAY`, `422 WEEK_OUT_OF_RANGE`).
+- `PATCH /routines/tasks/:taskId` accepts `expectedAssigneeIds`: when the assignees changed meanwhile it answers `409 TASK_ASSIGNEES_CHANGED` and writes nothing.
+- History snapshots of tasks and marks carry the weight; migration `20261231100600_routine_task_weight` (additive: two columns with CHECKs).
+
 ## [9.37.0] - 2026-12-23
 
 ### Added

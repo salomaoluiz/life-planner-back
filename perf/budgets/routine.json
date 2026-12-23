@@ -43,6 +43,14 @@
     "reason": "The perf seed holds no routine yet (spec 173 ships the base only); the detail reads at most 5 queries: access, routine, tasks with assignees and the rotation with its ordered members (one joined read, spec 175), archived tasks, and the grouped mark counts (spec 174: one count per level).",
     "scenario": ""
   },
+  "GET /api/v1/routines/balance": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 2048,
+    "maxQueries": 5,
+    "p50Ms": 40,
+    "scenario": "familyId=<seeded family>, default week"
+  },
   "GET /api/v1/routines/day": {
     "indexes": null,
     "kind": "read",

@@ -34,6 +34,12 @@ export const DayQueryApiSchema = z.object({
   ownerId: z.uuid().optional(),
 });
 
+// Spec 176: `GET /routines/balance`.
+export const BalanceQueryApiSchema = z.object({
+  familyId: z.uuid(),
+  week: DaySchema.optional(),
+});
+
 const FrequencyApiSchema = z.union([
   z.strictObject({
     interval: z.number().int(),
@@ -94,6 +100,8 @@ const TaskApiSchema = z.strictObject({
   routineId: z.uuid(),
   startDate: DaySchema,
   time: TimeApiSchema,
+  // Spec 176: effort 1-5 (default 2).
+  weight: z.number().int(),
 });
 // Spec 174: tasks of the detail carry the marks a delete would take with them.
 const TaskDetailApiSchema = TaskApiSchema.extend({ markCount: z.number().int() });
@@ -107,6 +115,8 @@ const MarkApiSchema = z.strictObject({
   skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
   status: z.enum(RoutineMarkStatus),
   turnUserId: z.string().nullable(),
+  // Spec 176: the task weight stored with the mark (null: personal or older mark).
+  weight: z.number().int().nullable(),
 });
 const OccurrenceApiSchema = z.strictObject({
   dueDate: DaySchema,
@@ -150,6 +160,72 @@ const DayApiSchema = z.strictObject({
   upcoming: z.array(OccurrenceApiSchema),
   weekGoals: z.array(OccurrenceApiSchema),
 });
+const BalanceTaskApiSchema = z.strictObject({
+  name: z.string(),
+  occurrences: z.number().int(),
+  points: z.number().int(),
+  routineId: z.string(),
+  routineName: z.string(),
+  taskId: z.string(),
+  via: z.enum(['ASSIGNEE', 'ROTATION']),
+  weight: z.number().int(),
+});
+const BalanceApiSchema = z.strictObject({
+  balance: z
+    .strictObject({
+      balanced: z.boolean(),
+      mean: z.number(),
+      spread: z.number(),
+      tolerance: z.number(),
+    })
+    .nullable(),
+  familyId: z.string(),
+  // The name is the display name of the member; e-mails never leave the user module.
+  members: z.array(
+    z.strictObject({
+      done: z.number().int(),
+      name: z.string(),
+      planned: z.number().int(),
+      taskCount: z.number().int(),
+      tasks: z.array(BalanceTaskApiSchema),
+      userId: z.string(),
+    }),
+  ),
+  readOnly: z.boolean(),
+  suggestions: z.array(
+    z.strictObject({
+      fromUserId: z.string(),
+      occurrences: z.number().int(),
+      points: z.number().int(),
+      routineName: z.string(),
+      spreadAfter: z.number(),
+      spreadBefore: z.number(),
+      taskId: z.string(),
+      taskName: z.string(),
+      toUserId: z.string(),
+      weight: z.number().int(),
+    }),
+  ),
+  unassigned: z.strictObject({
+    planned: z.number().int(),
+    tasks: z.array(
+      z.strictObject({
+        assigneeIds: z.array(z.string()),
+        name: z.string(),
+        occurrences: z.number().int(),
+        points: z.number().int(),
+        routineName: z.string(),
+        taskId: z.string(),
+        weight: z.number().int(),
+      }),
+    ),
+  }),
+  week: z.strictObject({
+    from: DaySchema,
+    phase: z.enum(['CURRENT', 'FUTURE', 'PAST']),
+    to: DaySchema,
+  }),
+});
 const MarkItemApiSchema = z.strictObject({ item: OccurrenceApiSchema });
 const RoutinesApiSchema = z.strictObject({
   counts: z.strictObject({ active: z.number().int(), archived: z.number().int() }),
@@ -166,6 +242,7 @@ const RoutineDetailApiSchema = z.strictObject({
 });
 const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
 
+export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
 export type DayApiType = z.infer<typeof DayApiSchema>;
 export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
@@ -176,6 +253,7 @@ export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
 export type TaskItemApiType = z.infer<typeof TaskItemApiSchema>;
 
+export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
 export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}

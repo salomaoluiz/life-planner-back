@@ -1,0 +1,145 @@
+import { ForbiddenException, Inject } from '@nestjs/common';
+
+import { BalanceQueryInput, BalanceQuerySchema } from '@routine/application/dto/Balance';
+import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
+import { ROUTINE_BALANCE_WEEKS, RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
+import { IRoutineMarkRepository } from '@routine/domain/repository';
+import { daysBetween, weekBounds } from '@routine/domain/service/LocalDay';
+import {
+  balance,
+  doneLoads,
+  loadsForWeek,
+  LoadTask,
+  MemberTaskLoad,
+  MoveSuggestion,
+  suggestMoves,
+  UnassignedTaskLoad,
+  WeekPhase,
+  weekPhase,
+  weekRangeOf,
+} from '@routine/domain/service/RoutineLoad';
+import { UseCaseWithParams } from '@shared/application/use-case/types';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { validate } from '@shared/infra/validation';
+
+export interface BalanceData {
+  balance: { balanced: boolean; mean: number; spread: number; tolerance: number } | null;
+  familyId: string;
+  members: {
+    done: number;
+    name: string;
+    planned: number;
+    taskCount: number;
+    tasks: MemberTaskLoad[];
+    userId: string;
+  }[];
+  readOnly: boolean;
+  suggestions: MoveSuggestion[];
+  unassigned: { planned: number; tasks: UnassignedTaskLoad[] };
+  week: { from: string; phase: WeekPhase; to: string };
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+// Spec 176 FR 4-9: two reads (the family tasks, the done weights of the week); the loads, status and suggestions are pure.
+export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryInput, BalanceData> {
+  constructor(@Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository) {}
+
+  async execute(params: BalanceQueryInput): Promise<BalanceData> {
+    const input = validate(BalanceQuerySchema, params);
+    const { clock, familyId } = input;
+
+    return withRoutineErrors(async () => {
+      const member = input.accessibleOwners.some(
+        (access) => access.owner === OwnerType.FAMILY && access.ownerId === familyId,
+      );
+
+      if (!member) {
+        throw new ForbiddenException();
+      }
+
+      const currentMonday = weekBounds(clock.today).from;
+      const monday = input.week ?? currentMonday;
+
+      if (weekBounds(monday).from !== monday) {
+        throw new RoutineError(RoutineErrorCode.WEEK_NOT_MONDAY, 'The week must start on a Monday');
+      }
+
+      if (Math.abs(daysBetween(currentMonday, monday)) > ROUTINE_BALANCE_WEEKS * 7) {
+        throw new RoutineError(RoutineErrorCode.WEEK_OUT_OF_RANGE, 'The week is out of range');
+      }
+
+      const week = weekRangeOf(monday);
+      const phase = weekPhase(week, clock.today);
+      const readOnly = isOwnerArchived(input.accessibleOwners, {
+        owner: OwnerType.FAMILY,
+        ownerId: familyId,
+      });
+      const ordered = [...input.members].sort(
+        (a, b) =>
+          Number(b.userId === input.userId) - Number(a.userId === input.userId) ||
+          a.name.localeCompare(b.name) ||
+          a.userId.localeCompare(b.userId),
+      );
+      const memberIds = ordered.map((item) => item.userId);
+      const familyTasks = await this.marks.findFamilyTasks(familyId);
+      const doneRows = await this.marks.sumDoneWeights({
+        familyId,
+        from: week.from,
+        to: week.to,
+      });
+      const tasks: LoadTask[] = familyTasks.map((task) => ({
+        assigneeIds: task.assigneeIds,
+        assignmentMode: task.assignmentMode,
+        endDate: task.endDate,
+        frequency: task.frequency,
+        id: task.id,
+        name: task.name,
+        rotation: task.rotation,
+        routineId: task.routineId,
+        routineName: task.routine.name,
+        startDate: task.startDate,
+        weight: task.weight,
+      }));
+      const { members, unassigned } = loadsForWeek({ memberIds, tasks, week });
+      const done = doneLoads(doneRows, memberIds);
+      const status = balance(memberIds.map((id) => members.get(id)?.planned ?? 0));
+      const withStatus = phase !== 'PAST';
+      const suggestions =
+        withStatus && !readOnly && !status.balanced
+          ? suggestMoves({ loads: members, memberIds, tasks, week })
+          : [];
+
+      return {
+        balance: withStatus
+          ? {
+              balanced: status.balanced,
+              mean: round(status.mean),
+              spread: status.spread,
+              tolerance: round(status.tolerance),
+            }
+          : null,
+        familyId,
+        members: ordered.map((item) => {
+          const load = members.get(item.userId);
+
+          return {
+            done: done.get(item.userId) ?? 0,
+            name: item.name,
+            planned: load?.planned ?? 0,
+            taskCount: load?.tasks.length ?? 0,
+            tasks: load?.tasks ?? [],
+            userId: item.userId,
+          };
+        }),
+        readOnly,
+        suggestions,
+        unassigned,
+        week: { from: week.from, phase, to: week.to },
+      };
+    });
+  }
+}
