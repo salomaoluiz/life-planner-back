@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.33.0] - 2026-12-23
+
+### Added
+
+- Financings can be defined by a fixed installment amount (`installmentAmount`, spec 171): each month the interest and fees are taken and the rest amortizes, so the amortization grows and the number of months comes out of the math; create, edit, preview and `POST /finance/financings/:id/term` take exactly one of `installments`, `monthlyAmortization` or `installmentAmount` (422 `FINANCING_TERM_INVALID`, `FINANCING_INSTALLMENT_TOO_LOW` with the minimum).
+- The preview, the list and detail add `termKind`, `installmentAmount`, `belowMinimum`, `minimumInstallment`, the first and next-to-last amortization and the comparison with SAC over the same months; the simulator returns the new amount for "reduce installment".
+- New `PAYMENT_CHANGE` event ("Mudar parcela", undone through `DELETE /events/:eventId`) and `previous` on the term history items; the inbox financing panel carries the term kind and the fixed amount; migrations `20261230100000` and `20261230100100` (additive).
+
 ## [9.32.0] - 2026-12-22
 
 ### Added

@@ -7,6 +7,7 @@ import {
 } from '@finance/application/service/FinancingAccess';
 import {
   assertStartMonth,
+  assertTermFields,
   projectSchedule,
   resolveInstallments,
 } from '@finance/application/service/FinancingRules';
@@ -62,26 +63,43 @@ export class UpdateFinancingUseCase implements UseCaseWithParams<
       assertStartMonth(input.startMonth, input.today);
     }
 
+    assertTermFields(input, false);
+
     const principal = input.principal ?? current.principal;
-    const installments =
-      input.installments !== undefined || input.monthlyAmortization !== undefined
+    const termSent =
+      input.installments !== undefined ||
+      input.monthlyAmortization !== undefined ||
+      input.installmentAmount !== undefined;
+    // Spec 171 FR 13: the kind of the financing, or the one the sent term field asks for.
+    const fixed = termSent
+      ? input.installmentAmount !== undefined
+      : current.termKind === 'FIXED_INSTALLMENT';
+    const installmentAmount = fixed
+      ? (input.installmentAmount ?? (current.installmentAmount as number))
+      : undefined;
+    const fees = input.fees ?? current.fees;
+    let installmentsSac: number | undefined;
+    if (!fixed) {
+      installmentsSac = termSent
         ? resolveInstallments({
             installments: input.installments,
             monthlyAmortization: input.monthlyAmortization,
             principal,
           })
         : current.installments;
-    const fees = input.fees ?? current.fees;
-
-    projectSchedule({
+    }
+    const projection = projectSchedule({
       amortizationMode: input.amortizationMode ?? current.amortizationMode,
       feesTotal: fees.reduce((total, fee) => total + fee.amount, 0),
-      installments,
+      installmentAmount,
+      installments: installmentsSac,
       principal,
       rateUnit: input.rateUnit ?? current.rateUnit,
       rateValue: input.rateValue ?? current.rateValue,
       startMonth: input.startMonth ?? current.startMonth,
     });
+    const installments = projection.installments;
+    const kindChanged = projection.termKind !== current.termKind;
 
     let archivedAt: Date | null | undefined;
 
@@ -97,6 +115,10 @@ export class UpdateFinancingUseCase implements UseCaseWithParams<
       color: input.color,
       fees: input.fees,
       icon: input.icon,
+      installmentAmount:
+        projection.installmentAmount === current.installmentAmount
+          ? undefined
+          : projection.installmentAmount,
       installments: installments === current.installments ? undefined : installments,
       name: input.name,
       notes: input.notes,
@@ -105,6 +127,7 @@ export class UpdateFinancingUseCase implements UseCaseWithParams<
       rateUnit: input.rateUnit,
       rateValue: input.rateValue,
       startMonth: input.startMonth,
+      termKind: kindChanged ? projection.termKind : undefined,
     });
 
     return this.stateService.sync(updated, input.today, input.locale);

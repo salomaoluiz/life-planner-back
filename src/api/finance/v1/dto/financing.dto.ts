@@ -14,10 +14,12 @@ import {
 
 const ModeApiSchema = z.enum(['REDUCE_INSTALLMENT', 'REDUCE_TERM']);
 const RateUnitApiSchema = z.enum(['MONTH', 'YEAR']);
+const TermKindApiSchema = z.enum(['FIXED_INSTALLMENT', 'SAC']);
 const MonthApiSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const FeeApiSchema = z.object({ amount: ValueApiSchema, name: z.string().trim().min(1).max(40) });
 
-// Spec 167 FR 1: the form of a financing; the term rules and rate limits are checked by the use cases.
+// Spec 167 FR 1, 171 FR 1: the form of a financing; exactly one of installments / monthlyAmortization / installmentAmount.
+// The term rules and rate limits are checked by the use cases.
 const FormShape = {
   accountId: z.uuid(),
   amortizationMode: ModeApiSchema.optional(),
@@ -25,6 +27,7 @@ const FormShape = {
   color: IconColorApiSchema.nullish(),
   fees: z.array(FeeApiSchema).max(10).optional(),
   icon: IconApiSchema.nullish(),
+  installmentAmount: z.number().int().optional(),
   installments: z.number().int().optional(),
   monthlyAmortization: z.number().int().optional(),
   name: NameApiSchema,
@@ -50,6 +53,7 @@ export const UpdateFinancingApiSchema = z.strictObject({
   color: FormShape.color,
   fees: FormShape.fees,
   icon: FormShape.icon,
+  installmentAmount: FormShape.installmentAmount,
   installments: FormShape.installments,
   monthlyAmortization: FormShape.monthlyAmortization,
   name: FormShape.name.optional(),
@@ -74,8 +78,11 @@ export const AdjustFinancingBalanceApiSchema = z.strictObject({
   balance: z.number().int().min(0),
   date: CalendarDateApiSchema,
 });
+// Spec 171 FR 11: exactly one of the three (422 FINANCING_TERM_INVALID otherwise).
 export const ChangeFinancingTermApiSchema = z.strictObject({
-  installments: z.number().int(),
+  installmentAmount: FormShape.installmentAmount,
+  installments: FormShape.installments,
+  monthlyAmortization: FormShape.monthlyAmortization,
 });
 
 const ScheduleRowApiSchema = z.object({
@@ -100,6 +107,8 @@ const SummaryShape = {
   accountId: z.uuid(),
   amortizedTotal: z.number().int(),
   balance: z.number().int(),
+  // Spec 171 FR 7: the fixed installment does not cover interest + fees.
+  belowMinimum: z.boolean(),
   categoryId: z.uuid(),
   color: z.string().nullable(),
   current: CurrentApiSchema.nullable(),
@@ -107,8 +116,11 @@ const SummaryShape = {
   feesTotal: z.number().int(),
   icon: z.string().nullable(),
   id: z.uuid(),
+  // Spec 171: the fixed installment in force (null for SAC).
+  installmentAmount: z.number().int().nullable(),
   interestPaid: z.number().int(),
   lastMonth: MonthApiSchema.nullable(),
+  minimumInstallment: z.number().int().nullable(),
   mode: ModeApiSchema,
   monthlyRate: z.number(),
   name: z.string(),
@@ -122,6 +134,7 @@ const SummaryShape = {
   rateValue: z.number(),
   remainingInstallments: z.number().int(),
   status: z.enum(['ACTIVE', 'ARCHIVED', 'PAID_OFF']),
+  termKind: TermKindApiSchema,
 };
 
 export const FinancingSummaryApiSchema = z.object(SummaryShape);
@@ -143,11 +156,25 @@ const HistoryItemApiSchema = z.object({
   difference: z.number().int().optional(),
   extra: z.number().int().optional(),
   id: z.uuid(),
+  installmentAmount: z.number().int().optional(),
   installments: z.number().int().optional(),
   interest: z.number().int().optional(),
   mode: ModeApiSchema.optional(),
+  previous: z
+    .object({
+      installmentAmount: z.number().int().optional(),
+      installments: z.number().int().optional(),
+      termKind: TermKindApiSchema,
+    })
+    .optional(),
   transactionId: z.uuid().optional(),
-  type: z.enum(['BALANCE_ADJUSTMENT', 'EXTRA_PAYMENT', 'INSTALLMENT', 'TERM_CHANGE']),
+  type: z.enum([
+    'BALANCE_ADJUSTMENT',
+    'EXTRA_PAYMENT',
+    'INSTALLMENT',
+    'PAYMENT_CHANGE',
+    'TERM_CHANGE',
+  ]),
 });
 const HistoryPageApiSchema = z.object({
   items: z.array(HistoryItemApiSchema),
@@ -167,18 +194,28 @@ export const FinancingDetailResponseApiSchema = z.object({
   schedule: z.array(ScheduleRowApiSchema),
 });
 export const FinancingPreviewApiSchema = z.object({
+  amortizationFirst: z.number().int(),
+  amortizationNextToLast: z.number().int(),
+  belowMinimum: z.boolean(),
   equivalentRate: z.number(),
   firstInstallment: z.number().int(),
+  installmentAmount: z.number().int().nullable(),
   installments: z.number().int(),
   interestTotal: z.number().int(),
   lastInstallment: z.number().int(),
   lastMonth: MonthApiSchema,
+  minimumInstallment: z.number().int().nullable(),
   monthlyAmortization: z.number().int(),
   monthlyRate: z.number(),
   rows: z.array(ScheduleRowApiSchema),
+  sacComparison: z
+    .object({ firstInstallment: z.number().int(), interestTotal: z.number().int() })
+    .nullable(),
+  termKind: TermKindApiSchema,
 });
 export const FinancingSimulationApiSchema = z.object({
   balance: z.number().int(),
+  installmentAmount: z.number().int().nullable(),
   installments: z.number().int(),
   interestSaved: z.number().int(),
   lastMonth: MonthApiSchema.nullable(),

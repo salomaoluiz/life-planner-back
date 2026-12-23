@@ -762,9 +762,11 @@ describe('financing snapshot (spec 167)', () => {
     category: { name: 'Financing' },
     color: '#336699',
     currency: 'BRL',
+    events: [],
     fees: [{ amount: 6230 }, { amount: 2500 }],
     icon: 'home',
     id: 'financing-1',
+    installment_amount: null,
     installments: 119,
     name: 'Apartment',
     notes: null,
@@ -775,6 +777,7 @@ describe('financing snapshot (spec 167)', () => {
     rate_unit: 'YEAR',
     rate_value: '10.5000',
     start_month: new Date('2027-01-01T00:00:00.000Z'),
+    term_kind: 'SAC',
   };
 
   it('SHOULD read the inputs of a financing, with its fees summed and no schedule', async () => {
@@ -801,6 +804,35 @@ describe('financing snapshot (spec 167)', () => {
     await expect(
       build({ financialFinancing: null }).read(ActivityEntityType.FINANCING, 'financing-1'),
     ).resolves.toBeNull();
+  });
+
+  it('SHOULD record the term kind in force: the latest payment or term change (spec 171)', async () => {
+    const fixed = await build({
+      financialFinancing: {
+        ...financingRow,
+        events: [
+          { installment_amount: BigInt(350000), installments: null, kind: 'PAYMENT_CHANGE' },
+        ],
+      },
+    }).read(ActivityEntityType.FINANCING, 'financing-1');
+    const sac = await build({
+      financialFinancing: {
+        ...financingRow,
+        events: [{ installment_amount: null, installments: 60, kind: 'TERM_CHANGE' }],
+        installment_amount: BigInt(300000),
+        term_kind: 'FIXED_INSTALLMENT',
+      },
+    }).read(ActivityEntityType.FINANCING, 'financing-1');
+
+    expect(fixed?.fields).toMatchObject({
+      installmentAmount: 350000,
+      termKind: 'FIXED_INSTALLMENT',
+    });
+    expect(sac?.fields).toMatchObject({
+      installmentAmount: null,
+      installments: 60,
+      termKind: 'SAC',
+    });
   });
 });
 

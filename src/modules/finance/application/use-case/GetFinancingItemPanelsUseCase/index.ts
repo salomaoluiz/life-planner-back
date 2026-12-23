@@ -5,7 +5,7 @@ import { AccessibleOwnersSchema, CalendarDateSchema } from '@finance/application
 import { FinancingStateService } from '@finance/application/service/FinancingState';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import { IFinanceFinancingRepository } from '@finance/domain/repository';
-import { FinancingMode } from '@finance/domain/service/FinancingSchedule';
+import { FinancingMode, FinancingTermKind } from '@finance/domain/service/FinancingSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
@@ -20,10 +20,13 @@ export interface FinancingItemPanel {
   fees: number;
   icon: null | string;
   id: string;
+  // Spec 171: the fixed installment in force this month (null: SAC).
+  installmentAmount: null | number;
   interest: number;
   mode: FinancingMode;
   month: string;
   name: string;
+  termKind: FinancingTermKind;
 }
 export type GetFinancingItemPanelsInput = z.input<typeof GetFinancingItemPanelsSchema>;
 
@@ -67,10 +70,12 @@ export class GetFinancingItemPanelsUseCase implements UseCaseWithParams<
               fees: row.fees,
               icon: state.financing.icon,
               id: state.financing.id,
+              installmentAmount: row.installmentAmount,
               interest: row.interest,
               mode: state.financing.amortizationMode,
               month: row.month,
               name: state.financing.name,
+              termKind: row.installmentAmount === null ? 'SAC' : 'FIXED_INSTALLMENT',
             },
           ]
         : [];

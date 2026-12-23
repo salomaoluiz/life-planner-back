@@ -4,8 +4,8 @@ import { CreateFinancingInput, CreateFinancingSchema } from '@finance/applicatio
 import { assertFinancingTargets } from '@finance/application/service/FinancingAccess';
 import {
   assertStartMonth,
+  assertTermFields,
   projectSchedule,
-  resolveInstallments,
 } from '@finance/application/service/FinancingRules';
 import { FinancingState, FinancingStateService } from '@finance/application/service/FinancingState';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
@@ -54,12 +54,18 @@ export class CreateFinancingUseCase implements UseCaseWithParams<
       },
     );
 
-    const installments = resolveInstallments(input);
+    assertTermFields(input, true);
 
-    projectSchedule({
-      amortizationMode: input.amortizationMode,
+    const amortizationMode =
+      input.amortizationMode ??
+      (input.installmentAmount === undefined ? 'REDUCE_INSTALLMENT' : 'REDUCE_TERM');
+    // Spec 171 FR 1-2: a fixed installment stores the months computed now, so `installments` stays valid.
+    const projection = projectSchedule({
+      amortizationMode,
       feesTotal: input.fees.reduce((total, fee) => total + fee.amount, 0),
-      installments,
+      installmentAmount: input.installmentAmount,
+      installments: input.installments,
+      monthlyAmortization: input.monthlyAmortization,
       principal: input.principal,
       rateUnit: input.rateUnit,
       rateValue: input.rateValue,
@@ -68,13 +74,14 @@ export class CreateFinancingUseCase implements UseCaseWithParams<
 
     const financing = await this.financingRepository.createFinancing({
       accountId: input.accountId,
-      amortizationMode: input.amortizationMode,
+      amortizationMode,
       categoryId: input.categoryId,
       color: input.color,
       createdBy: input.userId,
       fees: input.fees,
       icon: input.icon,
-      installments,
+      installmentAmount: projection.installmentAmount,
+      installments: projection.installments,
       name: input.name,
       notes: input.notes,
       owner: input.owner,
@@ -84,6 +91,7 @@ export class CreateFinancingUseCase implements UseCaseWithParams<
       rateUnit: input.rateUnit,
       rateValue: input.rateValue,
       startMonth: input.startMonth,
+      termKind: projection.termKind,
     });
 
     return this.stateService.sync(financing, input.today, input.locale);

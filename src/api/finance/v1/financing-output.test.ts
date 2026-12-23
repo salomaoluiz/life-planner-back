@@ -1,6 +1,10 @@
 import { scheduleOf } from '@finance/application/service/FinancingState';
 import FinanceInboxItemEntityFixture from '@finance/domain/entity/mocks/FinanceInboxItemEntity.fixture';
-import { buildFinancing, buildPayment } from '@finance/domain/entity/mocks/FinancingEntity.fixture';
+import {
+  buildFinancing,
+  buildFixedFinancing,
+  buildPayment,
+} from '@finance/domain/entity/mocks/FinancingEntity.fixture';
 import { FinanceInboxStatus } from '@finance/domain/enum';
 
 import { toFinancingDetail, toFinancingSummary, toScheduleRows } from './financing-output';
@@ -116,5 +120,62 @@ describe('toScheduleRows', () => {
 
     expect(rows[0].month).toBe('2027-02');
     expect(rows).toHaveLength(24);
+  });
+});
+
+describe('fixed installment (spec 171)', () => {
+  function fixedState(financing = buildFixedFinancing()) {
+    return {
+      events: [],
+      financing,
+      item: undefined,
+      payments: [],
+      schedule: scheduleOf(financing, [], [], '2027-01'),
+    };
+  }
+
+  it('SHOULD describe a fixed installment financing and a SAC one', () => {
+    expect(toFinancingSummary(fixedState(), '2027-01-02')).toMatchObject({
+      belowMinimum: false,
+      current: { amortization: 142130, installment: 300000, interest: 149140 },
+      installmentAmount: 300000,
+      minimumInstallment: 157871,
+      remainingInstallments: 87,
+      termKind: 'FIXED_INSTALLMENT',
+    });
+    expect(toFinancingSummary(stateWith(), '2027-01-02')).toMatchObject({
+      belowMinimum: false,
+      installmentAmount: null,
+      minimumInstallment: null,
+      termKind: 'SAC',
+    });
+  });
+
+  it('SHOULD flag a fixed installment that does not cover the interest (AC 11)', () => {
+    const state = fixedState(buildFixedFinancing({ installmentAmount: 100000 }));
+
+    expect(toFinancingSummary(state, '2027-01-02')).toMatchObject({
+      belowMinimum: true,
+      minimumInstallment: 157871,
+    });
+    expect(toFinancingDetail(state, '2027-01-02').next).toMatchObject({ amortization: 0 });
+  });
+
+  it('SHOULD keep the last term of a paid off fixed financing', () => {
+    const financing = buildFixedFinancing({ installmentAmount: 5000000, principal: 100000 });
+    const payments = [buildPayment({ amount: 109566 })];
+    const state = {
+      events: [],
+      financing,
+      item: undefined,
+      payments,
+      schedule: scheduleOf(financing, payments, [], '2027-01'),
+    };
+
+    expect(toFinancingSummary(state, '2027-01-20')).toMatchObject({
+      installmentAmount: 5000000,
+      status: 'PAID_OFF',
+      termKind: 'FIXED_INSTALLMENT',
+    });
   });
 });

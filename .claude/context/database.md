@@ -289,3 +289,7 @@ Migrations `20261228100000_finance_goal_enums` (`FinanceInboxSource.GOAL`, `Fina
 ## Investment review limits and sector (spec 170)
 
 Migration `20261229100000_investment_review_limits_and_sector` (not applied here: no database): enum `InvestmentSectorSource` (`AUTO|MANUAL`), `investment_assets.sector varchar(60)` + `sector_source` with CHECK `(sector IS NULL) = (sector_source IS NULL)`, `investment_contribution_settings.max_asset_portfolio_bp` and `investment_allocation_targets.max_asset_in_class_bp` (smallint, CHECK 1..10000 or null). Non-destructive, no SQL backfill (`yarn investment:sectors:backfill` fills the sectors). Activity snapshots: `ALLOCATION_SETTINGS` carries `maxAssetPortfolioBp`, `ALLOCATION_TARGETS` adds `<CLASS>MaxAssetInClassBp`, `ASSET` adds `sector`/`sectorSource`.
+
+## Fixed installment financing (spec 171)
+
+Migrations `20261230100000_financing_payment_change_enum` (`FinancingEventKind.PAYMENT_CHANGE`, enum value only) and `20261230100100_financing_fixed_installment` (enum `FinancingTermKind` `SAC|FIXED_INSTALLMENT`; `financial_financings.term_kind` default `SAC` + `installment_amount` BIGINT with CHECK `(SAC and null) or (FIXED_INSTALLMENT and > 0)`; `financial_financing_events.installment_amount` and the kind CHECK rebuilt: `PAYMENT_CHANGE` requires `installment_amount > 0`, the other kinds require it null). Additive: existing rows are SAC with a null amount; the 092 triggers already cover both tables. Not applied here: no database.

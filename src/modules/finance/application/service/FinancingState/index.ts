@@ -63,6 +63,13 @@ export function scheduleOf(
         id: event.id,
         kind: 'BALANCE_ADJUSTMENT',
       });
+    } else if (event.kind === 'PAYMENT_CHANGE') {
+      scheduleEvents.push({
+        date: event.date,
+        id: event.id,
+        installmentAmount: event.installmentAmount ?? 1,
+        kind: 'PAYMENT_CHANGE',
+      });
     } else if (event.kind === 'TERM_CHANGE') {
       scheduleEvents.push({
         date: event.date,
@@ -78,12 +85,14 @@ export function scheduleOf(
     events: scheduleEvents,
     financing: {
       feesTotal: financing.feesTotal,
+      installmentAmount: financing.installmentAmount,
       installments: financing.installments,
       mode: financing.amortizationMode,
       principal: financing.principal,
       rateUnit: financing.rateUnit,
       rateValue: financing.rateValue,
       startMonth: financing.startMonth,
+      termKind: financing.termKind,
     },
     payments: schedulePayments,
   });

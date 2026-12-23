@@ -1,7 +1,15 @@
-import { FinancingMode, FinancingRateUnit } from '@finance/domain/service/FinancingSchedule';
+import {
+  FinancingMode,
+  FinancingRateUnit,
+  FinancingTermKind,
+} from '@finance/domain/service/FinancingSchedule';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-export type FinancingEventKind = 'BALANCE_ADJUSTMENT' | 'EXTRA_PAYMENT' | 'TERM_CHANGE';
+export type FinancingEventKind =
+  | 'BALANCE_ADJUSTMENT'
+  | 'EXTRA_PAYMENT'
+  | 'PAYMENT_CHANGE'
+  | 'TERM_CHANGE';
 export interface FinancingFee {
   amount: number;
   id?: string;
@@ -20,6 +28,7 @@ interface IFinancingEntity {
   fees: FinancingFee[];
   icon?: null | string;
   id: string;
+  installmentAmount?: null | number;
   installments: number;
   name: string;
   notes?: null | string;
@@ -31,6 +40,7 @@ interface IFinancingEntity {
   rateValue: number;
   // `YYYY-MM`
   startMonth: string;
+  termKind?: FinancingTermKind;
   updatedAt: Date;
 }
 
@@ -47,6 +57,9 @@ class FinancingEntity {
   fees: FinancingFee[];
   icon: null | string;
   id: string;
+  // Spec 171: cents, set when `termKind` is FIXED_INSTALLMENT.
+  installmentAmount: null | number;
+  // For a fixed installment: the months computed when it was saved (the schedule never reads it).
   installments: number;
   name: string;
   notes: null | string;
@@ -59,6 +72,7 @@ class FinancingEntity {
   // Percent with up to 4 decimals.
   rateValue: number;
   startMonth: string;
+  termKind: FinancingTermKind;
   updatedAt: Date;
 
   constructor(params: IFinancingEntity) {
@@ -73,6 +87,7 @@ class FinancingEntity {
     this.fees = params.fees;
     this.icon = params.icon ?? null;
     this.id = params.id;
+    this.installmentAmount = params.installmentAmount ?? null;
     this.installments = params.installments;
     this.name = params.name;
     this.notes = params.notes ?? null;
@@ -83,6 +98,7 @@ class FinancingEntity {
     this.rateUnit = params.rateUnit;
     this.rateValue = params.rateValue;
     this.startMonth = params.startMonth;
+    this.termKind = params.termKind ?? 'SAC';
     this.updatedAt = params.updatedAt;
   }
 

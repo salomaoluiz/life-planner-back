@@ -23,6 +23,7 @@ const rowMock = {
   ],
   icon: 'home',
   id: 'financing-1',
+  installment_amount: null,
   installments: 119,
   name: 'Apartment',
   notes: null,
@@ -33,6 +34,7 @@ const rowMock = {
   rate_unit: 'YEAR',
   rate_value: '10.5000',
   start_month: new Date('2027-01-01T00:00:00.000Z'),
+  term_kind: 'SAC',
   updated_at: new Date('2026-12-02T10:00:00.000Z'),
 } as unknown as FinancingRow;
 const eventRowMock = {
@@ -42,6 +44,7 @@ const eventRowMock = {
   date: new Date('2027-01-20T00:00:00.000Z'),
   financing_id: 'financing-1',
   id: 'event-1',
+  installment_amount: null,
   installments: null,
   kind: 'BALANCE_ADJUSTMENT',
   mode: null,

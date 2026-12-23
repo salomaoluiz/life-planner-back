@@ -3362,30 +3362,39 @@ enum FinancingEventKind {
   EXTRA_PAYMENT
   BALANCE_ADJUSTMENT
   TERM_CHANGE
+  PAYMENT_CHANGE
+}
+
+// Spec 171: how the term of a financing is defined (SAC with a number of installments, or a fixed installment amount).
+enum FinancingTermKind {
+  SAC
+  FIXED_INSTALLMENT
 }
 
 model FinancialFinancing {
-  id                String                    @id @default(uuid())
-  owner             OwnerType
-  owner_id          String
-  name              String                    @db.VarChar(60)
-  icon              String?                   @db.VarChar(60)
-  color             String?                   @db.VarChar(9)
-  principal         BigInt
-  start_month       DateTime                  @db.Date
-  rate_value        Decimal                   @db.Decimal(9, 4)
-  rate_unit         FinancingRateUnit
-  installments      Int
-  amortization_mode FinancingAmortizationMode @default(REDUCE_INSTALLMENT)
-  payment_day       Int
-  account_id        String
-  category_id       String
-  currency          String                    @default("BRL") @db.VarChar(3)
-  notes             String?
-  archived_at       DateTime?                 @db.Timestamptz(6)
-  created_by        String?
-  created_at        DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime                  @updatedAt @db.Timestamptz(6)
+  id                 String                    @id @default(uuid())
+  owner              OwnerType
+  owner_id           String
+  name               String                    @db.VarChar(60)
+  icon               String?                   @db.VarChar(60)
+  color              String?                   @db.VarChar(9)
+  principal          BigInt
+  start_month        DateTime                  @db.Date
+  rate_value         Decimal                   @db.Decimal(9, 4)
+  rate_unit          FinancingRateUnit
+  installments       Int
+  amortization_mode  FinancingAmortizationMode @default(REDUCE_INSTALLMENT)
+  term_kind          FinancingTermKind         @default(SAC)
+  installment_amount BigInt?
+  payment_day        Int
+  account_id         String
+  category_id        String
+  currency           String                    @default("BRL") @db.VarChar(3)
+  notes              String?
+  archived_at        DateTime?                 @db.Timestamptz(6)
+  created_by         String?
+  created_at         DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime                  @updatedAt @db.Timestamptz(6)
 
   account      FinancialAccount          @relation(fields: [account_id], references: [id], onDelete: Restrict)
   category     FinancialCategory         @relation(fields: [category_id], references: [id], onDelete: Restrict)
@@ -3412,16 +3421,17 @@ model FinancialFinancingFee {
 }
 
 model FinancialFinancingEvent {
-  id             String                     @id @default(uuid())
-  financing_id   String
-  kind           FinancingEventKind
-  date           DateTime                   @db.Date
-  transaction_id String?                    @unique
-  mode           FinancingAmortizationMode?
-  balance        BigInt?
-  installments   Int?
-  created_by     String?
-  created_at     DateTime                   @default(now()) @db.Timestamptz(6)
+  id                 String                     @id @default(uuid())
+  financing_id       String
+  kind               FinancingEventKind
+  date               DateTime                   @db.Date
+  transaction_id     String?                    @unique
+  mode               FinancingAmortizationMode?
+  balance            BigInt?
+  installments       Int?
+  installment_amount BigInt?
+  created_by         String?
+  created_at         DateTime                   @default(now()) @db.Timestamptz(6)
 
   financing   FinancialFinancing    @relation(fields: [financing_id], references: [id], onDelete: Cascade)
   transaction FinancialTransaction? @relation(fields: [transaction_id], references: [id], onDelete: Cascade)

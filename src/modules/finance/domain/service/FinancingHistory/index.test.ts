@@ -29,8 +29,9 @@ it('SHOULD list installments with their split, extras, adjustments and term chan
     buildEvent({ date: '2027-01-30', id: 'e-term', installments: 12 }),
     buildEvent({ date: '2027-01-21', id: 'e-orphan', kind: 'EXTRA_PAYMENT' }),
   ];
-  const schedule = scheduleOf(buildFinancing(), payments, events, '2027-01');
-  const items = buildFinancingHistory({ events, payments, schedule });
+  const financing = buildFinancing();
+  const schedule = scheduleOf(financing, payments, events, '2027-01');
+  const items = buildFinancingHistory({ events, financing, payments, schedule });
 
   expect(items.map((item) => item.type)).toEqual([
     'TERM_CHANGE',
@@ -49,9 +50,41 @@ it('SHOULD attach the split only to the last row of a month', () => {
     buildPayment({ amount: 100000, transactionId: 'a' }),
     buildPayment({ amount: 119600, transactionId: 'b' }),
   ];
-  const schedule = scheduleOf(buildFinancing(), payments, [], '2027-01');
-  const items = buildFinancingHistory({ events: [], payments, schedule });
+  const financing = buildFinancing();
+  const schedule = scheduleOf(financing, payments, [], '2027-01');
+  const items = buildFinancingHistory({ events: [], financing, payments, schedule });
 
   expect(items.find((item) => item.id === 'a')?.interest).toBeUndefined();
   expect(items.find((item) => item.id === 'b')?.interest).toBe(59600);
+});
+
+it('SHOULD list a payment change with the term it replaced AND a return to SAC (spec 171 AC 8, 9)', () => {
+  const financing = buildFinancing({
+    installmentAmount: 300000,
+    installments: 87,
+    termKind: 'FIXED_INSTALLMENT',
+  });
+  const events = [
+    buildEvent({
+      date: '2027-01-10',
+      id: 'e-pay',
+      installmentAmount: 350000,
+      installments: null,
+      kind: 'PAYMENT_CHANGE',
+    }),
+    buildEvent({ date: '2027-01-12', id: 'e-sac', installments: 60 }),
+  ];
+  const schedule = scheduleOf(financing, [], events, '2027-01');
+  const items = buildFinancingHistory({ events, financing, payments: [], schedule });
+
+  expect(items[0]).toMatchObject({
+    installments: 60,
+    previous: { installmentAmount: 350000, termKind: 'FIXED_INSTALLMENT' },
+    type: 'TERM_CHANGE',
+  });
+  expect(items[1]).toMatchObject({
+    installmentAmount: 350000,
+    previous: { installmentAmount: 300000, termKind: 'FIXED_INSTALLMENT' },
+    type: 'PAYMENT_CHANGE',
+  });
 });
