@@ -1,0 +1,153 @@
+import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
+
+import {
+  frequencyColumns,
+  fromDay,
+  fromTimeColumn,
+  timeColumns,
+  toDay,
+  toTaskEntity,
+  toTimeColumn,
+} from './index';
+
+const at = new Date('2026-12-21T10:00:00.000Z');
+
+function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
+  return {
+    archived_at: null,
+    assignees: [{ user_id: 'u2' }, { user_id: 'u1' }],
+    created_at: at,
+    creator_id: 'u1',
+    day_period: null,
+    end_date: null,
+    frequency_interval: 1,
+    frequency_kind: 'INTERVAL',
+    frequency_unit: 'WEEK',
+    id: 't-1',
+    name: 'Trash',
+    notes: null,
+    routine_id: 'r-1',
+    start_date: new Date('2026-12-21T00:00:00.000Z'),
+    time_kind: 'EXACT',
+    time_of_day: new Date('1970-01-01T20:00:00.000Z'),
+    times_per_week: null,
+    updated_at: at,
+    weekdays: 21,
+    ...overrides,
+  };
+}
+
+describe('RoutineTaskMapper', () => {
+  it('SHOULD convert days and times', () => {
+    expect(fromDay(toDay('2026-12-21'))).toBe('2026-12-21');
+    expect(fromTimeColumn(toTimeColumn('08:05'))).toBe('08:05');
+  });
+
+  it('SHOULD map a weekly EXACT task (mask to ISO list, sorted assignees)', () => {
+    expect(toTaskEntity(row())).toMatchObject({
+      assigneeIds: ['u1', 'u2'],
+      endDate: null,
+      frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
+      startDate: '2026-12-21',
+      time: { kind: 'EXACT', time: '20:00' },
+    });
+  });
+
+  it('SHOULD map every weekday bit', () => {
+    for (let day = 1; day <= 7; day += 1) {
+      const mapped = toTaskEntity(row({ weekdays: 1 << (day - 1) }));
+
+      expect(mapped.frequency).toMatchObject({ weekdays: [day] });
+    }
+  });
+
+  it('SHOULD map the other frequency and time shapes', () => {
+    expect(
+      toTaskEntity(
+        row({
+          day_period: 'MORNING',
+          end_date: new Date('2027-01-31T00:00:00.000Z'),
+          frequency_unit: 'MONTH',
+          time_kind: 'PERIOD',
+          time_of_day: null,
+          weekdays: null,
+        }),
+      ),
+    ).toMatchObject({
+      endDate: '2027-01-31',
+      frequency: { kind: 'INTERVAL', unit: 'MONTH' },
+      time: { kind: 'PERIOD', period: 'MORNING' },
+    });
+    expect(
+      toTaskEntity(
+        row({
+          frequency_interval: null,
+          frequency_kind: 'TIMES_PER_WEEK',
+          frequency_unit: null,
+          time_kind: 'ANY',
+          time_of_day: null,
+          times_per_week: 2,
+          weekdays: null,
+        }),
+      ),
+    ).toMatchObject({
+      frequency: { kind: 'TIMES_PER_WEEK', timesPerWeek: 2 },
+      time: { kind: 'ANY' },
+    });
+    expect(
+      toTaskEntity(
+        row({
+          frequency_interval: null,
+          frequency_kind: 'ONCE',
+          frequency_unit: null,
+          weekdays: null,
+        }),
+      ).frequency,
+    ).toEqual({ kind: 'ONCE' });
+  });
+
+  it('SHOULD write the columns of each frequency kind', () => {
+    expect(
+      frequencyColumns({
+        interval: 2,
+        kind: 'INTERVAL' as never,
+        unit: 'WEEK' as never,
+        weekdays: [1, 7],
+      }),
+    ).toEqual({
+      frequency_interval: 2,
+      frequency_kind: 'INTERVAL',
+      frequency_unit: 'WEEK',
+      times_per_week: null,
+      weekdays: 65,
+    });
+    expect(
+      frequencyColumns({ interval: 3, kind: 'INTERVAL' as never, unit: 'DAY' as never }),
+    ).toMatchObject({
+      weekdays: null,
+    });
+    expect(frequencyColumns({ kind: 'TIMES_PER_WEEK' as never, timesPerWeek: 3 })).toMatchObject({
+      frequency_interval: null,
+      times_per_week: 3,
+    });
+    expect(frequencyColumns({ kind: 'ONCE' as never })).toMatchObject({ frequency_unit: null });
+  });
+
+  it('SHOULD write the columns of each time kind', () => {
+    expect(timeColumns({ kind: 'EXACT' as never, time: '20:00' })).toEqual({
+      day_period: null,
+      time_kind: 'EXACT',
+      time_of_day: new Date('1970-01-01T20:00:00.000Z'),
+    });
+    expect(timeColumns({ kind: 'PERIOD' as never, period: 'EVENING' as never })).toEqual({
+      day_period: 'EVENING',
+      time_kind: 'PERIOD',
+      time_of_day: null,
+    });
+    expect(timeColumns({ kind: 'ANY' as never })).toEqual({
+      day_period: null,
+      time_kind: 'ANY',
+      time_of_day: null,
+    });
+  });
+});

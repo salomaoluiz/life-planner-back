@@ -85,3 +85,5 @@ Adding a new module alias = update **all three** places (tsconfig `paths`, jest 
 ## Travel module (spec 143)
 
 `src/modules/travel` (`@travel/*`; `TravelModule` exports its use cases) owns trips, destinations and travelers. It never imports another module: the API layer resolves the owners, the family members and the icon catalog and passes them in. Family and account hooks live in `FamilyAPIModule` / `FamilyMemberAPIModule` / `UserAPIModule`. The alias is in `tsconfig.json`, `jest.config.js` and `eslint/rules/constants.mjs`.
+
+`src/modules/routine` (`@routine/*`; `RoutineModule` exports its use cases, spec 173) owns routines and tasks and also imports no other module: `RoutineService` (`src/api/routine`) passes the readable owners, the accepted family member ids (a loader callback) and the icon catalog. The same three files carry the `@routine` alias. Family delete, member removal and account deletion call it from `FamilyAPIModule` / `FamilyMemberAPIModule` / `UserAPIModule`.

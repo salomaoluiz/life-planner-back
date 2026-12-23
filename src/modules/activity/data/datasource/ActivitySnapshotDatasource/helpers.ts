@@ -7,6 +7,7 @@ export type SnapshotReader = (client: PrismaClient, id: string) => Promise<Activ
 
 export const FINANCE = [ActivityModule.FINANCE];
 export const INVESTMENT = [ActivityModule.INVESTMENT];
+export const ROUTINE = [ActivityModule.ROUTINE];
 export const TRAVEL = [ActivityModule.TRAVEL];
 
 export function day(date: Date | null | undefined): string | undefined {

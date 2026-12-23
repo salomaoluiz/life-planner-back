@@ -8,6 +8,7 @@ export enum ActivityAction {
 export enum ActivityModule {
   FINANCE = 'FINANCE',
   INVESTMENT = 'INVESTMENT',
+  ROUTINE = 'ROUTINE',
   TRAVEL = 'TRAVEL',
 }
 
@@ -48,6 +49,8 @@ export enum ActivityEntityType {
   INVOICE_PAYMENT = 'INVOICE_PAYMENT',
   OPERATION = 'OPERATION',
   RECURRENCE = 'RECURRENCE',
+  ROUTINE = 'ROUTINE',
+  ROUTINE_TASK = 'ROUTINE_TASK',
   SPLIT = 'SPLIT',
   STOCK_PURCHASE_POSTING = 'STOCK_PURCHASE_POSTING',
   TAG = 'TAG',

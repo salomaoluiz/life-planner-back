@@ -23,6 +23,7 @@
       "@investment/*": ["src/modules/investment/*"],
       "@notification/*": ["src/modules/notification/*"],
       "@stock/*": ["src/modules/stock/*"],
+      "@routine/*": ["src/modules/routine/*"],
       "@travel/*": ["src/modules/travel/*"],
       "@user/*": ["src/modules/user/*"],
       "@auth/*": ["src/modules/auth/*"],

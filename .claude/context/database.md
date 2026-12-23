@@ -297,3 +297,11 @@ Migrations `20261230100000_financing_payment_change_enum` (`FinancingEventKind.P
 ## Income version triggers (spec 172)
 
 Migration `20261231100000_investment_income_bump_versions` (additive, no data change): deferred constraint triggers `investment_incomes_bump_version`, `investment_income_suggestions_bump_version` (functions `finance_bump_investment_income` / `finance_bump_investment_suggestion`, calling `finance_bump_investment_asset(asset_id)` like the series trigger) and `investment_reinvestment_settings_bump_version` (`finance_bump_direct`), so a write of a planned income, a suggestion or the reinvestment settings revalidates the finance reads that now project them. `investment_reinvestment_settings` left the EXEMPT list of `scripts/owner-version.coverage.test.ts`. Not applied here: no database.
+
+## Routines (spec 173)
+
+Migrations `20261231100100_activity_routine_types` (enum values `ActivityModule.ROUTINE`, `ActivityEntityType.ROUTINE|ROUTINE_TASK`, own migration) and `20261231100200_routines_base` (additive: enums `RoutineFrequencyKind`, `RoutineTimeKind`, `RoutineDayPeriod`; tables `routines`, `routine_tasks`, `routine_task_assignees`; `RecurrenceUnit`/`OwnerType` reused). Not applied here: no database. Rollback = drop the tables and types, the enum values stay.
+
+- `routines`: owner pattern as `trips` (`owner` + `owner_id`, no FK), `creator_id` SET NULL, CHECK `color`, index `(owner, owner_id, archived_at)`, unique `(owner, owner_id, lower(immutable_unaccent(name))) WHERE archived_at IS NULL`.
+- `routine_tasks`: FK `routine_id` CASCADE; CHECKs `routine_tasks_frequency_check` (columns required for their kind only), `_interval_limits_check` (DAY 365, WEEK 52, MONTH 24, YEAR 10), `_weekdays_check` (mask 1..127 only for WEEK; bit 0 Monday ... bit 6 Sunday), `_time_check`, `_dates_check` (`end_date >= start_date`, start 2000..2100); unique `(routine_id, lower(immutable_unaccent(name))) WHERE archived_at IS NULL`.
+- `routine_task_assignees`: PK `(task_id, user_id)`, both FK CASCADE, index `user_id`. `PURGED_MODELS.routine = ['Routine']`; tasks and assignees are covered by the cascade.
