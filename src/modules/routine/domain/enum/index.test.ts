@@ -13,7 +13,16 @@ import {
   RoutineMarkStatus,
   RoutineRotationUnit,
   RoutineSkipReasonKey,
+  RoutineSwapKind,
+  RoutineSwapResolution,
+  RoutineSwapStatus,
   RoutineTimeKind,
+  RoutineTurnOverrideSource,
+  SWAP_MESSAGE_MAX,
+  SWAP_OPTIONS_MAX,
+  SWAP_REQUEST_DAYS_AHEAD,
+  SWAP_RETENTION_DAYS,
+  SwapNotAllowedReason,
 } from './index';
 
 describe('routine enums', () => {
@@ -38,6 +47,8 @@ describe('routine enums', () => {
         'MARK_DATE_NOT_DUE',
         'MARK_DATE_OUT_OF_RANGE',
         'MARK_DONE_BY_INVALID',
+        'MESSAGE_TOO_LONG',
+        'OWNER_NOT_MEMBER',
         'ROTATION_MEMBER_DUPLICATED',
         'ROTATION_MEMBER_NOT_MEMBER',
         'ROTATION_MEMBERS_COUNT',
@@ -50,6 +61,12 @@ describe('routine enums', () => {
         'ROUTINE_NAME_TAKEN',
         'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
         'SKIP_REASON_TOO_LONG',
+        'SWAP_COUNTERPART_INVALID',
+        'SWAP_NOT_ALLOWED',
+        'SWAP_REQUEST_NOT_OPEN',
+        'SWAP_REQUEST_STALE',
+        'SWAP_TARGET_INVALID',
+        'SWAP_TARGET_REQUIRED',
         'TASK_ARCHIVED',
         'TASK_ASSIGNEES_CHANGED',
         'TASK_DATES_INVALID',
@@ -77,5 +94,34 @@ describe('routine enums', () => {
     expect(ROUTINE_MARK_NAMESPACE).toMatch(/^[0-9a-f-]{36}$/);
     expect(ROUTINE_TASK_WEIGHT).toEqual({ DEFAULT: 2, MAX: 5, MIN: 1 });
     expect(PERIOD_END_MINUTES).toEqual({ AFTERNOON: 1080, EVENING: 1440, MORNING: 720 });
+  });
+
+  it('SHOULD keep the swap enums AND constants of spec 177', () => {
+    expect(Object.values(RoutineSwapKind)).toEqual(['PASS', 'SWAP']);
+    expect(Object.values(RoutineSwapStatus).sort()).toEqual(
+      ['ACCEPTED', 'CANCELLED', 'EXPIRED', 'OPEN', 'REFUSED'].sort(),
+    );
+    expect(Object.values(RoutineSwapResolution).sort()).toEqual(
+      ['BY_REQUESTER', 'MARKED', 'MEMBER_LEFT', 'SUPERSEDED', 'TASK_EDITED', 'TIME'].sort(),
+    );
+    expect(Object.values(RoutineTurnOverrideSource)).toEqual(['DIRECT', 'REQUEST']);
+    expect(Object.values(SwapNotAllowedReason).sort()).toEqual(
+      [
+        'ALREADY_REQUESTED',
+        'ASSIGNMENT_MODE',
+        'MARKED',
+        'NOT_FAMILY',
+        'NOT_OWNER',
+        'OUT_OF_RANGE',
+        'OVERDUE',
+        'TIMES_PER_WEEK',
+      ].sort(),
+    );
+    expect([
+      SWAP_REQUEST_DAYS_AHEAD,
+      SWAP_MESSAGE_MAX,
+      SWAP_OPTIONS_MAX,
+      SWAP_RETENTION_DAYS,
+    ]).toEqual([14, 200, 60, 90]);
   });
 });

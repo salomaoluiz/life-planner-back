@@ -186,6 +186,15 @@ it('SHOULD re-anchor their rotations in EVERY family before the purge AND before
   expect(lastRoutine).toBeLessThan(mocks.deleteUser.execute.mock.invocationCallOrder[0]);
 });
 
+it('SHOULD run the routine cleanup of every family inside its own transaction (spec 177)', async () => {
+  await setup.deleteAccount(mocks.userId, input);
+
+  expect(mocks.runInTransaction).toHaveBeenCalledTimes(2);
+  expect(mocks.runInTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.removeRoutineAssignees.execute.mock.invocationCallOrder[0],
+  );
+});
+
 it('SHOULD leave the user row when the rotation step fails (retry finishes the job)', async () => {
   mocks.removeRoutineAssignees.execute.mockRejectedValueOnce(new Error('db down'));
 

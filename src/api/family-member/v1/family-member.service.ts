@@ -22,6 +22,7 @@ import { GetNotificationPreferencesUseCase } from '@notification/application/use
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
+import { Database } from '@shared/infra/db/Database';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
@@ -51,6 +52,7 @@ function toApiMember(
 export class FamilyMemberService {
   constructor(
     private readonly acceptFamilyInviteUseCase: AcceptFamilyInviteUseCase,
+    private readonly db: Database,
     private readonly addFamilyToCategoryScopesUseCase: AddFamilyToCategoryScopesUseCase,
     private readonly addFamilyToTagScopesUseCase: AddFamilyToTagScopesUseCase,
     private readonly deleteFamilyMemberUseCase: DeleteFamilyMemberUseCase,
@@ -124,11 +126,16 @@ export class FamilyMemberService {
       // Spec 175 FR 14: their rotations are re-anchored from the day of the acting user (their time zone).
       const { preferences } = await this.getNotificationPreferencesUseCase.execute({ userId });
 
-      await this.removeRoutineAssigneesByMemberUseCase.execute({
-        familyId: removed.familyId,
-        today: clockIn(resolveTimeZone(preferences.timeZone), new Date()).today,
-        userId: removed.userId,
-      });
+      // Spec 177 FR 18: the swap requests, dismissals and overrides of the leaver go with them, in ONE transaction.
+      const leaverId = removed.userId;
+
+      await this.db.runInTransaction(async () =>
+        this.removeRoutineAssigneesByMemberUseCase.execute({
+          familyId: removed.familyId,
+          today: clockIn(resolveTimeZone(preferences.timeZone), new Date()).today,
+          userId: leaverId,
+        }),
+      );
     }
   }
 

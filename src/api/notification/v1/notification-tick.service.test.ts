@@ -9,9 +9,12 @@ const mocks = {
   access: { execute: jest.fn() },
   checkReceipts: { execute: jest.fn() },
   cleanup: { execute: jest.fn() },
+  cleanupSwap: { execute: jest.fn() },
   createReminder: { execute: jest.fn() },
   createSummary: { execute: jest.fn() },
   createUrgent: { execute: jest.fn() },
+  dropStale: { execute: jest.fn() },
+  filterOpen: { execute: jest.fn() },
   finance: { collect: jest.fn() },
   financeInbox: { collect: jest.fn() },
   findDue: { execute: jest.fn() },
@@ -34,6 +37,9 @@ function setup() {
     mocks.createReminder as never,
     mocks.createSummary as never,
     mocks.createUrgent as never,
+    mocks.cleanupSwap as never,
+    mocks.dropStale as never,
+    mocks.filterOpen as never,
     mocks.financeInbox as never,
     mocks.finance as never,
     mocks.findDue as never,
@@ -101,6 +107,9 @@ beforeEach(() => {
   mocks.resend.execute.mockResolvedValue({});
   mocks.checkReceipts.execute.mockResolvedValue({});
   mocks.cleanup.execute.mockResolvedValue({});
+  mocks.cleanupSwap.execute.mockResolvedValue(0);
+  mocks.dropStale.execute.mockResolvedValue(0);
+  mocks.filterOpen.execute.mockResolvedValue([]);
 });
 
 describe('market data notices (spec 132)', () => {
@@ -451,6 +460,85 @@ describe('run', () => {
     await service.run(new Date('2026-11-23T03:15:00Z'));
 
     expect(mocks.cleanup.execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('swap requests (spec 177)', () => {
+  it('SHOULD drop the stale request pushes BEFORE the deliveries, asking the routine module for the open ids', async () => {
+    const order: string[] = [];
+
+    mocks.dropStale.execute.mockImplementation(
+      async (input: { openIds: (ids: string[]) => Promise<string[]> }) => {
+        order.push('staleSwap');
+        await input.openIds(['r1', 'r2']);
+      },
+    );
+    mocks.sendPending.execute.mockImplementation(async () => order.push('deliveries'));
+    mocks.filterOpen.execute.mockResolvedValue(['r1']);
+
+    await setup().run(now);
+
+    expect(order).toEqual(['staleSwap', 'deliveries']);
+    expect(mocks.filterOpen.execute).toHaveBeenCalledWith({ ids: ['r1', 'r2'], now });
+  });
+
+  it('SHOULD isolate the staleSwap step: a failure never stops the deliveries', async () => {
+    mocks.dropStale.execute.mockRejectedValue(new Error('db'));
+
+    await expect(setup().run(now)).rejects.toThrow('db');
+
+    expect(mocks.sendPending.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.logger.log).toHaveBeenCalledWith(
+      LogLevel.ERROR,
+      'Notification tick step failed',
+      expect.objectContaining({ step: 'staleSwap' }),
+    );
+  });
+
+  it('SHOULD clean up the resolved swap requests with the daily cleanup AND report the count', async () => {
+    mocks.cleanup.execute.mockResolvedValue({ deliveries: 1, notices: 2 });
+    mocks.cleanupSwap.execute.mockResolvedValue(5);
+
+    await setup().run(new Date('2026-11-23T03:00:00Z'));
+
+    expect(mocks.cleanupSwap.execute).toHaveBeenCalledWith({
+      now: new Date('2026-11-23T03:00:00Z'),
+    });
+    expect(mocks.logger.log).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      'Notification tick step done',
+      expect.objectContaining({
+        result: { deliveries: 1, notices: 2, swapRequests: 5 },
+        step: 'cleanup',
+      }),
+    );
+  });
+
+  it('SHOULD keep ROUTINE_SWAP out of the summary AND out of the urgent candidates of the tick', async () => {
+    const swap = item('r1:REQUEST', { module: 'ROUTINE', type: 'ROUTINE_SWAP' });
+
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: true })],
+    });
+    mocks.stock.collect.mockResolvedValue([swap, item('mine')]);
+
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ sourceId: 'mine' })] }),
+    );
+
+    mocks.createUrgent.execute.mockClear();
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ candidates: [expect.objectContaining({ sourceId: 'mine' })] }),
+    );
   });
 });
 

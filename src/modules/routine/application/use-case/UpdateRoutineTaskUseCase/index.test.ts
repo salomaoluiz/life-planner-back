@@ -3,10 +3,16 @@ import {
   routineFixture,
   taskFixture,
 } from '@routine/domain/entity/mocks/routine.fixture';
-import { RoutineAssignmentMode, RoutineRotationUnit } from '@routine/domain/enum';
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
+import {
+  RecurrenceUnit,
+  RoutineAssignmentMode,
+  RoutineFrequencyKind,
+  RoutineRotationUnit,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { setup, spies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -435,6 +441,121 @@ describe('UpdateRoutineTaskUseCase', () => {
         assigneeIds: ['user-2'],
         expectedAssigneeIds: ['user-1'],
       });
+    });
+  });
+
+  describe('swap requests and overrides (spec 177)', () => {
+    function family() {
+      return spies.findRoutineById.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+    }
+    function single(overrides = {}) {
+      return taskFixture({ assigneeIds: ['user-1'], ...overrides });
+    }
+
+    beforeEach(() => {
+      family();
+      spies.findTaskById.mockResolvedValue(single());
+    });
+
+    it('SHOULD cancel the OPEN requests as TASK_EDITED when the assignees change', async () => {
+      spies.updateTask.mockResolvedValue(single({ assigneeIds: ['user-2'] }));
+
+      await setup.execute({ ...base, assigneeIds: ['user-2'] });
+
+      expect(swaps.cancelOpenForTask).toHaveBeenCalledWith('task-1', 'TASK_EDITED');
+      expect(swaps.deleteOverridesOutsideSchedule).toHaveBeenCalledWith(
+        'task-1',
+        expect.any(Function),
+      );
+    });
+
+    it('SHOULD cancel them when the frequency, the start date or the rotation change', async () => {
+      spies.updateTask.mockResolvedValue(
+        single({
+          frequency: { interval: 2, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+        }),
+      );
+      await setup.execute({
+        ...base,
+        frequency: { interval: 2, kind: 'INTERVAL', unit: 'DAY' },
+      });
+
+      spies.updateTask.mockResolvedValue(single({ startDate: '2026-12-22' }));
+      await setup.execute({ ...base, startDate: '2026-12-22' });
+
+      spies.findTaskById.mockResolvedValue(
+        taskFixture({
+          assignmentMode: RoutineAssignmentMode.ROTATION,
+          rotation: rotationOf(['user-1', 'user-2']),
+        }),
+      );
+      spies.updateTask.mockResolvedValue(
+        taskFixture({
+          assignmentMode: RoutineAssignmentMode.ROTATION,
+          rotation: rotationOf(['user-2', 'user-1']),
+        }),
+      );
+      await setup.execute({
+        ...base,
+        rotation: { memberIds: ['user-2', 'user-1'], unit: RoutineRotationUnit.OCCURRENCE },
+      });
+
+      expect(swaps.cancelOpenForTask).toHaveBeenCalledTimes(3);
+    });
+
+    it('SHOULD keep requests and overrides when only the name, note, time or weight change', async () => {
+      spies.updateTask.mockResolvedValue(single({ name: 'New name', notes: 'x', weight: 3 }));
+
+      await setup.execute({ ...base, name: 'New name', notes: 'x', weight: 3 });
+
+      expect(swaps.cancelOpenForTask).not.toHaveBeenCalled();
+      expect(swaps.deleteOverridesOutsideSchedule).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD delete the overrides no longer due when the end date moves, keeping the requests', async () => {
+      spies.updateTask.mockResolvedValue(single({ endDate: '2026-12-24' }));
+
+      await setup.execute({ ...base, endDate: '2026-12-24' });
+
+      expect(swaps.cancelOpenForTask).not.toHaveBeenCalled();
+
+      const isStillValid = swaps.deleteOverridesOutsideSchedule.mock.calls[0][1];
+
+      expect(isStillValid(overrideFixture({ dueDate: '2026-12-23', userId: 'user-2' }))).toBe(true);
+      expect(isStillValid(overrideFixture({ dueDate: '2026-12-25', userId: 'user-2' }))).toBe(
+        false,
+      );
+      // A user who is no longer a member of the family loses the override too.
+      expect(isStillValid(overrideFixture({ dueDate: '2026-12-23', userId: 'user-9' }))).toBe(
+        false,
+      );
+    });
+
+    it('SHOULD cancel the OPEN requests when the task is archived AND leave the overrides', async () => {
+      spies.updateTask.mockResolvedValue(single({ archivedAt: new Date() }));
+
+      await setup.execute({ ...base, archived: true });
+
+      expect(swaps.cancelOpenForTask).toHaveBeenCalledWith('task-1', 'TASK_EDITED');
+      expect(swaps.deleteOverridesOutsideSchedule).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD NOT touch swap rows on reactivation or on a personal routine', async () => {
+      spies.findTaskById.mockResolvedValue(single({ archivedAt: new Date() }));
+      spies.updateTask.mockResolvedValue(single());
+      await setup.execute({ ...base, archived: false });
+
+      spies.findRoutineById.mockResolvedValue(routineFixture());
+      spies.findTaskById.mockResolvedValue(single());
+      spies.updateTask.mockResolvedValue(
+        single({ assigneeIds: ['user-1'], startDate: '2026-12-22' }),
+      );
+      await setup.execute({ ...base, startDate: '2026-12-22' });
+
+      expect(swaps.cancelOpenForTask).not.toHaveBeenCalled();
+      expect(swaps.deleteOverridesOutsideSchedule).not.toHaveBeenCalled();
     });
   });
 });

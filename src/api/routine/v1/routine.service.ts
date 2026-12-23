@@ -5,37 +5,62 @@ import {
   DayApiType,
   MarkItemApiType,
   OccurrenceApiType,
+  OverrideApiType,
   RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
   RoutinesApiType,
+  SwapOccurrenceApiType,
+  SwapRequestApiType,
   TaskApiType,
   TaskItemApiType,
+  TaskTurnsApiType,
 } from '@api/routine/v1/dto/routine.dto';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
+import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
+import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
+import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
+import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
+import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
+import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
+import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSwapRequestUseCase';
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
+import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
+import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
+import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
+import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineSummaryView } from '@routine/domain/entity/RoutineEntity';
+import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
+import { RoutineSwapKind, RoutineSwapStatus, RoutineTimeKind } from '@routine/domain/enum';
+import { SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
+import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
+import { eligibleRecipients } from '@routine/domain/service/SwapRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 type Body = Record<string, unknown>;
@@ -56,12 +81,38 @@ function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['ma
       }
     : null;
 }
-function toOccurrenceOutput(occurrence: OccurrenceData): OccurrenceApiType {
-  const { task } = occurrence;
+function toOccurrenceOutput(
+  occurrence: OccurrenceData,
+  nobodyLeft: ReadonlySet<string> = new Set(),
+  now: Date = new Date(),
+): OccurrenceApiType {
+  const { request, task } = occurrence;
 
   return {
+    canRequest: occurrence.canRequest,
     dueDate: occurrence.dueDate,
     mark: toMarkOutput(occurrence.mark),
+    override: occurrence.override
+      ? {
+          changedById: occurrence.override.changedById,
+          previousUserId: occurrence.override.previousUserId,
+          source: occurrence.override.source,
+          userId: occurrence.override.userId,
+        }
+      : null,
+    ownerUserId: occurrence.ownerUserId,
+    request: request
+      ? {
+          expiresAt: request.expiresAt.toISOString(),
+          id: request.id,
+          kind: request.kind,
+          nobodyLeft: nobodyLeft.has(request.id),
+          refusedById:
+            request.status === RoutineSwapStatus.REFUSED ? request.resolvedById : undefined,
+          status: effectiveStatus(request, now),
+          targetUserId: request.targetUserId,
+        }
+      : null,
     routineId: task.routineId,
     state: occurrence.state,
     task: {
@@ -72,10 +123,23 @@ function toOccurrenceOutput(occurrence: OccurrenceData): OccurrenceApiType {
       rotationNext: occurrence.rotationNext,
       rotationUnit: task.rotation ? task.rotation.unit : null,
       time: task.time,
+      weight: task.weight,
     },
     taskId: task.id,
     turnUserId: occurrence.turnUserId,
     week: occurrence.week,
+  };
+}
+function toOverrideOutput(override: RoutineTurnOverride): OverrideApiType {
+  return {
+    changedAt: override.changedAt.toISOString(),
+    changedById: override.changedById,
+    dueDate: override.dueDate,
+    previousUserId: override.previousUserId,
+    reason: override.reason,
+    source: override.source,
+    taskId: override.taskId,
+    userId: override.userId,
   };
 }
 function toRoutineOutput(
@@ -98,6 +162,21 @@ function toRoutineOutput(
     readOnly: routine.readOnly,
     taskCount: routine.taskCount,
     taskPreview: routine.taskPreview,
+  };
+}
+function toSwapOccurrence(
+  ref: SwapTaskRef | undefined,
+  taskId: string,
+  dueDate: string,
+): SwapOccurrenceApiType {
+  return {
+    dueDate,
+    routineId: ref?.routineId ?? '',
+    routineName: ref?.routineName ?? '',
+    taskId,
+    taskName: ref?.taskName ?? '',
+    time: ref?.time ?? { kind: RoutineTimeKind.ANY },
+    weight: ref?.weight ?? 2,
   };
 }
 function toTaskOutput(task: RoutineTaskEntity): TaskApiType {
@@ -147,6 +226,18 @@ export class RoutineService {
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly getRoutineBalanceUseCase: GetRoutineBalanceUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
+    private readonly acceptSwapRequestUseCase: AcceptSwapRequestUseCase,
+    private readonly cancelSwapRequestUseCase: CancelSwapRequestUseCase,
+    private readonly createEventNoticesUseCase: CreateEventNoticesUseCase,
+    private readonly createSwapRequestUseCase: CreateSwapRequestUseCase,
+    private readonly db: Database,
+    private readonly findNotificationUsersUseCase: FindNotificationUsersUseCase,
+    private readonly getSwapOptionsUseCase: GetSwapOptionsUseCase,
+    private readonly getSwapRequestsUseCase: GetSwapRequestsUseCase,
+    private readonly getSwapTaskRefsUseCase: GetSwapTaskRefsUseCase,
+    private readonly getTaskTurnsUseCase: GetTaskTurnsUseCase,
+    private readonly refuseSwapRequestUseCase: RefuseSwapRequestUseCase,
+    private readonly setOccurrenceOwnerUseCase: SetOccurrenceOwnerUseCase,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -223,7 +314,13 @@ export class RoutineService {
   async day(userId: string, query: { date?: string; ownerId?: string }): Promise<DayApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
     const { timeZone, ...clock } = await this.clock(userId);
-    const day = await this.getRoutineDayUseCase.execute({ ...query, accessibleOwners, clock });
+    const day = await this.getRoutineDayUseCase.execute({
+      ...query,
+      accessibleOwners,
+      clock,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      userId,
+    });
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -243,14 +340,14 @@ export class RoutineService {
 
     return {
       date: day.date,
-      items: day.items.map(toOccurrenceOutput),
-      previous: day.previous.map(toOccurrenceOutput),
+      items: day.items.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
+      previous: day.previous.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
       routines,
-      summary: day.summary,
+      summary: { ...day.summary, incomingRequests: day.incomingRequests },
       timeZone,
       today: clock.today,
-      upcoming: day.upcoming.map(toOccurrenceOutput),
-      weekGoals: day.weekGoals.map(toOccurrenceOutput),
+      upcoming: day.upcoming.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
+      weekGoals: day.weekGoals.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
     };
   }
 
@@ -283,6 +380,264 @@ export class RoutineService {
     };
   }
 
+  // Spec 177 FR 12: accepting writes the override(s) and tells the requester (and, for an open request, the others), in ONE transaction.
+  async acceptSwapRequest(
+    userId: string,
+    id: string,
+  ): Promise<{ item: SwapRequestApiType; overrides: OverrideApiType[] }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const now = new Date();
+
+    return this.db.runInTransaction(async () => {
+      const result = await this.acceptSwapRequestUseCase.execute({
+        accessibleOwners,
+        clock: { minutes, today },
+        id,
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        now,
+        userId,
+      });
+      const { item } = result;
+      const views = await this.swapViews([item], now);
+      const view = views.get(item.id) as SwapRequestApiType;
+      const requester = item.requesterId;
+      const recipients =
+        item.targetUserId === null
+          ? result.memberIds.filter((member) => member !== userId && member !== requester)
+          : [];
+
+      await this.notify(
+        [
+          ...(requester === null ? [] : [{ event: 'ACCEPTED' as const, userId: requester }]),
+          ...recipients.map((recipient) => ({ event: 'TAKEN' as const, userId: recipient })),
+        ].map((target) => ({
+          actorName: view.resolvedBy?.name ?? '',
+          dueDate: item.dueDate,
+          event: target.event,
+          familyId: item.familyId,
+          occurrence: view.occurrence,
+          recipientId: target.userId,
+          requestId: item.id,
+          sourceId: `${item.id}:${target.event}`,
+          swapKind: item.kind,
+        })),
+        now,
+      );
+
+      return { item: view, overrides: result.overrides.map(toOverrideOutput) };
+    });
+  }
+
+  async cancelSwapRequest(userId: string, id: string): Promise<{ item: SwapRequestApiType }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const now = new Date();
+    const item = await this.cancelSwapRequestUseCase.execute({
+      accessibleOwners,
+      clock: { minutes, today },
+      id,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      now,
+      userId,
+    });
+
+    return { item: (await this.swapViews([item], now)).get(item.id) as SwapRequestApiType };
+  }
+
+  // Spec 177 FR 2, 7-10, 19: creates the request and tells the target (or every eligible member), in ONE transaction.
+  async createSwapRequest(
+    userId: string,
+    body: {
+      dueDate: string;
+      kind: RoutineSwapKind;
+      message?: null | string;
+      swapDueDate?: null | string;
+      swapTaskId?: null | string;
+      targetUserId?: null | string;
+      taskId: string;
+    },
+  ): Promise<{ item: SwapRequestApiType }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, timeZone, today } = await this.clock(userId);
+    const now = new Date();
+
+    return this.db.runInTransaction(async () => {
+      const item = await this.createSwapRequestUseCase.execute({
+        ...body,
+        accessibleOwners,
+        clock: { minutes, today },
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        now,
+        timeZone,
+        userId,
+      });
+      const view = (await this.swapViews([item], now)).get(item.id) as SwapRequestApiType;
+      const members = await this.memberUserIds(userId, item.familyId);
+      const recipients = eligibleRecipients({
+        memberIds: members,
+        requesterId: userId,
+        targetUserId: item.targetUserId,
+      });
+
+      await this.notify(
+        recipients.map((recipientId) => ({
+          actorName: view.requester?.name ?? '',
+          dueDate: item.dueDate,
+          event: 'REQUEST' as const,
+          familyId: item.familyId,
+          occurrence: view.occurrence,
+          recipientId,
+          requestId: item.id,
+          sourceId: `${item.id}:REQUEST`,
+          swapKind: item.kind,
+          swapOccurrence: view.swapOccurrence ?? undefined,
+        })),
+        now,
+      );
+
+      return { item: view };
+    });
+  }
+
+  async refuseSwapRequest(userId: string, id: string): Promise<{ item: SwapRequestApiType }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const now = new Date();
+
+    return this.db.runInTransaction(async () => {
+      const result = await this.refuseSwapRequestUseCase.execute({
+        accessibleOwners,
+        clock: { minutes, today },
+        id,
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        now,
+        userId,
+      });
+      const view = (
+        await this.swapViews([result.item], now, result.nobodyLeft ? [result.item.id] : [])
+      ).get(result.item.id) as SwapRequestApiType;
+
+      // An open request that is only hidden for the member tells nobody.
+      if (!result.dismissedOnly && result.item.requesterId !== null) {
+        await this.notify(
+          [
+            {
+              actorName: view.resolvedBy?.name ?? '',
+              dueDate: result.item.dueDate,
+              event: 'REFUSED' as const,
+              familyId: result.item.familyId,
+              occurrence: view.occurrence,
+              recipientId: result.item.requesterId,
+              requestId: result.item.id,
+              sourceId: `${result.item.id}:REFUSED`,
+              swapKind: result.item.kind,
+            },
+          ],
+          now,
+        );
+      }
+
+      return { item: view };
+    });
+  }
+
+  // Spec 177 FR 15, 19: the direct change of one occurrence tells the previous and the new owner (never the author).
+  async setOwner(
+    userId: string,
+    taskId: string,
+    dueDate: string,
+    body: { reason?: null | string; userId: string },
+  ): Promise<{ override: null | OverrideApiType }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const now = new Date();
+
+    return this.db.runInTransaction(async () => {
+      const result = await this.setOccurrenceOwnerUseCase.execute({
+        accessibleOwners,
+        clock: { minutes, today },
+        dueDate,
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        now,
+        ownerUserId: body.userId,
+        reason: body.reason,
+        taskId,
+        userId,
+      });
+
+      if (result.changed) {
+        const refs = await this.getSwapTaskRefsUseCase.execute({ taskIds: [taskId] });
+        const recipients = [
+          ...new Set(
+            [result.previousUserId, body.userId].filter(
+              (id): id is string => id !== null && id !== userId,
+            ),
+          ),
+        ];
+
+        await this.notify(
+          recipients.map((recipientId) => ({
+            actorName: '',
+            dueDate,
+            event: 'CHANGED' as const,
+            familyId: result.familyId,
+            occurrence: toSwapOccurrence(refs.get(taskId), taskId, dueDate),
+            ownerId: body.userId,
+            recipientId,
+            sourceId: `${taskId}:${now.getTime()}`,
+          })),
+          now,
+          userId,
+        );
+      }
+
+      return { override: result.override ? toOverrideOutput(result.override) : null };
+    });
+  }
+
+  async swapOptions(
+    userId: string,
+    query: { familyId: string; userId: string },
+  ): Promise<{ items: SwapOccurrenceApiType[] }> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const options = await this.getSwapOptionsUseCase.execute({
+      accessibleOwners,
+      clock: { minutes, today },
+      familyId: query.familyId,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      targetUserId: query.userId,
+      userId,
+    });
+
+    return { items: options };
+  }
+
+  async swapRequests(
+    userId: string,
+    query: { familyId?: string },
+  ): Promise<{ incoming: SwapRequestApiType[]; outgoing: SwapRequestApiType[] }> {
+    const { accessibleOwners } = await this.access(userId);
+    const now = new Date();
+    const result = await this.getSwapRequestsUseCase.execute({
+      accessibleOwners,
+      familyId: query.familyId,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      now,
+      userId,
+    });
+    const views = await this.swapViews([...result.incoming, ...result.outgoing], now, [
+      ...result.nobodyLeft,
+    ]);
+
+    return {
+      incoming: result.incoming.map((request) => views.get(request.id) as SwapRequestApiType),
+      outgoing: result.outgoing.map((request) => views.get(request.id) as SwapRequestApiType),
+    };
+  }
+
+  // Spec 177 decision 3: the owner, override and request of each due date of one task.
   async setMark(
     userId: string,
     taskId: string,
@@ -302,6 +657,37 @@ export class RoutineService {
     } as never);
 
     return { item: toOccurrenceOutput(occurrence) };
+  }
+
+  async taskTurns(
+    userId: string,
+    taskId: string,
+    query: { from?: string; to?: string },
+  ): Promise<TaskTurnsApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const now = new Date();
+    const turns = await this.getTaskTurnsUseCase.execute({
+      ...query,
+      accessibleOwners,
+      clock: { minutes, today },
+      now,
+      taskId,
+      userId,
+    });
+    const requests = turns.items.flatMap((item) => (item.request ? [item.request] : []));
+    const views = await this.swapViews(requests, now);
+
+    return {
+      items: turns.items.map((item) => ({
+        canRequest: item.canRequest,
+        dueDate: item.dueDate,
+        override: item.override ? toOverrideOutput(item.override) : null,
+        ownerUserId: item.ownerUserId,
+        request: item.request ? (views.get(item.request.id) as SwapRequestApiType) : null,
+      })),
+      task: turns.task,
+    };
   }
 
   async update(userId: string, id: string, body: Body): Promise<RoutineItemApiType> {
@@ -330,6 +716,160 @@ export class RoutineService {
     } as never);
 
     return { item: toTaskOutput(task) };
+  }
+
+  // Spec 177 decision 1: one URGENT notice per recipient who left `ROUTINE_SWAP` and the family on, created in the transaction
+  // of the write (a failure rolls the write back). The text is composed here, in the locale of each recipient.
+  private async notify(
+    events: {
+      actorName: string;
+      dueDate: string;
+      event: 'ACCEPTED' | 'CHANGED' | 'REFUSED' | 'REQUEST' | 'TAKEN';
+      familyId: string;
+      occurrence: SwapOccurrenceApiType;
+      ownerId?: string;
+      recipientId: string;
+      requestId?: string;
+      sourceId: string;
+      swapKind?: RoutineSwapKind;
+      swapOccurrence?: SwapOccurrenceApiType;
+    }[],
+    now: Date,
+    authorId?: string,
+  ): Promise<void> {
+    if (events.length === 0) {
+      return;
+    }
+
+    const recipients = await this.findNotificationUsersUseCase.execute({
+      userIds: [...new Set(events.map((event) => event.recipientId))],
+    });
+    const byUser = new Map(recipients.map((user) => [user.preferences.userId, user]));
+    const author = authorId === undefined ? null : await this.userName(authorId);
+    const owners = await this.userNames(
+      events.flatMap((event) => (event.ownerId ? [event.ownerId] : [])),
+    );
+    const items: { item: NotificationItemInput; preferences: NotificationPreferences }[] = [];
+
+    for (const event of events) {
+      const user = byUser.get(event.recipientId);
+
+      // The same rule as the tick: the type left on and the family not turned off.
+      if (
+        !user ||
+        user.preferences.disabledTypes.includes('ROUTINE_SWAP') ||
+        user.disabledFamilyIds.has(event.familyId)
+      ) {
+        continue;
+      }
+
+      const { locale, timeZone } = user.preferences;
+      const when = RoutineSwapNoticeCopy.whenLabel(
+        {
+          dueDate: event.dueDate,
+          time: event.occurrence.time,
+          today: clockIn(resolveTimeZone(timeZone), now).today,
+        },
+        locale,
+      );
+
+      items.push({
+        item: {
+          dueDate: event.dueDate,
+          module: 'ROUTINE',
+          owner: OwnerType.FAMILY,
+          ownerId: event.familyId,
+          route: `/routines/today?date=${event.dueDate}${event.requestId ? `&request=${event.requestId}` : ''}`,
+          snapshot: {
+            actorName: author ?? event.actorName,
+            description: event.occurrence.taskName,
+            ownerName: event.ownerId ? owners.get(event.ownerId) : undefined,
+            requestId: event.requestId,
+            swapEvent: event.event,
+            swapKind: event.swapKind,
+            taskName: event.occurrence.taskName,
+            theirsName: event.swapOccurrence ? event.occurrence.taskName : undefined,
+            when,
+            yoursName: event.swapOccurrence?.taskName,
+          },
+          sourceId: event.sourceId,
+          state: 'DUE_TODAY',
+          type: 'ROUTINE_SWAP',
+          userIds: [event.recipientId],
+        },
+        preferences: user.preferences,
+      });
+    }
+
+    await this.createEventNoticesUseCase.execute({ events: items, now });
+  }
+
+  // The display name of one user (never the e-mail); empty when the user is gone.
+  private async userName(id: string): Promise<string> {
+    return (await this.userNames([id])).get(id) ?? '';
+  }
+
+  private async userNames(ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+
+    if (unique.length === 0) {
+      return new Map();
+    }
+
+    const users = await this.findUsersByIdsUseCase.execute({ ids: unique });
+
+    return new Map(users.map((user) => [user.id, user.name]));
+  }
+
+  // The API shape of requests: names from the user records (id and name only), task refs in ONE read.
+  private async swapViews(
+    requests: RoutineSwapRequestEntity[],
+    now: Date,
+    nobodyLeftIds: string[] = [],
+  ): Promise<Map<string, SwapRequestApiType>> {
+    const taskIds = requests.flatMap((request) =>
+      request.swapTaskId === null ? [request.taskId] : [request.taskId, request.swapTaskId],
+    );
+    const refs = await this.getSwapTaskRefsUseCase.execute({ taskIds });
+    const names = await this.userNames(
+      requests.flatMap((request) =>
+        [request.requesterId, request.targetUserId, request.resolvedById].filter(
+          (id): id is string => id !== null,
+        ),
+      ),
+    );
+    function person(id: null | string) {
+      return id === null ? null : { id, name: names.get(id) ?? '' };
+    }
+
+    return new Map(
+      requests.map((request) => [
+        request.id,
+        {
+          createdAt: request.createdAt.toISOString(),
+          expiresAt: request.expiresAt.toISOString(),
+          familyId: request.familyId,
+          id: request.id,
+          kind: request.kind,
+          message: request.message,
+          nobodyLeft: nobodyLeftIds.includes(request.id),
+          occurrence: toSwapOccurrence(refs.get(request.taskId), request.taskId, request.dueDate),
+          requester: person(request.requesterId),
+          resolvedAt: request.resolvedAt ? request.resolvedAt.toISOString() : null,
+          resolvedBy: person(request.resolvedById),
+          status: effectiveStatus(request, now),
+          swapOccurrence:
+            request.swapTaskId === null || request.swapDueDate === null
+              ? null
+              : toSwapOccurrence(
+                  refs.get(request.swapTaskId),
+                  request.swapTaskId,
+                  request.swapDueDate,
+                ),
+          target: person(request.targetUserId),
+        },
+      ]),
+    );
   }
 
   // Resolved on every request: the caller plus every family they belong to (archived ones included, read only).

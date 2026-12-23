@@ -46,7 +46,12 @@ export const DayQuerySchema = z.strictObject({
   accessibleOwners: AccessibleOwnersSchema,
   clock: ClockSchema,
   date: DueDateParamSchema.optional(),
+  // Spec 177: the family member ids, loaded only when the viewer has an open request to the family (for "nobody accepted yet").
+  loadMemberIds: MemberLoaderSchema.optional(),
+  now: z.date().optional(),
   ownerId: IdSchema.optional(),
+  // Spec 177: the viewer; without it the day carries no request data.
+  userId: IdSchema.optional(),
 });
 export type DayQueryInput = z.input<typeof DayQuerySchema>;
 // `status` decides which fields exist: extra fields are refused.

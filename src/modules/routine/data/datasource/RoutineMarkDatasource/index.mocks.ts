@@ -13,7 +13,9 @@ export const spies = {
   markFindUnique: jest.fn(),
   markGroupBy: jest.fn(),
   markUpsert: jest.fn(),
+  overrideFindUnique: jest.fn(),
   queryRaw: jest.fn(),
+  requestUpdateMany: jest.fn(),
   taskFindMany: jest.fn(),
   taskFindUnique: jest.fn(),
 };
@@ -25,6 +27,7 @@ const client = {
     return spies.queryRaw(...args);
   },
   $transaction: jest.fn(),
+  routineSwapRequest: { updateMany: spies.requestUpdateMany },
   routineTask: { findMany: spies.taskFindMany, findUnique: spies.taskFindUnique },
   routineTaskMark: {
     count: (...args: unknown[]) => {
@@ -42,6 +45,7 @@ const client = {
       return spies.markUpsert(...args);
     },
   },
+  routineTaskTurnOverride: { findUnique: spies.overrideFindUnique },
 };
 
 export async function setup(): Promise<RoutineMarkDatasource> {

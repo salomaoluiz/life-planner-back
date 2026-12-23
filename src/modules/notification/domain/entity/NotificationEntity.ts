@@ -59,6 +59,11 @@ export interface PendingDelivery {
   webAuth: null | string;
   webP256dh: null | string;
 }
+// Spec 177: a push of a swap request that is still waiting to be sent.
+export interface PendingSwapRequestDelivery {
+  deliveryId: string;
+  requestId: string;
+}
 export interface SentTicket {
   deliveryId: string;
   deviceId: string;

@@ -1,7 +1,7 @@
 import { routineFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { setup, spies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -152,5 +152,25 @@ describe('UpdateRoutineUseCase', () => {
     await expect(setup.execute({ ...base, archived: true, name: 'x' })).rejects.toMatchObject({
       status: 400,
     });
+  });
+
+  it('SHOULD cancel the OPEN swap requests of a family routine when it is archived, not of a personal one nor on reactivation (spec 177)', async () => {
+    spies.findRoutineById.mockResolvedValue(
+      routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+    );
+    await setup.execute({ ...base, archived: true });
+
+    expect(swaps.cancelOpenForRoutine).toHaveBeenCalledWith('routine-1', 'TASK_EDITED');
+
+    swaps.cancelOpenForRoutine.mockClear();
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    await setup.execute({ ...base, archived: true });
+
+    spies.findRoutineById.mockResolvedValue(
+      routineFixture({ archivedAt: new Date(), owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+    );
+    await setup.execute({ ...base, archived: false });
+
+    expect(swaps.cancelOpenForRoutine).not.toHaveBeenCalled();
   });
 });

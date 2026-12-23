@@ -13,7 +13,7 @@ import {
   TaskWithRoutineRow,
 } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineMarkStatus } from '@routine/domain/enum';
+import { RoutineMarkStatus, RoutineSwapResolution, RoutineSwapStatus } from '@routine/domain/enum';
 import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
@@ -36,8 +36,31 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
 
       return result.count > 0;
     },
+    // Spec 177 FR 10: marking an occurrence closes the OPEN requests that hold it on either side.
+    expireOpenRequests: async (taskId, dueDate) => {
+      const result = await tx.routineSwapRequest.updateMany({
+        data: {
+          resolution: RoutineSwapResolution.MARKED,
+          resolved_at: new Date(),
+          status: RoutineSwapStatus.EXPIRED,
+        },
+        where: {
+          OR: [
+            { due_date: toDay(dueDate), task_id: taskId },
+            { swap_due_date: toDay(dueDate), swap_task_id: taskId },
+          ],
+          status: RoutineSwapStatus.OPEN,
+        },
+      });
+
+      return result.count;
+    },
     find: async (taskId, dueDate) =>
       tx.routineTaskMark.findUnique({
+        where: { task_id_due_date: { due_date: toDay(dueDate), task_id: taskId } },
+      }),
+    findOverride: async (taskId, dueDate) =>
+      tx.routineTaskTurnOverride.findUnique({
         where: { task_id_due_date: { due_date: toDay(dueDate), task_id: taskId } },
       }),
     upsert: async (write: RoutineMarkWrite) =>

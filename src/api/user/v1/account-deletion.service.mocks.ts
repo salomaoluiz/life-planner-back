@@ -8,6 +8,7 @@ import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
+import { Database } from '@shared/infra/db/Database';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
@@ -25,6 +26,7 @@ const detachCategoryCreatorMock = { execute: jest.fn() };
 const detachTagCreatorMock = { execute: jest.fn() };
 const getNotificationPreferencesMock = { execute: jest.fn() };
 const removeRoutineAssigneesMock = { execute: jest.fn() };
+const runInTransactionMock = jest.fn(async (work: () => Promise<unknown>) => work());
 const getOwnedFamilyIdsMock = { execute: jest.fn() };
 const getUserFamilyIdsMock = { execute: jest.fn() };
 const removeUserFromFamiliesMock = { execute: jest.fn() };
@@ -40,6 +42,7 @@ let setup: AccountDeletionService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  runInTransactionMock.mockImplementation(async (work: () => Promise<unknown>) => work());
   confirmUserEmailMock.execute.mockResolvedValue({ email: 'test@example.com' });
   deleteUserMock.execute.mockResolvedValue(undefined);
   convertTravelersMock.execute.mockResolvedValue(0);
@@ -69,6 +72,7 @@ beforeEach(async () => {
       { provide: GetUserFamilyIdsUseCase, useValue: getUserFamilyIdsMock },
       { provide: RemoveUserFromFamiliesUseCase, useValue: removeUserFromFamiliesMock },
       { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
+      { provide: Database, useValue: { runInTransaction: runInTransactionMock } },
       { provide: 'ILogger', useValue: loggerMock },
       {
         provide: OWNED_RECORDS_PURGES,
@@ -96,6 +100,7 @@ const mocks = {
   purges: purgesMock,
   removeRoutineAssignees: removeRoutineAssigneesMock,
   removeUserFromFamilies: removeUserFromFamiliesMock,
+  runInTransaction: runInTransactionMock,
   userId: userIdMock,
 };
 const spies = {};

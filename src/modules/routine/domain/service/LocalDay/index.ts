@@ -87,3 +87,33 @@ export function periodsBetween(from: string, to: string, unit: 'MONTH' | 'WEEK')
 
   return monthIndex(to) - monthIndex(from);
 }
+
+const MINUTE_MS = 60_000;
+
+// Offset (local minus UTC, in ms) of a zone at an instant, to the minute.
+function offsetAt(timeZone: string, instant: number): number {
+  const parts = new Map(
+    formatterFor(timeZone)
+      .formatToParts(new Date(instant))
+      .map((part) => [part.type, part.value]),
+  );
+  const local = Date.UTC(
+    Number(parts.get('year')),
+    Number(parts.get('month')) - 1,
+    Number(parts.get('day')),
+    Number(parts.get('hour')) % 24,
+    Number(parts.get('minute')),
+  );
+
+  return local - Math.floor(instant / MINUTE_MS) * MINUTE_MS;
+}
+
+// Spec 177: the inverse of `clockIn`: the instant at which the zone reads `date` and `minutes` since midnight (1440 = next day 00:00).
+// Two passes settle the offset around a DST change; a local time that does not exist resolves to the instant just after the gap.
+export function localInstant(date: string, minutes: number, timeZone: string): Date {
+  const zone = resolveTimeZone(timeZone);
+  const wall = toMs(date) + minutes * MINUTE_MS;
+  const first = wall - offsetAt(zone, wall);
+
+  return new Date(wall - offsetAt(zone, first));
+}

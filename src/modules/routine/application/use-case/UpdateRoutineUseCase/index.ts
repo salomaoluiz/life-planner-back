@@ -14,8 +14,8 @@ import {
   RoutineSummaryView,
   toSummaryView,
 } from '@routine/domain/entity/RoutineEntity';
-import { ROUTINE_LIMITS, RoutineErrorCode } from '@routine/domain/enum';
-import { IRoutineRepository } from '@routine/domain/repository';
+import { ROUTINE_LIMITS, RoutineErrorCode, RoutineSwapResolution } from '@routine/domain/enum';
+import { IRoutineRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
@@ -27,7 +27,10 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
   UpdateRoutineInput,
   RoutineSummaryView
 > {
-  constructor(@Inject('IRoutineRepository') private readonly routines: IRoutineRepository) {}
+  constructor(
+    @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
+    @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
+  ) {}
 
   private async apply(current: RoutineEntity, input: Input): Promise<RoutineEntity> {
     if (input.archived !== undefined) {
@@ -77,7 +80,16 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     }
 
     if (archived) {
-      return this.routines.updateRoutine(current.id, { archivedAt: new Date() });
+      const archivedRoutine = await this.routines.updateRoutine(current.id, {
+        archivedAt: new Date(),
+      });
+
+      // Spec 177 FR 17: archiving the routine cancels the OPEN requests of its tasks; the overrides stay.
+      if (current.owner === OwnerType.FAMILY) {
+        await this.swaps.cancelOpenForRoutine(current.id, RoutineSwapResolution.TASK_EDITED);
+      }
+
+      return archivedRoutine;
     }
 
     // FR 16: reactivating checks the name rule and the limit again.

@@ -16,6 +16,7 @@ import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-c
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
+import { Database } from '@shared/infra/db/Database';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
@@ -69,6 +70,7 @@ const removeFamilyNotificationsMock = { execute: jest.fn().mockResolvedValue(und
 const convertTravelersMock = { execute: jest.fn().mockResolvedValue(0) };
 const unlinkTripRowsMock = { execute: jest.fn().mockResolvedValue(0) };
 const removeRoutineAssigneesMock = { execute: jest.fn().mockResolvedValue(0) };
+const runInTransactionMock = jest.fn(async (work: () => Promise<unknown>) => work());
 const detachTagCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFamilyMemberUseCaseMock = { execute: jest.fn() };
 const findUserByIdUseCaseMock = { execute: jest.fn() };
@@ -88,6 +90,7 @@ const loggerMock = { log: jest.fn() };
 let setup: FamilyMemberService;
 
 beforeEach(async () => {
+  runInTransactionMock.mockImplementation(async (work: () => Promise<unknown>) => work());
   jest.clearAllMocks();
   deleteFamilyMemberUseCaseMock.execute.mockResolvedValue({ familyId, userId: otherUserId });
   findUserByIdUseCaseMock.execute.mockResolvedValue(callerMock);
@@ -131,6 +134,7 @@ beforeEach(async () => {
       { provide: GetFamilyMembersUseCase, useValue: getFamilyMembersUseCaseMock },
       { provide: GetNotificationPreferencesUseCase, useValue: getNotificationPreferencesMock },
       { provide: InviteFamilyMemberUseCase, useValue: inviteFamilyMemberUseCaseMock },
+      { provide: Database, useValue: { runInTransaction: runInTransactionMock } },
       { provide: 'ILogger', useValue: loggerMock },
     ],
   }).compile();
@@ -160,6 +164,7 @@ const mocks = {
   removeFamilyNotifications: removeFamilyNotificationsMock,
   removeRoutineAssignees: removeRoutineAssigneesMock,
   rows: { joined: joinedRow, owner: ownerRow, pending: pendingRow },
+  runInTransaction: runInTransactionMock,
   unlinkTripRows: unlinkTripRowsMock,
   userId,
 };

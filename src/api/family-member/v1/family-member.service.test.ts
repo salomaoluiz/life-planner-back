@@ -208,6 +208,15 @@ describe('delete', () => {
     });
   });
 
+  it('SHOULD run the routine cleanup of the leaver inside ONE transaction (spec 177)', async () => {
+    await setup.delete(mocks.userId, 'member-id');
+
+    expect(mocks.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.runInTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.removeRoutineAssignees.execute.mock.invocationCallOrder[0],
+    );
+  });
+
   describe('the day used to re-anchor the rotations (spec 175)', () => {
     afterEach(() => {
       jest.useRealTimers();

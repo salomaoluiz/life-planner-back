@@ -119,7 +119,10 @@ export class NotificationService {
         familyId: family.familyId,
         name: family.name,
       })),
-      groups: { TRAVEL: [...NOTIFICATION_TYPE_GROUPS.TRAVEL] },
+      groups: {
+        ROUTINE: [...NOTIFICATION_TYPE_GROUPS.ROUTINE],
+        TRAVEL: [...NOTIFICATION_TYPE_GROUPS.TRAVEL],
+      },
       invoiceLeadDays: preferences.invoiceLeadDays,
       locale: preferences.locale,
       quietEnd: timeOfMinute(preferences.quietEndMinute),

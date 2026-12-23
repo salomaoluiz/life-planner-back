@@ -117,4 +117,30 @@ describe('RoutineAccess', () => {
       }),
     ).rejects.toMatchObject({ status: 422 });
   });
+
+  it('SHOULD answer the swap request conflicts as a 409 with details AND the swap refusals as a 422 with details', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.SWAP_REQUEST_NOT_OPEN, 'closed', {
+          status: 'EXPIRED',
+        });
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'SWAP_REQUEST_NOT_OPEN', details: { status: 'EXPIRED' }, statusCode: 409 },
+      status: 409,
+    });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.SWAP_REQUEST_STALE, 'stale');
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.SWAP_NOT_ALLOWED, 'no', { reason: 'MARKED' });
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'SWAP_NOT_ALLOWED', details: { reason: 'MARKED' }, statusCode: 422 },
+      status: 422,
+    });
+  });
 });

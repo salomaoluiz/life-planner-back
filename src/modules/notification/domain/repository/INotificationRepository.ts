@@ -5,6 +5,7 @@ import {
   NoticePageEntry,
   NotificationEntity,
   PendingDelivery,
+  PendingSwapRequestDelivery,
   ResendCandidate,
   ResendUpdate,
   SentTicket,
@@ -37,6 +38,8 @@ export type INotificationRepository = {
   // stop facts computed in SQL. Two queries: the candidates and the notice context of each.
   findDueResends(now: Date, limit: number): Promise<ResendCandidate[]>;
   findPendingDeliveries(now: Date, limit: number): Promise<PendingDelivery[]>;
+  // Spec 177 FR 19: the PENDING deliveries of the notices that announce a swap request, with the request id of each.
+  findPendingSwapRequestDeliveries(limit: number): Promise<PendingSwapRequestDelivery[]>;
   // SENT deliveries with a ticket between `newerThan` and `olderThan` (FR 27 step 4).
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<SentTicket[]>;
   getUnreadStats(userId: string): Promise<UnreadStats>;

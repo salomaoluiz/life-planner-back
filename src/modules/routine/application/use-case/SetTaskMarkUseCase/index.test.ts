@@ -3,6 +3,7 @@ import {
   routineFixture,
   taskFixture,
 } from '@routine/domain/entity/mocks/routine.fixture';
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
@@ -317,6 +318,50 @@ describe('SetTaskMarkUseCase', () => {
 
       // Friday 25 is still c: the answer carries the next due day computed from the calendar.
       expect(done.rotationNext).toEqual({ date: '2026-12-25', userId: 'user-3' });
+    });
+
+    it('SHOULD store the override owner as the turn of a rotation occurrence (spec 177)', async () => {
+      found(rotating, family);
+      tx.findOverride.mockResolvedValue(
+        overrideFixture({ dueDate: '2026-12-23', taskId: 'task-1', userId: 'user-3' }),
+      );
+
+      const result = await setup.execute({ ...wednesday, doneById: 'user-1', status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: 'user-3' }));
+      expect(result.ownerUserId).toBe('user-3');
+      expect(result.override).toMatchObject({ userId: 'user-3' });
+    });
+
+    it('SHOULD store the override owner for a single assignee AND null without an override', async () => {
+      found(taskFixture({ ...daily, assigneeIds: ['user-1'] }), family);
+      tx.findOverride.mockResolvedValue(overrideFixture({ taskId: 'task-1', userId: 'user-2' }));
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ turnUserId: 'user-2' }));
+
+      tx.findOverride.mockResolvedValue(null);
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ turnUserId: null }));
+    });
+
+    it('SHOULD keep the stored turn when a later override exists AND expire the open requests on done and on skip', async () => {
+      found(rotating, family);
+      tx.find.mockResolvedValue(markFixture({ dueDate: '2026-12-23', turnUserId: 'user-2' }));
+      tx.findOverride.mockResolvedValue(
+        overrideFixture({ dueDate: '2026-12-23', taskId: 'task-1', userId: 'user-3' }),
+      );
+
+      await setup.execute({ ...wednesday, status: 'DONE' });
+      await setup.execute({ ...wednesday, status: 'SKIPPED' });
+
+      for (const [write] of tx.upsert.mock.calls) {
+        expect(write.turnUserId).toBe('user-2');
+      }
+
+      expect(tx.expireOpenRequests).toHaveBeenCalledTimes(2);
+      expect(tx.expireOpenRequests).toHaveBeenCalledWith('task-1', '2026-12-23');
     });
 
     it('SHOULD answer the turn of the week for a TIMES_PER_WEEK rotation', async () => {

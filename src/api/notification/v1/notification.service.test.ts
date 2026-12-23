@@ -139,6 +139,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
     billLeadDays: 3,
     families: [{ enabled: false, familyId: 'family-1', name: 'Casa Exemplo' }],
     groups: {
+      ROUTINE: ['ROUTINE_SWAP'],
       TRAVEL: [
         'TRAVEL_BOOKING',
         'TRAVEL_PREPARATION',
@@ -162,6 +163,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       FINANCE_INVOICE_DUE: false,
       INVESTMENT_REVIEW_DUE: true,
       MARKET_DATA_SOURCE: true,
+      ROUTINE_SWAP: true,
       STOCK_EXPIRING: true,
       STOCK_OPENED_EXPIRING: true,
       TRAVEL_BOOKING: true,

@@ -9,7 +9,9 @@ export const spies = routineMarkRepositorySpies();
 export const tx = {
   countDoneInRange: jest.fn(),
   delete: jest.fn(),
+  expireOpenRequests: jest.fn(),
   find: jest.fn(),
+  findOverride: jest.fn(),
   upsert: jest.fn(),
 };
 

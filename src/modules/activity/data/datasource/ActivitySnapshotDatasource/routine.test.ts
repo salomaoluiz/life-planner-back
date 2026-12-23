@@ -3,10 +3,16 @@ import { Database } from '@shared/infra/db/Database';
 
 import { ActivitySnapshotDatasource } from './index';
 
-function reader(routine: unknown, task: unknown = null, mark: unknown = null) {
+function reader(
+  routine: unknown,
+  task: unknown = null,
+  mark: unknown = null,
+  request: unknown = null,
+) {
   const client = {
     family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
     routine: { findUnique: jest.fn().mockResolvedValue(routine) },
+    routineSwapRequest: { findUnique: jest.fn().mockResolvedValue(request) },
     routineTask: { findUnique: jest.fn().mockResolvedValue(task) },
     routineTaskMark: { findUnique: jest.fn().mockResolvedValue(mark) },
     user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
@@ -203,5 +209,133 @@ describe('routine mark snapshots', () => {
       weight: null,
     });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK_MARK, 'x')).resolves.toBeNull();
+  });
+
+  const requestRow = {
+    due_date: new Date('2026-12-25T00:00:00.000Z'),
+    family_id: 'f-1',
+    id: 'q-1',
+    kind: 'SWAP',
+    message: 'Please',
+    requester: { name: 'Pedro' },
+    status: 'OPEN',
+    swap_due_date: new Date('2026-12-26T00:00:00.000Z'),
+    swap_task: { name: 'Litter box' },
+    target: { name: 'Marina' },
+    task: { name: 'Plants', routine: { name: 'House' } },
+  };
+
+  it('SHOULD describe a swap request with names only AND its family as the owner', async () => {
+    const snapshot = await reader(null, null, null, requestRow).read(
+      ActivityEntityType.ROUTINE_SWAP_REQUEST,
+      'q-1',
+    );
+
+    expect(snapshot).toMatchObject({
+      bookingDate: '2026-12-25',
+      entityId: 'q-1',
+      fields: {
+        dueDate: '2026-12-25',
+        kind: 'SWAP',
+        message: 'Please',
+        requester: 'Pedro',
+        routine: 'House',
+        status: 'OPEN',
+        swapDueDate: '2026-12-26',
+        swapTask: 'Litter box',
+        target: 'Marina',
+        task: 'Plants',
+      },
+      label: 'Plants',
+      modules: [ActivityModule.ROUTINE],
+      owners: [{ ownerId: 'f-1', ownerName: 'Family', ownerType: 'FAMILY' }],
+    });
+    expect(JSON.stringify(snapshot)).not.toContain('@');
+  });
+
+  it('SHOULD show null names for a PASS open to the family AND answer null for a missing request', async () => {
+    const snapshot = await reader(null, null, null, {
+      ...requestRow,
+      kind: 'PASS',
+      requester: null,
+      swap_due_date: null,
+      swap_task: null,
+      target: null,
+    }).read(ActivityEntityType.ROUTINE_SWAP_REQUEST, 'q-1');
+
+    expect(snapshot?.fields).toMatchObject({
+      requester: null,
+      swapDueDate: null,
+      swapTask: null,
+      target: null,
+    });
+    await expect(
+      reader(null).read(ActivityEntityType.ROUTINE_SWAP_REQUEST, 'x'),
+    ).resolves.toBeNull();
+  });
+
+  const overrideTask = {
+    assignees: [{ user: { name: 'Ana' } }],
+    id: 't-1',
+    name: 'Trash',
+    routine: { name: 'House', owner: 'FAMILY', owner_id: 'f-1' },
+    turn_overrides: [
+      {
+        previous_user: { name: 'Ana' },
+        reason: 'Agreed',
+        user: { name: 'Pedro' },
+      },
+    ],
+  };
+
+  it('SHOULD describe a turn override by the id "<taskId>:<dueDate>": task, date, from, to AND the reason', async () => {
+    const snapshot = await reader(null, overrideTask).read(
+      ActivityEntityType.ROUTINE_TURN_OVERRIDE,
+      't-1:2026-12-25',
+    );
+
+    expect(snapshot).toMatchObject({
+      bookingDate: '2026-12-25',
+      entityId: 't-1:2026-12-25',
+      fields: {
+        dueDate: '2026-12-25',
+        from: 'Ana',
+        reason: 'Agreed',
+        routine: 'House',
+        task: 'Trash',
+        to: 'Pedro',
+      },
+      label: 'Trash',
+      owners: [{ ownerId: 'f-1', ownerType: 'FAMILY' }],
+    });
+  });
+
+  it('SHOULD still describe the date WITHOUT an override (the single assignee, or no name for a rotation)', async () => {
+    const without = { ...overrideTask, turn_overrides: [] };
+
+    expect(
+      (await reader(null, without).read(ActivityEntityType.ROUTINE_TURN_OVERRIDE, 't-1:2026-12-25'))
+        ?.fields,
+    ).toMatchObject({ from: null, reason: null, to: 'Ana' });
+    expect(
+      (
+        await reader(null, { ...without, assignees: [] }).read(
+          ActivityEntityType.ROUTINE_TURN_OVERRIDE,
+          't-1:2026-12-25',
+        )
+      )?.fields.to,
+    ).toBeNull();
+  });
+
+  it('SHOULD answer null for a malformed id AND a task that is gone', async () => {
+    await expect(
+      reader(null, overrideTask).read(ActivityEntityType.ROUTINE_TURN_OVERRIDE, 'nonsense'),
+    ).resolves.toBeNull();
+    await expect(
+      reader(null, overrideTask).read(ActivityEntityType.ROUTINE_TURN_OVERRIDE, 't-1:not-a-day'),
+    ).resolves.toBeNull();
+    await expect(
+      reader(null).read(ActivityEntityType.ROUTINE_TURN_OVERRIDE, 't-1:2026-12-25'),
+    ).resolves.toBeNull();
   });
 });

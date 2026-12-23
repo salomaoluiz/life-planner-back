@@ -2,10 +2,12 @@ import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { BalanceQueryInput, BalanceQuerySchema } from '@routine/application/dto/Balance';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { ROUTINE_BALANCE_WEEKS, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
-import { IRoutineMarkRepository } from '@routine/domain/repository';
+import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { daysBetween, weekBounds } from '@routine/domain/service/LocalDay';
+import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import {
   balance,
   doneLoads,
@@ -41,13 +43,25 @@ export interface BalanceData {
   week: { from: string; phase: WeekPhase; to: string };
 }
 
+// `overridden` is internal (a move suggestion never starts from an override): the contract has no such field.
+function publicTask(task: MemberTaskLoad): MemberTaskLoad {
+  const copy = { ...task };
+
+  delete copy.overridden;
+
+  return copy;
+}
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
 // Spec 176 FR 4-9: two reads (the family tasks, the done weights of the week); the loads, status and suggestions are pure.
+// Spec 177 FR 24 adds a third: the overrides of the week.
 export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryInput, BalanceData> {
-  constructor(@Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository) {}
+  constructor(
+    @Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository,
+    @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
+  ) {}
 
   async execute(params: BalanceQueryInput): Promise<BalanceData> {
     const input = validate(BalanceQuerySchema, params);
@@ -92,6 +106,15 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
         from: week.from,
         to: week.to,
       });
+      const overrides = new Map<string, RoutineTurnOverride>(
+        (
+          await this.swaps.findOverridesBetween(
+            familyTasks.map((task) => task.id),
+            week.from,
+            week.to,
+          )
+        ).map((override) => [ownerKey(override.taskId, override.dueDate), override]),
+      );
       const tasks: LoadTask[] = familyTasks.map((task) => ({
         assigneeIds: task.assigneeIds,
         assignmentMode: task.assignmentMode,
@@ -105,7 +128,7 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
         startDate: task.startDate,
         weight: task.weight,
       }));
-      const { members, unassigned } = loadsForWeek({ memberIds, tasks, week });
+      const { members, unassigned } = loadsForWeek({ memberIds, overrides, tasks, week });
       const done = doneLoads(doneRows, memberIds);
       // loadsForWeek lists every member id (zero when empty), so the lookup never misses.
       function loadOf(id: string): MemberLoad {
@@ -136,7 +159,7 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
             name: item.name,
             planned: load.planned,
             taskCount: load.tasks.length,
-            tasks: load.tasks,
+            tasks: load.tasks.map(publicTask),
             userId: item.userId,
           };
         }),

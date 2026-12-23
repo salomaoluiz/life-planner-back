@@ -2,11 +2,15 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
+  Put,
+  Query,
   Request,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -15,11 +19,20 @@ import { ZodResponse } from 'nestjs-zod';
 import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam } from '@api/activity/descriptors';
-import { TaskItemOutput } from '@api/routine/v1/dto/routine.dto';
+import {
+  OccurrenceDateParamApiSchema,
+  OwnerChangeOutput,
+  SetOwnerBodyApiSchema,
+  TaskItemOutput,
+  TaskTurnsOutput,
+  TaskTurnsQueryApiSchema,
+} from '@api/routine/v1/dto/routine.dto';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
+import { validate } from '@shared/infra/validation';
 
 type Body = Record<string, unknown>;
+type Query = Record<string, unknown>;
 type Req = JwtPayload & Request;
 
 // Spec 173: the task routes. Listed before `RoutineController` in the module so `routines/tasks/:taskId` never meets
@@ -41,6 +54,45 @@ export class RoutineTaskController {
   })
   async delete(@Request() req: Req, @Param('taskId', ParseUUIDPipe) taskId: string) {
     await this.routineService.deleteTask(req.user.id, taskId);
+  }
+
+  // Spec 177 FR 15: any member changes the owner of one occurrence. The history id is `<taskId>:<dueDate>`; an update that
+  // changes nothing records nothing.
+  @Put(':taskId/occurrences/:dueDate/owner')
+  @RecordsActivity({
+    action: ActivityAction.UPDATE,
+    entityType: ActivityEntityType.ROUTINE_TURN_OVERRIDE,
+    idFrom: (context) => `${context.params.taskId}:${context.params.dueDate}`,
+  })
+  @ZodResponse({ status: 200, type: OwnerChangeOutput })
+  async setOwner(
+    @Request() req: Req,
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('dueDate') dueDate: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.routineService.setOwner(
+      req.user.id,
+      taskId,
+      validate(OccurrenceDateParamApiSchema, dueDate),
+      validate(SetOwnerBodyApiSchema, body),
+    );
+  }
+
+  // Spec 177 decision 3: the owner, override and request of each due date of one task (the +-7 of the day read is not enough).
+  @Get(':taskId/turns')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: TaskTurnsOutput })
+  async turns(
+    @Request() req: Req,
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Query() query: Query,
+  ) {
+    return this.routineService.taskTurns(
+      req.user.id,
+      taskId,
+      validate(TaskTurnsQueryApiSchema, query),
+    );
   }
 
   @Patch(':taskId')

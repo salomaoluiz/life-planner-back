@@ -10,6 +10,7 @@ import {
   NoticePageEntry,
   NotificationEntity,
   PendingDelivery,
+  PendingSwapRequestDelivery,
   ResendCandidate,
   ResendUpdate,
   SentTicket,
@@ -135,6 +136,17 @@ export class NotificationRepository implements INotificationRepository {
     const rows = await this.datasource.findPendingDeliveries(now, limit);
 
     return rows.map((row) => NotificationMapper.toPendingDelivery(row));
+  }
+
+  async findPendingSwapRequestDeliveries(limit: number): Promise<PendingSwapRequestDelivery[]> {
+    const rows = await this.datasource.findPendingSwapRequestDeliveries(limit);
+
+    return rows.flatMap((row) => {
+      const requestId = (row.notification.items[0]?.snapshot as { requestId?: string } | undefined)
+        ?.requestId;
+
+      return requestId ? [{ deliveryId: row.id, requestId }] : [];
+    });
   }
 
   async findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<SentTicket[]> {

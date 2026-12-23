@@ -19,6 +19,16 @@ describe('DeleteTaskMarkUseCase', () => {
     expect(tx.delete).toHaveBeenCalledWith('task-1', '2026-12-21');
   });
 
+  it('SHOULD never reopen or touch a swap request (spec 177 FR 10: undo does not reopen)', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
+    tx.delete.mockResolvedValue(true);
+
+    await setup.execute(input);
+
+    expect(tx.expireOpenRequests).not.toHaveBeenCalled();
+    expect(tx.findOverride).not.toHaveBeenCalled();
+  });
+
   it('SHOULD be idempotent AND skip the date and archive checks', async () => {
     spies.findTaskForMark.mockResolvedValue({
       routine: routineFixture({ archivedAt: new Date() }),

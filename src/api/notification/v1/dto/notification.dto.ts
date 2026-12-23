@@ -95,6 +95,7 @@ const TypesApiSchema = z.object({
   FINANCE_INVOICE_DUE: z.boolean(),
   INVESTMENT_REVIEW_DUE: z.boolean(),
   MARKET_DATA_SOURCE: z.boolean(),
+  ROUTINE_SWAP: z.boolean(),
   STOCK_EXPIRING: z.boolean(),
   STOCK_OPENED_EXPIRING: z.boolean(),
   TRAVEL_BOOKING: z.boolean(),
@@ -108,7 +109,7 @@ const TypesApiSchema = z.object({
 export const PreferencesApiSchema = z.object({
   billLeadDays: z.number().int(),
   families: z.array(z.object({ enabled: z.boolean(), familyId: z.string(), name: z.string() })),
-  groups: z.object({ TRAVEL: z.array(z.string()) }),
+  groups: z.object({ ROUTINE: z.array(z.string()), TRAVEL: z.array(z.string()) }),
   invoiceLeadDays: z.number().int(),
   locale: LocaleSchema,
   quietEnd: TimeSchema,
