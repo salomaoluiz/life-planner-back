@@ -1,7 +1,13 @@
-import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  rotationOf,
+  routineFixture,
+  taskFixture,
+} from '@routine/domain/entity/mocks/routine.fixture';
+import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   RecurrenceUnit,
+  RoutineAssignmentMode,
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineSkipReasonKey,
@@ -216,6 +222,85 @@ describe('SetTaskMarkUseCase', () => {
     expect(await codeOf(setup.execute({ ...base, status: 'DONE' }))).toBe(
       RoutineErrorCode.MARK_DATE_NOT_DUE,
     );
+  });
+
+  describe('rotation (spec 175)', () => {
+    // Mon/Wed/Fri [a, b, c] anchored Monday 2026-12-21: Wednesday 23 is b, Friday 25 is c.
+    const rotating = taskFixture({
+      assignmentMode: RoutineAssignmentMode.ROTATION,
+      rotation: rotationOf(['user-1', 'user-2', 'user-3']),
+    });
+    const family = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
+    const wednesday = {
+      ...base,
+      clock: { minutes: 600, today: '2026-12-23' },
+      dueDate: '2026-12-23',
+    };
+
+    it('SHOULD write the person whose turn it was when somebody else marks it', async () => {
+      found(rotating, family);
+
+      const result = await setup.execute({ ...wednesday, doneById: 'user-1', status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ doneById: 'user-1', turnUserId: 'user-2' }),
+      );
+      expect(result.turnUserId).toBe('user-2');
+    });
+
+    it('SHOULD keep the stored turn on a replace even if the rotation changed in between', async () => {
+      found(rotating, family);
+      tx.find.mockResolvedValue(markFixture({ dueDate: '2026-12-23', turnUserId: 'user-9' }));
+
+      await setup.execute({ ...wednesday, status: 'SKIPPED' });
+      await setup.execute({ ...wednesday, status: 'DONE' });
+
+      for (const [write] of tx.upsert.mock.calls) {
+        expect(write.turnUserId).toBe('user-9');
+      }
+    });
+
+    it('SHOULD compute the turn when the stored one is null (former member)', async () => {
+      found(rotating, family);
+      tx.find.mockResolvedValue(markFixture({ dueDate: '2026-12-23', turnUserId: null }));
+
+      await setup.execute({ ...wednesday, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: 'user-2' }));
+    });
+
+    it('SHOULD write a null turn on an ASSIGNEES task', async () => {
+      found(taskFixture(daily), family);
+
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: null }));
+    });
+
+    it('SHOULD not move the next turn when the occurrence is skipped or done', async () => {
+      found(rotating, family);
+
+      const done = await setup.execute({ ...wednesday, status: 'SKIPPED' });
+
+      // Friday 25 is still c: the answer carries the next due day computed from the calendar.
+      expect(done.rotationNext).toEqual({ date: '2026-12-25', userId: 'user-3' });
+    });
+
+    it('SHOULD answer the turn of the week for a TIMES_PER_WEEK rotation', async () => {
+      const weeklyRotation = taskFixture({
+        assignmentMode: RoutineAssignmentMode.ROTATION,
+        frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 2 },
+        rotation: { ...rotationOf(['user-1', 'user-2']), unit: 'WEEK' as never },
+        startDate: '2026-12-01',
+      });
+
+      found(weeklyRotation, family);
+
+      // The week of 21 Dec is turn 0 of the anchor week: user-1.
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: 'user-1' }));
+    });
   });
 });
 

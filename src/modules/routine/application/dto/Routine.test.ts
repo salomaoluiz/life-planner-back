@@ -79,6 +79,7 @@ describe('routine DTOs', () => {
   describe('CreateTaskSchema', () => {
     const base = {
       ...context,
+      clock: { minutes: 600, today: '2026-12-23' },
       frequency: { kind: 'ONCE' },
       loadMemberIds: async () => ['u1'],
       name: ' Trash ',
@@ -102,18 +103,59 @@ describe('routine DTOs', () => {
       ['an 81 character name', { name: 'a'.repeat(81) }],
       ['1001 character notes', { notes: 'a'.repeat(1001) }],
       ['an unknown field', { color: '#000000' }],
+      [
+        'the anchor date of a rotation',
+        { rotation: { anchorDate: '2026-12-21', memberIds: ['a', 'b'], unit: 'WEEK' } },
+      ],
+      [
+        'the anchor position of a rotation',
+        { rotation: { anchorPosition: 0, memberIds: ['a', 'b'], unit: 'WEEK' } },
+      ],
+      ['an unknown rotation unit', { rotation: { memberIds: ['a', 'b'], unit: 'YEAR' } }],
+      [
+        'a rotation of 22 members',
+        { rotation: { memberIds: Array.from({ length: 22 }, (_, i) => `m${i}`), unit: 'WEEK' } },
+      ],
+      ['a null rotation (PATCH only)', { rotation: null }],
     ])('SHOULD refuse %s', (_name, patch) => {
       expect(CreateTaskSchema.safeParse({ ...base, ...patch }).success).toBe(false);
+    });
+
+    it('SHOULD let 21 members through (the rules answer ROTATION_MEMBERS_COUNT)', () => {
+      const memberIds = Array.from({ length: 21 }, (_, i) => `m${i}`);
+
+      expect(
+        CreateTaskSchema.safeParse({ ...base, rotation: { memberIds, unit: 'WEEK' } }).success,
+      ).toBe(true);
     });
   });
 
   describe('UpdateTaskSchema', () => {
-    const base = { ...context, loadMemberIds: async () => [], taskId: 't-1' };
+    const base = {
+      ...context,
+      clock: { minutes: 600, today: '2026-12-23' },
+      loadMemberIds: async () => [],
+      taskId: 't-1',
+    };
 
     it('SHOULD accept a partial update AND archived alone', () => {
       expect(UpdateTaskSchema.safeParse({ ...base, name: 'New' }).success).toBe(true);
       expect(UpdateTaskSchema.safeParse({ ...base, archived: false }).success).toBe(true);
       expect(UpdateTaskSchema.safeParse({ ...base, endDate: null }).success).toBe(true);
+    });
+
+    it('SHOULD accept a rotation object or null as the only field, AND refuse the anchor', () => {
+      const rotation = { memberIds: ['a', 'b'], unit: 'WEEK' };
+
+      expect(UpdateTaskSchema.safeParse({ ...base, rotation }).success).toBe(true);
+      expect(UpdateTaskSchema.safeParse({ ...base, rotation: null }).success).toBe(true);
+      expect(
+        UpdateTaskSchema.safeParse({ ...base, rotation: { ...rotation, anchorDate: '2026-12-21' } })
+          .success,
+      ).toBe(false);
+      expect(UpdateTaskSchema.safeParse({ ...base, archived: true, rotation: null }).success).toBe(
+        false,
+      );
     });
 
     it('SHOULD refuse an empty update AND archived with a field', () => {
@@ -127,7 +169,12 @@ describe('routine DTOs', () => {
   it('SHOULD validate the purge AND the assignee removal inputs', () => {
     expect(OwnerPurgeSchema.safeParse({ owner: 'FAMILY', ownerId: 'f' }).success).toBe(true);
     expect(OwnerPurgeSchema.safeParse({ owner: 'FAMILY', ownerId: '' }).success).toBe(false);
-    expect(RemoveAssigneesSchema.safeParse({ familyId: 'f', userId: 'u' }).success).toBe(true);
-    expect(RemoveAssigneesSchema.safeParse({ familyId: 'f' }).success).toBe(false);
+    expect(
+      RemoveAssigneesSchema.safeParse({ familyId: 'f', today: '2026-12-23', userId: 'u' }).success,
+    ).toBe(true);
+    expect(RemoveAssigneesSchema.safeParse({ familyId: 'f', userId: 'u' }).success).toBe(false);
+    expect(RemoveAssigneesSchema.safeParse({ familyId: 'f', today: '2026-12-23' }).success).toBe(
+      false,
+    );
   });
 });

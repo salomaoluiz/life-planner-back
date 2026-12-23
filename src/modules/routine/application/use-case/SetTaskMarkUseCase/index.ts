@@ -8,12 +8,18 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineErrorCode, RoutineFrequencyKind, RoutineMarkStatus } from '@routine/domain/enum';
+import {
+  RoutineAssignmentMode,
+  RoutineErrorCode,
+  RoutineFrequencyKind,
+  RoutineMarkStatus,
+} from '@routine/domain/enum';
 import { IRoutineMarkRepository, RoutineMarkWrite } from '@routine/domain/repository';
-import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
+import { OccurrenceData, rotationFields } from '@routine/domain/service/DayOccurrences';
 import { weekBounds } from '@routine/domain/service/LocalDay';
 import { assertDate, assertDoneBy, markId, normalizeSkip } from '@routine/domain/service/MarkRules';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
+import { turnOn } from '@routine/domain/service/RotationTurn';
 import { isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -79,6 +85,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         skipReasonKey: skip.key,
         status: input.status as RoutineMarkStatus,
         taskId: task.id,
+        turnUserId: null,
       };
       const target = weekTarget(task);
       const week = weekBounds(input.dueDate);
@@ -93,7 +100,14 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
           throw routineRefusal(RoutineErrorCode.WEEK_TARGET_REACHED, 'The weekly target is met');
         }
 
-        return { mark: await tx.upsert(write), others };
+        // Spec 175 FR 12: a rotation task stores the turn; a replace keeps the one stored at the first write.
+        const existing = await tx.find(task.id, input.dueDate);
+        const turnUserId =
+          task.assignmentMode === RoutineAssignmentMode.ROTATION && task.rotation !== null
+            ? (existing?.turnUserId ?? turnOn(task, task.rotation, input.dueDate))
+            : null;
+
+        return { mark: await tx.upsert({ ...write, turnUserId }), others };
       });
       const dayTask: DayTask = {
         ...task,
@@ -118,6 +132,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
           time: task.time,
         }),
         task: dayTask,
+        ...rotationFields(task, input.dueDate, result.mark),
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });

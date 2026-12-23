@@ -83,3 +83,38 @@ describe('spec 174 migrations', () => {
     expect(marks.match(/ON DELETE SET NULL/g)).toHaveLength(2);
   });
 });
+
+// Spec 175: the rotation migration is additive and keeps the CHECKs, the deferrable unique and the FK actions.
+const rotation = readFileSync(
+  join(root, '20261231100500_routine_task_rotation', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 175 migration', () => {
+  it('SHOULD NOT contain a destructive statement', () => {
+    const code = rotation
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n')
+      .replace(/ON DELETE (CASCADE|SET NULL)/g, '');
+
+    expect(code).not.toMatch(/\b(DROP|TRUNCATE|DELETE)\b/i);
+  });
+
+  it.each([
+    'routine_task_rotations_anchor_position_chk',
+    'routine_task_rotation_members_position_chk',
+    'DEFERRABLE INITIALLY DEFERRED',
+  ])('SHOULD define %s', (text) => {
+    expect(rotation).toContain(text);
+  });
+
+  it('SHOULD default the mode to ASSIGNEES', () => {
+    expect(rotation).toContain(`NOT NULL DEFAULT 'ASSIGNEES'`);
+  });
+
+  it('SHOULD keep the mark when the turn user is deleted and cascade the member', () => {
+    expect(rotation).toMatch(/turn_user_id_fkey"\s+FOREIGN KEY \("turn_user_id"\) REFERENCES "User"\("id"\) ON DELETE SET NULL/);
+    expect(rotation).toMatch(/members_user_id_fkey"\s+FOREIGN KEY \("user_id"\) REFERENCES "User"\("id"\) ON DELETE CASCADE/);
+  });
+});

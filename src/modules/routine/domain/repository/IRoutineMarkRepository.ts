@@ -47,4 +47,6 @@ export interface RoutineMarkWrite {
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;
   taskId: string;
+  // Spec 175: null on ASSIGNEES tasks; on replace the stored value is passed again.
+  turnUserId: null | string;
 }

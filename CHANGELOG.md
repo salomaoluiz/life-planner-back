@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.37.0] - 2026-12-23
+
+### Added
+
+- Routine rotation (spec 175): a family task can rotate between 2 to 20 ordered members by occurrence, week or month (`rotation` on `POST /routines/:id/tasks` and `PATCH /routines/tasks/:taskId`, `assignmentMode` and `rotation` on the task view); only the anchor is stored and the turn of any date is computed from the calendar, with the seven `ROTATION_*` 422 codes.
+- `GET /routines/day` and the mark answer carry `turnUserId` (and `mark.turnUserId`, plus the additive `task.assignmentMode`, `task.rotationUnit` and `task.rotationNext`); a mark stores whose turn it was.
+- A member who leaves a family (or deletes the account) has their rotations re-anchored: the next person takes the turn, one left becomes the single assignee, none left means any member.
+- History snapshots of tasks and marks carry the rotation; migration `20261231100500_routine_task_rotation` (additive: two types, two tables, two columns).
+
 ## [9.36.0] - 2026-12-23
 
 ### Added

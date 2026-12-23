@@ -4,9 +4,11 @@ import { z } from 'zod';
 import {
   OccurrenceStateValue,
   RecurrenceUnit,
+  RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineRotationUnit,
   RoutineSkipReasonKey,
   RoutineTimeKind,
 } from '@routine/domain/enum';
@@ -58,6 +60,13 @@ const TimeApiSchema = z.union([
   }),
   z.strictObject({ kind: z.literal(RoutineTimeKind.ANY) }),
 ]);
+// Spec 175: only the anchor is stored; the turn of a date is computed (here and in the client mirror).
+const RotationViewApiSchema = z.strictObject({
+  anchorDate: DaySchema,
+  anchorPosition: z.number().int(),
+  memberIds: z.array(z.string()),
+  unit: z.enum(RoutineRotationUnit),
+});
 const RoutineApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
@@ -75,11 +84,13 @@ const RoutineApiSchema = z.strictObject({
 const TaskApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
+  assignmentMode: z.enum(RoutineAssignmentMode),
   endDate: DaySchema.nullable(),
   frequency: FrequencyApiSchema,
   id: z.uuid(),
   name: z.string(),
   notes: z.string().nullable(),
+  rotation: RotationViewApiSchema.nullable(),
   routineId: z.uuid(),
   startDate: DaySchema,
   time: TimeApiSchema,
@@ -95,6 +106,7 @@ const MarkApiSchema = z.strictObject({
   skipReason: z.string().nullable(),
   skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
   status: z.enum(RoutineMarkStatus),
+  turnUserId: z.string().nullable(),
 });
 const OccurrenceApiSchema = z.strictObject({
   dueDate: DaySchema,
@@ -103,11 +115,16 @@ const OccurrenceApiSchema = z.strictObject({
   state: z.enum(OccurrenceStateValue),
   task: z.strictObject({
     assigneeIds: z.array(z.string()),
+    // Spec 175 (additive): the mode, the rotation unit and the next due day of a rotation by occurrence.
+    assignmentMode: z.enum(RoutineAssignmentMode),
     frequencyKind: z.enum(RoutineFrequencyKind),
     name: z.string(),
+    rotationNext: z.strictObject({ date: DaySchema, userId: z.string() }).nullable(),
+    rotationUnit: z.enum(RoutineRotationUnit).nullable(),
     time: TimeApiSchema,
   }),
   taskId: z.uuid(),
+  turnUserId: z.string().nullable(),
   week: z.strictObject({ done: z.number().int(), target: z.number().int() }).nullable(),
 });
 const RoutineRefApiSchema = z.strictObject({

@@ -5,10 +5,12 @@ import {
   ROUTINE_INTERVAL_LIMITS,
   ROUTINE_MARK_NAMESPACE,
   ROUTINE_MARK_WINDOW_DAYS,
+  RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineRotationUnit,
   RoutineSkipReasonKey,
   RoutineTimeKind,
 } from './index';
@@ -19,6 +21,8 @@ describe('routine enums', () => {
     expect(Object.values(RoutineTimeKind)).toEqual(['ANY', 'EXACT', 'PERIOD']);
     expect(Object.values(RoutineDayPeriod)).toEqual(['AFTERNOON', 'EVENING', 'MORNING']);
     expect(Object.values(RecurrenceUnit)).toEqual(['DAY', 'MONTH', 'WEEK', 'YEAR']);
+    expect(Object.values(RoutineAssignmentMode)).toEqual(['ASSIGNEES', 'ROTATION']);
+    expect(Object.values(RoutineRotationUnit)).toEqual(['MONTH', 'OCCURRENCE', 'WEEK']);
   });
 
   it('SHOULD list every 422 code of the contract', () => {
@@ -33,6 +37,13 @@ describe('routine enums', () => {
         'MARK_DATE_NOT_DUE',
         'MARK_DATE_OUT_OF_RANGE',
         'MARK_DONE_BY_INVALID',
+        'ROTATION_MEMBER_DUPLICATED',
+        'ROTATION_MEMBER_NOT_MEMBER',
+        'ROTATION_MEMBERS_COUNT',
+        'ROTATION_NOT_ALLOWED',
+        'ROTATION_START_INVALID',
+        'ROTATION_UNIT_INVALID',
+        'ROTATION_WITH_ASSIGNEES',
         'ROUTINE_ARCHIVED',
         'ROUTINE_LIMIT',
         'ROUTINE_NAME_TAKEN',

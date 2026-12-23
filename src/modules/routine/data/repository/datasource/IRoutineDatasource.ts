@@ -6,11 +6,13 @@ import {
   RoutineUpdate,
   RoutineWrite,
 } from '@routine/domain/repository';
+import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export const TASK_INCLUDE = {
   assignees: { select: { user_id: true } },
+  rotation: { include: { members: { orderBy: { position: 'asc' } } } },
 } satisfies Prisma.RoutineTaskInclude;
 
 export interface IRoutineDatasource {
@@ -49,6 +51,11 @@ export interface IRoutineDatasource {
     ownerId: string,
     assigneeUserId: string,
   ): Promise<RoutineRow>;
+  reanchorRotationsOfMember(
+    familyId: string,
+    userId: string,
+    decide: (row: RoutineTaskRow) => RotationOutcome,
+  ): Promise<number>;
   updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineRow>;
   updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskRow>;
 }

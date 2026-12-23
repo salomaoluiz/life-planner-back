@@ -1,16 +1,20 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import {
   OccurrenceStateValue,
   ROUTINE_MARK_WINDOW_DAYS,
   ROUTINE_UPCOMING_LIMIT,
+  RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineRotationUnit,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
+import { nextAfter, turnOn } from '@routine/domain/service/RotationTurn';
 import { nameKey } from '@routine/domain/service/RoutineRules';
 import { dueDatesBetween, isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
 
@@ -24,8 +28,12 @@ export interface DayResult {
 export interface OccurrenceData {
   dueDate: string;
   mark: null | RoutineTaskMarkEntity;
+  // Spec 175: the next due day and its person, only for a rotation by occurrence.
+  rotationNext: { date: string; userId: string } | null;
   state: OccurrenceStateValue;
   task: DayTask;
+  // Spec 175: the person whose turn it is (the stored one when marked); null without a rotation.
+  turnUserId: null | string;
   week: { done: number; target: number } | null;
 }
 
@@ -63,6 +71,25 @@ function sortKey(task: DayTask): string {
   return time.kind === RoutineTimeKind.PERIOD ? `1-${PERIOD_RANK[time.period]}` : '2';
 }
 
+// Spec 175 FR 11-12: a marked occurrence keeps the stored turn, an unmarked one gets the computed turn of its date.
+export function rotationFields(
+  task: DayTask | RoutineTaskEntity,
+  dueDate: string,
+  mark: null | RoutineTaskMarkEntity,
+): Pick<OccurrenceData, 'rotationNext' | 'turnUserId'> {
+  const rotation = task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
+
+  if (rotation === null) {
+    return { rotationNext: null, turnUserId: mark?.turnUserId ?? null };
+  }
+
+  return {
+    rotationNext:
+      rotation.unit === RoutineRotationUnit.OCCURRENCE ? nextAfter(task, rotation, dueDate) : null,
+    turnUserId: mark ? mark.turnUserId : turnOn(task, rotation, dueDate),
+  };
+}
+
 // Spec 174 FR 8-12, 20-25 (data part): the occurrences of a day from the active tasks, the marks and the user's clock.
 export function build(input: {
   clock: LocalClock;
@@ -91,7 +118,7 @@ export function build(input: {
       ? OccurrenceStateValue.PENDING
       : occurrenceState({ clock, dueDate, mark, time: task.time });
 
-    return { dueDate, mark, state, task, week };
+    return { dueDate, mark, state, task, week, ...rotationFields(task, dueDate, mark) };
   }
 
   for (const task of tasks) {
@@ -165,6 +192,7 @@ export function build(input: {
       state: OccurrenceStateValue.DONE,
       task,
       week: counters,
+      ...rotationFields(task, done[0].dueDate, done[0]),
     });
   }
 

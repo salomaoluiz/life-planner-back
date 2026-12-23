@@ -3,11 +3,14 @@ import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineData
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   RecurrenceUnit,
+  RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineFrequencyKind,
+  RoutineRotationUnit,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { maskToWeekdays, weekdaysToMask } from '@routine/domain/service/RoutineRules';
+import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
@@ -71,6 +74,7 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
   return {
     archivedAt: row.archived_at,
     assigneeIds: row.assignees.map((assignee) => assignee.user_id).sort(),
+    assignmentMode: row.assignment_mode as RoutineAssignmentMode,
     createdAt: row.created_at,
     creatorId: row.creator_id,
     endDate: row.end_date ? fromDay(row.end_date) : null,
@@ -78,6 +82,7 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     id: row.id,
     name: row.name,
     notes: row.notes,
+    rotation: toRotation(row),
     routineId: row.routine_id,
     startDate: fromDay(row.start_date),
     time: toTime(row),
@@ -115,6 +120,21 @@ function toFrequency(row: RoutineTaskRow): TaskFrequency {
     interval,
     kind: RoutineFrequencyKind.INTERVAL,
     unit: row.frequency_unit as Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>,
+  };
+}
+// Members come ordered by position; a gap in the positions keeps the order.
+function toRotation(row: RoutineTaskRow): null | RoutineRotation {
+  if (row.rotation === null) {
+    return null;
+  }
+
+  return {
+    anchorDate: fromDay(row.rotation.anchor_date),
+    anchorPosition: row.rotation.anchor_position,
+    memberIds: [...row.rotation.members]
+      .sort((a, b) => a.position - b.position)
+      .map((member) => member.user_id),
+    unit: row.rotation.unit as RoutineRotationUnit,
   };
 }
 function toTime(row: RoutineTaskRow): TaskTimeOfDay {

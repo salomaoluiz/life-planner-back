@@ -48,6 +48,7 @@ function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['ma
         skipReason: mark.skipReason,
         skipReasonKey: mark.skipReasonKey,
         status: mark.status,
+        turnUserId: mark.turnUserId,
       }
     : null;
 }
@@ -61,11 +62,15 @@ function toOccurrenceOutput(occurrence: OccurrenceData): OccurrenceApiType {
     state: occurrence.state,
     task: {
       assigneeIds: task.assigneeIds,
+      assignmentMode: task.assignmentMode,
       frequencyKind: task.frequency.kind,
       name: task.name,
+      rotationNext: occurrence.rotationNext,
+      rotationUnit: task.rotation ? task.rotation.unit : null,
       time: task.time,
     },
     taskId: task.id,
+    turnUserId: occurrence.turnUserId,
     week: occurrence.week,
   };
 }
@@ -95,11 +100,20 @@ function toTaskOutput(task: RoutineTaskEntity): TaskApiType {
   return {
     archivedAt: task.archivedAt ? task.archivedAt.toISOString() : null,
     assigneeIds: task.assigneeIds,
+    assignmentMode: task.assignmentMode,
     endDate: task.endDate,
     frequency: task.frequency,
     id: task.id,
     name: task.name,
     notes: task.notes,
+    rotation: task.rotation
+      ? {
+          anchorDate: task.rotation.anchorDate,
+          anchorPosition: task.rotation.anchorPosition,
+          memberIds: task.rotation.memberIds,
+          unit: task.rotation.unit,
+        }
+      : null,
     routineId: task.routineId,
     startDate: task.startDate,
     time: task.time,
@@ -142,9 +156,11 @@ export class RoutineService {
 
   async createTask(userId: string, routineId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
     const task = await this.createRoutineTaskUseCase.execute({
       ...body,
       accessibleOwners,
+      clock: { minutes, today },
       loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
       routineId,
       userId,
@@ -275,9 +291,11 @@ export class RoutineService {
 
   async updateTask(userId: string, taskId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
     const task = await this.updateRoutineTaskUseCase.execute({
       ...body,
       accessibleOwners,
+      clock: { minutes, today },
       loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
       taskId,
       userId,

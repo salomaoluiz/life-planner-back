@@ -1,11 +1,14 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
+import { rotationOf } from '@routine/domain/entity/mocks/routine.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import {
   OccurrenceStateValue,
   RecurrenceUnit,
+  RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineRotationUnit,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 
@@ -229,5 +232,77 @@ describe('DayOccurrences.build', () => {
       '2026-12-14/task-a',
       '2026-12-14/task-b',
     ]);
+  });
+
+  describe('rotation (spec 175)', () => {
+    // Daily task, rotation by occurrence [a, b, c] anchored on 2026-12-21 (today): 21 = a, 22 = b, 23 = c ...
+    function rotating(overrides: Partial<DayTask> = {}): DayTask {
+      return dayTask('task-r', {
+        assignmentMode: RoutineAssignmentMode.ROTATION,
+        rotation: rotationOf(['a', 'b', 'c']),
+        startDate: '2026-12-14',
+        ...overrides,
+      });
+    }
+
+    it('SHOULD put the computed turn on pending items, previous (negative k) AND upcoming', () => {
+      const day = run([rotating()], []);
+
+      expect(day.items[0]).toMatchObject({ dueDate: '2026-12-21', turnUserId: 'a' });
+      expect(day.previous.find((item) => item.dueDate === '2026-12-20')?.turnUserId).toBe('c');
+      expect(day.previous.find((item) => item.dueDate === '2026-12-19')?.turnUserId).toBe('b');
+      expect(day.upcoming.find((item) => item.dueDate === '2026-12-22')?.turnUserId).toBe('b');
+      expect(day.upcoming.find((item) => item.dueDate === '2026-12-24')?.turnUserId).toBe('a');
+    });
+
+    it('SHOULD use the stored turn of a marked occurrence, null stays null', () => {
+      const task = rotating();
+      const stored = run([task], [markFixture({ taskId: 'task-r', turnUserId: 'z' })]);
+      const empty = run([task], [markFixture({ taskId: 'task-r', turnUserId: null })]);
+
+      expect(stored.items[0].turnUserId).toBe('z');
+      expect(empty.items[0].turnUserId).toBeNull();
+    });
+
+    it('SHOULD fill rotationNext only for the OCCURRENCE unit', () => {
+      const byOccurrence = run([rotating()], []);
+      const byWeek = run(
+        [
+          rotating({
+            rotation: { ...rotationOf(['a', 'b']), unit: RoutineRotationUnit.WEEK },
+          }),
+        ],
+        [],
+      );
+
+      expect(byOccurrence.items[0].rotationNext).toEqual({ date: '2026-12-22', userId: 'b' });
+      expect(byWeek.items[0].rotationNext).toBeNull();
+      expect(byWeek.items[0].turnUserId).toBe('a');
+    });
+
+    it('SHOULD leave turn and next null on an ASSIGNEES task', () => {
+      const day = run([dayTask('task-1')], []);
+
+      expect(day.items[0]).toMatchObject({ rotationNext: null, turnUserId: null });
+    });
+
+    it('SHOULD carry the turn of the week on a TIMES_PER_WEEK rotation, in items AND week goals', () => {
+      const task = dayTaskFixture({
+        assignmentMode: RoutineAssignmentMode.ROTATION,
+        frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 1 },
+        id: 'task-w',
+        name: 'task-w',
+        rotation: { ...rotationOf(['a', 'b']), unit: RoutineRotationUnit.WEEK },
+        startDate: '2026-12-01',
+      });
+      const open = run([task], []);
+      const met = run(
+        [task],
+        [markFixture({ dueDate: '2026-12-22', taskId: 'task-w', turnUserId: 'a' })],
+      );
+
+      expect(open.items[0].turnUserId).toBe('a');
+      expect(met.weekGoals[0].turnUserId).toBe('a');
+    });
   });
 });

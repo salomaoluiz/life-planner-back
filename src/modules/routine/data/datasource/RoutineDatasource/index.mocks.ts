@@ -8,6 +8,10 @@ export const spies = {
   assigneeCreateMany: jest.fn(),
   assigneeDeleteMany: jest.fn(),
   queryRaw: jest.fn(),
+  rotationDeleteMany: jest.fn(),
+  rotationMemberDeleteMany: jest.fn(),
+  rotationUpdate: jest.fn(),
+  rotationUpsert: jest.fn(),
   routineCount: jest.fn(),
   routineCreate: jest.fn(),
   routineDelete: jest.fn(),
@@ -20,6 +24,7 @@ export const spies = {
   taskFindMany: jest.fn(),
   taskFindUnique: jest.fn(),
   taskUpdate: jest.fn(),
+  taskUpdateMany: jest.fn(),
 };
 
 const client = {
@@ -40,11 +45,18 @@ const client = {
     findMany: spies.taskFindMany,
     findUnique: spies.taskFindUnique,
     update: spies.taskUpdate,
+    updateMany: spies.taskUpdateMany,
   },
   routineTaskAssignee: {
     createMany: spies.assigneeCreateMany,
     deleteMany: spies.assigneeDeleteMany,
   },
+  routineTaskRotation: {
+    deleteMany: spies.rotationDeleteMany,
+    update: spies.rotationUpdate,
+    upsert: spies.rotationUpsert,
+  },
+  routineTaskRotationMember: { deleteMany: spies.rotationMemberDeleteMany },
 };
 
 export async function setup(): Promise<RoutineDatasource> {

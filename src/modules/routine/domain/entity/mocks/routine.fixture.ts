@@ -1,7 +1,14 @@
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { RecurrenceUnit, RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
+import {
+  RecurrenceUnit,
+  RoutineAssignmentMode,
+  RoutineFrequencyKind,
+  RoutineRotationUnit,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import { IRoutineRepository } from '@routine/domain/repository';
+import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export function routineFixture(overrides: Partial<RoutineEntity> = {}): RoutineEntity {
@@ -40,6 +47,7 @@ export function routineRepositorySpies(): Record<keyof IRoutineRepository, jest.
     findTasksByRoutine: jest.fn().mockResolvedValue([]),
     listPage: jest.fn(),
     moveRoutine: jest.fn(),
+    reanchorRotationsOfMember: jest.fn().mockResolvedValue(0),
     updateRoutine: jest.fn(),
     updateTask: jest.fn(),
   };
@@ -48,6 +56,7 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
   return {
     archivedAt: null,
     assigneeIds: [],
+    assignmentMode: RoutineAssignmentMode.ASSIGNEES,
     createdAt: new Date('2026-12-21T10:00:00.000Z'),
     creatorId: 'user-1',
     endDate: null,
@@ -60,10 +69,21 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
     id: 'task-1',
     name: 'Take out the trash',
     notes: null,
+    rotation: null,
     routineId: 'routine-1',
     startDate: '2026-12-21',
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),
     ...overrides,
+  };
+}
+
+// Spec 175: a rotation by occurrence anchored on Monday 2026-12-21 at the first member.
+export function rotationOf(memberIds: string[]): RoutineRotation {
+  return {
+    anchorDate: '2026-12-21',
+    anchorPosition: 0,
+    memberIds,
+    unit: RoutineRotationUnit.OCCURRENCE,
   };
 }

@@ -293,4 +293,183 @@ describe('RoutineDatasource', () => {
     await expect(datasource.findTasksByRoutine('r-1', 100)).resolves.toEqual([{ id: 't-1' }]);
     await expect(datasource.findArchivedTasks('r-1', 50)).resolves.toEqual([{ id: 't-1' }]);
   });
+
+  const rotation = {
+    anchorDate: '2026-12-21',
+    anchorPosition: 1,
+    memberIds: ['u2', 'u1', 'u3'],
+    unit: 'WEEK' as never,
+  };
+
+  it('SHOULD create a rotation task with the mode, the rotation row AND ordered members in ONE call', async () => {
+    const datasource = await setup();
+
+    spies.taskCreate.mockResolvedValue({ id: 't-1' });
+
+    await datasource.createTask(
+      'r-1',
+      {
+        assigneeIds: [],
+        endDate: null,
+        frequency: { kind: 'ONCE' as never },
+        name: 'Trash',
+        notes: null,
+        rotation,
+        startDate: '2026-12-21',
+        time: { kind: 'ANY' as never },
+      },
+      'u1',
+    );
+
+    expect(spies.taskCreate).toHaveBeenCalledTimes(1);
+    expect(spies.taskCreate.mock.calls[0][0].data).toMatchObject({
+      assignees: { create: [] },
+      assignment_mode: 'ROTATION',
+      rotation: {
+        create: {
+          anchor_date: new Date('2026-12-21T00:00:00.000Z'),
+          anchor_position: 1,
+          members: {
+            create: [
+              { position: 0, user_id: 'u2' },
+              { position: 1, user_id: 'u1' },
+              { position: 2, user_id: 'u3' },
+            ],
+          },
+          unit: 'WEEK',
+        },
+      },
+    });
+  });
+
+  it('SHOULD switch to ASSIGNEES with rotation null by deleting the rotation', async () => {
+    const datasource = await setup();
+
+    spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+    await datasource.updateTask('t-1', { assigneeIds: ['u1'], rotation: null });
+
+    expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-1' } });
+    expect(spies.taskUpdate.mock.calls[0][0].data).toMatchObject({
+      assignees: { create: [{ user_id: 'u1' }], deleteMany: {} },
+      assignment_mode: 'ASSIGNEES',
+    });
+  });
+
+  it('SHOULD replace the members in full AND rewrite the positions on update', async () => {
+    const datasource = await setup();
+
+    spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+    await datasource.updateTask('t-1', { assigneeIds: [], rotation });
+
+    expect(spies.rotationMemberDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-1' } });
+
+    const call = spies.rotationUpsert.mock.calls[0][0];
+
+    expect(call.where).toEqual({ task_id: 't-1' });
+    expect(call.update.members.create).toEqual([
+      { position: 0, user_id: 'u2' },
+      { position: 1, user_id: 'u1' },
+      { position: 2, user_id: 'u3' },
+    ]);
+    expect(call.create.task_id).toBe('t-1');
+    expect(spies.taskUpdate.mock.calls[0][0].data).toMatchObject({ assignment_mode: 'ROTATION' });
+  });
+
+  it('SHOULD leave the rotation alone when the update does not carry one', async () => {
+    const datasource = await setup();
+
+    spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+    await datasource.updateTask('t-1', { name: 'New' });
+
+    expect(spies.rotationDeleteMany).not.toHaveBeenCalled();
+    expect(spies.rotationUpsert).not.toHaveBeenCalled();
+    expect(spies.taskUpdate.mock.calls[0][0].data).not.toHaveProperty('assignment_mode');
+  });
+
+  it('SHOULD end the rotations of a moved routine', async () => {
+    const datasource = await setup();
+
+    spies.routineUpdate.mockResolvedValue({ id: 'r-1' });
+    spies.taskFindMany.mockResolvedValue([{ id: 't-1' }]);
+    await datasource.moveRoutine('r-1', OwnerType.USER, 'u1', 'u1');
+
+    expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: { in: ['t-1'] } } });
+    expect(spies.taskUpdateMany).toHaveBeenCalledWith({
+      data: { assignment_mode: 'ASSIGNEES' },
+      where: { id: { in: ['t-1'] } },
+    });
+  });
+
+  it('SHOULD include the rotation members in the summary assignee union', async () => {
+    const datasource = await setup();
+
+    spies.queryRaw.mockResolvedValue([]);
+    await datasource.findSummaries(['r-1']);
+
+    expect(spies.queryRaw.mock.calls[0][0].join('?')).toContain('routine_task_rotation_members');
+  });
+
+  describe('reanchorRotationsOfMember', () => {
+    function row(id: string): { id: string } {
+      return { id };
+    }
+
+    it('SHOULD lock before reading, apply each outcome AND count the changed tasks in one transaction', async () => {
+      const datasource = await setup();
+      const outcomes = [
+        { kind: 'UNCHANGED' },
+        {
+          anchorDate: '2026-12-23',
+          anchorPosition: 1,
+          kind: 'ROTATION',
+          memberIds: ['u1', 'u3'],
+          startMemberId: 'u3',
+          unit: 'WEEK',
+        },
+        { kind: 'SINGLE', userId: 'u3' },
+        { kind: 'NONE' },
+      ];
+      const decide = jest.fn().mockImplementation(() => outcomes.shift());
+
+      spies.queryRaw.mockResolvedValue([
+        { id: 't-1' },
+        { id: 't-2' },
+        { id: 't-3' },
+        { id: 't-4' },
+      ]);
+      spies.taskFindMany.mockResolvedValue([row('t-1'), row('t-2'), row('t-3'), row('t-4')]);
+
+      await expect(datasource.reanchorRotationsOfMember('fam-1', 'u2', decide)).resolves.toBe(3);
+
+      expect(spies.queryRaw.mock.calls[0][0].join('?')).toContain('FOR UPDATE OF t');
+      expect(spies.queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        spies.taskFindMany.mock.invocationCallOrder[0],
+      );
+      expect(spies.rotationMemberDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-2' } });
+      expect(spies.rotationUpdate.mock.calls[0][0].data.members.create).toEqual([
+        { position: 0, user_id: 'u1' },
+        { position: 1, user_id: 'u3' },
+      ]);
+      expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-3' } });
+      expect(spies.rotationDeleteMany).toHaveBeenCalledWith({ where: { task_id: 't-4' } });
+      expect(spies.taskUpdate).toHaveBeenCalledWith({
+        data: {
+          assignees: { create: [{ user_id: 'u3' }], deleteMany: {} },
+          assignment_mode: 'ASSIGNEES',
+        },
+        where: { id: 't-3' },
+      });
+    });
+
+    it('SHOULD do nothing when no rotation holds the user', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+
+      await expect(datasource.reanchorRotationsOfMember('fam-1', 'u2', jest.fn())).resolves.toBe(0);
+      expect(spies.taskFindMany).not.toHaveBeenCalled();
+    });
+  });
 });

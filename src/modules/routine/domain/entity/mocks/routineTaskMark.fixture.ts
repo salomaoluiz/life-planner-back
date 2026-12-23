@@ -32,6 +32,7 @@ export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): Rou
     skipReasonKey: null,
     status: RoutineMarkStatus.DONE,
     taskId: 'task-1',
+    turnUserId: null,
     ...overrides,
   };
 }

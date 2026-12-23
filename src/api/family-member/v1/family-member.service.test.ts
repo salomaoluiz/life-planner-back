@@ -203,7 +203,42 @@ describe('delete', () => {
 
     expect(mocks.removeRoutineAssignees.execute).toHaveBeenCalledWith({
       familyId: mocks.familyId,
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       userId: mocks.otherUserId,
+    });
+  });
+
+  describe('the day used to re-anchor the rotations (spec 175)', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ['Asia/Tokyo', '2026-12-22'],
+      ['America/Los_Angeles', '2026-12-21'],
+    ])('SHOULD use the zone %s of the acting user: %s', async (timeZone, today) => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout'] });
+      jest.setSystemTime(new Date('2026-12-21T20:30:00.000Z'));
+      mocks.getNotificationPreferences.execute.mockResolvedValue({ preferences: { timeZone } });
+
+      await setup.delete(mocks.userId, 'member-id');
+
+      expect(mocks.getNotificationPreferences.execute).toHaveBeenCalledWith({
+        userId: mocks.userId,
+      });
+      expect(mocks.removeRoutineAssignees.execute).toHaveBeenCalledWith({
+        familyId: mocks.familyId,
+        today,
+        userId: mocks.otherUserId,
+      });
+    });
+
+    it('SHOULD call the routine step after the favorites removal', async () => {
+      await setup.delete(mocks.userId, 'member-id');
+
+      expect(mocks.removeFamilyAccountFavorites.execute.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.removeRoutineAssignees.execute.mock.invocationCallOrder[0],
+      );
     });
   });
 

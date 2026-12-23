@@ -47,8 +47,13 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
           due_date: toDay(write.dueDate),
           id: write.id,
           task_id: write.taskId,
+          turn_user_id: write.turnUserId,
         },
-        update: toMarkData(write),
+        // The stored turn is kept unless the write carries one.
+        update: {
+          ...toMarkData(write),
+          ...(write.turnUserId === null ? {} : { turn_user_id: write.turnUserId }),
+        },
         where: { task_id_due_date: { due_date: toDay(write.dueDate), task_id: write.taskId } },
       }),
   };

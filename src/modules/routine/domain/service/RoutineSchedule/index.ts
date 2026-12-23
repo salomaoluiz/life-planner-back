@@ -1,4 +1,5 @@
 import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
+import { addDays } from '@routine/domain/service/LocalDay';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 
 export interface ScheduledTask {
@@ -102,4 +103,137 @@ export function weekTarget(task: ScheduledTask): null | number {
   return task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK
     ? task.frequency.timesPerWeek
     : null;
+}
+
+// Spec 175: how far `firstDueOnOrAfter` looks for the next due day (about ten years).
+const NEXT_DUE_HORIZON_DAYS = 3700;
+
+function countInWeek(
+  task: { frequency: { weekdays: number[] } } & ScheduledTask,
+  weekMonday: string,
+  first: string,
+  last: string,
+): number {
+  return task.frequency.weekdays.filter((weekday) => {
+    const day = fromMs(toMs(weekMonday) + (weekday - 1) * DAY_MS);
+
+    return day >= first && day <= last;
+  }).length;
+}
+function countMonthlyOrYearly(task: ScheduledTask, first: string, last: string): number {
+  const frequency = task.frequency;
+
+  if (frequency.kind !== RoutineFrequencyKind.INTERVAL) {
+    return 0;
+  }
+
+  const [startYear, startMonth, startDay] = parts(task.startDate);
+  const yearly = frequency.unit === RecurrenceUnit.YEAR;
+  const stepMonths = frequency.interval * (yearly ? 12 : 1);
+  const [firstYear, firstMonth] = parts(first);
+  const gone = (firstYear - startYear) * 12 + (firstMonth - startMonth);
+  let step = Math.max(0, Math.floor(gone / stepMonths) - 1);
+  let count = 0;
+
+  for (;;) {
+    const total = startYear * 12 + (startMonth - 1) + step * stepMonths;
+    const year = Math.floor(total / 12);
+    const month = (total % 12) + 1;
+    const day = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(
+      Math.min(startDay, daysInMonth(year, month)),
+    ).padStart(2, '0')}`;
+
+    if (day > last) {
+      return count;
+    }
+
+    if (day >= first) {
+      count += 1;
+    }
+
+    step += 1;
+  }
+}
+
+// Spec 175: how many due days fall in `[from, toExclusive)`; closed form for DAY and WEEK, a loop over the steps for MONTH and YEAR.
+export function countDueBetween(task: ScheduledTask, from: string, toExclusive: string): number {
+  const first = from < task.startDate ? task.startDate : from;
+  const lastDay = addDays(toExclusive, -1);
+  const last = task.endDate !== null && task.endDate < lastDay ? task.endDate : lastDay;
+
+  if (first > last) {
+    return 0;
+  }
+
+  const frequency = task.frequency;
+
+  if (frequency.kind === RoutineFrequencyKind.ONCE) {
+    return task.startDate >= first && task.startDate <= last ? 1 : 0;
+  }
+
+  if (frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
+    return 0;
+  }
+
+  if (frequency.unit === RecurrenceUnit.DAY) {
+    const fromIndex = Math.ceil(daysBetween(task.startDate, first) / frequency.interval);
+    const toIndex = Math.floor(daysBetween(task.startDate, last) / frequency.interval);
+
+    return Math.max(0, toIndex - fromIndex + 1);
+  }
+
+  if (frequency.unit === RecurrenceUnit.WEEK) {
+    const weeked = { ...task, frequency };
+    const startMonday = mondayOf(task.startDate);
+    const firstWeek = daysBetween(startMonday, mondayOf(first)) / 7;
+    const lastWeek = daysBetween(startMonday, mondayOf(last)) / 7;
+    const step = frequency.interval;
+
+    function active(week: number): boolean {
+      return week % step === 0;
+    }
+    function weekMonday(week: number): string {
+      return fromMs(toMs(startMonday) + week * 7 * DAY_MS);
+    }
+
+    if (firstWeek === lastWeek) {
+      return active(firstWeek) ? countInWeek(weeked, weekMonday(firstWeek), first, last) : 0;
+    }
+
+    const edges =
+      (active(firstWeek) ? countInWeek(weeked, weekMonday(firstWeek), first, last) : 0) +
+      (active(lastWeek) ? countInWeek(weeked, weekMonday(lastWeek), first, last) : 0);
+    const middle = Math.max(0, Math.floor((lastWeek - 1) / step) - Math.floor(firstWeek / step));
+
+    return edges + middle * frequency.weekdays.length;
+  }
+
+  return countMonthlyOrYearly(task, first, last);
+}
+
+// Spec 175: the first due day on or after `from`, or null (ended, never due, or nothing within about ten years).
+export function firstDueOnOrAfter(task: ScheduledTask, from: string): null | string {
+  if (task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
+    return null;
+  }
+
+  const first = from < task.startDate ? task.startDate : from;
+
+  for (let offset = 0; offset <= NEXT_DUE_HORIZON_DAYS; offset += 1) {
+    const day = addDays(first, offset);
+
+    if (task.endDate !== null && day > task.endDate) {
+      return null;
+    }
+
+    if (isDueOn(task, day)) {
+      return day;
+    }
+  }
+
+  return null;
+}
+// Spec 175: the first due day strictly after `date`.
+export function nextDueAfter(task: ScheduledTask, date: string): null | string {
+  return firstDueOnOrAfter(task, addDays(date, 1));
 }
