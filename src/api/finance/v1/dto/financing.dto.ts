@@ -219,6 +219,8 @@ export const FinancingSimulationApiSchema = z.object({
   installments: z.number().int(),
   interestSaved: z.number().int(),
   lastMonth: MonthApiSchema.nullable(),
+  // Spec 171 FR 9: amortization of the month after the simulated change.
+  nextAmortization: z.number().int(),
   nextInstallment: z.number().int(),
 });
 export const FinancingAmortizationApiSchema = z.object({

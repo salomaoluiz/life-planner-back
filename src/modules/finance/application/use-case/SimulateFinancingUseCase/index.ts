@@ -19,6 +19,7 @@ export interface FinancingSimulation {
   installments: number;
   interestSaved: number;
   lastMonth: null | string;
+  nextAmortization: number;
   nextInstallment: number;
 }
 
@@ -77,6 +78,7 @@ export class SimulateFinancingUseCase implements UseCaseWithParams<
       installments: after ? simulated.months.filter((row) => row.month >= after.month).length : 0,
       interestSaved: state.schedule.interestToPay - simulated.interestToPay,
       lastMonth: simulated.lastMonth,
+      nextAmortization: after?.amortization ?? 0,
       nextInstallment: after?.installment ?? 0,
     };
   }

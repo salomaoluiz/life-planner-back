@@ -62,6 +62,7 @@ describe('fixed installment (spec 171)', () => {
       installments: 79,
       interestSaved: 983449,
       lastMonth: '2033-08',
+      nextAmortization: 151673,
       nextInstallment: 300000,
     });
   });
