@@ -160,6 +160,42 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD read the ACTIVE transfer series into the accounts with ONE scalar query (spec 172 FR 7)', async () => {
+    spies.recurrenceFindMany.mockResolvedValue([]);
+
+    await setup.findActiveTransferSeriesInto(owners, ['account-1']);
+
+    const args = spies.recurrenceFindMany.mock.calls[0][0];
+
+    expect(args.include).toBeUndefined();
+    expect(args.where).toEqual({
+      AND: [
+        { OR: [{ owner: 'USER', owner_id: 'owner-1' }] },
+        { status: 'ACTIVE', to_account_id: { in: ['account-1'] } },
+      ],
+    });
+    expect(Object.keys(args.select).sort()).toEqual([
+      'amount_in',
+      'end_date',
+      'first_number',
+      'frequency_interval',
+      'frequency_unit',
+      'last_generated_number',
+      'skipped_numbers',
+      'start_date',
+      'to_account_id',
+      'value',
+    ]);
+  });
+
+  it('SHOULD NOT query without owners or accounts (spec 172)', async () => {
+    spies.recurrenceFindMany.mockClear();
+
+    expect(await setup.findActiveTransferSeriesInto([], ['account-1'])).toEqual([]);
+    expect(await setup.findActiveTransferSeriesInto(owners, [])).toEqual([]);
+    expect(spies.recurrenceFindMany).not.toHaveBeenCalled();
+  });
+
   it('SHOULD select only the scalar columns of the due series (no relations)', async () => {
     spies.recurrenceFindMany.mockResolvedValue([]);
 

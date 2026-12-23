@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.34.0] - 2026-12-23
+
+### Added
+
+- New `GET /finance/inbox/upcoming` (spec 172): the "To record" items of the 12 months after the current one, computed on read and never stored, for every active financing (from the schedule, paid-ahead months skipped), goal (from the plan, minus the transfer series already scheduled) and enabled reinvestment (planned incomes rounded up to R$ 50, flagged `estimated`); `GET /finance/inbox` also returns `upcomingOrigins` (the real-open `count` and `items` do not change).
+- The month list (`GET /finance/month`, new `locale` query), the daily balances and the dashboard summary, balance series and totals count the upcoming items as projected values (under the "Include To record" switch); in a month after the current one `inbox` lists them as `upcoming: true` rows with a `key` and no `id`.
+- Income and income-suggestion writes and reinvestment settings changes now revalidate the finance reads (migration `20261231100000`, additive triggers, no data change).
+
 ## [9.33.0] - 2026-12-23
 
 ### Added

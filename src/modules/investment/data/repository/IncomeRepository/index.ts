@@ -22,6 +22,7 @@ import {
   DashboardIncomeRow,
   IIncomeRepository,
   MonthIncomeRow,
+  PendingSuggestionEstimate,
   ReceivedIncomeGroup,
 } from '@investment/domain/repository';
 import { lastDayOfMonth } from '@investment/domain/service/IncomeSeriesSchedule';
@@ -154,6 +155,31 @@ export class IncomeRepository implements IIncomeRepository {
     }));
   }
 
+  async findPendingSuggestionEstimates(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<PendingSuggestionEstimate[]> {
+    const range = rangeOf(params.months);
+
+    if (!range) {
+      return [];
+    }
+
+    const rows = await this.datasource.findPendingSuggestionEstimates({
+      ...range,
+      owner: params.owner,
+      ownerId: params.ownerId,
+    });
+
+    return rows.map((row) => ({
+      amountPerUnit: row.amount_per_unit,
+      currency: row.currency,
+      paymentDate: row.payment_date,
+      quantity: row.quantity,
+    }));
+  }
+
   async findPendingSuggestions(
     assetIds: string[],
     today: string,
@@ -165,6 +191,31 @@ export class IncomeRepository implements IIncomeRepository {
     const rows = await this.datasource.findPendingSuggestions(assetIds, today);
 
     return rows.map((row) => IncomeMapper.toSuggestion(row));
+  }
+
+  async findPlannedIncomeGroups(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<ReceivedIncomeGroup[]> {
+    const range = rangeOf(params.months);
+
+    if (!range) {
+      return [];
+    }
+
+    const rows = await this.datasource.findPlannedIncomeGroups({
+      ...range,
+      owner: params.owner,
+      ownerId: params.ownerId,
+    });
+
+    return rows.map((row) => ({
+      count: row.count,
+      currency: row.currency,
+      netAmount: row.net_amount,
+      paymentDate: row.payment_date,
+    }));
   }
 
   async findReceivedIncomeGroups(params: {
@@ -263,4 +314,15 @@ export class IncomeRepository implements IIncomeRepository {
   async writeIncome(params: WriteIncomeParams): Promise<string> {
     return this.datasource.writeIncome(params);
   }
+}
+
+// First day of the first month to the last day of the last one; undefined without months.
+function rangeOf(months: string[]): { from: string; to: string } | undefined {
+  const sorted = [...new Set(months)].sort();
+
+  if (sorted.length === 0) {
+    return undefined;
+  }
+
+  return { from: `${sorted[0]}-01`, to: lastDayOfMonth(`${sorted[sorted.length - 1]}-01`) };
 }

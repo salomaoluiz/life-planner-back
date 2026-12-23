@@ -22,6 +22,7 @@ import {
   CategoryRow,
   IIncomeDatasource,
   IncomeRow,
+  PendingSuggestionEstimateRow,
   ReceivedIncomeGroupRow,
   SuggestionInputsRow,
   SuggestionRow,
@@ -291,6 +292,58 @@ export class IncomeDatasource implements IIncomeDatasource {
       orderBy: [{ event: { payment_date: 'asc' } }, { asset: { ticker: 'asc' } }, { id: 'asc' }],
       where: { asset_id: { in: assetIds }, event: upcomingEvent(today), status: 'PENDING' },
     });
+  }
+
+  // Spec 172 FR 6: ONE query of the PENDING suggestions whose event is paid in [from, to] (a suggestion already turned
+  // into an income is no longer PENDING, so it counts once, as the income).
+  async findPendingSuggestionEstimates(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<PendingSuggestionEstimateRow[]> {
+    const rows = await this.db.client.investmentIncomeSuggestion.findMany({
+      select: {
+        event: { select: { amount_per_unit: true, currency: true, payment_date: true } },
+        quantity: true,
+      },
+      where: {
+        asset: { owner: params.owner, owner_id: params.ownerId },
+        event: { payment_date: { gte: new Date(params.from), lte: new Date(params.to) } },
+        status: 'PENDING',
+      },
+    });
+
+    return rows.map((row) => ({
+      amount_per_unit: row.event.amount_per_unit.toFixed(8),
+      currency: row.event.currency,
+      payment_date: (row.event.payment_date as Date).toISOString().slice(0, 10),
+      quantity: row.quantity.toFixed(8),
+    }));
+  }
+
+  // Spec 172 FR 6: the planned (not received) twin of `findReceivedIncomeGroups`.
+  async findPlannedIncomeGroups(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<ReceivedIncomeGroupRow[]> {
+    return this.db.client.$queryRaw<ReceivedIncomeGroupRow[]>(
+      Prisma.sql`
+        SELECT to_char(i."payment_date", 'YYYY-MM-DD') AS "payment_date",
+          i."currency" AS "currency",
+          i."net_amount" AS "net_amount",
+          COUNT(*)::int AS "count"
+        FROM "investment_incomes" i
+        JOIN "investment_assets" a ON a."id" = i."asset_id"
+        WHERE a."owner" = ${params.owner}::"OwnerType"
+          AND a."owner_id" = ${params.ownerId}
+          AND i."received" = false
+          AND i."payment_date" >= ${params.from}::date
+          AND i."payment_date" <= ${params.to}::date
+        GROUP BY i."payment_date", i."currency", i."net_amount"`,
+    );
   }
 
   async findReceivedIncomeGroups(params: {

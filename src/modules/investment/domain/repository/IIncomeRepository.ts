@@ -29,6 +29,13 @@ export interface MonthIncomeRow {
   paymentDate: string;
   received: boolean;
 }
+// Spec 172 FR 6: a PENDING suggestion with a future payment date, as `quantity x amountPerUnit` (decimal strings).
+export interface PendingSuggestionEstimate {
+  amountPerUnit: string;
+  currency: string;
+  paymentDate: string;
+  quantity: string;
+}
 // Spec 165 FR 11: one received-income group of a day, currency and amount (`count` rows share the amount).
 export interface ReceivedIncomeGroup {
   count: number;
@@ -84,6 +91,18 @@ export type IIncomeRepository = {
   ): Promise<MonthIncomeRow[]>;
   // Spec 165 FR 11: received incomes of the owner's assets in the requested months, grouped by day, currency and amount.
   findPendingSuggestions(assetIds: string[], today: string): Promise<IncomeSuggestionEntity[]>;
+  // Spec 172 FR 6: ONE query of the PENDING suggestions paid in the months (first to last).
+  findPendingSuggestionEstimates(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<PendingSuggestionEstimate[]>;
+  // Spec 172 FR 6: like the received groups but for incomes not received yet (every type, with or without finance).
+  findPlannedIncomeGroups(params: {
+    months: string[];
+    owner: OwnerType;
+    ownerId: string;
+  }): Promise<ReceivedIncomeGroup[]>;
   findReceivedIncomeGroups(params: {
     months: string[];
     owner: OwnerType;

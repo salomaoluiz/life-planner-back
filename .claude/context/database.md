@@ -293,3 +293,7 @@ Migration `20261229100000_investment_review_limits_and_sector` (not applied here
 ## Fixed installment financing (spec 171)
 
 Migrations `20261230100000_financing_payment_change_enum` (`FinancingEventKind.PAYMENT_CHANGE`, enum value only) and `20261230100100_financing_fixed_installment` (enum `FinancingTermKind` `SAC|FIXED_INSTALLMENT`; `financial_financings.term_kind` default `SAC` + `installment_amount` BIGINT with CHECK `(SAC and null) or (FIXED_INSTALLMENT and > 0)`; `financial_financing_events.installment_amount` and the kind CHECK rebuilt: `PAYMENT_CHANGE` requires `installment_amount > 0`, the other kinds require it null). Additive: existing rows are SAC with a null amount; the 092 triggers already cover both tables. Not applied here: no database.
+
+## Income version triggers (spec 172)
+
+Migration `20261231100000_investment_income_bump_versions` (additive, no data change): deferred constraint triggers `investment_incomes_bump_version`, `investment_income_suggestions_bump_version` (functions `finance_bump_investment_income` / `finance_bump_investment_suggestion`, calling `finance_bump_investment_asset(asset_id)` like the series trigger) and `investment_reinvestment_settings_bump_version` (`finance_bump_direct`), so a write of a planned income, a suggestion or the reinvestment settings revalidates the finance reads that now project them. `investment_reinvestment_settings` left the EXEMPT list of `scripts/owner-version.coverage.test.ts`. Not applied here: no database.

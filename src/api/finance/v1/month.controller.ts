@@ -22,7 +22,7 @@ export class MonthController {
   @Get()
   @ZodResponse({ status: 200, type: MonthOutput })
   async find(@Request() req: JwtPayload & Request, @Query() query: Record<string, unknown>) {
-    const { currency, includeInbox, month, ownerId, today, ...filterQuery } = validate(
+    const { currency, includeInbox, locale, month, ownerId, today, ...filterQuery } = validate(
       MonthQuerySchema,
       query,
     );
@@ -35,6 +35,7 @@ export class MonthController {
       today,
       currency,
       toIncludeInbox(includeInbox),
+      locale,
     );
   }
 }

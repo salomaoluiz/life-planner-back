@@ -66,6 +66,7 @@ import { GetMarketDataNoticesUseCase } from '@investment/application/use-case/Ge
 import { GetMarketIndexesUseCase } from '@investment/application/use-case/GetMarketIndexesUseCase';
 import { GetMarketIndexHistoryUseCase } from '@investment/application/use-case/GetMarketIndexHistoryUseCase';
 import { GetMatrixTemplateUseCase } from '@investment/application/use-case/GetMatrixTemplateUseCase';
+import { GetPlannedIncomesByMonthUseCase } from '@investment/application/use-case/GetPlannedIncomesByMonthUseCase';
 import { GetPriceHistoryUseCase } from '@investment/application/use-case/GetPriceHistoryUseCase';
 import { GetReinvestmentTotalsUseCase } from '@investment/application/use-case/GetReinvestmentTotalsUseCase';
 import { GetReviewContextUseCase } from '@investment/application/use-case/GetReviewContextUseCase';
@@ -185,6 +186,7 @@ const useCases = [
   GetAssetValuesAtUseCase,
   GetInvestmentsHomeSummaryUseCase,
   GetReinvestmentTotalsUseCase,
+  GetPlannedIncomesByMonthUseCase,
   GetMarketIndexesUseCase,
   GetMarketIndexHistoryUseCase,
   ReceiveIncomeUseCase,

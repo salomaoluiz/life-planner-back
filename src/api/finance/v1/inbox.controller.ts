@@ -18,9 +18,16 @@ import { z } from 'zod';
 
 import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { DeferredJson, RecordsActivity } from '@api/activity/ActivityRecorder';
-import { InboxCountOutput, InboxItemOutput, InboxListOutput } from '@api/finance/v1/dto/inbox.dto';
+import {
+  InboxCountOutput,
+  InboxItemOutput,
+  InboxListOutput,
+  InboxUpcomingOutput,
+  UpcomingInboxQuerySchema,
+} from '@api/finance/v1/dto/inbox.dto';
 import { OwnerIdQuerySchema, toOwnerIds } from '@api/finance/v1/finance-query';
 import { InboxEtag } from '@api/finance/v1/inbox-etag';
+import { InboxUpcomingService } from '@api/finance/v1/inbox-upcoming.service';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { TokenScope } from '@shared/infra/http/decorators/TokenScope';
 import { ApiTokenAuthContext } from '@shared/infra/http/guards/types';
@@ -50,7 +57,10 @@ function deferredItemId(context: { response: unknown }): string | undefined {
 })
 @InboxEtag()
 export class InboxController {
-  constructor(private readonly inboxService: InboxService) {}
+  constructor(
+    private readonly inboxService: InboxService,
+    private readonly inboxUpcomingService: InboxUpcomingService,
+  ) {}
 
   @Get('count')
   @ZodResponse({ status: 200, type: InboxCountOutput })
@@ -110,6 +120,19 @@ export class InboxController {
     const { ownerId } = validate(ListInboxQuerySchema, query);
 
     return this.inboxService.findAll(req.user.id, toOwnerIds(ownerId));
+  }
+
+  // Spec 172: declared before any `:id` route. The payload-hash ETag of the controller covers it.
+  @Get('upcoming')
+  @ZodResponse({ status: 200, type: InboxUpcomingOutput })
+  async findUpcoming(
+    @Request() req: JwtPayload & Request,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.inboxUpcomingService.findAll(
+      req.user.id,
+      validate(UpcomingInboxQuerySchema, query),
+    );
   }
 
   @HttpCode(HttpStatus.OK)

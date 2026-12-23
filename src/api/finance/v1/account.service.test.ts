@@ -140,6 +140,9 @@ describe('getDailyBalances (spec 035)', () => {
       ownerIds: ['a'],
       today: '2026-10-20',
     });
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ includeUpcoming: true, until: '2026-11-30' }),
+    );
     expect(result.days).toEqual(mocks.dailyResult.days);
     expect(result.accounts).toEqual([
       {

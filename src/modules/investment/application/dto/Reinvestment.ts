@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { IdSchema } from '@investment/application/dto/InvestmentCommon';
+import { CalendarDateSchema, IdSchema } from '@investment/application/dto/InvestmentCommon';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -17,3 +17,13 @@ export interface ReinvestmentMonthTotal {
   month: string;
   totalCents: number;
 }
+
+// Spec 172 FR 6: what the owner's assets are planned to pay in the given months (incomes not received, income series
+// occurrences and pending suggestions), converted to BRL at the latest stored FX close on or before `today`.
+export const GetPlannedIncomesByMonthSchema = z.object({
+  months: z.array(MonthSchema).min(1),
+  owner: z.enum(OwnerType),
+  ownerId: IdSchema,
+  today: CalendarDateSchema,
+});
+export type GetPlannedIncomesByMonthInput = z.input<typeof GetPlannedIncomesByMonthSchema>;

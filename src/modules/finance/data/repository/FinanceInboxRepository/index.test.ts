@@ -23,6 +23,19 @@ describe('reads', () => {
     ]);
   });
 
+  it('SHOULD read the REINVESTMENT items of the owners for a month AND map the rows (spec 172)', async () => {
+    await expect(setup.findReinvestmentItems([personal, family], '2026-12-01')).resolves.toEqual([
+      mocks.inboxEntity,
+    ]);
+    expect(mocks.inboxDatasource.findReinvestmentMonthByOwners).toHaveBeenCalledWith(
+      [
+        { owner: 'USER', owner_id: 'user-1' },
+        { owner: 'FAMILY', owner_id: 'family-1' },
+      ],
+      new Date('2026-12-01T00:00:00.000Z'),
+    );
+  });
+
   it('SHOULD read the GOAL items of a month with the first-day date AND map the rows (spec 168)', async () => {
     await expect(setup.findGoalItems(['goal-1'], '2026-12-01')).resolves.toEqual([
       mocks.inboxEntity,

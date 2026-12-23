@@ -23,6 +23,7 @@ import { FxRateController } from '@api/finance/v1/fx-rate.controller';
 import { FxRateService } from '@api/finance/v1/fx-rate.service';
 import { GoalController } from '@api/finance/v1/goal.controller';
 import { GoalService } from '@api/finance/v1/goal.service';
+import { InboxUpcomingService } from '@api/finance/v1/inbox-upcoming.service';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { InstallmentPlanController } from '@api/finance/v1/installment-plan.controller';
@@ -116,6 +117,7 @@ import { UserModule } from '@user/user.module';
     FinancingService,
     GoalService,
     InboxService,
+    InboxUpcomingService,
     InstallmentPlanService,
     InvoiceService,
     MonthService,

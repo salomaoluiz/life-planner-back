@@ -5,7 +5,7 @@ import { MonthOutputShape } from '@api/finance/v1/dto/month.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
-import { toProjectedInboxOutput } from '@api/finance/v1/inbox-projection-output';
+import { toMonthInboxOutput } from '@api/finance/v1/inbox-projection-output';
 import { toDetailOutput } from '@api/finance/v1/invoice.service';
 import { toProjectedOutput } from '@api/finance/v1/recurrence.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
@@ -63,6 +63,7 @@ export class MonthService {
     today?: string,
     currency: CurrencyCode = DEFAULT_CURRENCY,
     includeInbox = true,
+    locale?: 'en-US' | 'pt-BR',
   ): Promise<MonthOutputShape> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
     const resolvedToday = resolveToday(today);
@@ -91,8 +92,12 @@ export class MonthService {
       accessibleOwners,
       currency,
       includeInbox,
+      // Spec 172 FR 16: a month after the current one also lists the upcoming items (none are read before).
+      includeUpcoming: true,
+      locale,
       ownerIds,
       today: resolvedToday,
+      until: lastDayOfMonth(`${month}-01`),
     });
 
     const [page, invoices, dailyBalances, projections] = await Promise.all([
@@ -174,7 +179,7 @@ export class MonthService {
     return {
       dailyBalances: toDailyBalancesOutput(dailyBalances),
       ...(monthInbox.length > 0
-        ? { inbox: monthInbox.map((item) => toProjectedInboxOutput(item)) }
+        ? { inbox: monthInbox.map((item) => toMonthInboxOutput(item)) }
         : {}),
       invoices: invoices.map((detail, index) => toDetailOutput(detail, invoiceSplits[index])),
       lookups: await this.splitLookupsService.attach(

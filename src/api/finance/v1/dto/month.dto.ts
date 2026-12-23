@@ -3,7 +3,10 @@ import { z } from 'zod';
 
 import { DailyBalancesApiSchema } from '@api/finance/v1/dto/account.dto';
 import { CurrencyApiSchema } from '@api/finance/v1/dto/finance-fields';
-import { InboxProjectedItemApiSchema } from '@api/finance/v1/dto/inbox.dto';
+import {
+  InboxProjectedItemApiSchema,
+  InboxProjectedUpcomingApiSchema,
+} from '@api/finance/v1/dto/inbox.dto';
 import { InvoiceDetailApiSchema } from '@api/finance/v1/dto/invoice.dto';
 import { ProjectedOccurrenceApiSchema } from '@api/finance/v1/dto/recurrence.dto';
 import {
@@ -25,6 +28,8 @@ export const MonthQuerySchema = z
     categoryId: IdListQuerySchema,
     creditCardId: IdListQuerySchema,
     currency: CurrencyApiSchema.optional(),
+    // Spec 172: language of the descriptions of the upcoming rows of a month after the current one.
+    locale: z.enum(['en-US', 'pt-BR']).optional(),
     month: InvoiceMonthSchema,
     ownerId: OwnerIdQuerySchema,
     paid: z.enum(['true', 'false']).optional(),
@@ -51,7 +56,9 @@ export const MonthSummaryApiSchema = z.object({
 export const MonthApiSchema = z.object({
   dailyBalances: DailyBalancesApiSchema,
   // Spec 166 FR 15: the open items of the month that follow the filters (only when there are any).
-  inbox: z.array(InboxProjectedItemApiSchema).optional(),
+  inbox: z
+    .array(z.union([InboxProjectedItemApiSchema, InboxProjectedUpcomingApiSchema]))
+    .optional(),
   invoices: z.array(InvoiceDetailApiSchema),
   lookups: TransactionLookupsApiSchema,
   month: z.string(),

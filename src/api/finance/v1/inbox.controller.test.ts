@@ -35,6 +35,56 @@ describe('findAll', () => {
   });
 });
 
+describe('findUpcoming (spec 172)', () => {
+  const originId = '5a1e7c0b-3f4d-4b2a-8c9d-1e2f3a4b5c6d';
+
+  it('SHOULD be GET /finance/inbox/upcoming', () => {
+    expect(Reflect.getMetadata(PATH_METADATA, InboxController.prototype.findUpcoming)).toBe(
+      'upcoming',
+    );
+  });
+
+  it('SHOULD default to 12 months AND forward the parsed query', async () => {
+    const result = await setup.findUpcoming(mocks.request, {});
+
+    expect(result).toEqual(mocks.upcomingApi);
+    expect(mocks.inboxUpcomingService.findAll).toHaveBeenCalledWith(mocks.userId, { months: 12 });
+  });
+
+  it('SHOULD coerce months, source, originId, today, locale AND owners', async () => {
+    await setup.findUpcoming(mocks.request, {
+      locale: 'en-US',
+      months: '3',
+      originId,
+      ownerId: [ownerId],
+      source: 'GOAL',
+      today: '2026-12-23',
+    });
+
+    expect(mocks.inboxUpcomingService.findAll).toHaveBeenCalledWith(mocks.userId, {
+      locale: 'en-US',
+      months: 3,
+      originId,
+      ownerId: [ownerId],
+      source: 'GOAL',
+      today: '2026-12-23',
+    });
+  });
+
+  it.each([
+    ['months above 12', { months: '13' }],
+    ['months below 1', { months: '0' }],
+    ['originId without source', { originId }],
+    ['a bad today', { today: '2026-13-40' }],
+    ['a bad source', { source: 'API' }],
+    ['a bad locale', { locale: 'fr-FR' }],
+    ['a bad ownerId', { ownerId: 'abc' }],
+  ])('SHOULD throw ValidationError for %s', async (_name, query) => {
+    await expect(setup.findUpcoming(mocks.request, query)).rejects.toThrow(ValidationError);
+    expect(mocks.inboxUpcomingService.findAll).not.toHaveBeenCalled();
+  });
+});
+
 describe('count', () => {
   it('SHOULD forward the user and optional owners AND answer the count', async () => {
     expect(await setup.count(mocks.request, { ownerId })).toEqual({ count: 1 });

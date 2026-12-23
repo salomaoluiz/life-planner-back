@@ -15,7 +15,24 @@ describe('findAll', () => {
       accessibleOwners: mocks.accessibleOwners,
       ownerIds: ['owner-1'],
     });
-    expect(result).toEqual({ count: 1, items: [mocks.itemApi] });
+    expect(result).toEqual({
+      count: 1,
+      items: [mocks.itemApi],
+      upcomingOrigins: [mocks.upcomingOrigin],
+    });
+  });
+
+  it('SHOULD read the upcoming origins for the same owners AND keep count to the real open items (spec 172 FR 8)', async () => {
+    const result = await setup.findAll(mocks.userId, ['owner-1']);
+
+    expect(mocks.getUpcomingInboxItemsUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.getUpcomingInboxItemsUseCase.execute).toHaveBeenCalledWith({
+      accessibleOwners: mocks.accessibleOwners,
+      ownerIds: ['owner-1'],
+      today: expect.any(String),
+    });
+    expect(result.count).toBe(1);
+    expect(result.items).toHaveLength(1);
   });
 
   it('SHOULD expose the null source fields AND the reinvestment month in the output', () => {

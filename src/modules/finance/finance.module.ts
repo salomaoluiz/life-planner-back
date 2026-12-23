@@ -129,6 +129,7 @@ import { GetTripPaidExpenseUseCase } from '@finance/application/use-case/GetTrip
 import { GetTripPurchasesUseCase } from '@finance/application/use-case/GetTripPurchasesUseCase';
 import { GetTripsDetailRowsUseCase } from '@finance/application/use-case/GetTripsDetailRowsUseCase';
 import { GetTripShareTargetsUseCase } from '@finance/application/use-case/GetTripShareTargetsUseCase';
+import { GetUpcomingInboxItemsUseCase } from '@finance/application/use-case/GetUpcomingInboxItemsUseCase';
 import { GetUpcomingItemsUseCase } from '@finance/application/use-case/GetUpcomingItemsUseCase';
 import { HasFinanceDataByOwnerUseCase } from '@finance/application/use-case/HasFinanceDataByOwnerUseCase';
 import { ImportTransactionsUseCase } from '@finance/application/use-case/ImportTransactionsUseCase';
@@ -369,6 +370,7 @@ const useCases = [
   CleanupInboxUseCase,
   CreateExternalInboxItemUseCase,
   GetInboxVersionsUseCase,
+  GetUpcomingInboxItemsUseCase,
   FindReinvestmentSettingsUseCase,
   GetReinvestmentSettingsUseCase,
   SetReinvestmentSettingsUseCase,

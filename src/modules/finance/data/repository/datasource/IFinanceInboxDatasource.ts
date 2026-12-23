@@ -51,6 +51,10 @@ export interface IFinanceInboxDatasource {
   findReinvestmentMonth(
     params: FindReinvestmentMonthDatasourceParams,
   ): Promise<FinanceInboxItemWithToken[]>;
+  findReinvestmentMonthByOwners(
+    owners: InboxOwnerRow[],
+    month: Date,
+  ): Promise<FinanceInboxItemWithToken[]>;
   // Spec 165 FR 15: locks the settings row FOR UPDATE and returns it with the REINVESTMENT items of the month (one
   // statement, so concurrent income writes of the same owner serialize before deciding the open item).
   findReinvestmentForSync(
