@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.45.0] - 2026-12-30
+
+### Added
+
+- Routines summary report (spec 183): `GET /routines/report?period=WEEK|MONTH&start=&ownerId=` answers the overview with the change against the previous period, the done and missed chart, one card per person (viewer first, then by name, no ranking; covering counted once on each side; load and fair share), the "No fixed owner" line, one row per routine and the highlights (streaks, most missed, turn alerts); `GET /routines/report/person/:userKey` lists what one person did, skipped and missed, and what others did on their turns (at most 500 rows). Former members appear only by an opaque key.
+- New push type `ROUTINE_REPORT` (Monday: the week that ended; day 1: the month that ended), one notice per family and one for the personal routines, OFF by default and listed in the notification preferences.
+- Migrations `20261231101200_notification_routine_report_type` and `20261231101300_notification_routine_report_default_off` (additive: one enum value, a new column default and one idempotent append to the existing preference rows); perf registry entries written, not run (8 queries for the report, 7 for the person route; the Monday tick adds three grouped reads; owner review).
+
 ## [9.44.0] - 2026-12-30
 
 ### Added

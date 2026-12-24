@@ -360,3 +360,7 @@ Contract in `api.md` (`GET /routines/home?ownerIds=`). Front mapping: the Home s
 ## Routines task history (spec 182)
 
 Contract in `api.md` (`GET /routines/tasks/:taskId/history`, `history` and `scheduleChangedOn` on `GET /routines/:id`). Front mapping: a screen per task (month calendar, numbers, "Who did it", day detail) reads it with `month` and `period`; the day actions reuse the 174/179 routes (`PUT|DELETE /routines/tasks/:taskId/marks/:dueDate`, `skip-batch`); an id with no `people` entry, or one that is not a joined family member, is shown as "Former member"; the detail chips read `history` of each task.
+
+## Routines person summary and report (spec 183)
+
+Contract in `api.md` (`GET /routines/report`, `GET /routines/report/person/:userKey`, `types.ROUTINE_REPORT`). Front mapping: Routines › Summary reads the report with `period`, `start` and `ownerId` (the Week chips send the personal owner id, read as `PERSONAL`); a person row opens the person route with the same params (`userKey` = `userId`, or `formerKey` for a former member card; never an id of a former member); owner chips come from the owners the client already knows. A push notice of type `ROUTINE_REPORT` carries `snapshot { reportKind, periodStart, periodEnd, reportRate, done, missed, mine, ownerName, routineEvent: 'REPORT' }` and a route `/routines/summary?kind=&start=&owner=` (`owner` = family id or `PERSONAL`). The switch of the type reuses `types.ROUTINE_REPORT` of the preferences (off by default).
