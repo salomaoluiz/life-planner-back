@@ -13,7 +13,10 @@ beforeEach(async () => {
   Object.assign(spies, routineMarkRepositorySpies());
 
   const module = await Test.createTestingModule({
-    providers: [GetTasksHistorySummaryUseCase, { provide: 'IRoutineMarkRepository', useValue: spies }],
+    providers: [
+      GetTasksHistorySummaryUseCase,
+      { provide: 'IRoutineMarkRepository', useValue: spies },
+    ],
   }).compile();
 
   setup = module.get(GetTasksHistorySummaryUseCase);

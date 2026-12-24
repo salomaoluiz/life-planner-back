@@ -65,7 +65,10 @@ describe('GetTasksHistorySummaryUseCase', () => {
     });
 
     expect(spies.findMarkSummaries).toHaveBeenCalledTimes(1);
-    expect(spies.findMarkSummaries).toHaveBeenCalledWith({ from: '2026-12-15', routineId: 'routine-1' });
+    expect(spies.findMarkSummaries).toHaveBeenCalledWith({
+      from: '2026-12-15',
+      routineId: 'routine-1',
+    });
     expect(result.get('t-1')).toEqual({
       rate30: stats?.period.rate,
       streak: stats?.streak.current,
@@ -77,7 +80,13 @@ describe('GetTasksHistorySummaryUseCase', () => {
   it('SHOULD give a ONCE task null AND skip the read when nothing else needs it', async () => {
     const once = taskFixture({ frequency: { kind: RoutineFrequencyKind.ONCE }, id: 't-2' });
 
-    const result = await setup.execute({ archivedTasks: [], clock, routine, tasks: [once], timeZone });
+    const result = await setup.execute({
+      archivedTasks: [],
+      clock,
+      routine,
+      tasks: [once],
+      timeZone,
+    });
 
     expect(result.get('t-2')).toBeNull();
     expect(spies.findMarkSummaries).not.toHaveBeenCalled();
@@ -113,7 +122,10 @@ describe('GetTasksHistorySummaryUseCase', () => {
   });
 
   it('SHOULD freeze every task of an archived routine at the routine archive date', async () => {
-    spies.findMarkSummaries.mockResolvedValue([mark('t-1', '2026-12-15'), mark('t-1', '2026-12-16')]);
+    spies.findMarkSummaries.mockResolvedValue([
+      mark('t-1', '2026-12-15'),
+      mark('t-1', '2026-12-16'),
+    ]);
 
     const result = await setup.execute({
       archivedTasks: [],

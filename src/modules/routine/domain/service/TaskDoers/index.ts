@@ -1,7 +1,7 @@
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineMarkStatus } from '@routine/domain/enum';
-import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import { PeriodResult } from '@routine/domain/service/TaskCompletion';
+import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 
 export interface DoerCount {
   count: number;
@@ -36,6 +36,9 @@ export function doers(input: {
     ).length,
     doers: [...counts.entries()]
       .map(([userId, count]) => ({ count, userId }))
-      .sort((left, right) => right.count - left.count || (left.userId ?? '￿').localeCompare(right.userId ?? '￿')),
+      .sort(
+        (left, right) =>
+          right.count - left.count || (left.userId ?? '￿').localeCompare(right.userId ?? '￿'),
+      ),
   };
 }

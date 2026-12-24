@@ -8,7 +8,10 @@ interface ScheduleShape {
 
 function normalized(frequency: TaskFrequency): string {
   if (frequency.kind === RoutineFrequencyKind.INTERVAL && frequency.unit === RecurrenceUnit.WEEK) {
-    return JSON.stringify({ ...frequency, weekdays: [...frequency.weekdays].sort((a, b) => a - b) });
+    return JSON.stringify({
+      ...frequency,
+      weekdays: [...frequency.weekdays].sort((a, b) => a - b),
+    });
   }
 
   return JSON.stringify(frequency);
@@ -18,6 +21,7 @@ function normalized(frequency: TaskFrequency): string {
 // The order of the weekdays is not a change.
 export function changesDueDates(before: ScheduleShape, after: ScheduleShape): boolean {
   return (
-    before.startDate !== after.startDate || normalized(before.frequency) !== normalized(after.frequency)
+    before.startDate !== after.startDate ||
+    normalized(before.frequency) !== normalized(after.frequency)
   );
 }

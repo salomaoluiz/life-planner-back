@@ -51,7 +51,10 @@ export class GetRoutineByIdUseCase implements UseCaseWithParams<GetRoutineInput,
     const assigneeIds = [...new Set(tasks.flatMap((task) => task.assigneeIds))].sort();
 
     return {
-      archivedTasks: archivedTasks.map((task) => ({ ...task, history: history.get(task.id) ?? null })),
+      archivedTasks: archivedTasks.map((task) => ({
+        ...task,
+        history: history.get(task.id) ?? null,
+      })),
       item: {
         ...toSummaryView(
           routine,

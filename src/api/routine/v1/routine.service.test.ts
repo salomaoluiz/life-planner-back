@@ -194,7 +194,14 @@ describe('RoutineService', () => {
     const archivedAt = new Date('2026-12-01T00:00:00.000Z');
 
     spies.getRoutine.mockResolvedValue({
-      archivedTasks: [{ archivedAt, history: { rate30: 75, streak: 3, streakCapped: false }, id: 't-9', name: 'Old' }],
+      archivedTasks: [
+        {
+          archivedAt,
+          history: { rate30: 75, streak: 3, streakCapped: false },
+          id: 't-9',
+          name: 'Old',
+        },
+      ],
       item: { ...summary(), markCount: 6 },
       tasks: [
         {
@@ -208,7 +215,12 @@ describe('RoutineService', () => {
     const detail = await service.get('user-1', 'routine-1');
 
     expect(detail.archivedTasks).toEqual([
-      { archivedAt: '2026-12-01T00:00:00.000Z', history: { rate30: 75, streak: 3 }, id: 't-9', name: 'Old' },
+      {
+        archivedAt: '2026-12-01T00:00:00.000Z',
+        history: { rate30: 75, streak: 3 },
+        id: 't-9',
+        name: 'Old',
+      },
     ]);
     expect(detail.tasks[0]).toMatchObject({
       archivedAt: '2026-12-01T00:00:00.000Z',

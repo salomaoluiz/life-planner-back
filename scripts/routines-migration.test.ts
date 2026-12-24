@@ -310,3 +310,18 @@ describe('spec 180 migrations', () => {
     expect(noticeMutes).toContain(`WHERE "archived_at" IS NULL AND "time_kind" = 'EXACT'`);
   });
 });
+
+// Spec 182: one additive nullable column, no default, no backfill.
+const scheduleChanged = readFileSync(
+  join(root, '20261231101100_routine_task_schedule_changed_on', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 182 migration', () => {
+  it('SHOULD add the nullable date column without a destructive statement', () => {
+    expect(scheduleChanged).toContain(
+      'ALTER TABLE "routine_tasks" ADD COLUMN "schedule_changed_on" DATE;',
+    );
+    expect(sqlCode(scheduleChanged)).not.toMatch(/\b(DROP|TRUNCATE|DELETE|UPDATE|NOT NULL)\b/i);
+  });
+});

@@ -16,11 +16,7 @@ const window = { countFrom: '2026-11-01' };
 describe('TaskDoers', () => {
   it('SHOULD count the done marks per person, most first', () => {
     const result = doers({
-      marks: [
-        mark('2026-12-21', 'u2'),
-        mark('2026-12-22', 'u1'),
-        mark('2026-12-23', 'u1'),
-      ],
+      marks: [mark('2026-12-21', 'u2'), mark('2026-12-22', 'u1'), mark('2026-12-23', 'u1')],
       period,
       window,
     });

@@ -10,7 +10,10 @@ import {
 
 import { buildTaskStats, summarize } from './index';
 
-function entity(dueDate: string, overrides: Partial<RoutineTaskMarkEntity> = {}): RoutineTaskMarkEntity {
+function entity(
+  dueDate: string,
+  overrides: Partial<RoutineTaskMarkEntity> = {},
+): RoutineTaskMarkEntity {
   return {
     doneById: 'u1',
     doneOn: dueDate,
@@ -53,7 +56,13 @@ describe('TaskHistoryStats', () => {
     const once = daily({ frequency: { kind: RoutineFrequencyKind.ONCE } });
 
     expect(
-      buildTaskStats({ clock: CLOCK, marks: [], task: once, window: windowOf(once), withDoers: true }),
+      buildTaskStats({
+        clock: CLOCK,
+        marks: [],
+        task: once,
+        window: windowOf(once),
+        withDoers: true,
+      }),
     ).toBeNull();
     expect(summarize({ clock: CLOCK, marks: [], task: once, window: windowOf(once) })).toBeNull();
   });
@@ -78,7 +87,14 @@ describe('TaskHistoryStats', () => {
   });
 
   it('SHOULD give the detail summary the same streak and 30 day rate as the history', () => {
-    const stats = buildTaskStats({ clock: CLOCK, key: HistoryPeriod.D90, marks, task, window, withDoers: false });
+    const stats = buildTaskStats({
+      clock: CLOCK,
+      key: HistoryPeriod.D90,
+      marks,
+      task,
+      window,
+      withDoers: false,
+    });
     const summary = summarize({ clock: CLOCK, marks, task, window });
 
     expect(summary).toEqual({
@@ -92,7 +108,12 @@ describe('TaskHistoryStats', () => {
     const weekly = goal(2, { startDate: '2026-12-07' });
     const stats = buildTaskStats({
       clock: CLOCK,
-      marks: [entity('2026-12-14'), entity('2026-12-15'), entity('2026-12-21'), entity('2026-12-22')],
+      marks: [
+        entity('2026-12-14'),
+        entity('2026-12-15'),
+        entity('2026-12-21'),
+        entity('2026-12-22'),
+      ],
       task: weekly,
       window: windowOf(weekly),
       withDoers: false,

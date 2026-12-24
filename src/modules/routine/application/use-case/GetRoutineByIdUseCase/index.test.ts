@@ -118,6 +118,10 @@ describe('GetRoutineByIdUseCase', () => {
       { rate30: 80, streak: 4, streakCapped: false },
       null,
     ]);
-    expect(detail.archivedTasks[0].history).toEqual({ rate30: null, streak: 0, streakCapped: false });
+    expect(detail.archivedTasks[0].history).toEqual({
+      rate30: null,
+      streak: 0,
+      streakCapped: false,
+    });
   });
 });

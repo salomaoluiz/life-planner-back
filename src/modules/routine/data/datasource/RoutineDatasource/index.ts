@@ -235,10 +235,7 @@ export class RoutineDatasource implements IRoutineDatasource {
     return rows.length > 0;
   }
 
-  async findArchivedTasks(
-    routineId: string,
-    limit: number,
-  ): Promise<ArchivedTaskRow[]> {
+  async findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskRow[]> {
     const rows = await this.db.client.routineTask.findMany({
       orderBy: [{ archived_at: 'desc' }, { id: 'asc' }],
       select: {

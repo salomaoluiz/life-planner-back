@@ -1,5 +1,5 @@
-import { HistoryPeriod, RoutineFrequencyKind, OccurrenceStateValue } from '@routine/domain/enum';
-import { HistoryWindow, historyPeriodStart } from '@routine/domain/service/TaskHistoryWindow';
+import { HistoryPeriod, OccurrenceStateValue, RoutineFrequencyKind } from '@routine/domain/enum';
+import { historyPeriodStart, HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import { Outcome, OutcomeTask } from '@routine/domain/service/TaskOccurrenceOutcomes';
 import { WeekOutcome } from '@routine/domain/service/TaskStreak';
 
@@ -37,8 +37,9 @@ export function completion(input: {
   const counted: Pick<Outcome, 'state'>[] = weekly
     ? weeks.filter((week) => week.closed && (week.sunday > to || week.sunday >= from))
     : outcomes.filter((outcome) => outcome.closed && outcome.date >= from && outcome.date <= to);
-  const count = (state: OccurrenceStateValue): number =>
-    counted.filter((outcome) => outcome.state === state).length;
+  function count(state: OccurrenceStateValue): number {
+    return counted.filter((outcome) => outcome.state === state).length;
+  }
   const done = count(OccurrenceStateValue.DONE);
   const missed = count(OccurrenceStateValue.MISSED);
 

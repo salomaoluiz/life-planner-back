@@ -356,3 +356,7 @@ Contract in `api.md`. Front mapping: the three new types (`ROUTINE_REMINDER`, `R
 ## Routines Home card (spec 181)
 
 Contract in `api.md` (`GET /routines/home?ownerIds=`). Front mapping: the Home sends the same `ownerIds` as its other blocks (CSV of the selected owner ids, omitted for "all"); one request per Home mount; the client recomputes each row's `state` every minute from `timeKind` / `timeOfDay` / `dayPeriod` and the zone, and refetches when its local day differs from `today`. A mark from the card uses the 174 `PUT|DELETE /routines/tasks/:taskId/marks/:dueDate` (any routines write refetches the card). `anyMember` drives the "Any member" badge; the card hides when `hasRoutines` is false.
+
+## Routines task history (spec 182)
+
+Contract in `api.md` (`GET /routines/tasks/:taskId/history`, `history` and `scheduleChangedOn` on `GET /routines/:id`). Front mapping: a screen per task (month calendar, numbers, "Who did it", day detail) reads it with `month` and `period`; the day actions reuse the 174/179 routes (`PUT|DELETE /routines/tasks/:taskId/marks/:dueDate`, `skip-batch`); an id with no `people` entry, or one that is not a joined family member, is shown as "Former member"; the detail chips read `history` of each task.

@@ -18,8 +18,8 @@ import {
 } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, monthBounds } from '@routine/domain/service/LocalDay';
-import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
+import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { dueDatesBetween } from '@routine/domain/service/RoutineSchedule';
 import { buildTaskStats, TaskStats } from '@routine/domain/service/TaskHistoryStats';
 import {
@@ -51,7 +51,14 @@ export interface HistoryDay {
 }
 export type HistoryMark = Pick<
   RoutineTaskMarkEntity,
-  'doneById' | 'doneOn' | 'markedAt' | 'markedById' | 'skipReason' | 'skipReasonKey' | 'status' | 'turnUserId'
+  | 'doneById'
+  | 'doneOn'
+  | 'markedAt'
+  | 'markedById'
+  | 'skipReason'
+  | 'skipReasonKey'
+  | 'status'
+  | 'turnUserId'
 >;
 export interface TaskHistoryData {
   countFrom: string;
@@ -69,6 +76,11 @@ export interface TaskHistoryData {
   window: HistoryWindow;
 }
 
+function stateOfMark(mark: RoutineTaskMarkEntity): OccurrenceStateValue {
+  return mark.status === RoutineMarkStatus.DONE
+    ? OccurrenceStateValue.DONE
+    : OccurrenceStateValue.SKIPPED;
+}
 function toHistoryMark(mark: RoutineTaskMarkEntity): HistoryMark {
   return {
     doneById: mark.doneById,
@@ -81,19 +93,87 @@ function toHistoryMark(mark: RoutineTaskMarkEntity): HistoryMark {
     turnUserId: mark.turnUserId,
   };
 }
-function stateOfMark(mark: RoutineTaskMarkEntity): OccurrenceStateValue {
-  return mark.status === RoutineMarkStatus.DONE
-    ? OccurrenceStateValue.DONE
-    : OccurrenceStateValue.SKIPPED;
-}
 
 // Spec 182 FR 1-3, 18-20: the month calendar of one task, its numbers and what each day offers. At most four reads: the task with
 // its routine, the marks of the 12 months, the overrides of the month (family tasks with an owner) and, in the API layer, the names.
-export class GetTaskHistoryUseCase implements UseCaseWithParams<GetTaskHistoryInput, TaskHistoryData> {
+export class GetTaskHistoryUseCase implements UseCaseWithParams<
+  GetTaskHistoryInput,
+  TaskHistoryData
+> {
   constructor(
     @Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
   ) {}
+
+  private daysOf(input: {
+    bounds: { from: string; to: string };
+    clock: GetTaskHistoryInput['clock'];
+    marks: RoutineTaskMarkEntity[];
+    overrides: Map<string, RoutineTurnOverride>;
+    readOnly: boolean;
+    task: RoutineTaskEntity;
+    window: HistoryWindow;
+  }): HistoryDay[] {
+    const { bounds, clock, marks, overrides, readOnly, task, window } = input;
+    const byDue = new Map(marks.map((mark) => [mark.dueDate, mark]));
+    const weekly = task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK;
+    const frozen = frozenClock(clock, window);
+    const days: HistoryDay[] = [];
+    const off = new Map(
+      offScheduleMarks({ marks, task, window }).map((entry) => [entry.date, entry.reason]),
+    );
+    function entry(
+      date: string,
+      mark: null | RoutineTaskMarkEntity,
+      state: OccurrenceStateValue,
+    ): HistoryDay {
+      const early = daysEarly(mark, date);
+
+      return {
+        actions: dayActions({ clock, date, mark, readOnly, state, task }),
+        date,
+        ...(early === undefined ? {} : { daysEarly: early }),
+        kind: HistoryDayKind.DUE,
+        mark: mark ? toHistoryMark(mark) : null,
+        ownerUserId: mark?.turnUserId ?? ownerOn(task, task.rotation, overrides, date),
+        state,
+      };
+    }
+
+    if (weekly) {
+      for (const mark of marks) {
+        if (mark.dueDate >= bounds.from && mark.dueDate <= bounds.to && !off.has(mark.dueDate)) {
+          days.push(entry(mark.dueDate, mark, stateOfMark(mark)));
+        }
+      }
+    } else {
+      const until = window.archivedOn === null ? bounds.to : minDay(bounds.to, window.countUntil);
+      const from = bounds.from < window.countFrom ? window.countFrom : bounds.from;
+
+      for (const date of dueDatesBetween(task, from, until)) {
+        const mark = byDue.get(date) ?? null;
+
+        days.push(entry(date, mark, occurrenceState({ clock: frozen, dueDate: date, mark, task })));
+      }
+    }
+
+    for (const [date, reason] of off) {
+      const mark = byDue.get(date);
+
+      if (mark && date >= bounds.from && date <= bounds.to) {
+        days.push({
+          date,
+          kind: HistoryDayKind.OFF_SCHEDULE,
+          mark: toHistoryMark(mark),
+          ownerUserId: mark.turnUserId,
+          reason,
+          state: stateOfMark(mark),
+        });
+      }
+    }
+
+    return days.sort((left, right) => left.date.localeCompare(right.date));
+  }
 
   async execute(params: GetTaskHistoryInput): Promise<TaskHistoryData> {
     const input = validate(GetTaskHistorySchema, params);
@@ -166,78 +246,6 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<GetTaskHistoryIn
         window,
       };
     });
-  }
-
-  private daysOf(input: {
-    bounds: { from: string; to: string };
-    clock: GetTaskHistoryInput['clock'];
-    marks: RoutineTaskMarkEntity[];
-    overrides: Map<string, RoutineTurnOverride>;
-    readOnly: boolean;
-    task: RoutineTaskEntity;
-    window: HistoryWindow;
-  }): HistoryDay[] {
-    const { bounds, clock, marks, overrides, readOnly, task, window } = input;
-    const byDue = new Map(marks.map((mark) => [mark.dueDate, mark]));
-    const weekly = task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK;
-    const frozen = frozenClock(clock, window);
-    const days: HistoryDay[] = [];
-    const off = new Map(
-      offScheduleMarks({ marks, task, window }).map((entry) => [entry.date, entry.reason]),
-    );
-    const entry = (
-      date: string,
-      mark: null | RoutineTaskMarkEntity,
-      state: OccurrenceStateValue,
-    ): HistoryDay => {
-      const early = daysEarly(mark, date);
-
-      return {
-        actions: dayActions({ clock, date, mark, readOnly, state, task }),
-        date,
-        ...(early === undefined ? {} : { daysEarly: early }),
-        kind: HistoryDayKind.DUE,
-        mark: mark ? toHistoryMark(mark) : null,
-        ownerUserId: mark?.turnUserId ?? ownerOn(task, task.rotation, overrides, date),
-        state,
-      };
-    };
-
-    if (weekly) {
-      for (const mark of marks) {
-        if (mark.dueDate >= bounds.from && mark.dueDate <= bounds.to && !off.has(mark.dueDate)) {
-          days.push(entry(mark.dueDate, mark, stateOfMark(mark)));
-        }
-      }
-    } else {
-      const until = window.archivedOn === null ? bounds.to : minDay(bounds.to, window.countUntil);
-      const from = bounds.from < window.countFrom ? window.countFrom : bounds.from;
-
-      for (const date of dueDatesBetween(task, from, until)) {
-        const mark = byDue.get(date) ?? null;
-
-        days.push(
-          entry(date, mark, occurrenceState({ clock: frozen, dueDate: date, mark, task })),
-        );
-      }
-    }
-
-    for (const [date, reason] of off) {
-      const mark = byDue.get(date);
-
-      if (mark && date >= bounds.from && date <= bounds.to) {
-        days.push({
-          date,
-          kind: HistoryDayKind.OFF_SCHEDULE,
-          mark: toHistoryMark(mark),
-          ownerUserId: mark.turnUserId,
-          reason,
-          state: stateOfMark(mark),
-        });
-      }
-    }
-
-    return days.sort((left, right) => left.date.localeCompare(right.date));
   }
 
   private async overridesOf(

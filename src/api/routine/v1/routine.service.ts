@@ -1136,7 +1136,8 @@ export class RoutineService {
                     };
                   })
                   .sort(
-                    (left, right) => right.count - left.count || left.name.localeCompare(right.name),
+                    (left, right) =>
+                      right.count - left.count || left.name.localeCompare(right.name),
                   )
               : null,
           }

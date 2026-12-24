@@ -1,6 +1,12 @@
 import { HistoryPeriod, OccurrenceStateValue } from '@routine/domain/enum';
 import { Outcome } from '@routine/domain/service/TaskOccurrenceOutcomes';
-import { CLOCK, daily, done, goal, windowOf } from '@routine/domain/service/TaskOccurrenceOutcomes/fixtures';
+import {
+  CLOCK,
+  daily,
+  done,
+  goal,
+  windowOf,
+} from '@routine/domain/service/TaskOccurrenceOutcomes/fixtures';
 import { weekOutcomes } from '@routine/domain/service/TaskStreak';
 
 import { completion, roundRate } from './index';
@@ -31,7 +37,9 @@ describe('TaskCompletion', () => {
       OccurrenceStateValue.SKIPPED,
       OccurrenceStateValue.MISSED,
     ];
-    const outcomes = states.map((state, index) => outcome(`2026-12-${String(10 + index).padStart(2, '0')}`, state));
+    const outcomes = states.map((state, index) =>
+      outcome(`2026-12-${String(10 + index).padStart(2, '0')}`, state),
+    );
     const result = completion({
       key: HistoryPeriod.D30,
       outcomes,
@@ -98,8 +106,9 @@ describe('TaskCompletion', () => {
       outcome('2026-12-20', OccurrenceStateValue.DONE),
     ];
     const window = windowOf(old);
-    const rate = (key: HistoryPeriod) =>
-      completion({ key, outcomes, task: old, weeks: [], window }).rate;
+    function rate(key: HistoryPeriod): null | number {
+      return completion({ key, outcomes, task: old, weeks: [], window }).rate;
+    }
 
     expect(rate(HistoryPeriod.D30)).toBe(100);
     expect(rate(HistoryPeriod.D90)).toBe(50);
@@ -108,12 +117,7 @@ describe('TaskCompletion', () => {
 
   it('SHOULD count weeks for TIMES_PER_WEEK: ended weeks in the period plus the current week on goal', () => {
     const task = goal(2, { startDate: '2026-11-30' });
-    const marks = [
-      done('2026-12-07'),
-      done('2026-12-08'),
-      done('2026-12-21'),
-      done('2026-12-22'),
-    ];
+    const marks = [done('2026-12-07'), done('2026-12-08'), done('2026-12-21'), done('2026-12-22')];
     const window = windowOf(task);
     const weeks = weekOutcomes({ marks, task, window });
     const result = completion({ key: HistoryPeriod.D30, outcomes: [], task, weeks, window });

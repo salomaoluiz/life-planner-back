@@ -1,9 +1,16 @@
-import { HistoryAction, HistoryOffScheduleReason, OccurrenceStateValue, RoutineFrequencyKind } from '@routine/domain/enum';
+import {
+  HistoryAction,
+  HistoryOffScheduleReason,
+  OccurrenceStateValue,
+  RoutineFrequencyKind,
+} from '@routine/domain/enum';
 
 import { CLOCK, done, goal, skipped, trash, windowOf } from './fixtures';
 import { countedOutcomes, dayActions, daysEarly, offScheduleMarks } from './index';
 
-function run(marks = [done('2026-12-16'), done('2026-12-18'), done('2026-12-21'), done('2026-12-23')]) {
+function run(
+  marks = [done('2026-12-16'), done('2026-12-18'), done('2026-12-21'), done('2026-12-23')],
+) {
   const task = trash();
 
   return countedOutcomes({ clock: CLOCK, marks, task, window: windowOf(task) });
@@ -82,7 +89,12 @@ describe('TaskOccurrenceOutcomes', () => {
       const task = goal(3);
 
       expect(
-        countedOutcomes({ clock: CLOCK, marks: [done('2026-12-21')], task, window: windowOf(task) }),
+        countedOutcomes({
+          clock: CLOCK,
+          marks: [done('2026-12-21')],
+          task,
+          window: windowOf(task),
+        }),
       ).toEqual([]);
     });
 
@@ -122,7 +134,11 @@ describe('TaskOccurrenceOutcomes', () => {
       const task = trash();
 
       expect(
-        offScheduleMarks({ marks: [done('2026-12-28', '2026-12-24')], task, window: windowOf(task) }),
+        offScheduleMarks({
+          marks: [done('2026-12-28', '2026-12-24')],
+          task,
+          window: windowOf(task),
+        }),
       ).toEqual([]);
     });
 
@@ -141,7 +157,7 @@ describe('TaskOccurrenceOutcomes', () => {
 
     function actions(input: {
       date: string;
-      mark?: ReturnType<typeof done> | null;
+      mark?: null | ReturnType<typeof done>;
       readOnly?: boolean;
       state: OccurrenceStateValue;
     }) {
@@ -153,7 +169,11 @@ describe('TaskOccurrenceOutcomes', () => {
         actions({ date: '2026-12-22', mark: done('2026-12-22'), state: OccurrenceStateValue.DONE }),
       ).toEqual([HistoryAction.UNDO]);
       expect(
-        actions({ date: '2026-12-17', mark: skipped('2026-12-17'), state: OccurrenceStateValue.SKIPPED }),
+        actions({
+          date: '2026-12-17',
+          mark: skipped('2026-12-17'),
+          state: OccurrenceStateValue.SKIPPED,
+        }),
       ).toEqual([HistoryAction.UNDO]);
     });
 

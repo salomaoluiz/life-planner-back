@@ -75,6 +75,14 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     }));
   }
 
+  async findTaskForMark(
+    taskId: string,
+  ): Promise<{ routine: RoutineEntity; task: RoutineTaskEntity } | null> {
+    const row = await this.datasource.findTaskForMark(taskId);
+
+    return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
+  }
+
   async findTaskMarks(input: {
     from: string;
     once: boolean;
@@ -82,14 +90,6 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     to: string;
   }): Promise<RoutineTaskMarkEntity[]> {
     return (await this.datasource.findTaskMarks(input)).map(toMarkEntity);
-  }
-
-  async findTaskForMark(
-    taskId: string,
-  ): Promise<{ routine: RoutineEntity; task: RoutineTaskEntity } | null> {
-    const row = await this.datasource.findTaskForMark(taskId);
-
-    return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
   }
 
   async findTimedTasks(input: {

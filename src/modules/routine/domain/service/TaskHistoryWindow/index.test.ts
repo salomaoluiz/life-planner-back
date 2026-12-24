@@ -1,11 +1,6 @@
 import { HistoryPeriod, RoutineErrorCode } from '@routine/domain/enum';
 
-import {
-  assertMonthInRange,
-  historyPeriodStart,
-  historyWindow,
-  monthRange,
-} from './index';
+import { assertMonthInRange, historyPeriodStart, historyWindow, monthRange } from './index';
 
 const base = {
   archivedAt: null,
@@ -19,8 +14,12 @@ const base = {
 describe('TaskHistoryWindow', () => {
   it('SHOULD count from the start date, or from the schedule change when later', () => {
     expect(historyWindow(base).countFrom).toBe('2026-12-18');
-    expect(historyWindow({ ...base, scheduleChangedOn: '2026-12-20' }).countFrom).toBe('2026-12-20');
-    expect(historyWindow({ ...base, scheduleChangedOn: '2026-12-01' }).countFrom).toBe('2026-12-18');
+    expect(historyWindow({ ...base, scheduleChangedOn: '2026-12-20' }).countFrom).toBe(
+      '2026-12-20',
+    );
+    expect(historyWindow({ ...base, scheduleChangedOn: '2026-12-01' }).countFrom).toBe(
+      '2026-12-18',
+    );
   });
 
   it('SHOULD set the lookback start one year back plus one day', () => {
@@ -55,8 +54,11 @@ describe('TaskHistoryWindow', () => {
 
   it('SHOULD read the day before UTC midnight in the zone', () => {
     expect(
-      historyWindow({ ...base, archivedAt: new Date('2026-11-30T02:30:00.000Z'), startDate: '2026-10-01' })
-        .archivedOn,
+      historyWindow({
+        ...base,
+        archivedAt: new Date('2026-11-30T02:30:00.000Z'),
+        startDate: '2026-10-01',
+      }).archivedOn,
     ).toBe('2026-11-29');
   });
 

@@ -1,4 +1,8 @@
-import { rotationOf, routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  rotationOf,
+  routineFixture,
+  taskFixture,
+} from '@routine/domain/entity/mocks/routine.fixture';
 import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import {
@@ -34,17 +38,23 @@ const trash = taskFixture({
   startDate: '2026-11-02',
 });
 
-function mark(dueDate: string, overrides = {}) {
-  return markFixture({ doneById: 'user-2', doneOn: dueDate, dueDate, id: `m-${dueDate}`, ...overrides });
-}
-function found(routine = routineFixture(), task = trash) {
-  spies.findTaskForMark.mockResolvedValue({ routine, task });
+async function codeOf(promise: Promise<unknown>) {
+  return promise.catch((error: { response?: { code?: string } }) => error.response?.code);
 }
 function dayOf(days: { date: string }[], date: string) {
   return days.find((day) => day.date === date);
 }
-function codeOf(promise: Promise<unknown>) {
-  return promise.catch((error: { response?: { code?: string } }) => error.response?.code);
+function found(routine = routineFixture(), task = trash) {
+  spies.findTaskForMark.mockResolvedValue({ routine, task });
+}
+function mark(dueDate: string, overrides = {}) {
+  return markFixture({
+    doneById: 'user-2',
+    doneOn: dueDate,
+    dueDate,
+    id: `m-${dueDate}`,
+    ...overrides,
+  });
 }
 
 describe('GetTaskHistoryUseCase', () => {
@@ -65,7 +75,9 @@ describe('GetTaskHistoryUseCase', () => {
 
     expect(await codeOf(setup.execute({ ...base, month: '2026-10' }))).toBe('MONTH_OUT_OF_RANGE');
     expect(await codeOf(setup.execute({ ...base, month: '2027-01' }))).toBe('MONTH_OUT_OF_RANGE');
-    expect(await codeOf(setup.execute({ ...base, month: '2026-11' }))).not.toBe('MONTH_OUT_OF_RANGE');
+    expect(await codeOf(setup.execute({ ...base, month: '2026-11' }))).not.toBe(
+      'MONTH_OUT_OF_RANGE',
+    );
   });
 
   it('SHOULD default to the current month AND read the marks once for the range', async () => {
@@ -148,7 +160,9 @@ describe('GetTaskHistoryUseCase', () => {
     const { days } = await setup.execute(base);
 
     expect(
-      days.filter((day) => day.kind === HistoryDayKind.DUE).every((day) => day.date >= '2026-12-10'),
+      days
+        .filter((day) => day.kind === HistoryDayKind.DUE)
+        .every((day) => day.date >= '2026-12-10'),
     ).toBe(true);
     expect(dayOf(days, '2026-12-07')).toBeUndefined();
   });
@@ -227,7 +241,9 @@ describe('GetTaskHistoryUseCase', () => {
     expect(data.readOnly).toBe(true);
     expect(data.month).toBe('2026-11');
     expect(data.range.lastMonth).toBe('2026-11');
-    expect(data.days.every((day) => day.actions === undefined || day.actions.length === 0)).toBe(true);
+    expect(data.days.every((day) => day.actions === undefined || day.actions.length === 0)).toBe(
+      true,
+    );
     expect(data.days[data.days.length - 1].date).toBe('2026-11-30');
     expect(data.window.countUntil).toBe('2026-11-30');
   });

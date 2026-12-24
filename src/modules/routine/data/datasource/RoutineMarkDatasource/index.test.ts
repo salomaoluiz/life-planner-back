@@ -155,10 +155,25 @@ describe('RoutineMarkDatasource', () => {
     const datasource = await setup();
 
     spies.markFindMany.mockResolvedValue([]);
-    await datasource.findTaskMarks({ from: '2026-01-01', once: false, taskId: 't1', to: '2026-12-31' });
-    await datasource.findTaskMarks({ from: '2026-01-01', once: true, taskId: 't1', to: '2026-12-31' });
+    await datasource.findTaskMarks({
+      from: '2026-01-01',
+      once: false,
+      taskId: 't1',
+      to: '2026-12-31',
+    });
+    await datasource.findTaskMarks({
+      from: '2026-01-01',
+      once: true,
+      taskId: 't1',
+      to: '2026-12-31',
+    });
 
-    const range = { due_date: { gte: new Date('2026-01-01T00:00:00.000Z'), lte: new Date('2026-12-31T00:00:00.000Z') } };
+    const range = {
+      due_date: {
+        gte: new Date('2026-01-01T00:00:00.000Z'),
+        lte: new Date('2026-12-31T00:00:00.000Z'),
+      },
+    };
 
     expect(spies.markFindMany.mock.calls[0][0].where).toEqual({ OR: [range], task_id: 't1' });
     expect(spies.markFindMany.mock.calls[1][0].where).toEqual({
@@ -177,7 +192,10 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.markFindMany).toHaveBeenCalledWith({
       orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
       select: { done_on: true, due_date: true, status: true, task_id: true },
-      where: { due_date: { gte: new Date('2025-12-25T00:00:00.000Z') }, task: { routine_id: 'r1' } },
+      where: {
+        due_date: { gte: new Date('2025-12-25T00:00:00.000Z') },
+        task: { routine_id: 'r1' },
+      },
     });
   });
 

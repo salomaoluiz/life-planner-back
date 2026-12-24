@@ -12,6 +12,13 @@ import {
 
 import { streakAndRecord, weekOutcomes } from './index';
 
+function numbers(task: ReturnType<typeof daily>, marks: ReturnType<typeof span>, today?: string) {
+  const window = windowOf(task, { today });
+  const clock = today ? { minutes: 600, today } : CLOCK;
+  const outcomes = countedOutcomes({ clock, marks, task, window });
+
+  return streakAndRecord({ outcomes, window });
+}
 function span(from: string, to: string) {
   const marks = [];
 
@@ -20,13 +27,6 @@ function span(from: string, to: string) {
   }
 
   return marks;
-}
-function numbers(task: ReturnType<typeof daily>, marks: ReturnType<typeof span>, today?: string) {
-  const window = windowOf(task, { today });
-  const clock = today ? { minutes: 600, today } : CLOCK;
-  const outcomes = countedOutcomes({ clock, marks, task, window });
-
-  return streakAndRecord({ outcomes, window });
 }
 
 describe('TaskStreak', () => {
@@ -44,7 +44,12 @@ describe('TaskStreak', () => {
 
   it('SHOULD pass over a skipped date and an overdue one that is not missed yet', () => {
     const task = daily({ startDate: '2026-12-15' });
-    const marks = [done('2026-12-15'), skipped('2026-12-16'), done('2026-12-17'), done('2026-12-18')];
+    const marks = [
+      done('2026-12-15'),
+      skipped('2026-12-16'),
+      done('2026-12-17'),
+      done('2026-12-18'),
+    ];
     const withToday = [...marks, ...span('2026-12-19', '2026-12-22'), done('2026-12-23')];
     const { streak } = numbers(task, withToday);
 
@@ -117,8 +122,9 @@ describe('TaskStreak', () => {
 
   describe('TIMES_PER_WEEK weeks', () => {
     const task = goal(3);
-    const week = (from: string, count: number) =>
-      Array.from({ length: count }, (_, index) => done(addDays(from, index)));
+    function week(from: string, count: number) {
+      return Array.from({ length: count }, (_, index) => done(addDays(from, index)));
+    }
 
     function weeklyNumbers(marks: ReturnType<typeof week>, taskOverride = task) {
       const window = windowOf(taskOverride);
@@ -135,7 +141,11 @@ describe('TaskStreak', () => {
       ]);
 
       expect(streak.current).toBe(2);
-      expect(weeks[weeks.length - 1]).toMatchObject({ date: '2026-12-21', done: 3, sunday: '2026-12-27' });
+      expect(weeks[weeks.length - 1]).toMatchObject({
+        date: '2026-12-21',
+        done: 3,
+        sunday: '2026-12-27',
+      });
     });
 
     it('SHOULD pass over the current week when it is not on goal yet', () => {

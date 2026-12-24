@@ -1,4 +1,4 @@
-import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { MarkLite, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { HistoryPeriod, RoutineFrequencyKind } from '@routine/domain/enum';
 import { LocalClock } from '@routine/domain/service/LocalDay';
 import { completion, PeriodResult } from '@routine/domain/service/TaskCompletion';
@@ -13,10 +13,9 @@ import {
   RecordResult,
   streakAndRecord,
   StreakResult,
-  weekOutcomes,
   WeekOutcome,
+  weekOutcomes,
 } from '@routine/domain/service/TaskStreak';
-import { MarkLite } from '@routine/domain/entity/RoutineTaskMarkEntity';
 
 export interface TaskStats {
   closedInLookback: number;
@@ -50,7 +49,11 @@ function core(input: {
   const outcomes = countedOutcomes(input);
   const weeks = weekly ? weekOutcomes(input) : [];
 
-  return { outcomes, weeks, ...streakAndRecord({ outcomes: weekly ? weeks : outcomes, window: input.window }) };
+  return {
+    outcomes,
+    weeks,
+    ...streakAndRecord({ outcomes: weekly ? weeks : outcomes, window: input.window }),
+  };
 }
 
 // Spec 182: the ONE composer of the numbers; the history route and the routine detail chips both read it, so the 30 day rate
@@ -78,7 +81,9 @@ export function buildTaskStats(input: {
     window,
   });
   const people = input.withDoers ? doers({ marks: input.marks, period, window }) : null;
-  const closed = (list: Outcome[]): number => list.filter((outcome) => outcome.closed).length;
+  function closed(list: Outcome[]): number {
+    return list.filter((outcome) => outcome.closed).length;
+  }
 
   return {
     closedInLookback: closed(

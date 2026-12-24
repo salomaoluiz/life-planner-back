@@ -1,5 +1,8 @@
 import { Prisma } from '@db/client';
-import { ArchivedTaskRow, RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
+import {
+  ArchivedTaskRow,
+  RoutineTaskRow,
+} from '@routine/data/repository/datasource/IRoutineDatasource';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   RecurrenceUnit,
@@ -21,6 +24,11 @@ export function toDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 // `@db.Time(0)` travels as a Date on 1970-01-01 (UTC).
+type FrequencyColumns = Pick<
+  RoutineTaskRow,
+  'frequency_interval' | 'frequency_kind' | 'frequency_unit' | 'times_per_week' | 'weekdays'
+>;
+
 export function frequencyColumns(
   frequency: TaskFrequency,
 ): Pick<
@@ -107,10 +115,6 @@ export function toTimeColumn(time: string): Date {
   return new Date(`1970-01-01T${time}:00.000Z`);
 }
 
-type FrequencyColumns = Pick<
-  RoutineTaskRow,
-  'frequency_interval' | 'frequency_kind' | 'frequency_unit' | 'times_per_week' | 'weekdays'
->;
 function toFrequency(row: FrequencyColumns): TaskFrequency {
   if (row.frequency_kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
     return {

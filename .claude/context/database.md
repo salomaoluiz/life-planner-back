@@ -325,3 +325,5 @@ Migrations (additive, rollback in the header): `20261231100700_routine_swap_enum
 ## Routine push notices (spec 180)
 
 Migrations (additive, rollback in the header): `20261231100900_notification_routine_types` (`NotificationType` + `ROUTINE_REMINDER`, `ROUTINE_DAY`, `ROUTINE_ALERT`; enum values cannot be removed, own migration because Postgres cannot use a new value in the transaction that adds it) and `20261231101000_routine_notice_mutes` (`routine_notice_mutes (routine_id, user_id, created_at)`, PK `(routine_id, user_id)`, both FKs `ON DELETE CASCADE`, index `routine_notice_mutes_user_id_idx`; partial index `routine_tasks_exact_time_idx ON routine_tasks (time_kind, time_of_day) WHERE archived_at IS NULL AND time_kind = 'EXACT'` for the reminder tick). The mute is owned data cascaded by `User` and `Routine` (no purge entry needed).
+
+Migration `20261231101100_routine_task_schedule_changed_on` (additive; rollback in its header): `routine_tasks.schedule_changed_on` DATE NULL (spec 182: the day the due dates last changed by a frequency or start date edit; null = never; no default, no index, no backfill).

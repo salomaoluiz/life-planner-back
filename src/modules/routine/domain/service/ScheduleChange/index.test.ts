@@ -3,6 +3,12 @@ import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 
 import { changesDueDates } from './index';
 
+function every(
+  interval: number,
+  unit: Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>,
+): TaskFrequency {
+  return { interval, kind: RoutineFrequencyKind.INTERVAL, unit };
+}
 function weekly(weekdays: number[]): TaskFrequency {
   return {
     interval: 1,
@@ -10,9 +16,6 @@ function weekly(weekdays: number[]): TaskFrequency {
     unit: RecurrenceUnit.WEEK,
     weekdays,
   };
-}
-function every(interval: number, unit: Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>): TaskFrequency {
-  return { interval, kind: RoutineFrequencyKind.INTERVAL, unit };
 }
 
 const start = '2026-12-01';
@@ -57,7 +60,10 @@ describe('ScheduleChange', () => {
     ],
   ])('SHOULD change when the %s changes', (_name, before, after) => {
     expect(
-      changesDueDates({ frequency: before, startDate: start }, { frequency: after, startDate: start }),
+      changesDueDates(
+        { frequency: before, startDate: start },
+        { frequency: after, startDate: start },
+      ),
     ).toBe(true);
   });
 

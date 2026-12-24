@@ -1,11 +1,6 @@
 import { HISTORY_LOOKBACK_MONTHS, HistoryPeriod, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
-import {
-  addDays,
-  addMonths,
-  dayIn,
-  monthOf,
-} from '@routine/domain/service/LocalDay';
+import { addDays, addMonths, dayIn, monthOf } from '@routine/domain/service/LocalDay';
 
 // Spec 182 FR 4-7: where the numbers of a task start and end.
 export interface HistoryWindow {
@@ -25,14 +20,6 @@ export interface HistoryWindow {
 export interface MonthRange {
   firstMonth: string;
   lastMonth: string;
-}
-
-function earlier(left: null | string, right: null | string): null | string {
-  if (left === null) {
-    return right;
-  }
-
-  return right === null || left < right ? left : right;
 }
 
 export function assertMonthInRange(month: string, range: MonthRange): void {
@@ -66,6 +53,14 @@ export function historyWindow(input: {
     lowerBound: countFrom > lookbackStart ? countFrom : lookbackStart,
     lowerBoundIsLookback: lookbackStart > countFrom,
   };
+}
+
+function earlier(left: null | string, right: null | string): null | string {
+  if (left === null) {
+    return right;
+  }
+
+  return right === null || left < right ? left : right;
 }
 // Spec 182 FR 12: the month arrows stop at the first month of the lookback or the task, and at the current (or archive) month.
 export function monthRange(input: { countUntil: string; startDate: string }): MonthRange {

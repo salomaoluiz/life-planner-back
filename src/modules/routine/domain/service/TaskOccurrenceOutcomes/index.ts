@@ -4,9 +4,9 @@ import {
   HistoryAction,
   HistoryOffScheduleReason,
   OccurrenceStateValue,
+  ROUTINE_MARK_WINDOW_DAYS,
   RoutineFrequencyKind,
   RoutineMarkStatus,
-  ROUTINE_MARK_WINDOW_DAYS,
 } from '@routine/domain/enum';
 import { addDays, daysBetween, LocalClock } from '@routine/domain/service/LocalDay';
 import { markWindow } from '@routine/domain/service/MarkRules';
@@ -20,15 +20,15 @@ export type OutcomeTask = Pick<
   'endDate' | 'frequency' | 'scheduleChangedOn' | 'startDate' | 'time'
 >;
 // One counted due date (INTERVAL and ONCE): its state, and whether it was done ahead of time.
+export interface OffScheduleMark {
+  date: string;
+  reason: HistoryOffScheduleReason;
+}
 export interface Outcome {
   ahead: boolean;
   closed: boolean;
   date: string;
   state: OccurrenceStateValue;
-}
-export interface OffScheduleMark {
-  date: string;
-  reason: HistoryOffScheduleReason;
 }
 
 const CLOSED: OccurrenceStateValue[] = [
@@ -91,7 +91,7 @@ export function countedOutcomes(input: {
 }
 // Spec 182 FR 7: how many days before its due date a DONE mark was made, or undefined.
 export function daysEarly(
-  mark: Pick<MarkLite, 'doneOn' | 'status'> | null,
+  mark: null | Pick<MarkLite, 'doneOn' | 'status'>,
   dueDate: string,
 ): number | undefined {
   if (mark === null || mark.status !== RoutineMarkStatus.DONE || mark.doneOn >= dueDate) {
@@ -104,7 +104,7 @@ export function daysEarly(
 export function dayActions(input: {
   clock: LocalClock;
   date: string;
-  mark: Pick<MarkLite, 'status'> | null;
+  mark: null | Pick<MarkLite, 'status'>;
   readOnly: boolean;
   state: OccurrenceStateValue;
   task: Pick<OutcomeTask, 'frequency'>;

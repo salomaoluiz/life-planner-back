@@ -1,9 +1,9 @@
 import { MarkLite } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { OccurrenceStateValue, RoutineMarkStatus } from '@routine/domain/enum';
 import { addDays, weekBounds } from '@routine/domain/service/LocalDay';
+import { weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import { Outcome, OutcomeTask } from '@routine/domain/service/TaskOccurrenceOutcomes';
-import { weekTarget } from '@routine/domain/service/RoutineSchedule';
 
 export interface RecordResult {
   capped: boolean;
@@ -24,6 +24,13 @@ export interface WeekOutcome extends Outcome {
   sunday: string;
 }
 
+function weekState(onGoal: boolean, ended: boolean): OccurrenceStateValue {
+  if (onGoal) {
+    return OccurrenceStateValue.DONE;
+  }
+
+  return ended ? OccurrenceStateValue.MISSED : OccurrenceStateValue.PENDING;
+}
 // Spec 182 FR 11-12 and 179: a week counts only when it lies inside the life of the task and the lower bound: its Monday on or after
 // the lower bound and its Sunday on or before the end date. An ended week below the target is MISSED (skips do not fill the goal);
 // the current week is DONE once on goal, else open (passed over).
@@ -55,12 +62,7 @@ export function weekOutcomes(input: {
     const done = inWeek.filter((mark) => mark.status === RoutineMarkStatus.DONE).length;
     const skipped = inWeek.length - done;
     const ended = sunday < window.countUntil;
-    const state =
-      done >= target
-        ? OccurrenceStateValue.DONE
-        : ended
-          ? OccurrenceStateValue.MISSED
-          : OccurrenceStateValue.PENDING;
+    const state = weekState(done >= target, ended);
 
     weeks.push({
       ahead: false,
@@ -77,10 +79,10 @@ export function weekOutcomes(input: {
 }
 // Spec 182 FR 10-13: the current streak (newest closed back to the lower bound: DONE +1, SKIPPED and open passed over, the first
 // MISSED stops it) and the record (the longest such run, the most recent on a tie).
-export function streakAndRecord(input: {
-  outcomes: Outcome[];
-  window: HistoryWindow;
-}): { record: RecordResult; streak: StreakResult } {
+export function streakAndRecord(input: { outcomes: Outcome[]; window: HistoryWindow }): {
+  record: RecordResult;
+  streak: StreakResult;
+} {
   const { outcomes, window } = input;
 
   return { record: record(outcomes, window), streak: streak(outcomes, window) };
