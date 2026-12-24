@@ -18,6 +18,7 @@ import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
+import { RoutineModule } from '@routine/routine.module';
 import { StockModule } from '@stock/stock.module';
 
 // Spec 124: the single entrance of the notification module. It aggregates family, stock and finance (the collectors and
@@ -33,6 +34,7 @@ import { StockModule } from '@stock/stock.module';
     FinanceModule,
     InvestmentModule,
     NotificationModule,
+    RoutineModule,
     StockModule,
     TravelAPIModule,
   ],
