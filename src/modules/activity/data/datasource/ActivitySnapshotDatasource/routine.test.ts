@@ -138,11 +138,16 @@ describe('routine snapshots', () => {
       id: 't-2',
       name: 'Walk',
       routine: { name: 'Dogs', owner: 'USER', owner_id: 'u-1' },
+      schedule_changed_on: new Date('2026-12-10T00:00:00.000Z'),
       start_date: new Date('2026-12-21T00:00:00.000Z'),
       time_of_day: null,
     }).read(ActivityEntityType.ROUTINE_TASK, 't-2');
 
-    expect(snapshot?.fields).toMatchObject({ endDate: '2027-01-01', time: null });
+    expect(snapshot?.fields).toMatchObject({
+      endDate: '2027-01-01',
+      scheduleChangedOn: '2026-12-10',
+      time: null,
+    });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK, 'x')).resolves.toBeNull();
   });
 });

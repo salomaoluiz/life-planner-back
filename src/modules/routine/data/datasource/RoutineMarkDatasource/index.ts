@@ -8,6 +8,7 @@ import {
   DAY_TASK_INCLUDE,
   DayTaskRow,
   IMarkUnitDatasource,
+  MarkSummaryRow,
   IRoutineMarkDatasource,
   MarkRow,
   TaskWithRoutineRow,
@@ -186,10 +187,38 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
     });
   }
 
+  // Spec 182: ONE statement for every task of the routine, four scalar columns (no skip reason, no joins).
+  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkSummaryRow[]> {
+    return this.db.client.routineTaskMark.findMany({
+      orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
+      select: { done_on: true, due_date: true, status: true, task_id: true },
+      where: { due_date: { gte: toDay(input.from) }, task: { routine_id: input.routineId } },
+    });
+  }
+
   async findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow> {
     return this.db.client.routineTask.findUnique({
       include: { ...TASK_INCLUDE, routine: true },
       where: { id: taskId },
+    });
+  }
+
+  // Spec 182: the marks of one task in the range plus, for a ONCE task, all of its marks.
+  async findTaskMarks(input: {
+    from: string;
+    once: boolean;
+    taskId: string;
+    to: string;
+  }): Promise<MarkRow[]> {
+    return this.db.client.routineTaskMark.findMany({
+      orderBy: { due_date: 'asc' },
+      where: {
+        OR: [
+          { due_date: { gte: toDay(input.from), lte: toDay(input.to) } },
+          ...(input.once ? [{ task_id: input.taskId }] : []),
+        ],
+        task_id: input.taskId,
+      },
     });
   }
 

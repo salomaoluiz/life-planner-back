@@ -475,6 +475,36 @@ describe('RoutineDatasource', () => {
     });
   });
 
+  it('SHOULD write schedule_changed_on only when scheduleChangedOn is sent', async () => {
+    const datasource = await setup();
+
+    spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+
+    await datasource.updateTask('t-1', { scheduleChangedOn: '2026-12-10' });
+    await datasource.updateTask('t-1', { name: 'B' });
+
+    expect(spies.taskUpdate.mock.calls[0][0].data).toEqual({
+      schedule_changed_on: new Date('2026-12-10T00:00:00.000Z'),
+    });
+    expect(spies.taskUpdate.mock.calls[1][0].data).toEqual({ name: 'B' });
+  });
+
+  it('SHOULD select the schedule columns of the archived tasks', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockResolvedValue([]);
+
+    await datasource.findArchivedTasks('r-1', 50);
+
+    expect(spies.taskFindMany.mock.calls[0][0].select).toMatchObject({
+      end_date: true,
+      frequency_kind: true,
+      schedule_changed_on: true,
+      start_date: true,
+      time_kind: true,
+    });
+  });
+
   it('SHOULD write the weight on create AND on update only when sent', async () => {
     const datasource = await setup();
 

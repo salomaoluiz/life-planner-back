@@ -87,6 +87,8 @@ export interface RoutineTaskWrite {
   notes: null | string;
   // Spec 175: undefined leaves it alone on update, null switches to ASSIGNEES, an object replaces it in full.
   rotation?: null | RoutineRotationWrite;
+  // Spec 182: set by the update use case when the due dates change; absent = unchanged.
+  scheduleChangedOn?: string;
   startDate: string;
   time: TaskTimeOfDay;
   // Spec 176: 1-5; absent on create = the database default (2), absent on update = unchanged.

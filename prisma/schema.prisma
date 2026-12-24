@@ -3598,6 +3598,8 @@ model RoutineTask {
   times_per_week     Int?                  @db.SmallInt
   start_date         DateTime              @db.Date
   end_date           DateTime?             @db.Date
+  // Spec 182: the day the due dates last changed (frequency or start date edit); history counts from here.
+  schedule_changed_on DateTime?            @db.Date
   time_kind          RoutineTimeKind
   time_of_day        DateTime?             @db.Time(0)
   day_period         RoutineDayPeriod?

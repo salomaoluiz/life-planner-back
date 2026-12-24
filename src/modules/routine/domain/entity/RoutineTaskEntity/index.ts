@@ -6,8 +6,13 @@ import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
 export interface ArchivedTaskView {
   archivedAt: Date;
+  endDate: null | string;
+  frequency: TaskFrequency;
   id: string;
   name: string;
+  scheduleChangedOn: null | string;
+  startDate: string;
+  time: TaskTimeOfDay;
 }
 export interface RoutineTaskEntity {
   archivedAt: Date | null;
@@ -22,6 +27,8 @@ export interface RoutineTaskEntity {
   notes: null | string;
   rotation: null | RoutineRotation;
   routineId: string;
+  // Spec 182: the day the due dates last changed; null when they never did.
+  scheduleChangedOn: null | string;
   startDate: string;
   time: TaskTimeOfDay;
   updatedAt: Date;

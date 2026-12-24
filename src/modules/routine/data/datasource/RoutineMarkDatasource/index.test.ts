@@ -151,6 +151,36 @@ describe('RoutineMarkDatasource', () => {
     ).resolves.toEqual([]);
   });
 
+  it('SHOULD read the marks of one task in the range AND every mark when ONCE', async () => {
+    const datasource = await setup();
+
+    spies.markFindMany.mockResolvedValue([]);
+    await datasource.findTaskMarks({ from: '2026-01-01', once: false, taskId: 't1', to: '2026-12-31' });
+    await datasource.findTaskMarks({ from: '2026-01-01', once: true, taskId: 't1', to: '2026-12-31' });
+
+    const range = { due_date: { gte: new Date('2026-01-01T00:00:00.000Z'), lte: new Date('2026-12-31T00:00:00.000Z') } };
+
+    expect(spies.markFindMany.mock.calls[0][0].where).toEqual({ OR: [range], task_id: 't1' });
+    expect(spies.markFindMany.mock.calls[1][0].where).toEqual({
+      OR: [range, { task_id: 't1' }],
+      task_id: 't1',
+    });
+  });
+
+  it('SHOULD read the mark summaries in ONE statement with four scalar columns', async () => {
+    const datasource = await setup();
+
+    spies.markFindMany.mockResolvedValue([]);
+    await datasource.findMarkSummaries({ from: '2025-12-25', routineId: 'r1' });
+
+    expect(spies.markFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.markFindMany).toHaveBeenCalledWith({
+      orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
+      select: { done_on: true, due_date: true, status: true, task_id: true },
+      where: { due_date: { gte: new Date('2025-12-25T00:00:00.000Z') }, task: { routine_id: 'r1' } },
+    });
+  });
+
   it('SHOULD lock the task row before any other call inside the same transaction', async () => {
     const datasource = await setup();
 

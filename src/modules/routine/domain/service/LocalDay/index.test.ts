@@ -1,8 +1,12 @@
 import {
   addDays,
+  addMonths,
   clockIn,
   daysBetween,
+  dayIn,
   localInstant,
+  monthBounds,
+  monthOf,
   periodsBetween,
   periodStart,
   resolveTimeZone,
@@ -89,5 +93,21 @@ describe('LocalDay', () => {
     expect(localInstant('2027-11-07', 12 * 60, 'America/New_York').toISOString()).toBe(
       '2027-11-07T17:00:00.000Z',
     );
+  });
+
+  it('SHOULD add months clamping the day to the end of the target month (spec 182)', () => {
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-28');
+    expect(addMonths('2026-12-24', -12)).toBe('2025-12-24');
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
+    expect(addMonths('2028-03-31', -1)).toBe('2028-02-29');
+    expect(addMonths('2026-01-15', -1)).toBe('2025-12-15');
+  });
+
+  it('SHOULD read the month, its bounds AND the day of an instant in a zone (spec 182)', () => {
+    expect(monthOf('2026-12-24')).toBe('2026-12');
+    expect(monthBounds('2026-02')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(monthBounds('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+    expect(dayIn('America/Sao_Paulo', new Date('2026-11-30T02:30:00.000Z'))).toBe('2026-11-29');
+    expect(dayIn('America/Sao_Paulo', new Date('2026-11-30T03:30:00.000Z'))).toBe('2026-11-30');
   });
 });

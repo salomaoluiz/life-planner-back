@@ -39,7 +39,7 @@ export interface IRoutineDatasource {
   findArchivedTasks(
     routineId: string,
     limit: number,
-  ): Promise<{ archived_at: Date; id: string; name: string }[]>;
+  ): Promise<ArchivedTaskRow[]>;
   findRoutineById(id: string): Promise<null | RoutineRow>;
   findSummaries(routineIds: string[]): Promise<RoutineSummaryRow[]>;
   findTaskById(taskId: string): Promise<null | RoutineTaskRow>;
@@ -79,4 +79,21 @@ export interface RoutineSummaryRow {
   task_count: number;
   task_preview: string[];
 }
+export type ArchivedTaskRow = Pick<
+  RoutineTaskRow,
+  | 'archived_at'
+  | 'day_period'
+  | 'end_date'
+  | 'frequency_interval'
+  | 'frequency_kind'
+  | 'frequency_unit'
+  | 'id'
+  | 'name'
+  | 'schedule_changed_on'
+  | 'start_date'
+  | 'time_kind'
+  | 'time_of_day'
+  | 'times_per_week'
+  | 'weekdays'
+> & { archived_at: Date };
 export type RoutineTaskRow = Prisma.RoutineTaskGetPayload<{ include: typeof TASK_INCLUDE }>;

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
 import { toOverrideEntity } from '@routine/data/datasource/mapper/RoutineSwapMapper';
-import { toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import { fromDay, toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import { toMarkEntity } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
 import {
   DayTaskRow,
@@ -12,7 +12,7 @@ import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { MarkLite, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { DoneWeightRow, IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -62,6 +62,26 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     to: string;
   }): Promise<RoutineTaskMarkEntity[]> {
     return (await this.datasource.findMarks(input)).map(toMarkEntity);
+  }
+
+  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]> {
+    const rows = await this.datasource.findMarkSummaries(input);
+
+    return rows.map((row) => ({
+      doneOn: fromDay(row.done_on),
+      dueDate: fromDay(row.due_date),
+      status: row.status as MarkLite['status'],
+      taskId: row.task_id,
+    }));
+  }
+
+  async findTaskMarks(input: {
+    from: string;
+    once: boolean;
+    taskId: string;
+    to: string;
+  }): Promise<RoutineTaskMarkEntity[]> {
+    return (await this.datasource.findTaskMarks(input)).map(toMarkEntity);
   }
 
   async findTaskForMark(
