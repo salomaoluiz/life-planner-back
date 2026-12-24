@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.43.0] - 2026-12-30
+
+### Added
+
+- Routines Home card (spec 181): `GET /routines/home?ownerIds=` answers the card in one read: today's progress of the "Only mine" set (`due`, `done`, `skipped`, `tomorrowDue`), the pending rows (OVERDUE first, then by time, at most 30 with `pendingTotal`), the week goals still open (at most 3 with `weekGoalsTotal`), `myOverdue` (earlier days only) and `incomingRequests`, plus the routine refs of the rows. `400` for malformed or more than 50 ids, `403` for an id the user cannot read.
+- Shared pure rules: `OnlyMine.isMine`, `RoutineHomeOrder`, `SwapView.countIncoming` (now also used by the day read) and an optional `before` bound on `myOverdueCount`.
+- No migration; perf registry entry for the new read (7 queries for a family user, owner review).
+
 ## [9.42.0] - 2026-12-30
 
 ### Added

@@ -36,6 +36,7 @@ export function compareWeekGoals(a: HomeWeekGoalSortable, b: HomeWeekGoalSortabl
     a.task.id.localeCompare(b.task.id)
   );
 }
+
 function overdueRank(item: HomePendingSortable): number {
   return item.state === OccurrenceStateValue.OVERDUE ? 0 : 1;
 }

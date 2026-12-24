@@ -1948,7 +1948,7 @@ describe('RoutineService notices (spec 180)', () => {
     it('SHOULD hold no routine ref when there is no row', async () => {
       const service = await setup();
 
-      spies.home.mockResolvedValue(data({ pending: [], weekGoals: [], hasRoutines: false }));
+      spies.home.mockResolvedValue(data({ hasRoutines: false, pending: [], weekGoals: [] }));
 
       expect((await service.home('user-1', {})).routines).toEqual({});
     });

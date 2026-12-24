@@ -1,7 +1,7 @@
-import { swapRequestFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
-import { rotationOf } from '@routine/domain/entity/mocks/routine.fixture';
-import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { DayTask } from '@routine/domain/entity/DayTask';
+import { rotationOf } from '@routine/domain/entity/mocks/routine.fixture';
+import { swapRequestFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
+import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import {
   RecurrenceUnit,
   RoutineAssignmentMode,
@@ -38,6 +38,14 @@ const familyRoutine = {
   ownerType: OwnerType.FAMILY,
 };
 
+function family(id: string, overrides: Partial<DayTask> = {}): DayTask {
+  return task(id, { routine: familyRoutine, ...overrides });
+}
+async function run(tasks: DayTask[], extra: Partial<Parameters<typeof setup.execute>[0]> = {}) {
+  spies.findDayTasks.mockResolvedValue(tasks);
+
+  return setup.execute({ accessibleOwners: owners, clock, now, userId: me, ...extra });
+}
 function task(id: string, overrides: Partial<DayTask> = {}): DayTask {
   return dayTaskFixture({
     ...daily,
@@ -47,19 +55,11 @@ function task(id: string, overrides: Partial<DayTask> = {}): DayTask {
     ...overrides,
   });
 }
-function family(id: string, overrides: Partial<DayTask> = {}): DayTask {
-  return task(id, { routine: familyRoutine, ...overrides });
-}
 function weekly(id: string, times: number, overrides: Partial<DayTask> = {}): DayTask {
   return task(id, {
     frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: times },
     ...overrides,
   });
-}
-function run(tasks: DayTask[], extra: Partial<Parameters<typeof setup.execute>[0]> = {}) {
-  spies.findDayTasks.mockResolvedValue(tasks);
-
-  return setup.execute({ accessibleOwners: owners, clock, now, userId: me, ...extra });
 }
 
 describe('GetRoutineHomeUseCase', () => {
@@ -115,12 +115,13 @@ describe('GetRoutineHomeUseCase', () => {
   });
 
   it('SHOULD follow the rotation turn: mine yes, someone else no', async () => {
-    const rotating = (id: string, members: string[]) =>
-      family(id, {
-        assignmentMode: RoutineAssignmentMode.ROTATION,
+    function rotating(id: string, members: string[]) {
+      return family(id, {
         assigneeIds: members,
+        assignmentMode: RoutineAssignmentMode.ROTATION,
         rotation: rotationOf(members),
       });
+    }
 
     // The anchor Monday belongs to the first member.
     expect((await run([rotating('mine', [me, 'marina'])])).summary.due).toBe(1);
@@ -159,11 +160,6 @@ describe('GetRoutineHomeUseCase', () => {
   });
 
   it('SHOULD show a weekly goal at 0 and 1 of 3, drop it at 3 of 3 AND never count it as due or pending', async () => {
-    const marks = (count: number) =>
-      Array.from({ length: count }, (_, index) =>
-        markFixture({ dueDate: `2026-12-${21 - index - 1}`, id: `m${index}`, taskId: 'gym' }),
-      );
-
     spies.findMarks.mockResolvedValue([]);
     const open = await run([weekly('gym', 3)]);
 
@@ -172,7 +168,6 @@ describe('GetRoutineHomeUseCase', () => {
     expect(open.pending).toEqual([]);
 
     // Two marks this week: Monday is the 21st, so only today can hold marks of the current week.
-    spies.findMarks.mockResolvedValue(marks(0));
     spies.findMarks.mockResolvedValue([
       markFixture({ dueDate: '2026-12-21', id: 'm0', taskId: 'gym' }),
     ]);

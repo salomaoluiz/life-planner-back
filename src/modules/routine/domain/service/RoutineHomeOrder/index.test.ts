@@ -8,6 +8,12 @@ import {
   HomeWeekGoalSortable,
 } from './index';
 
+function exact(time: string): TaskTimeOfDay {
+  return { kind: RoutineTimeKind.EXACT, time };
+}
+function goal(id: string, done: number, target: number, name = id): HomeWeekGoalSortable {
+  return { task: { id, name }, week: { done, target } };
+}
 function pending(
   id: string,
   time: TaskTimeOfDay,
@@ -18,15 +24,9 @@ function pending(
     task: { id, name: extra.name ?? id, time },
   };
 }
-function goal(id: string, done: number, target: number, name = id): HomeWeekGoalSortable {
-  return { task: { id, name }, week: { done, target } };
+function period(value: RoutineDayPeriod): TaskTimeOfDay {
+  return { kind: RoutineTimeKind.PERIOD, period: value };
 }
-
-const exact = (time: string): TaskTimeOfDay => ({ kind: RoutineTimeKind.EXACT, time });
-const period = (value: RoutineDayPeriod): TaskTimeOfDay => ({
-  kind: RoutineTimeKind.PERIOD,
-  period: value,
-});
 const any: TaskTimeOfDay = { kind: RoutineTimeKind.ANY };
 
 describe('RoutineHomeOrder', () => {
