@@ -14,13 +14,15 @@ export interface NotificationPreferences {
   userId: string;
 }
 
+// Spec 183: the routine report push is opt-in, so a user without a row (or with a new one) has it off.
+export const DEFAULT_DISABLED_TYPES: NotificationType[] = ['ROUTINE_REPORT'];
 export const DEFAULT_TIME_ZONE = 'America/Sao_Paulo';
 
 // FR 35: a user needs no row until the first change.
 export function defaultPreferences(userId: string): NotificationPreferences {
   return {
     billLeadDays: 3,
-    disabledTypes: [],
+    disabledTypes: [...DEFAULT_DISABLED_TYPES],
     invoiceLeadDays: 3,
     lastSummaryOn: null,
     locale: 'pt-BR',

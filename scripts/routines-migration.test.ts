@@ -325,3 +325,39 @@ describe('spec 182 migration', () => {
     expect(sqlCode(scheduleChanged)).not.toMatch(/\b(DROP|TRUNCATE|DELETE|UPDATE|NOT NULL)\b/i);
   });
 });
+
+// Spec 183: the report push type, off by default (its own migration for the default and the one data append).
+const reportType = readFileSync(
+  join(root, '20261231101200_notification_routine_report_type', 'migration.sql'),
+  'utf8',
+);
+const reportOff = readFileSync(
+  join(root, '20261231101300_notification_routine_report_default_off', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 183 migrations', () => {
+  it('SHOULD add the enum value alone, without a destructive statement', () => {
+    expect(sqlCode(reportType).trim()).toBe(
+      `ALTER TYPE "NotificationType" ADD VALUE 'ROUTINE_REPORT';`,
+    );
+  });
+
+  it('SHOULD default the column to off AND append the value idempotently to the existing rows only', () => {
+    const code = sqlCode(reportOff);
+
+    expect(code).toContain(
+      `ALTER COLUMN "disabled_types" SET DEFAULT ARRAY['ROUTINE_REPORT']::"NotificationType"[]`,
+    );
+    expect(code).toContain(
+      `SET "disabled_types" = array_append("disabled_types", 'ROUTINE_REPORT'::"NotificationType")`,
+    );
+    expect(code).toContain(
+      `WHERE NOT ('ROUTINE_REPORT'::"NotificationType" = ANY("disabled_types"))`,
+    );
+    expect(code).not.toMatch(
+      /\b(DROP|TRUNCATE|DELETE|RENAME)\b|ALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b/i,
+    );
+    expect(code.match(/\bSET\s+"/g)).toHaveLength(1);
+  });
+});

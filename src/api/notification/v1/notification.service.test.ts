@@ -139,7 +139,13 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
     billLeadDays: 3,
     families: [{ enabled: false, familyId: 'family-1', name: 'Casa Exemplo' }],
     groups: {
-      ROUTINE: ['ROUTINE_SWAP', 'ROUTINE_REMINDER', 'ROUTINE_DAY', 'ROUTINE_ALERT'],
+      ROUTINE: [
+        'ROUTINE_SWAP',
+        'ROUTINE_REMINDER',
+        'ROUTINE_DAY',
+        'ROUTINE_ALERT',
+        'ROUTINE_REPORT',
+      ],
       TRAVEL: [
         'TRAVEL_BOOKING',
         'TRAVEL_PREPARATION',
@@ -166,6 +172,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       ROUTINE_ALERT: true,
       ROUTINE_DAY: true,
       ROUTINE_REMINDER: true,
+      ROUTINE_REPORT: true,
       ROUTINE_SWAP: true,
       STOCK_EXPIRING: true,
       STOCK_OPENED_EXPIRING: true,
@@ -217,6 +224,33 @@ it('SHOULD turn a type back on AND leave disabledTypes alone WHEN no types are s
     expect.objectContaining({ disabledTypes: [], quietStartMinute: 1380 }),
   );
   expect(mocks.update.execute.mock.calls[1][0].patch.disabledTypes).toBeUndefined();
+});
+
+it('SHOULD answer ROUTINE_REPORT off AND every other type on for the default preferences (spec 183)', async () => {
+  mocks.getPreferences.execute.mockResolvedValueOnce({
+    disabledFamilyIds: [],
+    preferences: defaultPreferences('user-1'),
+  });
+
+  const { types } = await service.getPreferences('user-1');
+
+  expect(types.ROUTINE_REPORT).toBe(false);
+  expect(Object.values(types).filter(Boolean)).toHaveLength(Object.values(types).length - 1);
+});
+
+it('SHOULD turn ROUTINE_REPORT on keeping the others AND keep it off WHEN the PATCH does not mention it (spec 183)', async () => {
+  mocks.getPreferences.execute.mockResolvedValue({
+    disabledFamilyIds: [],
+    preferences: defaultPreferences('user-1'),
+  });
+  await service.updatePreferences('user-1', { types: { ROUTINE_REPORT: true } });
+  await service.updatePreferences('user-1', { types: { STOCK_EXPIRING: false } });
+
+  expect(mocks.update.execute.mock.calls[0][0].patch.disabledTypes).toEqual([]);
+  expect(mocks.update.execute.mock.calls[1][0].patch.disabledTypes).toEqual([
+    'STOCK_EXPIRING',
+    'ROUTINE_REPORT',
+  ]);
 });
 
 it('SHOULD answer the summary preview with the count AND hasItems', async () => {

@@ -267,7 +267,11 @@ export function composeUrgent(
     };
   }
 
-  if (input.type === 'ROUTINE_DAY' || input.type === 'ROUTINE_REMINDER') {
+  if (
+    input.type === 'ROUTINE_DAY' ||
+    input.type === 'ROUTINE_REMINDER' ||
+    input.type === 'ROUTINE_REPORT'
+  ) {
     throw new Error(`${input.type} is never an urgent notice`);
   }
 
@@ -314,6 +318,7 @@ export function composeUrgent(
       | 'ROUTINE_ALERT'
       | 'ROUTINE_DAY'
       | 'ROUTINE_REMINDER'
+      | 'ROUTINE_REPORT'
       | 'ROUTINE_SWAP'
       | 'TRAVEL_BUDGET'
       | 'TRAVEL_DAY_EXPENSES'

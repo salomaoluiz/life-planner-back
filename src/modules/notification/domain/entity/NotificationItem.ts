@@ -66,12 +66,20 @@ export interface NotificationSnapshot {
   missedDates?: string[];
   mode?: 'ASSIGNEE' | 'ROTATION';
   partnerName?: string;
-  routineEvent?: 'DAY_OVERDUE' | 'DAY_TODAY' | 'LATE' | 'REMINDER' | 'TURN';
+  routineEvent?: 'DAY_OVERDUE' | 'DAY_TODAY' | 'LATE' | 'REMINDER' | 'REPORT' | 'TURN';
   routineName?: string;
   taskId?: string;
   timed?: number;
   timeOfDay?: string;
   whose?: RoutineWhose;
+  // Spec 183: the numbers of a routine report notice (`mine` is the viewer's own-turn rate, null without a closed own turn).
+  done?: number;
+  mine?: null | number;
+  missed?: number;
+  periodEnd?: string;
+  periodStart?: string;
+  reportRate?: null | number;
+  reportKind?: 'MONTH' | 'WEEK';
 }
 export type RoutineWhose = 'ANY_MEMBER' | 'MINE' | 'PERSONAL' | 'SEVERAL';
 

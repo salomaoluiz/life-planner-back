@@ -22,6 +22,8 @@ it('SHOULD read the due users with one statement carrying now, the cursor and th
 
   expect(query.values).toEqual(expect.arrayContaining([200]));
   expect(query.sql).toContain('"last_summary_on"');
+  // Spec 183: a user without a row has the routine report push off.
+  expect(query.sql).toContain(`ARRAY['ROUTINE_REPORT']::"NotificationType"[]`);
 });
 
 it('SHOULD not query WHEN there are no users for the family switches', async () => {

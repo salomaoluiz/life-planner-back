@@ -2006,6 +2006,7 @@ enum NotificationType {
   ROUTINE_REMINDER
   ROUTINE_DAY
   ROUTINE_ALERT
+  ROUTINE_REPORT
 }
 
 enum NotificationKind {
@@ -2060,7 +2061,7 @@ model NotificationDevice {
 
 model NotificationPreference {
   user_id            String             @id
-  disabled_types     NotificationType[] @default([])
+  disabled_types     NotificationType[] @default([ROUTINE_REPORT])
   bill_lead_days     Int                @default(3) @db.SmallInt
   invoice_lead_days  Int                @default(3) @db.SmallInt
   summary_minute     Int                @default(480) @db.SmallInt
