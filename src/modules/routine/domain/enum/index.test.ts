@@ -5,6 +5,11 @@ import {
   ROUTINE_INTERVAL_LIMITS,
   ROUTINE_MARK_NAMESPACE,
   ROUTINE_MARK_WINDOW_DAYS,
+  ROUTINE_NOTICE_NAMES,
+  ROUTINE_NOTICES_DAYS_AHEAD,
+  ROUTINE_NOTICES_UPCOMING_MAX,
+  ROUTINE_OVERDUE_PUSH_MINUTES,
+  ROUTINE_REMINDER_WINDOW_MINUTES,
   ROUTINE_TASK_WEIGHT,
   RoutineAssignmentMode,
   RoutineDayPeriod,
@@ -125,5 +130,15 @@ describe('routine enums', () => {
       SWAP_OPTIONS_MAX,
       SWAP_RETENTION_DAYS,
     ]).toEqual([14, 200, 60, 90]);
+  });
+
+  it('SHOULD keep the notice constants of spec 180', () => {
+    expect([
+      ROUTINE_OVERDUE_PUSH_MINUTES,
+      ROUTINE_NOTICES_DAYS_AHEAD,
+      ROUTINE_NOTICES_UPCOMING_MAX,
+      ROUTINE_NOTICE_NAMES,
+      ROUTINE_REMINDER_WINDOW_MINUTES,
+    ]).toEqual([60, 7, 20, 3, 60]);
   });
 });

@@ -61,6 +61,18 @@ export class FamilyMemberRepository implements IFamilyMemberRepository {
     return result ? FamilyMemberMapper.toDomain(result) : undefined;
   }
 
+  async findJoinedUserIds(familyIds: string[]): Promise<{ familyId: string; userId: string }[]> {
+    if (familyIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.familyMemberDatasource.findJoinedUserIds(familyIds);
+
+    return rows.flatMap((row) =>
+      row.user_id === null ? [] : [{ familyId: row.family_id, userId: row.user_id }],
+    );
+  }
+
   async findMembership(
     params: FindMembershipRepositoryParams,
   ): Promise<FamilyMemberEntity | undefined> {

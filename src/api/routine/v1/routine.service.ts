@@ -11,6 +11,8 @@ import {
   RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
+  RoutineNoticesApiType,
+  RoutineNoticesTodayApiType,
   RoutinesApiType,
   SkipBatchApiType,
   SwapOccurrenceApiType,
@@ -29,6 +31,9 @@ import { FindNotificationUsersUseCase } from '@notification/application/use-case
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
+import { NOTIFICATION_TYPE_GROUPS } from '@notification/domain/enum';
+import { localToInstant, timeOfMinute } from '@notification/domain/service/NotificationClock';
+import { previewTitle } from '@notification/domain/service/RoutineNoticeCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
 import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
 import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
@@ -41,7 +46,10 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
+import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
+import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
@@ -50,6 +58,7 @@ import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsU
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
+import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
@@ -70,7 +79,7 @@ import {
   RoutineTimeKind,
   RoutineWeekPersonKind,
 } from '@routine/domain/enum';
-import { SwapTaskRef } from '@routine/domain/repository';
+import { muteKey, SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { OverdueAlert, OverdueEntry } from '@routine/domain/service/OverdueList';
@@ -290,6 +299,10 @@ export class RoutineService {
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly getRoutineBalanceUseCase: GetRoutineBalanceUseCase,
+    private readonly getRoutineMutesUseCase: GetRoutineMutesUseCase,
+    private readonly getRoutineNoticesTodayUseCase: GetRoutineNoticesTodayUseCase,
+    private readonly getRoutineUpcomingRemindersUseCase: GetRoutineUpcomingRemindersUseCase,
+    private readonly setRoutineMuteUseCase: SetRoutineMuteUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
     private readonly acceptSwapRequestUseCase: AcceptSwapRequestUseCase,
     private readonly cancelSwapRequestUseCase: CancelSwapRequestUseCase,
@@ -421,6 +434,8 @@ export class RoutineService {
   async get(userId: string, id: string): Promise<RoutineDetailApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
     const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });
+    // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
+    const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
 
     return {
       archivedTasks: detail.archivedTasks.map((task) => ({
@@ -429,10 +444,49 @@ export class RoutineService {
         name: task.name,
       })),
       item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
+      muted: mutes.has(muteKey(id, userId)),
       tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
     };
   }
 
+  // Spec 180 FR 18: the modal "Routine notices": the mute, the routine types the user left on, their quiet hours and the next
+  // timed reminders of the routine for them. Names of a taker come from the user records (id and name only, never the e-mail).
+  async notices(userId: string, routineId: string): Promise<RoutineNoticesApiType> {
+    return this.noticesPayload(userId, routineId, await this.access(userId));
+  }
+
+  // Spec 180 FR 24: the pushes of today's routines the user would receive, in their language (the three types assumed on).
+  async noticesToday(userId: string): Promise<RoutineNoticesTodayApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { disabledFamilyIds, preferences } = await this.getNotificationPreferencesUseCase.execute(
+      {
+        userId,
+      },
+    );
+    const items = await this.getRoutineNoticesTodayUseCase.execute({
+      accessibleOwners: accessibleOwners.filter(
+        (access) => access.owner === OwnerType.USER || !disabledFamilyIds.includes(access.ownerId),
+      ),
+      now: new Date(),
+      quiet: { endMinute: preferences.quietEndMinute, startMinute: preferences.quietStartMinute },
+      summaryMinute: preferences.summaryMinute,
+      timeZone: resolveTimeZone(preferences.timeZone),
+      toInstant: localToInstant,
+      userId,
+    });
+
+    return {
+      items: items.map((item) => ({
+        count: item.count,
+        kind: item.kind,
+        time: timeOfMinute(item.minute),
+        title: previewTitle(item, preferences.locale),
+        type: item.type,
+      })),
+    };
+  }
+
+  // Spec 180 FR 17: idempotent; answers the same payload as the GET, so the modal needs no second request.
   async list(
     userId: string,
     query: { archived: boolean; cursor?: string; ownerId?: string },
@@ -445,6 +499,23 @@ export class RoutineService {
       items: page.items.map((routine) => toRoutineOutput(routine, familyNames)),
       nextCursor: page.nextCursor,
     };
+  }
+
+  async setNotices(
+    userId: string,
+    routineId: string,
+    body: { muted: boolean },
+  ): Promise<RoutineNoticesApiType> {
+    const access = await this.access(userId);
+
+    await this.setRoutineMuteUseCase.execute({
+      accessibleOwners: access.accessibleOwners,
+      muted: body.muted,
+      routineId,
+      userId,
+    });
+
+    return this.noticesPayload(userId, routineId, access);
   }
 
   // Spec 178: the Monday-Sunday grid (person x day) in ONE read. Names come from the user records (id and name only, never the
@@ -995,6 +1066,67 @@ export class RoutineService {
 
   // Spec 177 decision 1: one URGENT notice per recipient who left `ROUTINE_SWAP` and the family on, created in the transaction
   // of the write (a failure rolls the write back). The text is composed here, in the locale of each recipient.
+  private async noticesPayload(
+    userId: string,
+    routineId: string,
+    access: { accessibleOwners: OwnerAccess[]; familyNames: Map<string, string> },
+  ): Promise<RoutineNoticesApiType> {
+    const { disabledFamilyIds, preferences } = await this.getNotificationPreferencesUseCase.execute(
+      {
+        userId,
+      },
+    );
+    const { disabledTypes, quietEndMinute, quietStartMinute } = preferences;
+    const result = await this.getRoutineUpcomingRemindersUseCase.execute({
+      accessibleOwners: access.accessibleOwners,
+      disabledFamilyIds,
+      now: new Date(),
+      quiet: { endMinute: quietEndMinute, startMinute: quietStartMinute },
+      reminderEnabled: !disabledTypes.includes('ROUTINE_REMINDER'),
+      routineId,
+      timeZone: resolveTimeZone(preferences.timeZone),
+      toInstant: localToInstant,
+      userId,
+    });
+    const takers = await this.userNames(
+      result.upcoming.flatMap((row) => (row.takenById === null ? [] : [row.takenById])),
+    );
+
+    return {
+      muted: result.muted,
+      quiet:
+        quietStartMinute === quietEndMinute
+          ? null
+          : { end: timeOfMinute(quietEndMinute), start: timeOfMinute(quietStartMinute) },
+      routine: {
+        id: result.routine.id,
+        name: result.routine.name,
+        ownerName:
+          result.routine.owner === OwnerType.FAMILY
+            ? (access.familyNames.get(result.routine.ownerId) ?? '')
+            : '',
+        ownerType: result.routine.owner,
+      },
+      timeZone: preferences.timeZone,
+      types: NOTIFICATION_TYPE_GROUPS.ROUTINE.map((type) => ({
+        enabled: !disabledTypes.includes(type),
+        type,
+      })),
+      upcoming: result.upcoming.map((row) => ({
+        dueDate: row.dueDate,
+        skipped: row.skipped,
+        takenBy:
+          row.takenById === null
+            ? null
+            : { id: row.takenById, name: takers.get(row.takenById) ?? '' },
+        taskId: row.taskId,
+        taskName: row.taskName,
+        time: row.time,
+        whose: row.whose,
+      })),
+    };
+  }
+
   private async notify(
     events: {
       actorName: string;

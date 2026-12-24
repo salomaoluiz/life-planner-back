@@ -72,6 +72,15 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
   }
 
+  async findTimedTasks(input: {
+    from: string;
+    owners?: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineId?: string;
+    to: string;
+  }): Promise<DayTask[]> {
+    return (await this.datasource.findTimedTasks(input)).map(toDayTask);
+  }
+
   async findWeekTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]> {
     return (await this.datasource.findWeekTasks(owners)).map(toDayTask);
   }

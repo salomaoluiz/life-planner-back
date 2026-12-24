@@ -55,6 +55,10 @@ export class NotificationDeviceRepository implements INotificationDeviceReposito
     );
   }
 
+  async findUserIdsWithDevice(userIds: string[]): Promise<string[]> {
+    return this.datasource.findUserIdsWithDevice(userIds);
+  }
+
   async markSeen(id: string, now: Date): Promise<void> {
     await this.datasource.touch(id, now);
   }

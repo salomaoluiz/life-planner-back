@@ -23,6 +23,7 @@ export interface INotificationDeviceDatasource {
   findByToken(token: string): Promise<NotificationDevice | null>;
   findByUser(userId: string): Promise<NotificationDevice[]>;
   findDeliveryStatus(deviceIds: string[]): Promise<DeviceStatusRow[]>;
+  findUserIdsWithDevice(userIds: string[]): Promise<string[]>;
   touch(id: string, now: Date): Promise<void>;
   update(id: string, data: { enabled?: boolean; name?: string }): Promise<NotificationDevice>;
   // Upsert by token: an existing row moves to `user_id` and is refreshed.

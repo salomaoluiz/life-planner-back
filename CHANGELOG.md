@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.42.0] - 2026-12-30
+
+### Added
+
+- Routine push notices (spec 180): three notice types on the push service: an on-time reminder for every exact-time task (`ROUTINE_REMINDER`, grouped by recipient and minute, quiet-hours instants dropped), routine lines in the daily summary (`ROUTINE_DAY`: today's tasks and the overdue ones) and an alert type (`ROUTINE_ALERT`: one overdue push 1 hour after the time, and the "did not do the last 3 times" turn alert to the whole family, once per streak).
+- Per-routine mute: `GET|PUT /routines/:id/notices` (mute, enabled types, quiet hours and the next reminders with the reason of the skipped ones), `GET /routines/notices/today` (the pushes of today the user would receive) and `muted` on `GET /routines/:id`.
+- The notification tick runs a list of reminder sources (travel and routines, each isolated); the summary composer counts routine lines apart ("Hoje: 1 vence, 5 tarefas de rotina").
+- Migrations `20261231100900_notification_routine_types` and `20261231101000_routine_notice_mutes` (additive: three enum values, one table and the partial index of the exact-time tasks); perf registry entries written, not run (owner review).
+
 ## [9.41.0] - 2026-12-30
 
 ### Added

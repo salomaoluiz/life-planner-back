@@ -6,6 +6,7 @@ import { CreateFamilyUseCase } from '@family/application/use-case/CreateFamilyUs
 import { DeleteFamilyMemberUseCase } from '@family/application/use-case/DeleteFamilyMemberUseCase';
 import { DeleteFamilyUseCase } from '@family/application/use-case/DeleteFamilyUseCase';
 import { EnsureFamilyOwnerUseCase } from '@family/application/use-case/EnsureFamilyOwnerUseCase';
+import { FindFamilyMemberUserIdsUseCase } from '@family/application/use-case/FindFamilyMemberUserIdsUseCase';
 import { GetFamilyByIdUseCase } from '@family/application/use-case/GetFamilyByIdUseCase';
 import { GetFamilyInvitePreviewUseCase } from '@family/application/use-case/GetFamilyInvitePreviewUseCase';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
@@ -29,6 +30,7 @@ const useCases = [
   DeleteFamilyMemberUseCase,
   DeleteFamilyUseCase,
   EnsureFamilyOwnerUseCase,
+  FindFamilyMemberUserIdsUseCase,
   GetFamilyByIdUseCase,
   GetFamilyInvitePreviewUseCase,
   GetFamilyMembersUseCase,

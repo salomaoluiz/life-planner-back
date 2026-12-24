@@ -13,7 +13,13 @@ import {
   TaskWithRoutineRow,
 } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineMarkStatus, RoutineSwapResolution, RoutineSwapStatus } from '@routine/domain/enum';
+import {
+  RoutineFrequencyKind,
+  RoutineMarkStatus,
+  RoutineSwapResolution,
+  RoutineSwapStatus,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
@@ -184,6 +190,43 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
     return this.db.client.routineTask.findUnique({
       include: { ...TASK_INCLUDE, routine: true },
       where: { id: taskId },
+    });
+  }
+
+  // Spec 180: the tasks the reminder tick reads; the partial index `routine_tasks_exact_time_idx` covers `time_kind = EXACT`.
+  async findTimedTasks(input: {
+    from: string;
+    owners?: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineId?: string;
+    to: string;
+  }): Promise<DayTaskRow[]> {
+    if (input.owners !== undefined && input.owners.length === 0) {
+      return [];
+    }
+
+    return this.db.client.routineTask.findMany({
+      include: DAY_TASK_INCLUDE,
+      orderBy: [{ routine: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      where: {
+        archived_at: null,
+        frequency_kind: { in: [RoutineFrequencyKind.INTERVAL, RoutineFrequencyKind.ONCE] },
+        OR: [{ end_date: null }, { end_date: { gte: toDay(input.from) } }],
+        routine: {
+          archived_at: null,
+          ...(input.routineId === undefined ? {} : { id: input.routineId }),
+          ...(input.owners === undefined
+            ? {}
+            : {
+                OR: input.owners.map((access) => ({
+                  owner: access.owner,
+                  owner_id: access.ownerId,
+                })),
+              }),
+        },
+        start_date: { lte: toDay(input.to) },
+        time_kind: RoutineTimeKind.EXACT,
+      },
     });
   }
 

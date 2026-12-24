@@ -58,6 +58,7 @@ model User {
   routine_swap_dismissals         RoutineSwapRequestDismissal[]
   routine_overrides_owned         RoutineTaskTurnOverride[]      @relation("RoutineOverrideUser")
   routine_overrides_previous      RoutineTaskTurnOverride[]      @relation("RoutineOverridePrevious")
+  routine_notice_mutes            RoutineNoticeMute[]
   routine_overrides_changed       RoutineTaskTurnOverride[]      @relation("RoutineOverrideChangedBy")
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
@@ -2002,6 +2003,9 @@ enum NotificationType {
   TRAVEL_CLOSING
   TRAVEL_BUDGET
   ROUTINE_SWAP
+  ROUTINE_REMINDER
+  ROUTINE_DAY
+  ROUTINE_ALERT
 }
 
 enum NotificationKind {
@@ -3571,8 +3575,9 @@ model Routine {
   created_at  DateTime  @default(now()) @db.Timestamptz(6)
   updated_at  DateTime  @updatedAt @db.Timestamptz(6)
 
-  creator User?         @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  creator User?                @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   tasks   RoutineTask[]
+  notice_mutes RoutineNoticeMute[]
 
   @@index([owner, owner_id, archived_at])
   @@map("routines")
@@ -3804,4 +3809,18 @@ model RoutineTaskTurnOverride {
   @@id([task_id, due_date])
   @@index([user_id])
   @@map("routine_task_turn_overrides")
+}
+
+// Spec 180: a user silences the reminder, daily summary and alert notices of one routine (never the swap notices).
+model RoutineNoticeMute {
+  routine_id String
+  user_id    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  routine Routine @relation(fields: [routine_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([routine_id, user_id])
+  @@index([user_id])
+  @@map("routine_notice_mutes")
 }

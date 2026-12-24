@@ -4,12 +4,19 @@ import { FinanceInboxNoticeCollector } from '@api/notification/v1/collectors/Fin
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
+import { RoutineNoticeCollector } from '@api/notification/v1/collectors/RoutineNoticeCollector';
+import { RoutineReminderSource } from '@api/notification/v1/collectors/RoutineReminderSource';
+import { RoutineTurnAlertSource } from '@api/notification/v1/collectors/RoutineTurnAlertSource';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { TravelClosingSource } from '@api/notification/v1/collectors/TravelClosingSource';
 import { TravelFxAlertSource } from '@api/notification/v1/collectors/TravelFxAlertSource';
 import { TravelNoticeCollector } from '@api/notification/v1/collectors/TravelNoticeCollector';
 import { TravelReminderSource } from '@api/notification/v1/collectors/TravelReminderSource';
-import { INoticeCollector, ReminderInput } from '@api/notification/v1/collectors/types';
+import {
+  INoticeCollector,
+  INotificationReminderSource,
+  ReminderInput,
+} from '@api/notification/v1/collectors/types';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
@@ -41,6 +48,8 @@ const REMINDER_WINDOW_MS = 60 * 60_000;
 
 const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
   'MARKET_DATA_SOURCE',
+  'ROUTINE_ALERT',
+  'ROUTINE_REMINDER',
   'ROUTINE_SWAP',
   'TRAVEL_BUDGET',
   'TRAVEL_DAY_EXPENSES',
@@ -49,6 +58,9 @@ const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
 const URGENT_EXCLUDED = new Set<NotificationItemInput['type']>([
   'FINANCE_INBOX',
   'INVESTMENT_REVIEW_DUE',
+  'ROUTINE_ALERT',
+  'ROUTINE_DAY',
+  'ROUTINE_REMINDER',
   'ROUTINE_SWAP',
   'TRAVEL_BOOKING',
   'TRAVEL_CLOSING',
@@ -94,6 +106,9 @@ export class NotificationTickService {
     @Inject('ILogger') private readonly logger: ILogger,
     private readonly marketDataNoticeCollector: MarketDataNoticeCollector,
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
+    private readonly routineNoticeCollector: RoutineNoticeCollector,
+    private readonly routineReminderSource: RoutineReminderSource,
+    private readonly routineTurnAlertSource: RoutineTurnAlertSource,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
     private readonly travelClosingSource: TravelClosingSource,
@@ -187,12 +202,15 @@ export class NotificationTickService {
   // moved earlier by the quiet hours is created at once even when its instant is older (FR 10).
   private reminderDue(reminder: ReminderInput, target: Target, now: Date): boolean {
     const { item } = reminder;
-    const eventAt = Date.parse(item.snapshot.eventAt ?? '');
     const fire = reminder.fireAt.getTime();
     const type = item.type;
+    // Spec 180 decision 4: only an item with an event ahead of its fire (travel) must still be in the future; a routine
+    // reminder fires AT its time and carries no `eventAt`.
+    const eventAt =
+      item.snapshot.eventAt === undefined ? undefined : Date.parse(item.snapshot.eventAt);
 
     return (
-      eventAt > now.getTime() &&
+      (eventAt === undefined || eventAt > now.getTime()) &&
       fire <= now.getTime() &&
       (reminder.anticipated || fire > now.getTime() - REMINDER_WINDOW_MS) &&
       !target.user.preferences.disabledTypes.includes(type) &&
@@ -200,24 +218,55 @@ export class NotificationTickService {
     );
   }
 
+  // Spec 180: the sources are a list (travel, routines); each is isolated, so one failing never hides the reminders of the
+  // other, and the first failure is rethrown once the step is done.
   async runReminders(now: Date): Promise<TickStepResult> {
     const result: TickStepResult = { created: 0, failedUsers: 0, users: 0 };
-    const ids = await this.travelReminderSource.candidateUserIds(now);
+    const sources: INotificationReminderSource[] = [
+      this.travelReminderSource,
+      this.routineReminderSource,
+    ];
+    let failure: unknown;
+    const guarded = async <T>(work: () => Promise<T>, fallback: T): Promise<T> => {
+      try {
+        return await work();
+      } catch (error) {
+        failure ??= error;
+        this.logger.log(LogLevel.ERROR, 'Notification reminder source failed', {
+          error: error instanceof Error ? error.message : 'unknown',
+          module: 'NotificationTickService',
+        });
 
-    for (let from = 0; from < ids.length; from += PAGE_SIZE) {
+        return fallback;
+      }
+    };
+    const ids = new Set<string>();
+
+    for (const source of sources) {
+      for (const id of await guarded(async () => source.candidateUserIds(now), [])) {
+        ids.add(id);
+      }
+    }
+
+    const candidates = [...ids];
+
+    for (let from = 0; from < candidates.length; from += PAGE_SIZE) {
       const users = await this.findNotificationUsersUseCase.execute({
-        userIds: ids.slice(from, from + PAGE_SIZE),
+        userIds: candidates.slice(from, from + PAGE_SIZE),
       });
-      const reminders = await this.travelReminderSource.remind(
-        users.map(({ preferences }) => ({
-          locale: preferences.locale,
-          quietEndMinute: preferences.quietEndMinute,
-          quietStartMinute: preferences.quietStartMinute,
-          timeZone: preferences.timeZone,
-          userId: preferences.userId,
-        })),
-        now,
-      );
+      const reminderUsers = users.map(({ preferences }) => ({
+        locale: preferences.locale,
+        quietEndMinute: preferences.quietEndMinute,
+        quietStartMinute: preferences.quietStartMinute,
+        timeZone: preferences.timeZone,
+        userId: preferences.userId,
+      }));
+      const reminders: ReminderInput[] = [];
+
+      for (const source of sources) {
+        reminders.push(...(await guarded(async () => source.remind(reminderUsers, now), [])));
+      }
+
       const byUser = new Map<string, ReminderInput[]>();
 
       for (const reminder of reminders) {
@@ -251,6 +300,10 @@ export class NotificationTickService {
           });
         }
       }
+    }
+
+    if (failure) {
+      throw failure;
     }
 
     return result;
@@ -308,6 +361,8 @@ export class NotificationTickService {
 
     for (const [localDate, group] of byDate) {
       const collected = await this.collect(localDate, group, now, mode);
+      const alerts =
+        mode === 'summary' && collected ? await this.turnAlerts(localDate, group, now) : undefined;
 
       for (const target of group) {
         result.users += 1;
@@ -319,6 +374,11 @@ export class NotificationTickService {
 
         try {
           result.created += await this.notify(mode, target, collected, localDate, now);
+          result.created += await this.notifyTurnAlerts(
+            target,
+            alerts?.get(target.user.preferences.userId) ?? [],
+            now,
+          );
         } catch (error) {
           result.failedUsers += 1;
           this.logger.log(LogLevel.ERROR, 'Notification user failed', {
@@ -328,6 +388,50 @@ export class NotificationTickService {
         }
       }
     }
+  }
+
+  // Spec 180 FR 16: the turn alerts of the families of the page, read once per (page, local date); a failure leaves the page
+  // without alerts this time (they are an extra of the summary step; the next summary day sends them, the dedupe key keeps them once).
+  private async turnAlerts(
+    localDate: string,
+    group: Target[],
+    now: Date,
+  ): Promise<Map<string, NotificationItemInput[]> | undefined> {
+    try {
+      return await this.routineTurnAlertSource.alertsFor({
+        localDate,
+        now,
+        targets: group.map((target) => ({
+          disabledTypes: target.user.preferences.disabledTypes,
+          owners: [...target.owners.values()],
+          userId: target.user.preferences.userId,
+        })),
+      });
+    } catch (error) {
+      this.logger.log(LogLevel.ERROR, 'Notification turn alerts failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+        module: 'NotificationTickService',
+      });
+
+      return undefined;
+    }
+  }
+
+  // The alerts of one user go out right after their summary: pushed at once (the summary time is never inside quiet hours).
+  private async notifyTurnAlerts(
+    target: Target,
+    alerts: NotificationItemInput[],
+    now: Date,
+  ): Promise<number> {
+    if (alerts.length === 0) {
+      return 0;
+    }
+
+    return this.createReminderNoticesUseCase.execute({
+      now,
+      preferences: target.user.preferences,
+      reminders: alerts,
+    });
   }
 
   private async resolveTarget(user: DueNotificationUser): Promise<Target> {
@@ -375,6 +479,9 @@ export class NotificationTickService {
 
     const request = {
       localDate,
+      locales: Object.fromEntries(
+        group.map((target) => [target.user.preferences.userId, target.user.preferences.locale]),
+      ),
       localMinutes: Object.fromEntries(
         group.map((target) => [
           target.user.preferences.userId,
@@ -382,8 +489,15 @@ export class NotificationTickService {
         ]),
       ),
       mode,
+      now,
       ownerNames,
       owners: [...owners.values()],
+      ownersByUser: Object.fromEntries(
+        group.map((target) => [target.user.preferences.userId, [...target.owners.values()]]),
+      ),
+      timeZones: Object.fromEntries(
+        group.map((target) => [target.user.preferences.userId, target.user.preferences.timeZone]),
+      ),
       userIds: group.map((target) => target.user.preferences.userId),
     };
     const collectors: INoticeCollector[] = [
@@ -395,6 +509,7 @@ export class NotificationTickService {
       this.travelNoticeCollector,
       this.travelFxAlertSource,
       this.travelClosingSource,
+      this.routineNoticeCollector,
     ];
 
     try {

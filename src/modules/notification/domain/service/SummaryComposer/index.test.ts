@@ -1,6 +1,12 @@
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 
-import { composeEvent, composeSummary, composeUrgent, testPushTitle } from './index';
+import {
+  composeEvent,
+  composeRoutineGroup,
+  composeSummary,
+  composeUrgent,
+  testPushTitle,
+} from './index';
 
 function item(
   overrides: { description?: string } & Partial<NotificationItemInput> = {},
@@ -257,5 +263,124 @@ describe('routine swap notices (spec 177)', () => {
 
   it('SHOULD route composeUrgent of a ROUTINE_SWAP item to the same text', () => {
     expect(composeUrgent(swapItem, 'en-US')).toEqual(composeEvent(swapItem, 'en-US'));
+  });
+});
+
+function dayLine(event: 'DAY_OVERDUE' | 'DAY_TODAY', count: number, timed = 0) {
+  return routineItem({
+    snapshot: { count, routineEvent: event, timed },
+    sourceId: event === 'DAY_TODAY' ? 'TODAY' : 'OVERDUE',
+    state: event === 'DAY_TODAY' ? 'DUE_TODAY' : 'OVERDUE',
+    type: 'ROUTINE_DAY',
+  });
+}
+function routineItem(
+  overrides: { snapshot?: Partial<NotificationItemInput['snapshot']> } & Omit<
+    Partial<NotificationItemInput>,
+    'snapshot'
+  > = {},
+): NotificationItemInput {
+  const { snapshot, ...rest } = overrides;
+
+  return {
+    dueDate: '2026-12-24',
+    module: 'ROUTINE',
+    owner: 'FAMILY' as never,
+    ownerId: 'family-1',
+    route: '/routines/today',
+    snapshot: {
+      description: 'x',
+      routineName: 'Casa',
+      taskName: 'Tirar o lixo',
+      timeOfDay: '20:00',
+      whose: 'MINE',
+      ...snapshot,
+    },
+    sourceId: 'task-1:20:00',
+    state: 'DUE_TODAY',
+    type: 'ROUTINE_REMINDER',
+    ...rest,
+  };
+}
+
+describe('routine notices (spec 180)', () => {
+  it('SHOULD compose a group sorted by routine then task name, one item per occurrence with positions', () => {
+    const notice = composeRoutineGroup(
+      [
+        routineItem({ snapshot: { routineName: 'Casa', taskName: 'Varrer' }, sourceId: 'c:20:00' }),
+        routineItem({ snapshot: { routineName: 'Água', taskName: 'Z' }, sourceId: 'a:20:00' }),
+        routineItem({ snapshot: { routineName: 'Casa', taskName: 'Álcool' }, sourceId: 'b:20:00' }),
+      ],
+      'pt-BR',
+      'REMINDER',
+    );
+
+    expect(notice.title).toBe('3 tarefas agora');
+    expect(notice.body).toBe('Z, Álcool e Varrer');
+    expect(notice.items.map((entry) => entry.position)).toEqual([0, 1, 2]);
+    expect(notice.items[0].dedupeKey).toBe('ROUTINE_REMINDER:a:20:00:2026-12-24');
+  });
+
+  it('SHOULD compose an overdue group as late text', () => {
+    const notice = composeRoutineGroup([routineItem()], 'pt-BR', 'LATE');
+
+    expect(notice.title).toBe('Tirar o lixo está atrasada');
+  });
+
+  it('SHOULD title the summary "Hoje: 1 vence, 5 tarefas de rotina" and write ONE routine body entry', () => {
+    const notice = composeSummary(
+      [item({ description: 'Iogurte' }), dayLine('DAY_TODAY', 5, 3), dayLine('DAY_OVERDUE', 1)],
+      'pt-BR',
+    );
+
+    expect(notice?.title).toBe('Hoje: 1 vence, 5 tarefas de rotina');
+    expect(notice?.body).toBe('Rotinas: 5 suas (3 com hora), 1 atrasada, Iogurte');
+    expect(notice?.items).toHaveLength(3);
+  });
+
+  it('SHOULD title a summary with only routine lines and count the overdue line when there is no today line', () => {
+    expect(composeSummary([dayLine('DAY_TODAY', 5, 3)], 'en-US')?.title).toBe(
+      'Today: 5 routine tasks',
+    );
+    expect(composeSummary([dayLine('DAY_OVERDUE', 2)], 'pt-BR')?.title).toBe(
+      'Hoje: 2 tarefas de rotina',
+    );
+  });
+
+  it('SHOULD keep the summary of a user without routine lines unchanged', () => {
+    expect(composeSummary([item()], 'pt-BR')?.title).toBe('Hoje: 1 avisos');
+  });
+
+  it('SHOULD write the turn alert for the person it goes to and an overdue single through composeUrgent', () => {
+    const turn = routineItem({
+      snapshot: {
+        count: 3,
+        memberId: 'pedro',
+        memberName: 'Pedro',
+        missedDates: ['2026-12-16', '2026-12-18', '2026-12-21'],
+        mode: 'ROTATION',
+        routineEvent: 'TURN',
+      },
+      type: 'ROUTINE_ALERT',
+      userIds: ['ana'],
+    });
+
+    expect(composeUrgent(turn, 'pt-BR').title).toBe(
+      'Pedro não fez Tirar o lixo nas últimas 3 vezes',
+    );
+    expect(composeUrgent({ ...turn, userIds: ['pedro'] }, 'pt-BR').title).toBe(
+      'Você não fez Tirar o lixo nas últimas 3 vezes',
+    );
+    expect(
+      composeUrgent(
+        routineItem({ snapshot: { routineEvent: 'LATE' }, type: 'ROUTINE_ALERT' }),
+        'pt-BR',
+      ).title,
+    ).toBe('Tirar o lixo está atrasada');
+  });
+
+  it('SHOULD refuse ROUTINE_DAY and ROUTINE_REMINDER as urgent notices', () => {
+    expect(() => composeUrgent(routineItem({ type: 'ROUTINE_DAY' }), 'pt-BR')).toThrow();
+    expect(() => composeUrgent(routineItem(), 'pt-BR')).toThrow();
   });
 });

@@ -181,6 +181,14 @@ export const MISSED_STREAK_THRESHOLD = 3;
 export const SKIP_BATCH_MAX = 14;
 // Spec 179: the most due dates an alert returns (the count stays the real one).
 export const ALERT_DUE_DATES_MAX = 5;
+// Spec 180: routine notices. The overdue push comes this many minutes after the reminder, a grouped push names at
+// most ROUTINE_NOTICE_NAMES tasks, the modal looks ROUTINE_NOTICES_DAYS_AHEAD days ahead and lists at most
+// ROUTINE_NOTICES_UPCOMING_MAX reminders, the reminder window is the one of the 157 tick.
+export const ROUTINE_OVERDUE_PUSH_MINUTES = 60;
+export const ROUTINE_NOTICES_DAYS_AHEAD = 7;
+export const ROUTINE_NOTICES_UPCOMING_MAX = 20;
+export const ROUTINE_NOTICE_NAMES = 3;
+export const ROUTINE_REMINDER_WINDOW_MINUTES = 60;
 // Minute of the day when a period ends; evening ends with the day (never late on its own day).
 export const PERIOD_END_MINUTES: Record<RoutineDayPeriod, number> = {
   [RoutineDayPeriod.AFTERNOON]: 1080,

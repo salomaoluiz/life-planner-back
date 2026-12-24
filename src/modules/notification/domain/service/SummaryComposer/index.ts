@@ -9,6 +9,13 @@ import {
   NotificationLocale,
 } from '@notification/domain/enum';
 import { financeInboxLine } from '@notification/domain/service/FinanceInboxNoticeCopy';
+import {
+  lateText,
+  reminderText as routineReminderText,
+  summaryLine,
+  summaryTitle,
+  turnText,
+} from '@notification/domain/service/RoutineNoticeCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
 import {
   reminderText,
@@ -82,11 +89,22 @@ function byOrder(a: NotificationItemInput, b: NotificationItemInput): number {
     a.snapshot.description.localeCompare(b.snapshot.description)
   );
 }
+// Accent- and case-insensitive order of the names (the same rule as the routine module's `nameKey`).
 function cut(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+function sortKey(name: string | undefined): string {
+  return (name ?? '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
 
 // Spec 165 FR 36: every FINANCE_INBOX item of the user becomes ONE line summing the open items of every owner.
+interface RoutineLines {
+  count: number;
+  overdue: number;
+  timed: number;
+  today: number;
+}
+
 function bodyEntries(items: NotificationItem[], locale: NotificationLocale): string[] {
   const entries: string[] = [];
   let inboxAdded = false;
@@ -110,6 +128,26 @@ function bodyEntries(items: NotificationItem[], locale: NotificationLocale): str
 
   return entries;
 }
+// Spec 180 FR 11-13: the `ROUTINE_DAY` lines of a summary: today's tasks and the overdue ones (`count` of each line).
+function routineLines(items: NotificationItem[]): null | RoutineLines {
+  const lines = items.filter((item) => item.type === 'ROUTINE_DAY');
+
+  if (lines.length === 0) {
+    return null;
+  }
+
+  const today = lines.find((item) => item.snapshot.routineEvent === 'DAY_TODAY');
+  const overdue = lines.find((item) => item.snapshot.routineEvent === 'DAY_OVERDUE');
+  const todayCount = today?.snapshot.count ?? 0;
+  const overdueCount = overdue?.snapshot.count ?? 0;
+
+  return {
+    count: todayCount > 0 ? todayCount : overdueCount,
+    overdue: overdueCount,
+    timed: today?.snapshot.timed ?? 0,
+    today: todayCount,
+  };
+}
 
 // FR 10-12: DUE_TODAY first (urgent), then OVERDUE, then UPCOMING by date, type and description. `null` for no items.
 export function composeSummary(
@@ -125,12 +163,21 @@ export function composeSummary(
     .map(
       (item, position): NotificationItem => ({ ...item, dedupeKey: dedupeKeyOf(item), position }),
     );
-  const urgent = items.filter((item) => item.state === 'DUE_TODAY').length;
-  const others = items.length - urgent;
+  // Spec 180 decision 6: the routine lines are counted apart (their `count`), never as urgent or other notices.
+  const routine = routineLines(items);
+  const plain = items.filter((item) => item.type !== 'ROUTINE_DAY');
+  const urgent = plain.filter((item) => item.state === 'DUE_TODAY').length;
+  const others = plain.length - urgent;
   const copy = COPY[locale];
-  const title =
+  const plainTitle =
     urgent > 0 && others > 0 ? copy.summaryUrgent(urgent, others) : copy.summary(items.length);
-  const entries = bodyEntries(items, locale);
+  const title = routine
+    ? summaryTitle({ others, routine: routine.count, urgent }, locale)
+    : plainTitle;
+  const entries = [
+    ...(routine ? [summaryLine(routine, locale)] : []),
+    ...bodyEntries(plain, locale),
+  ];
   const names = entries.slice(0, BODY_NAMES);
   const rest = entries.length - BODY_NAMES;
   const body = rest > 0 ? `${names.join(', ')} +${rest}` : names.join(', ');
@@ -149,6 +196,29 @@ export function composeReminder(
   return {
     body: cut(text.body, BODY_MAX),
     items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+    title: cut(text.title, TITLE_MAX),
+  };
+}
+
+// Spec 180 FR 9, 14: reminders (or overdue pushes) of one recipient and one minute as ONE notice, one item per occurrence ordered
+// by routine name, then task name.
+export function composeRoutineGroup(
+  inputs: NotificationItemInput[],
+  locale: NotificationLocale,
+  kind: 'LATE' | 'REMINDER',
+): ComposedNotice {
+  const sorted = [...inputs].sort(
+    (a, b) =>
+      sortKey(a.snapshot.routineName).localeCompare(sortKey(b.snapshot.routineName)) ||
+      sortKey(a.snapshot.taskName).localeCompare(sortKey(b.snapshot.taskName)),
+  );
+  const text = kind === 'LATE' ? lateText(sorted, locale) : routineReminderText(sorted, locale);
+
+  return {
+    body: cut(text.body, BODY_MAX),
+    items: sorted.map(
+      (item, position): NotificationItem => ({ ...item, dedupeKey: dedupeKeyOf(item), position }),
+    ),
     title: cut(text.title, TITLE_MAX),
   };
 }
@@ -180,6 +250,25 @@ export function composeUrgent(
 
   if (input.type === 'ROUTINE_SWAP') {
     return composeEvent(input, locale);
+  }
+
+  // Spec 180: `ROUTINE_ALERT` is the turn alert (to the user in `userIds`) or one overdue push; the other routine types are
+  // never urgent notices (the reminder is grouped by `composeRoutineGroup`, the day lines live in the summary).
+  if (input.type === 'ROUTINE_ALERT') {
+    const text =
+      input.snapshot.routineEvent === 'TURN'
+        ? turnText(input, input.userIds?.[0] ?? '', locale)
+        : lateText([input], locale);
+
+    return {
+      body: cut(text.body, BODY_MAX),
+      items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+      title: cut(text.title, TITLE_MAX),
+    };
+  }
+
+  if (input.type === 'ROUTINE_DAY' || input.type === 'ROUTINE_REMINDER') {
+    throw new Error(`${input.type} is never an urgent notice`);
   }
 
   if (input.type === 'FINANCE_INBOX') {
@@ -222,6 +311,9 @@ export function composeUrgent(
       NotificationItemInput['type'],
       | 'FINANCE_INBOX'
       | 'MARKET_DATA_SOURCE'
+      | 'ROUTINE_ALERT'
+      | 'ROUTINE_DAY'
+      | 'ROUTINE_REMINDER'
       | 'ROUTINE_SWAP'
       | 'TRAVEL_BUDGET'
       | 'TRAVEL_DAY_EXPENSES'

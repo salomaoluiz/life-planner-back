@@ -53,6 +53,19 @@ export class FamilyMemberDatasource implements IFamilyMemberDatasource {
     return this.db.client.familyMember.findUnique({ where: { invite_token: tokenHash } });
   }
 
+  async findJoinedUserIds(
+    familyIds: string[],
+  ): Promise<{ family_id: string; user_id: null | string }[]> {
+    if (familyIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.familyMember.findMany({
+      select: { family_id: true, user_id: true },
+      where: { family_id: { in: familyIds }, joined_at: { not: null } },
+    });
+  }
+
   async findMembership(params: FindMembershipDatasourceParams): Promise<FamilyMember | null> {
     return this.db.client.familyMember.findFirst({
       where: { family_id: params.familyId, joined_at: { not: null }, user_id: params.userId },

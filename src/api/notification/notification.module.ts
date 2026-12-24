@@ -4,6 +4,9 @@ import { FinanceInboxNoticeCollector } from '@api/notification/v1/collectors/Fin
 import { FinanceNoticeCollector } from '@api/notification/v1/collectors/FinanceNoticeCollector';
 import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors/InvestmentReviewNoticeCollector';
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
+import { RoutineNoticeCollector } from '@api/notification/v1/collectors/RoutineNoticeCollector';
+import { RoutineReminderSource } from '@api/notification/v1/collectors/RoutineReminderSource';
+import { RoutineTurnAlertSource } from '@api/notification/v1/collectors/RoutineTurnAlertSource';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { NotificationTickJob } from '@api/notification/v1/job/NotificationTickJob';
 import { NotificationDeliveryController } from '@api/notification/v1/notification-delivery.controller';
@@ -20,6 +23,7 @@ import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
 import { RoutineModule } from '@routine/routine.module';
 import { StockModule } from '@stock/stock.module';
+import { UserModule } from '@user/user.module';
 
 // Spec 124: the single entrance of the notification module. It aggregates family, stock and finance (the collectors and
 // the tick), the modules themselves never depend on each other.
@@ -37,6 +41,7 @@ import { StockModule } from '@stock/stock.module';
     RoutineModule,
     StockModule,
     TravelAPIModule,
+    UserModule,
   ],
   providers: [
     FinanceInboxNoticeCollector,
@@ -48,6 +53,9 @@ import { StockModule } from '@stock/stock.module';
     NotificationService,
     NotificationTickJob,
     NotificationTickService,
+    RoutineNoticeCollector,
+    RoutineReminderSource,
+    RoutineTurnAlertSource,
     StockNoticeCollector,
   ],
 })

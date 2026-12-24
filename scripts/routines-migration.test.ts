@@ -261,3 +261,52 @@ describe('spec 177 migrations', () => {
     expect(action('routine_swap_request_dismissals', 'user_id')).toBe('CASCADE');
   });
 });
+
+// Spec 180: the three notice types and the mutes table with the exact-time index.
+const noticeEnums = readFileSync(
+  join(root, '20261231100900_notification_routine_types', 'migration.sql'),
+  'utf8',
+);
+const noticeMutes = readFileSync(
+  join(root, '20261231101000_routine_notice_mutes', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 180 migrations', () => {
+  it('SHOULD only add the three notice type values in the enum migration', () => {
+    const lines = sqlCode(noticeEnums)
+      .split('\n')
+      .filter((line) => line.trim() !== '');
+
+    expect(lines).toHaveLength(3);
+    expect(lines.every((line) => line.startsWith('ALTER TYPE "NotificationType" ADD VALUE'))).toBe(
+      true,
+    );
+
+    for (const value of ['ROUTINE_REMINDER', 'ROUTINE_DAY', 'ROUTINE_ALERT']) {
+      expect(noticeEnums).toContain(`ADD VALUE '${value}'`);
+    }
+  });
+
+  it('SHOULD create the mutes table with its key, cascades and indexes and no destructive statement', () => {
+    expect(noticeMutes).toContain('CREATE TABLE "routine_notice_mutes"');
+    expect(noticeMutes).toContain('PRIMARY KEY ("routine_id", "user_id")');
+    expect(noticeMutes).toContain('"routine_notice_mutes_user_id_idx"');
+    expect(noticeMutes).toMatch(
+      /"routine_notice_mutes_routine_id_fkey"\s+FOREIGN KEY \("routine_id"\) REFERENCES "routines"\("id"\) ON DELETE CASCADE/,
+    );
+    expect(noticeMutes).toMatch(
+      /"routine_notice_mutes_user_id_fkey"\s+FOREIGN KEY \("user_id"\) REFERENCES "User"\("id"\) ON DELETE CASCADE/,
+    );
+    expect(sqlCode(noticeMutes).replace(/ON (DELETE|UPDATE) (CASCADE|SET NULL)/g, '')).not.toMatch(
+      /\b(DROP|TRUNCATE|DELETE|UPDATE)\b/i,
+    );
+  });
+
+  it('SHOULD define the partial index of the exact-time tasks', () => {
+    expect(noticeMutes).toContain(
+      `CREATE INDEX "routine_tasks_exact_time_idx" ON "routine_tasks"("time_kind", "time_of_day")`,
+    );
+    expect(noticeMutes).toContain(`WHERE "archived_at" IS NULL AND "time_kind" = 'EXACT'`);
+  });
+});

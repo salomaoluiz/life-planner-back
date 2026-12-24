@@ -12,6 +12,7 @@ import { DeleteNotificationsByUserUseCase } from '@notification/application/use-
 import { DropStaleSwapDeliveriesUseCase } from '@notification/application/use-case/DropStaleSwapDeliveriesUseCase';
 import { FindDueNotificationUsersUseCase } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
 import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
+import { FindUsersWithDeviceUseCase } from '@notification/application/use-case/FindUsersWithDeviceUseCase';
 import { GetNotificationLocaleUseCase } from '@notification/application/use-case/GetNotificationLocaleUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { GetUnreadStatsUseCase } from '@notification/application/use-case/GetUnreadStatsUseCase';
@@ -48,6 +49,7 @@ const useCases = [
   DropStaleSwapDeliveriesUseCase,
   FindDueNotificationUsersUseCase,
   FindNotificationUsersUseCase,
+  FindUsersWithDeviceUseCase,
   GetNotificationLocaleUseCase,
   GetNotificationPreferencesUseCase,
   GetUnreadStatsUseCase,
