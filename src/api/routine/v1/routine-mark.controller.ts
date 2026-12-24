@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -16,7 +17,13 @@ import { ZodResponse } from 'nestjs-zod';
 
 import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
-import { DayOutput, DayQueryApiSchema, MarkItemOutput } from '@api/routine/v1/dto/routine.dto';
+import {
+  DayOutput,
+  DayQueryApiSchema,
+  MarkItemOutput,
+  WeekOutput,
+  WeekQueryApiSchema,
+} from '@api/routine/v1/dto/routine.dto';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { markId } from '@routine/domain/service/MarkRules';
 import { JwtPayload } from '@shared/infra/jwt/types';
@@ -41,6 +48,7 @@ export class RoutineMarkController {
     return this.routineService.day(req.user.id, validate(DayQueryApiSchema, query));
   }
 
+  // Spec 178: the week grid; static like `day`, so it never meets `routines/:id`.
   @Delete('tasks/:taskId/marks/:dueDate')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RecordsActivity({
@@ -56,6 +64,13 @@ export class RoutineMarkController {
     @Param('dueDate') dueDate: string,
   ) {
     await this.routineService.deleteMark(req.user.id, taskId, dueDate);
+  }
+
+  @Get('week')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: WeekOutput })
+  async week(@Request() req: Req, @Query() query: Body) {
+    return this.routineService.week(req.user.id, validate(WeekQueryApiSchema, query));
   }
 
   // The same entry-action pattern as the spec 146 budget `PUT`: a CREATE when no mark existed, else an UPDATE.

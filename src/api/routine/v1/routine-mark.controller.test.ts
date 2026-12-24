@@ -14,7 +14,7 @@ const taskId = faker.string.uuid();
 const ownerId = faker.string.uuid();
 const request = { user: { id: userId } } as JwtPayload & Request;
 const result = { ok: true };
-const service = { day: jest.fn(), deleteMark: jest.fn(), setMark: jest.fn() };
+const service = { day: jest.fn(), deleteMark: jest.fn(), setMark: jest.fn(), week: jest.fn() };
 let controller: RoutineMarkController;
 
 function context(startedAt = new Date()) {
@@ -54,6 +54,17 @@ describe('RoutineMarkController', () => {
     await expect(controller.day(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
   });
 
+  it('SHOULD read the week with the validated query (spec 178)', async () => {
+    expect(await controller.week(request, {})).toBe(result);
+    await controller.week(request, { ownerId, week: '2026-12-21' });
+
+    expect(service.week).toHaveBeenNthCalledWith(1, userId, {});
+    expect(service.week).toHaveBeenNthCalledWith(2, userId, { ownerId, week: '2026-12-21' });
+    await expect(controller.week(request, { week: '21/12' })).rejects.toThrow(ValidationError);
+    await expect(controller.week(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+    await expect(controller.week(request, { other: '1' })).rejects.toThrow(ValidationError);
+  });
+
   it('SHOULD pass the mark routes to the service with the caller', async () => {
     await controller.setMark(request, taskId, '2026-12-21', { status: 'DONE' });
     await controller.delete(request, taskId, '2026-12-21');
@@ -65,6 +76,10 @@ describe('RoutineMarkController', () => {
   it('SHOULD register the routes under routines with the day route static', () => {
     expect(Reflect.getMetadata('path', RoutineMarkController)).toBe('routines');
     expect(Reflect.getMetadata('path', RoutineMarkController.prototype.day)).toBe('day');
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.week)).toBe('week');
+    expect(Reflect.getMetadata('__headers__', RoutineMarkController.prototype.week)).toEqual([
+      { name: 'Cache-Control', value: 'private, no-cache' },
+    ]);
     expect(Reflect.getMetadata('path', RoutineMarkController.prototype.setMark)).toBe(
       'tasks/:taskId/marks/:dueDate',
     );

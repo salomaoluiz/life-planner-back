@@ -49,6 +49,31 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
   });
 
+  it('SHOULD read the week tasks without the archived filters AND return [] for no owners (spec 178)', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockClear();
+    spies.taskFindMany.mockResolvedValue([]);
+    await datasource.findWeekTasks(owners);
+
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.taskFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relationLoadStrategy: 'join',
+        where: {
+          routine: {
+            OR: [
+              { owner: 'USER', owner_id: 'u1' },
+              { owner: 'FAMILY', owner_id: 'f1' },
+            ],
+          },
+        },
+      }),
+    );
+    await expect(datasource.findWeekTasks([])).resolves.toEqual([]);
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD read the marks of the window OR of the ONCE tasks in ONE query', async () => {
     const datasource = await setup();
 

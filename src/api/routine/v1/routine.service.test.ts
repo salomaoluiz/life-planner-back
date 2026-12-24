@@ -18,6 +18,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
@@ -38,7 +39,7 @@ import {
   swapRequestFixture,
 } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { RoutineAssignmentMode, RoutineWeekPersonKind } from '@routine/domain/enum';
 import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
@@ -72,6 +73,7 @@ const spies = {
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
   users: jest.fn(),
+  week: jest.fn(),
 };
 const owners = [
   { archived: undefined, owner: 'USER', ownerId: 'user-1' },
@@ -100,6 +102,7 @@ async function setup(): Promise<RoutineService> {
       { provide: GetFamilyMembersUseCase, useValue: { execute: spies.members } },
       { provide: GetCategoryIconsUseCase, useValue: { execute: spies.icons } },
       { provide: GetRoutineDayUseCase, useValue: { execute: spies.day } },
+      { provide: GetRoutineWeekUseCase, useValue: { execute: spies.week } },
       { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
@@ -557,6 +560,126 @@ describe('RoutineService', () => {
         (await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' })).item.mark
           ?.weight,
       ).toBe(4);
+    });
+  });
+
+  describe('week (spec 178)', () => {
+    const [viewer, other, gone, deleted] = ['user-1', 'user-2', 'user-9', 'user-8'];
+
+    function weekResult(overrides = {}) {
+      const task = dayTaskFixture({ id: '11111111-1111-4111-8111-111111111111' });
+
+      return {
+        days: ['2026-12-21'],
+        goals: [
+          {
+            done: 1,
+            rowUserId: other,
+            target: 3,
+            task: { ...task, name: 'Weekly' },
+          },
+        ],
+        items: [
+          { ...occurrenceOf(task, other), rowUserId: other },
+          { ...occurrenceOf(task, deleted), rowUserId: deleted },
+        ],
+        people: [
+          { kind: RoutineWeekPersonKind.VIEWER, userId: viewer },
+          { kind: RoutineWeekPersonKind.MEMBER, userId: other },
+          { kind: RoutineWeekPersonKind.FORMER_MEMBER, userId: gone },
+          { kind: RoutineWeekPersonKind.FORMER_MEMBER, userId: deleted },
+        ],
+        routines: new Map([[task.routine.id, { ...task.routine, readOnly: false }]]),
+        showUnassigned: true,
+        today: '2026-12-23',
+        week: '2026-12-21',
+        ...overrides,
+      };
+    }
+    function occurrenceOf(task: ReturnType<typeof dayTaskFixture>, owner: string) {
+      return {
+        canRequest: false,
+        dueDate: '2026-12-21',
+        mark: null,
+        override: null,
+        ownerUserId: owner,
+        request: null,
+        rotationNext: null,
+        state: 'PENDING',
+        task,
+        turnUserId: null,
+        week: null,
+      };
+    }
+
+    it('SHOULD return people in FR 3 order with names from ONE users call AND never an e-mail', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([
+        { email: 'one@example.com', status: 'JOINED', userId: viewer },
+        { email: 'two@example.com', status: 'JOINED', userId: other },
+      ]);
+      spies.users.mockResolvedValue([
+        { email: 'one@example.com', id: viewer, name: 'Zed' },
+        { email: 'two@example.com', id: other, name: 'Amy' },
+        { email: 'gone@example.com', id: gone, name: 'Bob' },
+      ]);
+      spies.week.mockResolvedValue(weekResult());
+
+      const result = await service.week(viewer, { week: '2026-12-21' });
+
+      expect(spies.users).toHaveBeenCalledTimes(1);
+      expect(result.people).toEqual([
+        { kind: 'VIEWER', name: 'Zed', userId: viewer },
+        { kind: 'MEMBER', name: 'Amy', userId: other },
+        { kind: 'FORMER_MEMBER', name: 'Bob', userId: gone },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('@');
+      expect(result.showUnassigned).toBe(true);
+      expect(result.timeZone).toBe('Asia/Tokyo');
+      expect(result.weekGoals[0]).toMatchObject({ done: 1, rowUserId: other, target: 3 });
+    });
+
+    it('SHOULD leave a deleted user out of people AND move their items to the unassigned row', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.week.mockResolvedValue(weekResult());
+
+      const result = await service.week(viewer, {});
+
+      expect(result.people.map((person) => person.userId)).toEqual([viewer]);
+      expect(result.items.map((item) => item.rowUserId)).toEqual([null, null]);
+    });
+
+    it('SHOULD load member ids only for the selected family AND pass the query through', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([{ status: 'JOINED', userId: viewer }]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.week.mockResolvedValue(weekResult({ goals: [], items: [], people: [] }));
+
+      await service.week(viewer, { ownerId: viewer, week: '2026-12-14' });
+      expect(spies.members).not.toHaveBeenCalled();
+
+      await service.week(viewer, { ownerId: 'fam-1' });
+      expect(spies.members).toHaveBeenCalledTimes(1);
+
+      const input = spies.week.mock.calls[1][0];
+
+      expect(input).toMatchObject({ ownerId: 'fam-1', userId: viewer });
+      expect(input.memberIdsByFamily.get('fam-1')).toEqual([viewer]);
+      expect(spies.week.mock.calls[0][0].week).toBe('2026-12-14');
+    });
+
+    it('SHOULD let the 403 of the use case through for an ownerId of another family', async () => {
+      const service = await setup();
+
+      spies.week.mockRejectedValue(new Error('403'));
+
+      await expect(service.week(viewer, { ownerId: 'fam-9' })).rejects.toThrow('403');
+      expect(spies.members).not.toHaveBeenCalled();
     });
   });
 

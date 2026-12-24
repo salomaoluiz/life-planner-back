@@ -119,6 +119,7 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
     });
   }
 
+  // Spec 178: the same read as `findDayTasks` without the archived filters (an archived task keeps its marked occurrences).
   async findMarks(input: {
     from: string;
     onceTaskIds: string[];
@@ -144,6 +145,23 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
     return this.db.client.routineTask.findUnique({
       include: { ...TASK_INCLUDE, routine: true },
       where: { id: taskId },
+    });
+  }
+
+  async findWeekTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTaskRow[]> {
+    if (owners.length === 0) {
+      return [];
+    }
+
+    return this.db.client.routineTask.findMany({
+      include: DAY_TASK_INCLUDE,
+      orderBy: [{ routine: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      where: {
+        routine: {
+          OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })),
+        },
+      },
     });
   }
 

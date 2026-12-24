@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.40.0] - 2026-12-30
+
+### Added
+
+- Routines week grid (spec 178): `GET /routines/week` returns the Monday-Sunday week of the readable owners as a person x day grid (items with their row, people with names, former members, goals of "X times per week" tasks, `showUnassigned`), +-26 weeks, with `422 WEEK_NOT_MONDAY` and `422 WEEK_OUT_OF_RANGE`.
+- A mark of a family task that has an owner (rotation, override or single assignee) now stores that owner as `turnUserId`, so a marked single-assignee occurrence on `GET /routines/day` carries the assignee as `turnUserId`.
+- No migration; perf registry entry for the new read (8 queries for one family, owner review).
+
 ## [9.39.0] - 2026-12-30
 
 ### Added

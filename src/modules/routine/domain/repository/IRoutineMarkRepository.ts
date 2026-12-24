@@ -28,6 +28,8 @@ export interface IRoutineMarkRepository {
     taskIds: string[];
     to: string;
   }): Promise<RoutineTaskMarkEntity[]>;
+  // Spec 178: ONE read, the tasks of the owners INCLUDING archived tasks and routines (same shape as `findDayTasks`).
+  findWeekTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]>;
   // Spec 176: ONE aggregate read of the DONE marks of the family tasks (archived included) due in the range.
   sumDoneWeights(input: { familyId: string; from: string; to: string }): Promise<DoneWeightRow[]>;
   // Archived tasks and routines included, so the use case can answer TASK_ARCHIVED.

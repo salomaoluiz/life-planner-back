@@ -19,7 +19,7 @@ import { IRoutineMarkRepository, RoutineMarkWrite } from '@routine/domain/reposi
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { weekBounds } from '@routine/domain/service/LocalDay';
 import { assertDate, assertDoneBy, markId, normalizeSkip } from '@routine/domain/service/MarkRules';
-import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
+import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -103,7 +103,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
           throw routineRefusal(RoutineErrorCode.WEEK_TARGET_REACHED, 'The weekly target is met');
         }
 
-        // Spec 175 FR 12 and spec 177 FR 5: a rotation task, or any occurrence with an override, stores its owner; a replace
+        // Spec 175 FR 12 and spec 177 FR 5: a rotation task, or any occurrence with an override, stores its owner (spec 178: also a single assignee); a replace
         // keeps the one stored at the first write.
         const existing = await tx.find(task.id, input.dueDate);
         const override = await tx.findOverride(task.id, input.dueDate);
@@ -112,9 +112,10 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         const overrides = new Map<string, RoutineTurnOverride>(
           override ? [[ownerKey(task.id, input.dueDate), override]] : [],
         );
+        // Spec 178 FR 5: every family task that has an owner (rotation, override or single assignee) stores it.
         const turnUserId =
           existing?.turnUserId ??
-          (rotation !== null || override !== null
+          (routine.owner === OwnerType.FAMILY && (hasOwner(task, rotation) || override !== null)
             ? ownerOn(task, rotation, overrides, input.dueDate)
             : null);
         const mark = await tx.upsert({ ...write, turnUserId });

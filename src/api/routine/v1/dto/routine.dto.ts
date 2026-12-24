@@ -14,6 +14,7 @@ import {
   RoutineSwapStatus,
   RoutineTimeKind,
   RoutineTurnOverrideSource,
+  RoutineWeekPersonKind,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -57,6 +58,12 @@ export const CreateSwapRequestBodyApiSchema = z.strictObject({
 export const SetOwnerBodyApiSchema = z.strictObject({
   reason: z.string().max(2000).nullable().optional(),
   userId: z.uuid(),
+});
+
+// Spec 178: `GET /routines/week` (`week` must be a Monday: 422 WEEK_NOT_MONDAY; `ownerId` is a family id or the user id).
+export const WeekQueryApiSchema = z.strictObject({
+  ownerId: z.uuid().optional(),
+  week: DaySchema.optional(),
 });
 
 // Spec 176: `GET /routines/balance`.
@@ -209,6 +216,37 @@ const DayApiSchema = z.strictObject({
   today: DaySchema,
   upcoming: z.array(OccurrenceApiSchema),
   weekGoals: z.array(OccurrenceApiSchema),
+});
+// Spec 178: the week grid. `items` are the day occurrences plus the row that holds each one (null = "No fixed owner").
+const WeekApiSchema = z.strictObject({
+  days: z.array(DaySchema),
+  items: z.array(OccurrenceApiSchema.extend({ rowUserId: z.string().nullable() })),
+  people: z.array(
+    z.strictObject({
+      kind: z.enum(RoutineWeekPersonKind),
+      name: z.string(),
+      userId: z.string(),
+    }),
+  ),
+  routines: z.record(z.string(), RoutineRefApiSchema),
+  // True when the selection holds at least one family: the client shows the "No fixed owner" row only then.
+  showUnassigned: z.boolean(),
+  timeZone: z.string(),
+  today: DaySchema,
+  week: DaySchema,
+  weekGoals: z.array(
+    z.strictObject({
+      done: z.number().int(),
+      routineId: z.uuid(),
+      rowUserId: z.string().nullable(),
+      target: z.number().int(),
+      task: z.strictObject({
+        frequencyKind: z.literal(RoutineFrequencyKind.TIMES_PER_WEEK),
+        name: z.string(),
+      }),
+      taskId: z.uuid(),
+    }),
+  ),
 });
 const BalanceTaskApiSchema = z.strictObject({
   name: z.string(),
@@ -377,6 +415,7 @@ export type SwapRequestApiType = z.infer<typeof SwapRequestApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
 export type TaskItemApiType = z.infer<typeof TaskItemApiSchema>;
 export type TaskTurnsApiType = z.infer<typeof TaskTurnsApiSchema>;
+export type WeekApiType = z.infer<typeof WeekApiSchema>;
 
 export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
@@ -391,3 +430,4 @@ export class SwapRequestItemOutput extends createZodDto(SwapRequestItemApiSchema
 export class SwapRequestsOutput extends createZodDto(SwapRequestsApiSchema) {}
 export class TaskItemOutput extends createZodDto(TaskItemApiSchema) {}
 export class TaskTurnsOutput extends createZodDto(TaskTurnsApiSchema) {}
+export class WeekOutput extends createZodDto(WeekApiSchema) {}

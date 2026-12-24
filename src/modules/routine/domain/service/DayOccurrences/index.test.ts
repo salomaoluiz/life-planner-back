@@ -386,6 +386,13 @@ describe('DayOccurrences.build', () => {
       expect(changed.items[0]).toMatchObject({ ownerUserId: 'b', turnUserId: 'b' });
     });
 
+    it('SHOULD keep ownerUserId AND expose the stored turn on a marked single-assignee occurrence (spec 178)', () => {
+      const single = family('task-s', { assigneeIds: ['a'] });
+      const day = runWith([single], {}, [markFixture({ taskId: 'task-s', turnUserId: 'a' })]);
+
+      expect(day.items[0]).toMatchObject({ override: null, ownerUserId: 'a', turnUserId: 'a' });
+    });
+
     it('SHOULD keep the stored turn of a marked row though a later override exists', () => {
       const day = runWith(
         [rotatingFamily()],

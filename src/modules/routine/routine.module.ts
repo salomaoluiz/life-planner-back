@@ -15,6 +15,7 @@ import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/Fil
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
@@ -55,6 +56,7 @@ const USE_CASES = [
   GetRoutineBalanceUseCase,
   GetRoutineByIdUseCase,
   GetRoutineDayUseCase,
+  GetRoutineWeekUseCase,
   ListRoutinesUseCase,
   RemoveRoutineAssigneesByMemberUseCase,
   SetTaskMarkUseCase,

@@ -333,7 +333,7 @@ describe('SetTaskMarkUseCase', () => {
       expect(result.override).toMatchObject({ userId: 'user-3' });
     });
 
-    it('SHOULD store the override owner for a single assignee AND null without an override', async () => {
+    it('SHOULD store the override owner for a single assignee AND the assignee without an override (spec 178)', async () => {
       found(taskFixture({ ...daily, assigneeIds: ['user-1'] }), family);
       tx.findOverride.mockResolvedValue(overrideFixture({ taskId: 'task-1', userId: 'user-2' }));
       await setup.execute({ ...base, status: 'DONE' });
@@ -343,7 +343,41 @@ describe('SetTaskMarkUseCase', () => {
       tx.findOverride.mockResolvedValue(null);
       await setup.execute({ ...base, status: 'DONE' });
 
-      expect(tx.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ turnUserId: null }));
+      expect(tx.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ turnUserId: 'user-1' }));
+    });
+
+    it('SHOULD store the assignee as turnUserId on a single-assignee family task', async () => {
+      found(taskFixture({ ...daily, assigneeIds: ['user-2'] }), family);
+
+      const result = await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: 'user-2' }));
+      expect(result.turnUserId).toBe('user-2');
+    });
+
+    it('SHOULD keep null on a family task with several assignees', async () => {
+      found(taskFixture({ ...daily, assigneeIds: ['user-1', 'user-2'] }), family);
+
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: null }));
+    });
+
+    it('SHOULD keep null on a personal task with one assignee', async () => {
+      found(taskFixture({ ...daily, assigneeIds: ['user-1'] }), routineFixture());
+
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: null }));
+    });
+
+    it('SHOULD keep the turn stored at the first write when a single-assignee mark is replaced', async () => {
+      found(taskFixture({ ...daily, assigneeIds: ['user-2'] }), family);
+      tx.find.mockResolvedValue(markFixture({ dueDate: '2026-12-21', turnUserId: 'user-9' }));
+
+      await setup.execute({ ...base, status: 'SKIPPED' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ turnUserId: 'user-9' }));
     });
 
     it('SHOULD keep the stored turn when a later override exists AND expire the open requests on done and on skip', async () => {
