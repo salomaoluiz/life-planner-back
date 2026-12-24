@@ -18,7 +18,7 @@ import { build, DayResult } from '@routine/domain/service/DayOccurrences';
 import { addDays } from '@routine/domain/service/LocalDay';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
-import { isIncoming, nobodyLeft } from '@routine/domain/service/SwapView';
+import { countIncoming, nobodyLeft } from '@routine/domain/service/SwapView';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
@@ -112,15 +112,7 @@ export class GetRoutineDayUseCase implements UseCaseWithParams<DayQueryInput, Da
       const incomingRequests =
         viewerId === null
           ? 0
-          : requests.filter(
-              (request) =>
-                !archived.has(request.familyId) &&
-                isIncoming(request, {
-                  dismissedBy: dismissed.get(request.id) ?? [],
-                  now,
-                  viewerId,
-                }),
-            ).length;
+          : countIncoming(requests, { archivedFamilyIds: archived, dismissed, now, viewerId });
       const nobody = await this.nobodyLeft({
         dismissed,
         loadMemberIds: input.loadMemberIds,

@@ -158,6 +158,40 @@ describe('DayOccurrences.build', () => {
     expect(myOverdueCount([], 'me')).toBe(0);
   });
 
+  describe('myOverdueCount with a bound (spec 181)', () => {
+    const daily08 = dayTask('task-late', { time: { kind: RoutineTimeKind.EXACT, time: '08:00' } });
+    function openPast(tasks: DayTask[]) {
+      return listOpenPast({
+        clock,
+        marks: [],
+        now: new Date(),
+        overrides: new Map(),
+        tasks,
+        viewerId: 'me',
+      });
+    }
+
+    it('SHOULD exclude today late occurrence AND include yesterday one when before is today', () => {
+      const items = openPast([daily08, once('2026-12-20')]);
+
+      expect(myOverdueCount(items, 'me')).toBe(2);
+      expect(myOverdueCount(items, 'me', clock.today)).toBe(1);
+      expect(myOverdueCount(items, 'me', '2026-12-20')).toBe(0);
+    });
+
+    it('SHOULD keep the default unchanged AND never count a MISSED occurrence', () => {
+      const items = openPast([dayTask('task-1')]);
+
+      expect(items.some((item) => item.state === OccurrenceStateValue.MISSED)).toBe(true);
+      expect(myOverdueCount(items, 'me', clock.today)).toBe(
+        items.filter(
+          (item) => item.state === OccurrenceStateValue.OVERDUE && item.dueDate < clock.today,
+        ).length,
+      );
+      expect(myOverdueCount(items, null, clock.today)).toBe(0);
+    });
+  });
+
   it('SHOULD keep previous empty AND myOverdue unchanged when browsing another date', () => {
     const today = run([tuesday('task-1')], []);
     const other = run([tuesday('task-1')], [], '2026-12-23');

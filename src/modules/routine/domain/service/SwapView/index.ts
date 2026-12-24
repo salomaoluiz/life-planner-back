@@ -26,6 +26,25 @@ export function isIncoming(
 
   return !dismissedBy.includes(viewerId);
 }
+// Spec 181: the incoming requests of the viewer (the number of the Today badge and of the Home line): the family is not archived
+// and the request passes `isIncoming` with the viewer's own dismissals.
+export function countIncoming(
+  requests: RoutineSwapRequestEntity[],
+  input: {
+    archivedFamilyIds: ReadonlySet<string>;
+    dismissed: ReadonlyMap<string, string[]>;
+    now: Date;
+    viewerId: string;
+  },
+): number {
+  const { archivedFamilyIds, dismissed, now, viewerId } = input;
+
+  return requests.filter(
+    (request) =>
+      !archivedFamilyIds.has(request.familyId) &&
+      isIncoming(request, { dismissedBy: dismissed.get(request.id) ?? [], now, viewerId }),
+  ).length;
+}
 // "Nobody accepted yet": an OPEN request open to the family that every eligible member dismissed.
 export function nobodyLeft(
   request: RoutineSwapRequestEntity,
