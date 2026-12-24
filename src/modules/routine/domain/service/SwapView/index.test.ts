@@ -85,7 +85,11 @@ describe('SwapView', () => {
   });
 
   describe('countIncoming', () => {
-    const base = { archivedFamilyIds: new Set<string>(), dismissed: new Map<string, string[]>(), now };
+    const base = {
+      archivedFamilyIds: new Set<string>(),
+      dismissed: new Map<string, string[]>(),
+      now,
+    };
     const mine = swapRequestFixture({ id: 'r1', targetUserId: 'user-2' });
 
     it('SHOULD count the open requests the viewer can accept or refuse', () => {

@@ -28,7 +28,11 @@ describe('OnlyMine.isMine', () => {
       true,
     ],
     ['a single assignee that is me', occurrence({ assigneeIds: ['me'], owner: 'me' }), true],
-    ['a single assignee that is someone else', occurrence({ assigneeIds: ['x'], owner: 'x' }), false],
+    [
+      'a single assignee that is someone else',
+      occurrence({ assigneeIds: ['x'], owner: 'x' }),
+      false,
+    ],
     [
       'a rotation turn that is mine',
       occurrence({ mode: RoutineAssignmentMode.ROTATION, owner: 'me' }),
