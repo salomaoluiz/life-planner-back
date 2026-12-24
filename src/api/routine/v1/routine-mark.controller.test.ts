@@ -17,6 +17,7 @@ const result = { ok: true };
 const service = {
   day: jest.fn(),
   deleteMark: jest.fn(),
+  home: jest.fn(),
   overdue: jest.fn(),
   setMark: jest.fn(),
   skipBatch: jest.fn(),
@@ -59,6 +60,33 @@ describe('RoutineMarkController', () => {
     expect(service.day).toHaveBeenNthCalledWith(2, userId, { date: '2026-12-22', ownerId });
     await expect(controller.day(request, { date: '22/12' })).rejects.toThrow(ValidationError);
     await expect(controller.day(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD read the home card with the validated owner ids (spec 181)', async () => {
+    const other = faker.string.uuid();
+
+    expect(await controller.home(request, {})).toBe(result);
+    await controller.home(request, { ownerIds: ownerId });
+    await controller.home(request, { ownerIds: `${ownerId}, ${other},${ownerId}` });
+
+    expect(service.home).toHaveBeenNthCalledWith(1, userId, {});
+    expect(service.home).toHaveBeenNthCalledWith(2, userId, { ownerIds: [ownerId] });
+    expect(service.home).toHaveBeenNthCalledWith(3, userId, { ownerIds: [ownerId, other] });
+    await expect(controller.home(request, { ownerIds: 'nope' })).rejects.toThrow(ValidationError);
+    await expect(controller.home(request, { ownerIds: '' })).rejects.toThrow(ValidationError);
+    await expect(
+      controller.home(request, {
+        ownerIds: Array.from({ length: 51 }, () => faker.string.uuid()).join(','),
+      }),
+    ).rejects.toThrow(ValidationError);
+    await expect(controller.home(request, { other: '1' })).rejects.toThrow(ValidationError);
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.home)).toBe('home');
+    expect(Reflect.getMetadata('__headers__', RoutineMarkController.prototype.home)).toEqual([
+      { name: 'Cache-Control', value: 'private, no-cache' },
+    ]);
+    expect(
+      Reflect.getMetadata(ACTIVITY_METADATA, RoutineMarkController.prototype.home),
+    ).toBeUndefined();
   });
 
   it('SHOULD read the week with the validated query (spec 178)', async () => {

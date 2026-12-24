@@ -4,6 +4,7 @@ import {
   AlertApiType,
   BalanceApiType,
   DayApiType,
+  HomeApiType,
   MarkItemApiType,
   OccurrenceApiType,
   OverdueApiType,
@@ -48,6 +49,7 @@ import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineB
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
+import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineHomeUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
 import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
@@ -295,6 +297,7 @@ export class RoutineService {
     private readonly getRoutineDayUseCase: GetRoutineDayUseCase,
     private readonly getRoutineWeekUseCase: GetRoutineWeekUseCase,
     private readonly getRoutineOverdueUseCase: GetRoutineOverdueUseCase,
+    private readonly getRoutineHomeUseCase: GetRoutineHomeUseCase,
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -431,6 +434,60 @@ export class RoutineService {
     };
   }
 
+  // Spec 181: the Home card in ONE read. No names are resolved: the rows carry ids, task names and routine refs only.
+  async home(userId: string, query: { ownerIds?: string[] }): Promise<HomeApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const data = await this.getRoutineHomeUseCase.execute({
+      accessibleOwners,
+      clock,
+      ownerIds: query.ownerIds,
+      userId,
+    });
+    const routines: HomeApiType['routines'] = {};
+
+    for (const item of [...data.pending, ...data.weekGoals]) {
+      const { color, icon, name } = item.task.routine;
+
+      routines[item.task.routineId] = { color, icon, name };
+    }
+
+    return {
+      hasRoutines: data.hasRoutines,
+      pending: data.pending.map((item) => {
+        const time = item.task.time;
+
+        return {
+          anyMember: item.task.routine.ownerType === OwnerType.FAMILY && item.ownerUserId === null,
+          dayPeriod: time.kind === RoutineTimeKind.PERIOD ? time.period : null,
+          dueDate: data.today,
+          name: item.task.name,
+          ownerUserId: item.ownerUserId,
+          routineId: item.task.routineId,
+          state: item.state === OccurrenceStateValue.OVERDUE ? 'OVERDUE' : 'PENDING',
+          taskId: item.task.id,
+          timeKind: time.kind,
+          timeOfDay: time.kind === RoutineTimeKind.EXACT ? time.time : null,
+        };
+      }),
+      pendingTotal: data.pendingTotal,
+      routines,
+      summary: data.summary,
+      timeZone,
+      today: data.today,
+      weekGoals: data.weekGoals.map((item) => ({
+        done: item.week?.done ?? 0,
+        name: item.task.name,
+        routineId: item.task.routineId,
+        target: item.week?.target ?? 0,
+        taskId: item.task.id,
+      })),
+      weekGoalsTotal: data.weekGoalsTotal,
+    };
+  }
+
+  // Spec 178: the Monday-Sunday grid (person x day) in ONE read. Names come from the user records (id and name only, never the
+  // e-mail), a person whose account is gone has no row, and an item held by one falls to "No fixed owner".
   async get(userId: string, id: string): Promise<RoutineDetailApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
     const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });

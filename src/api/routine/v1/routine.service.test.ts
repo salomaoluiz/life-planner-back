@@ -18,6 +18,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineHomeUseCase';
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
@@ -45,7 +46,12 @@ import {
   swapRequestFixture,
 } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineAssignmentMode, RoutineWeekPersonKind } from '@routine/domain/enum';
+import {
+  RoutineAssignmentMode,
+  RoutineDayPeriod,
+  RoutineTimeKind,
+  RoutineWeekPersonKind,
+} from '@routine/domain/enum';
 import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
@@ -63,6 +69,7 @@ const spies = {
   deleteTask: jest.fn(),
   families: jest.fn(),
   getRoutine: jest.fn(),
+  home: jest.fn(),
   icons: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
@@ -117,6 +124,7 @@ async function setup(): Promise<RoutineService> {
       { provide: GetRoutineDayUseCase, useValue: { execute: spies.day } },
       { provide: GetRoutineWeekUseCase, useValue: { execute: spies.week } },
       { provide: GetRoutineOverdueUseCase, useValue: { execute: spies.overdue } },
+      { provide: GetRoutineHomeUseCase, useValue: { execute: spies.home } },
       { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
@@ -196,7 +204,7 @@ describe('RoutineService', () => {
     expect(detail.tasks[0]).toMatchObject({
       archivedAt: '2026-12-01T00:00:00.000Z',
       frequency: { kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
-      time: { kind: 'EXACT', time: '20:00' },
+      time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     });
     expect(detail.item).toMatchObject({ archivedAt: null, markCount: 6 });
     expect(detail.tasks[0].markCount).toBe(6);
@@ -738,7 +746,7 @@ describe('RoutineService', () => {
         routineName: 'House',
         taskId,
         taskName,
-        time: { kind: 'EXACT', time: '20:00' },
+        time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
         weight: 3,
       };
     }
@@ -1804,5 +1812,145 @@ describe('RoutineService notices (spec 180)', () => {
     ]);
 
     expect((await service.noticesToday('user-1')).items[0].title).toBe('2 tasks overdue');
+  });
+
+  describe('home (spec 181)', () => {
+    const taskId = '11111111-1111-4111-8111-111111111111';
+    const routineId = '22222222-2222-4222-8222-222222222222';
+
+    function occurrence(
+      overrides: Record<string, unknown> = {},
+      task: Record<string, unknown> = {},
+    ) {
+      const base = dayTaskFixture({
+        id: taskId,
+        name: 'Feed Mel',
+        routineId,
+        time: { kind: RoutineTimeKind.EXACT, time: '19:00' },
+        ...task,
+      });
+
+      return {
+        dueDate: '2026-12-24',
+        mark: null,
+        ownerUserId: 'user-1',
+        state: 'PENDING',
+        task: {
+          ...base,
+          routine: { ...base.routine, color: '#C2410C', icon: 'dog', name: 'Mel care' },
+        },
+        week: null,
+        ...overrides,
+      };
+    }
+    function data(overrides: Record<string, unknown> = {}) {
+      return {
+        hasRoutines: true,
+        pending: [occurrence()],
+        pendingTotal: 5,
+        summary: {
+          done: 4,
+          due: 9,
+          incomingRequests: 1,
+          myOverdue: 2,
+          skipped: 0,
+          tomorrowDue: 6,
+        },
+        today: '2026-12-24',
+        weekGoals: [occurrence({ week: { done: 2, target: 3 } }, { name: 'Gym' })],
+        weekGoalsTotal: 1,
+        ...overrides,
+      };
+    }
+
+    it('SHOULD map the use case data to the exact contract', async () => {
+      const service = await setup();
+
+      spies.home.mockResolvedValue(data());
+
+      const result = await service.home('user-1', {});
+
+      expect(result).toEqual({
+        hasRoutines: true,
+        pending: [
+          {
+            anyMember: false,
+            dayPeriod: null,
+            dueDate: '2026-12-24',
+            name: 'Feed Mel',
+            ownerUserId: 'user-1',
+            routineId,
+            state: 'PENDING',
+            taskId,
+            timeKind: 'EXACT',
+            timeOfDay: '19:00',
+          },
+        ],
+        pendingTotal: 5,
+        routines: { [routineId]: { color: '#C2410C', icon: 'dog', name: 'Mel care' } },
+        summary: {
+          done: 4,
+          due: 9,
+          incomingRequests: 1,
+          myOverdue: 2,
+          skipped: 0,
+          tomorrowDue: 6,
+        },
+        timeZone: 'Asia/Tokyo',
+        today: '2026-12-24',
+        weekGoals: [{ done: 2, name: 'Gym', routineId, target: 3, taskId }],
+        weekGoalsTotal: 1,
+      });
+      expect(Object.keys(result)).not.toContain('email');
+    });
+
+    it('SHOULD pass the readable owners, the user clock AND the owner ids to the use case', async () => {
+      const service = await setup();
+
+      spies.home.mockResolvedValue(data({ pending: [], weekGoals: [] }));
+      await service.home('user-1', { ownerIds: ['fam-1'] });
+
+      expect(spies.home).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accessibleOwners: owners,
+          clock: expect.objectContaining({
+            minutes: expect.any(Number),
+            today: expect.any(String),
+          }),
+          ownerIds: ['fam-1'],
+          userId: 'user-1',
+        }),
+      );
+    });
+
+    it('SHOULD flag anyMember only for a family task without owner, AND give the period of a PERIOD task', async () => {
+      const service = await setup();
+      const family = occurrence(
+        { ownerUserId: null, state: 'OVERDUE' },
+        { time: { kind: RoutineTimeKind.PERIOD, period: RoutineDayPeriod.EVENING } },
+      );
+
+      family.task.routine.ownerType = 'FAMILY' as never;
+      spies.home.mockResolvedValue(data({ pending: [family], weekGoals: [] }));
+
+      const result = await service.home('user-1', {});
+
+      expect(result.pending[0]).toMatchObject({
+        anyMember: true,
+        dayPeriod: 'EVENING',
+        state: 'OVERDUE',
+        timeKind: 'PERIOD',
+        timeOfDay: null,
+      });
+      expect(result.routines).toEqual({ [routineId]: expect.any(Object) });
+    });
+
+    it('SHOULD hold no routine ref when there is no row', async () => {
+      const service = await setup();
+
+      spies.home.mockResolvedValue(data({ pending: [], weekGoals: [], hasRoutines: false }));
+
+      expect((await service.home('user-1', {})).routines).toEqual({});
+    });
   });
 });
