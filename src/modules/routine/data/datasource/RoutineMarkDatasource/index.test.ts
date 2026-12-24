@@ -309,4 +309,73 @@ describe('RoutineMarkDatasource', () => {
       },
     });
   });
+
+  it('SHOULD insert the skipped marks of a batch with ONE createManyAndReturn (spec 179)', async () => {
+    const datasource = await setup();
+    const second = { ...write, dueDate: '2026-12-22', id: 'm2', turnUserId: 'u2' };
+
+    spies.markCreateMany.mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.createMany([write, second])),
+    ).resolves.toEqual([{ id: 'm1' }, { id: 'm2' }]);
+    expect(spies.markCreateMany).toHaveBeenCalledTimes(1);
+
+    const data = spies.markCreateMany.mock.calls[0][0].data;
+
+    expect(data).toHaveLength(2);
+    expect(data[1]).toMatchObject({
+      done_by_id: null,
+      due_date: new Date('2026-12-22T00:00:00.000Z'),
+      id: 'm2',
+      marked_by_id: 'u1',
+      status: 'SKIPPED',
+      task_id: 't1',
+      turn_user_id: 'u2',
+    });
+    expect(spies.markUpsert).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD close the OPEN requests of every date of a batch with ONE update (spec 179)', async () => {
+    const datasource = await setup();
+
+    spies.requestUpdateMany.mockResolvedValue({ count: 3 });
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) =>
+        unit.expireOpenRequestsOn('t1', ['2026-12-22', '2026-12-23']),
+      ),
+    ).resolves.toBe(3);
+    expect(spies.requestUpdateMany).toHaveBeenCalledTimes(1);
+
+    const call = spies.requestUpdateMany.mock.calls[0][0];
+    const days = [new Date('2026-12-22T00:00:00.000Z'), new Date('2026-12-23T00:00:00.000Z')];
+
+    expect(call.data).toMatchObject({ resolution: 'MARKED', status: 'EXPIRED' });
+    expect(call.where).toEqual({
+      OR: [
+        { due_date: { in: days }, task_id: 't1' },
+        { swap_due_date: { in: days }, swap_task_id: 't1' },
+      ],
+      status: 'OPEN',
+    });
+  });
+
+  it('SHOULD read the marks AND the overrides of the dates with one query each (spec 179)', async () => {
+    const datasource = await setup();
+
+    spies.markFindMany.mockResolvedValue([{ id: 'm1' }]);
+    spies.overrideFindMany.mockResolvedValue([{ user_id: 'u2' }]);
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => [
+        await unit.findMany('t1', ['2026-12-22']),
+        await unit.findOverrides('t1', ['2026-12-22']),
+      ]),
+    ).resolves.toEqual([[{ id: 'm1' }], [{ user_id: 'u2' }]]);
+    expect(spies.markFindMany).toHaveBeenCalledWith({
+      where: { due_date: { in: [new Date('2026-12-22T00:00:00.000Z')] }, task_id: 't1' },
+    });
+    expect(spies.overrideFindMany).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  AlertApiType,
   BalanceApiType,
   DayApiType,
   MarkItemApiType,
   OccurrenceApiType,
+  OverdueApiType,
   OverrideApiType,
   RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
   RoutinesApiType,
+  SkipBatchApiType,
   SwapOccurrenceApiType,
   SwapRequestApiType,
   TaskApiType,
@@ -38,6 +41,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
@@ -47,6 +51,7 @@ import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesU
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
+import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
@@ -56,14 +61,19 @@ import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
+  ALERT_DUE_DATES_MAX,
+  OccurrenceStateValue,
   RoutineFrequencyKind,
+  RoutineSkipReasonKey,
   RoutineSwapKind,
   RoutineSwapStatus,
   RoutineTimeKind,
+  RoutineWeekPersonKind,
 } from '@routine/domain/enum';
 import { SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
+import { OverdueAlert, OverdueEntry } from '@routine/domain/service/OverdueList';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { eligibleRecipients } from '@routine/domain/service/SwapRules';
 import { orderPeople } from '@routine/domain/service/WeekOccurrences';
@@ -100,6 +110,7 @@ function toOccurrenceOutput(
     canRequest: occurrence.canRequest,
     dueDate: occurrence.dueDate,
     mark: toMarkOutput(occurrence.mark),
+    missedOn: occurrence.missedOn,
     override: occurrence.override
       ? {
           changedById: occurrence.override.changedById,
@@ -136,6 +147,50 @@ function toOccurrenceOutput(
     taskId: task.id,
     turnUserId: occurrence.turnUserId,
     week: occurrence.week,
+  };
+}
+// Spec 179: ids only (never e-mails); the API caps the dates, `count` stays the real one.
+function toAlertOutput(alert: OverdueAlert): AlertApiType {
+  return {
+    count: alert.count,
+    dueDates: alert.dueDates.slice(0, ALERT_DUE_DATES_MAX),
+    routineId: alert.routineId,
+    taskId: alert.taskId,
+    taskName: alert.taskName,
+    userId: alert.userId,
+  };
+}
+function toOverdueItemOutput(
+  entry: OverdueEntry,
+  ownerUserId: null | string,
+): OverdueApiType['overdue'][number] {
+  const { override, task } = entry;
+
+  return {
+    dueDate: entry.dueDate,
+    missedBy: entry.missedBy,
+    missedOn: entry.missedOn,
+    override: override
+      ? {
+          changedById: override.changedById,
+          previousUserId: override.previousUserId,
+          source: override.source,
+          userId: override.userId,
+        }
+      : null,
+    ownerUserId,
+    routineId: task.routineId,
+    state: entry.state === OccurrenceStateValue.MISSED ? entry.state : OccurrenceStateValue.OVERDUE,
+    task: {
+      assigneeIds: task.assigneeIds,
+      assignmentMode: task.assignmentMode,
+      frequencyKind: task.frequency.kind,
+      name: task.name,
+      time: task.time,
+      weight: task.weight,
+    },
+    taskId: task.id,
+    turnUserId: entry.turnUserId,
   };
 }
 function toOverrideOutput(override: RoutineTurnOverride): OverrideApiType {
@@ -230,6 +285,7 @@ export class RoutineService {
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
     private readonly getRoutineDayUseCase: GetRoutineDayUseCase,
     private readonly getRoutineWeekUseCase: GetRoutineWeekUseCase,
+    private readonly getRoutineOverdueUseCase: GetRoutineOverdueUseCase,
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -247,6 +303,7 @@ export class RoutineService {
     private readonly getTaskTurnsUseCase: GetTaskTurnsUseCase,
     private readonly refuseSwapRequestUseCase: RefuseSwapRequestUseCase,
     private readonly setOccurrenceOwnerUseCase: SetOccurrenceOwnerUseCase,
+    private readonly skipTaskMarksBatchUseCase: SkipTaskMarksBatchUseCase,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -351,6 +408,7 @@ export class RoutineService {
       date: day.date,
       items: day.items.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
       previous: day.previous.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
+      previousTotal: day.previousTotal,
       routines,
       summary: { ...day.summary, incomingRequests: day.incomingRequests },
       timeZone,
@@ -441,6 +499,7 @@ export class RoutineService {
     }
 
     return {
+      alerts: week.alerts.map(toAlertOutput),
       days: week.days,
       items: week.items.map((item) => ({
         ...toOccurrenceOutput(item),
@@ -458,12 +517,116 @@ export class RoutineService {
       week: week.week,
       weekGoals: week.goals.map((goal) => ({
         done: goal.done,
+        missed: goal.missed,
         routineId: goal.task.routineId,
         rowUserId: goal.rowUserId !== null && known.has(goal.rowUserId) ? goal.rowUserId : null,
         target: goal.target,
         task: { frequencyKind: RoutineFrequencyKind.TIMES_PER_WEEK, name: goal.task.name },
         taskId: goal.task.id,
       })),
+    };
+  }
+
+  // Spec 179: everything overdue and missed the viewer can read, grouped by person, in ONE read. Names come from the user
+  // records (id and name only, never the e-mail); a person whose account is gone falls to "No fixed owner".
+  async overdue(userId: string, query: { ownerId?: string }): Promise<OverdueApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const selected =
+      query.ownerId === undefined
+        ? accessibleOwners
+        : accessibleOwners.filter((access) => access.ownerId === query.ownerId);
+    const familyIds = [
+      ...new Set(
+        selected.filter((access) => access.owner === OwnerType.FAMILY).map((a) => a.ownerId),
+      ),
+    ];
+    const memberIdsByFamily = new Map(
+      await Promise.all(
+        familyIds.map(
+          async (familyId) => [familyId, await this.memberUserIds(userId, familyId)] as const,
+        ),
+      ),
+    );
+    const data = await this.getRoutineOverdueUseCase.execute({
+      ...query,
+      accessibleOwners,
+      clock,
+      memberIdsByFamily,
+      userId,
+    });
+    const listed = [...data.overdue, ...data.missed];
+    const names = await this.userNames([
+      userId,
+      ...listed.flatMap((entry) => (entry.groupUserId === null ? [] : [entry.groupUserId])),
+      ...data.alerts.map((alert) => alert.userId),
+    ]);
+    function owner(entry: OverdueEntry): null | string {
+      const id = entry.groupUserId;
+
+      return id !== null && (id === userId || names.has(id)) ? id : null;
+    }
+    const ids = new Set<string>(
+      [...listed.map(owner), ...data.alerts.map((alert) => alert.userId)].filter(
+        (id): id is string => id !== null && id !== userId,
+      ),
+    );
+    const people = orderPeople(
+      [
+        { kind: RoutineWeekPersonKind.VIEWER, userId },
+        ...[...ids]
+          .filter((id) => names.has(id))
+          .map((id) => ({
+            kind: RoutineWeekPersonKind.MEMBER,
+            userId: id,
+          })),
+      ],
+      names,
+    );
+    const byUser: Record<string, number> = {};
+    let unassigned = 0;
+
+    for (const entry of data.overdue) {
+      const id = owner(entry);
+
+      if (id === null) {
+        unassigned += 1;
+      } else if (entry.task.routine.ownerType === OwnerType.FAMILY) {
+        byUser[id] = (byUser[id] ?? 0) + 1;
+      }
+    }
+
+    const routines: OverdueApiType['routines'] = {};
+
+    for (const [id, routine] of data.routines) {
+      routines[id] = {
+        color: routine.color,
+        icon: routine.icon,
+        name: routine.name,
+        owner: {
+          id: routine.ownerId,
+          name:
+            routine.ownerType === OwnerType.FAMILY ? (familyNames.get(routine.ownerId) ?? '') : '',
+          type: routine.ownerType,
+        },
+        readOnly: routine.readOnly,
+      };
+    }
+
+    return {
+      alerts: data.alerts.map(toAlertOutput),
+      counts: { ...data.counts, byUser, unassigned },
+      markWindowStart: data.markWindowStart,
+      missed: data.missed.map((entry) => toOverdueItemOutput(entry, owner(entry))),
+      overdue: data.overdue.map((entry) => toOverdueItemOutput(entry, owner(entry))),
+      people: people.map((person) => ({
+        kind: person.kind as RoutineWeekPersonKind.MEMBER | RoutineWeekPersonKind.VIEWER,
+        name: names.get(person.userId) ?? '',
+        userId: person.userId,
+      })),
+      routines,
+      timeZone,
+      today: data.today,
     };
   }
 
@@ -744,6 +907,31 @@ export class RoutineService {
     } as never);
 
     return { item: toOccurrenceOutput(occurrence) };
+  }
+
+  // Spec 179: skip several open dates of one task, all or nothing; the answer is one SKIPPED occurrence per date, in order.
+  async skipBatch(
+    userId: string,
+    taskId: string,
+    body: {
+      dueDates: string[];
+      reason?: null | string;
+      reasonKey?: null | RoutineSkipReasonKey;
+    },
+  ): Promise<SkipBatchApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const items = await this.skipTaskMarksBatchUseCase.execute({
+      accessibleOwners,
+      clock: { minutes, today },
+      dueDates: body.dueDates,
+      skipReason: body.reason ?? undefined,
+      skipReasonKey: body.reasonKey ?? undefined,
+      taskId,
+      userId,
+    });
+
+    return { items: items.map((item) => toOccurrenceOutput(item)) };
   }
 
   async taskTurns(

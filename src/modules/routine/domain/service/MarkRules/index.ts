@@ -1,4 +1,6 @@
 import {
+  MarkNotAllowedReason,
+  OccurrenceStateValue,
   ROUTINE_MARK_NAMESPACE,
   ROUTINE_MARK_WINDOW_DAYS,
   ROUTINE_SKIP_REASON_MAX,
@@ -80,4 +82,45 @@ export function normalizeSkip(
   }
 
   return { key: key ?? null, text: trimmed === '' ? null : trimmed };
+}
+
+// Spec 179 FR 14: a date of a skip batch must be a due date of the task, unmarked, OVERDUE or MISSED and inside the mark window
+// (a ONCE occurrence may be older). The first date that fails refuses the whole batch with its reason.
+export function assertBatchDate(input: {
+  clock: LocalClock;
+  dueDate: string;
+  endDate: null | string;
+  frequencyKind: RoutineFrequencyKind;
+  isDue: boolean;
+  marked: boolean;
+  startDate: string;
+  state: OccurrenceStateValue;
+}): void {
+  const { clock, dueDate, endDate, frequencyKind, isDue, marked, startDate, state } = input;
+  const window = markWindow(clock.today);
+  const olderOnce = frequencyKind === RoutineFrequencyKind.ONCE && dueDate < window.from;
+  const outOfTask = dueDate < startDate || (endDate !== null && dueDate > endDate);
+  function reason(value: MarkNotAllowedReason): RoutineError {
+    return new RoutineError(
+      RoutineErrorCode.MARK_NOT_ALLOWED,
+      `The date cannot be skipped: ${value}`,
+      { dueDate, reason: value },
+    );
+  }
+
+  if (frequencyKind === RoutineFrequencyKind.TIMES_PER_WEEK || outOfTask || !isDue) {
+    throw reason(MarkNotAllowedReason.NOT_DUE);
+  }
+
+  if (marked) {
+    throw reason(MarkNotAllowedReason.MARKED);
+  }
+
+  if (dueDate > window.to || (dueDate < window.from && !olderOnce)) {
+    throw reason(MarkNotAllowedReason.OUT_OF_WINDOW);
+  }
+
+  if (state !== OccurrenceStateValue.OVERDUE && state !== OccurrenceStateValue.MISSED) {
+    throw reason(MarkNotAllowedReason.NOT_OPEN);
+  }
 }

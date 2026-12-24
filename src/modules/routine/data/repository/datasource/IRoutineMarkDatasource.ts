@@ -26,13 +26,20 @@ export interface IMarkUnitDatasource {
     to: string,
     exceptDueDate: string,
   ): Promise<number>;
+  createMany(writes: RoutineMarkWrite[]): Promise<MarkRow[]>;
   delete(taskId: string, dueDate: string): Promise<boolean>;
   expireOpenRequests(taskId: string, dueDate: string): Promise<number>;
+  expireOpenRequestsOn(taskId: string, dueDates: string[]): Promise<number>;
   find(taskId: string, dueDate: string): Promise<MarkRow | null>;
+  findMany(taskId: string, dueDates: string[]): Promise<MarkRow[]>;
   findOverride(
     taskId: string,
     dueDate: string,
   ): Promise<null | Prisma.RoutineTaskTurnOverrideGetPayload<object>>;
+  findOverrides(
+    taskId: string,
+    dueDates: string[],
+  ): Promise<Prisma.RoutineTaskTurnOverrideGetPayload<object>[]>;
   upsert(write: RoutineMarkWrite): Promise<MarkRow>;
 }
 export interface IRoutineMarkDatasource {

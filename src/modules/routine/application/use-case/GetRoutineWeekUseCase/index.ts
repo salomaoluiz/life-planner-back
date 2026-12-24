@@ -5,7 +5,13 @@ import { isOwnerArchived, withRoutineErrors } from '@routine/application/service
 import { DayRoutine } from '@routine/domain/entity/DayTask';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { ROUTINE_BALANCE_WEEKS, RoutineErrorCode, SWAP_FEEDBACK_HOURS } from '@routine/domain/enum';
+import {
+  MISSED_STREAK_LOOKBACK_DAYS,
+  ROUTINE_BALANCE_WEEKS,
+  ROUTINE_MARK_WINDOW_DAYS,
+  RoutineErrorCode,
+  SWAP_FEEDBACK_HOURS,
+} from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, daysBetween, weekBounds } from '@routine/domain/service/LocalDay';
@@ -65,11 +71,18 @@ export class GetRoutineWeekUseCase implements UseCaseWithParams<WeekQueryInput, 
         ),
       ];
       const tasks = await this.marks.findWeekTasks(owners);
+      // Spec 179: the one marks read (and the overrides read) also covers the 60 days of the turn alerts, which are relative
+      // to today whatever week is viewed, so the number of reads does not grow.
+      const readFrom = [
+        week.from,
+        addDays(clock.today, -(MISSED_STREAK_LOOKBACK_DAYS + ROUTINE_MARK_WINDOW_DAYS)),
+      ].sort()[0];
+      const readTo = [week.to, clock.today].sort()[1];
       const marks = await this.marks.findMarks({
-        from: week.from,
+        from: readFrom,
         onceTaskIds: [],
         taskIds: tasks.map((task) => task.id),
-        to: week.to,
+        to: readTo,
       });
       const familyTaskIds = tasks
         .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
@@ -77,7 +90,7 @@ export class GetRoutineWeekUseCase implements UseCaseWithParams<WeekQueryInput, 
       const overrides = new Map<string, RoutineTurnOverride>(
         (familyTaskIds.length === 0
           ? []
-          : await this.swaps.findOverridesBetween(familyTaskIds, week.from, week.to)
+          : await this.swaps.findOverridesBetween(familyTaskIds, readFrom, readTo)
         ).map((override) => [ownerKey(override.taskId, override.dueDate), override]),
       );
       const requests: RoutineSwapRequestEntity[] =
@@ -94,9 +107,17 @@ export class GetRoutineWeekUseCase implements UseCaseWithParams<WeekQueryInput, 
         familyIds.flatMap((familyId) => input.memberIdsByFamily.get(familyId) ?? []),
       );
       const result = buildWeek({
+        archivedOwnerIds: new Set(
+          input.accessibleOwners
+            .filter((access) => access.owner === OwnerType.FAMILY && access.archived)
+            .map((access) => access.ownerId),
+        ),
         clock,
         marks,
         memberIds,
+        memberIdsByFamily: new Map(
+          [...input.memberIdsByFamily].map(([familyId, ids]) => [familyId, new Set(ids)]),
+        ),
         now,
         overrides,
         requests,

@@ -21,7 +21,7 @@ import {
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { build } from './index';
+import { build, listOpenPast, myOverdueCount } from './index';
 
 const clock = { minutes: 600, today: '2026-12-21' };
 const daily: Pick<DayTask, 'frequency' | 'startDate'> = {
@@ -57,13 +57,41 @@ describe('DayOccurrences.build', () => {
 
     expect(day.items).toHaveLength(1);
     expect(day.items[0]).toMatchObject({ dueDate: '2026-12-21', mark: null, state: 'PENDING' });
-    expect(day.summary).toEqual({ done: 0, due: 1, skipped: 0 });
+    expect(day.summary).toEqual({ done: 0, due: 1, myOverdue: 0, skipped: 0 });
   });
 
-  it('SHOULD put an unmarked occurrence of yesterday in previous AND not one of 8 days ago', () => {
-    const day = run([dayTask('task-1')], []);
+  // Every Tuesday: the 2026-12-15 occurrence is overdue on Monday 2026-12-21 (missed only on the 22nd).
+  function tuesday(id: string, overrides: Partial<DayTask> = {}): DayTask {
+    return dayTask(id, {
+      frequency: {
+        interval: 1,
+        kind: RoutineFrequencyKind.INTERVAL,
+        unit: RecurrenceUnit.WEEK,
+        weekdays: [2],
+      },
+      startDate: '2026-11-01',
+      ...overrides,
+    });
+  }
 
-    expect(day.previous.map((item) => item.dueDate)).toEqual([
+  it('SHOULD put an overdue occurrence in previous AND show an older, missed one as MISSED outside it', () => {
+    const day = run([tuesday('task-1')], []);
+
+    expect(day.previous.map((item) => item.dueDate)).toEqual(['2026-12-15']);
+    expect(day.previous.every((item) => item.state === OccurrenceStateValue.OVERDUE)).toBe(true);
+    expect(day.previousTotal).toBe(1);
+    expect(
+      listOpenPast({
+        clock,
+        marks: [],
+        now: new Date(),
+        overrides: new Map(),
+        tasks: [dayTask('task-1')],
+        viewerId: null,
+      })
+        .filter((item) => item.state === OccurrenceStateValue.MISSED)
+        .map((item) => item.dueDate),
+    ).toEqual([
       '2026-12-14',
       '2026-12-15',
       '2026-12-16',
@@ -72,7 +100,83 @@ describe('DayOccurrences.build', () => {
       '2026-12-19',
       '2026-12-20',
     ]);
-    expect(day.previous.every((item) => item.state === OccurrenceStateValue.OVERDUE)).toBe(true);
+  });
+
+  it('SHOULD show a daily task due yesterday as MISSED when browsing yesterday', () => {
+    const day = run([dayTask('task-1')], [], '2026-12-20');
+
+    expect(day.items[0]).toMatchObject({
+      dueDate: '2026-12-20',
+      missedOn: '2026-12-21',
+      state: 'MISSED',
+    });
+  });
+
+  it('SHOULD cap previous at 5 oldest first AND keep the true total', () => {
+    const tasks = Array.from({ length: 7 }, (_, index) => tuesday(`task-${index}`));
+    const day = run(tasks, []);
+
+    expect(day.previous).toHaveLength(5);
+    expect(day.previousTotal).toBe(7);
+    expect(day.previous.map((item) => item.task.id)).toEqual([
+      'task-0',
+      'task-1',
+      'task-2',
+      'task-3',
+      'task-4',
+    ]);
+  });
+
+  it('SHOULD count only the viewer own overdue AND personal ones, today late ones included', () => {
+    function family(id: string, owner: string[]) {
+      return tuesday(id, {
+        assigneeIds: owner,
+        routine: { ...dayTask(id).routine, ownerType: OwnerType.FAMILY },
+      });
+    }
+    const personal = tuesday('task-p', {
+      routine: { ...dayTask('task-p').routine, ownerType: OwnerType.USER },
+    });
+    const late = dayTask('task-late', { time: { kind: RoutineTimeKind.EXACT, time: '08:00' } });
+    const day = build({
+      clock,
+      date: clock.today,
+      marks: [markFixture({ dueDate: '2026-12-20', taskId: 'task-late' })],
+      tasks: [
+        family('task-me', ['me']),
+        family('task-other', ['other']),
+        family('task-none', []),
+        personal,
+        late,
+      ],
+      viewerId: 'me',
+    });
+
+    // task-me 12-15, task-p 12-15 and the late task of today.
+    expect(day.summary.myOverdue).toBe(3);
+    expect(day.previousTotal).toBe(4);
+    expect(myOverdueCount([], 'me')).toBe(0);
+  });
+
+  it('SHOULD keep previous empty AND myOverdue unchanged when browsing another date', () => {
+    const today = run([tuesday('task-1')], []);
+    const other = run([tuesday('task-1')], [], '2026-12-23');
+
+    expect(other.previous).toEqual([]);
+    expect(other.previousTotal).toBe(today.previousTotal);
+    expect(other.summary.myOverdue).toBe(today.summary.myOverdue);
+  });
+
+  it('SHOULD fill missedOn only for unmarked INTERVAL occurrences', () => {
+    const day = run(
+      [dayTask('task-1'), once('2026-12-21'), weekly(2)],
+      [markFixture({ dueDate: '2026-12-21', taskId: 'task-1' })],
+    );
+
+    expect(day.items.find((item) => item.task.id === 'task-1')?.missedOn).toBeNull();
+    expect(day.items.find((item) => item.task.id === 'task-once')?.missedOn).toBeNull();
+    expect(day.items.find((item) => item.task.id === 'task-w')?.missedOn).toBeNull();
+    expect(run([dayTask('task-1')], []).items[0].missedOn).toBe('2026-12-22');
   });
 
   it('SHOULD keep a ONCE of 20 days ago in previous until it is marked', () => {
@@ -197,7 +301,7 @@ describe('DayOccurrences.build', () => {
       markFixture({ id: 'm2', status: RoutineMarkStatus.SKIPPED, taskId: 'task-2' }),
     ];
 
-    expect(run(tasks, marks).summary).toEqual({ done: 1, due: 2, skipped: 1 });
+    expect(run(tasks, marks).summary).toEqual({ done: 1, due: 2, myOverdue: 0, skipped: 1 });
   });
 
   it('SHOULD never mark a future day overdue AND respect start and end dates', () => {
@@ -235,11 +339,11 @@ describe('DayOccurrences.build', () => {
   });
 
   it('SHOULD order previous by due date', () => {
-    const day = run([dayTask('task-b'), dayTask('task-a')], []);
+    const day = run([tuesday('task-b'), tuesday('task-a')], []);
 
     expect(day.previous.slice(0, 2).map((item) => `${item.dueDate}/${item.task.id}`)).toEqual([
-      '2026-12-14/task-a',
-      '2026-12-14/task-b',
+      '2026-12-15/task-a',
+      '2026-12-15/task-b',
     ]);
   });
 
@@ -256,10 +360,18 @@ describe('DayOccurrences.build', () => {
 
     it('SHOULD put the computed turn on pending items, previous (negative k) AND upcoming', () => {
       const day = run([rotating()], []);
+      const past = listOpenPast({
+        clock,
+        marks: [],
+        now: new Date(),
+        overrides: new Map(),
+        tasks: [rotating()],
+        viewerId: null,
+      });
 
       expect(day.items[0]).toMatchObject({ dueDate: '2026-12-21', turnUserId: 'a' });
-      expect(day.previous.find((item) => item.dueDate === '2026-12-20')?.turnUserId).toBe('c');
-      expect(day.previous.find((item) => item.dueDate === '2026-12-19')?.turnUserId).toBe('b');
+      expect(past.find((item) => item.dueDate === '2026-12-20')?.turnUserId).toBe('c');
+      expect(past.find((item) => item.dueDate === '2026-12-19')?.turnUserId).toBe('b');
       expect(day.upcoming.find((item) => item.dueDate === '2026-12-22')?.turnUserId).toBe('b');
       expect(day.upcoming.find((item) => item.dueDate === '2026-12-24')?.turnUserId).toBe('a');
     });

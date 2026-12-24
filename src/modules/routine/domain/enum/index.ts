@@ -1,6 +1,7 @@
 // Spec 173: the 114 recurrence units (own copy: modules do not import each other).
 export enum OccurrenceStateValue {
   DONE = 'DONE',
+  MISSED = 'MISSED',
   OVERDUE = 'OVERDUE',
   PENDING = 'PENDING',
   SKIPPED = 'SKIPPED',
@@ -31,6 +32,7 @@ export enum RoutineErrorCode {
   MARK_DATE_NOT_DUE = 'MARK_DATE_NOT_DUE',
   MARK_DATE_OUT_OF_RANGE = 'MARK_DATE_OUT_OF_RANGE',
   MARK_DONE_BY_INVALID = 'MARK_DONE_BY_INVALID',
+  MARK_NOT_ALLOWED = 'MARK_NOT_ALLOWED',
   MESSAGE_TOO_LONG = 'MESSAGE_TOO_LONG',
   OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
   ROTATION_MEMBER_DUPLICATED = 'ROTATION_MEMBER_DUPLICATED',
@@ -102,6 +104,18 @@ export enum RoutineSwapStatus {
   OPEN = 'OPEN',
   REFUSED = 'REFUSED',
 }
+// Spec 179: the reasons of a 422 MARK_NOT_ALLOWED on the skip batch.
+export enum MarkNotAllowedReason {
+  MARKED = 'MARKED',
+  NOT_DUE = 'NOT_DUE',
+  NOT_OPEN = 'NOT_OPEN',
+  OUT_OF_WINDOW = 'OUT_OF_WINDOW',
+}
+// Spec 179: which rule made an occurrence missed (the next due date or the 7 days limit).
+export enum MissedBy {
+  DAYS_LIMIT = 'DAYS_LIMIT',
+  NEXT_OCCURRENCE = 'NEXT_OCCURRENCE',
+}
 export enum RoutineTimeKind {
   ANY = 'ANY',
   EXACT = 'EXACT',
@@ -116,6 +130,7 @@ export enum SwapNotAllowedReason {
   ALREADY_REQUESTED = 'ALREADY_REQUESTED',
   ASSIGNMENT_MODE = 'ASSIGNMENT_MODE',
   MARKED = 'MARKED',
+  MISSED = 'MISSED',
   NOT_FAMILY = 'NOT_FAMILY',
   NOT_OWNER = 'NOT_OWNER',
   OUT_OF_RANGE = 'OUT_OF_RANGE',
@@ -155,6 +170,17 @@ export const ROTATION_MIN_MEMBERS = 2;
 export const ROTATION_MAX_MEMBERS = 20;
 export const ROUTINE_SKIP_REASON_MAX = 200;
 export const ROUTINE_UPCOMING_LIMIT = 20;
+// Spec 179: `previous` of the day read keeps at most this many overdue occurrences (the rest is `previousTotal`).
+export const ROUTINE_DAY_PREVIOUS_LIMIT = 5;
+// Spec 179: an unmarked occurrence is missed 7 days after its due date at the latest.
+export const MISSED_AFTER_DAYS = 7;
+// Spec 179: the turn alert looks at the last 60 days and fires at 3 missed turns in a row.
+export const MISSED_STREAK_LOOKBACK_DAYS = 60;
+export const MISSED_STREAK_THRESHOLD = 3;
+// Spec 179: the most dates one skip batch takes.
+export const SKIP_BATCH_MAX = 14;
+// Spec 179: the most due dates an alert returns (the count stays the real one).
+export const ALERT_DUE_DATES_MAX = 5;
 // Minute of the day when a period ends; evening ends with the day (never late on its own day).
 export const PERIOD_END_MINUTES: Record<RoutineDayPeriod, number> = {
   [RoutineDayPeriod.AFTERNOON]: 1080,

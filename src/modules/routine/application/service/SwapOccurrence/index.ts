@@ -81,7 +81,7 @@ export async function readFacts(
       clock: input.clock,
       dueDate: input.dueDate,
       mark,
-      time: task.time,
+      task,
     }),
     task,
   };

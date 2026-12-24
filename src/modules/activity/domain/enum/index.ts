@@ -94,6 +94,8 @@ export enum ActivityGroupKind {
   INSTALLMENT_PLAN_ROWS = 'INSTALLMENT_PLAN_ROWS',
   PREPAYMENT_ROWS = 'PREPAYMENT_ROWS',
   RECURRENCE_ROWS = 'RECURRENCE_ROWS',
+  // Spec 179: the marks a skip batch wrote for one task; id is `<taskId>|<fromDate>|<toDate>`.
+  ROUTINE_TASK_MARKS = 'ROUTINE_TASK_MARKS',
   SPLIT_ROWS = 'SPLIT_ROWS',
   TRANSACTION_IDS = 'TRANSACTION_IDS',
   // Spec 155: the checklist items of a trip (a template apply creates several); id is the trip id.

@@ -97,6 +97,11 @@ export function assertDirectChange(input: DirectChangeInput): void {
   if (input.marked) {
     throw notAllowed(SwapNotAllowedReason.MARKED);
   }
+
+  // Spec 179: a missed occurrence can only be marked or skipped, never handed to someone else.
+  if (input.state === OccurrenceStateValue.MISSED) {
+    throw notAllowed(SwapNotAllowedReason.MISSED);
+  }
 }
 // The members that can accept: the target alone, or everyone but the requester for an open request.
 export function eligibleRecipients(input: {

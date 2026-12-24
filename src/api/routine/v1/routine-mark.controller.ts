@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Post,
   Put,
   Query,
   Request,
@@ -15,12 +16,16 @@ import {
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 
-import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
-import { RecordsActivity } from '@api/activity/ActivityRecorder';
+import { ActivityAction, ActivityEntityType, ActivityGroupKind } from '@activity/domain/enum';
+import { ActivityContext, RecordsActivity } from '@api/activity/ActivityRecorder';
 import {
   DayOutput,
   DayQueryApiSchema,
   MarkItemOutput,
+  OverdueOutput,
+  OverdueQueryApiSchema,
+  SkipBatchBodyApiSchema,
+  SkipBatchOutput,
   WeekOutput,
   WeekQueryApiSchema,
 } from '@api/routine/v1/dto/routine.dto';
@@ -30,7 +35,21 @@ import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
 
 type Body = Record<string, unknown>;
+
+// Spec 179: the one entry of a skip batch lists every mark the request wrote (task and the first to last date of the body).
 type Req = JwtPayload & Request;
+
+function batchRange(context: ActivityContext): { from: string; to: string } | undefined {
+  const parsed = SkipBatchBodyApiSchema.safeParse(context.body);
+
+  if (!parsed.success) {
+    return undefined;
+  }
+
+  const dates = [...parsed.data.dueDates].sort();
+
+  return { from: dates[0], to: dates[dates.length - 1] };
+}
 
 // Spec 174: the day of occurrences and the marks (done, skipped, undo). Listed first in the module so `routines/day`
 // and `routines/tasks/:taskId/marks/:dueDate` never meet `routines/:id` or the task controller.
@@ -46,6 +65,14 @@ export class RoutineMarkController {
   @ZodResponse({ status: 200, type: DayOutput })
   async day(@Request() req: Req, @Query() query: Body) {
     return this.routineService.day(req.user.id, validate(DayQueryApiSchema, query));
+  }
+
+  // Spec 179: everything overdue and missed; static, so it is never read as `routines/:id`.
+  @Get('overdue')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: OverdueOutput })
+  async overdue(@Request() req: Req, @Query() query: Body) {
+    return this.routineService.overdue(req.user.id, validate(OverdueQueryApiSchema, query));
   }
 
   // Spec 178: the week grid; static like `day`, so it never meets `routines/:id`.
@@ -64,6 +91,41 @@ export class RoutineMarkController {
     @Param('dueDate') dueDate: string,
   ) {
     await this.routineService.deleteMark(req.user.id, taskId, dueDate);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  // Spec 179: skip several open dates at once, all or nothing (one transaction, one activity entry).
+  @Post('tasks/:taskId/marks/skip-batch')
+  @RecordsActivity({
+    action: ActivityAction.UPDATE,
+    entityType: ActivityEntityType.ROUTINE_TASK_MARK,
+    entryAction: (_context, snapshots) =>
+      snapshots.before ? ActivityAction.UPDATE : ActivityAction.CREATE,
+    group: (context) => {
+      const range = batchRange(context);
+
+      return {
+        id: range ? `${context.params.taskId}|${range.from}|${range.to}` : undefined,
+        kind: ActivityGroupKind.ROUTINE_TASK_MARKS,
+      };
+    },
+    idFrom: (context) => {
+      const range = batchRange(context);
+
+      return range ? markId(context.params.taskId, range.from) : undefined;
+    },
+  })
+  @ZodResponse({ status: 200, type: SkipBatchOutput })
+  async skipBatch(
+    @Request() req: Req,
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() body: Body,
+  ) {
+    return this.routineService.skipBatch(
+      req.user.id,
+      taskId,
+      validate(SkipBatchBodyApiSchema, body),
+    );
   }
 
   @Get('week')

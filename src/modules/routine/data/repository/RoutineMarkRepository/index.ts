@@ -96,18 +96,23 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
       work({
         countDoneInRange: async (id, from, to, exceptDueDate) =>
           unit.countDoneInRange(id, from, to, exceptDueDate),
+        createMany: async (writes) => (await unit.createMany(writes)).map(toMarkEntity),
         delete: async (id, dueDate) => unit.delete(id, dueDate),
         expireOpenRequests: async (id, dueDate) => unit.expireOpenRequests(id, dueDate),
+        expireOpenRequestsOn: async (id, dueDates) => unit.expireOpenRequestsOn(id, dueDates),
         find: async (id, dueDate) => {
           const row = await unit.find(id, dueDate);
 
           return row ? toMarkEntity(row) : null;
         },
+        findMany: async (id, dueDates) => (await unit.findMany(id, dueDates)).map(toMarkEntity),
         findOverride: async (id, dueDate) => {
           const row = await unit.findOverride(id, dueDate);
 
           return row ? toOverrideEntity(row) : null;
         },
+        findOverrides: async (id, dueDates) =>
+          (await unit.findOverrides(id, dueDates)).map(toOverrideEntity),
         upsert: async (write) => toMarkEntity(await unit.upsert(write)),
       }),
     );

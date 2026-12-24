@@ -1,6 +1,10 @@
+import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   OccurrenceStateValue,
+  RecurrenceUnit,
   RoutineDayPeriod,
+  RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineTimeKind,
 } from '@routine/domain/enum';
@@ -17,8 +21,19 @@ function period(value: RoutineDayPeriod): TaskTimeOfDay {
 }
 const any: TaskTimeOfDay = { kind: RoutineTimeKind.ANY };
 
+const daily = {
+  frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+  startDate: '2026-11-01',
+} as const;
+let schedule: Partial<RoutineTaskEntity> = daily;
+
 function state(time: TaskTimeOfDay, minutes: number, dueDate = TODAY, mark = null) {
-  return occurrenceState({ clock: { minutes, today: TODAY }, dueDate, mark, time });
+  return occurrenceState({
+    clock: { minutes, today: TODAY },
+    dueDate,
+    mark,
+    task: taskFixture({ ...schedule, time }),
+  });
 }
 
 describe('occurrencePeriod', () => {
@@ -35,6 +50,10 @@ describe('occurrencePeriod', () => {
 });
 
 describe('occurrenceState', () => {
+  beforeEach(() => {
+    schedule = daily;
+  });
+
   it('SHOULD make an EXACT time late only after it', () => {
     expect(state(exact('08:00'), 480)).toBe(OccurrenceStateValue.PENDING);
     expect(state(exact('08:00'), 481)).toBe(OccurrenceStateValue.OVERDUE);
@@ -52,7 +71,8 @@ describe('occurrenceState', () => {
     expect(state(any, 1439)).toBe(OccurrenceStateValue.PENDING);
   });
 
-  it('SHOULD make every unmarked past occurrence overdue, the evening one included', () => {
+  it('SHOULD make every unmarked past ONCE occurrence overdue, the evening one included', () => {
+    schedule = { frequency: { kind: RoutineFrequencyKind.ONCE }, startDate: '2026-12-01' };
     expect(state(period(RoutineDayPeriod.EVENING), 0, '2026-12-20')).toBe(
       OccurrenceStateValue.OVERDUE,
     );
@@ -70,5 +90,23 @@ describe('occurrenceState', () => {
     expect(state(exact('08:00'), 900, TODAY, { status: RoutineMarkStatus.SKIPPED } as never)).toBe(
       OccurrenceStateValue.SKIPPED,
     );
+  });
+
+  it('SHOULD return MISSED when the next due day arrived', () => {
+    schedule = daily;
+    expect(state(any, 0, '2026-12-20')).toBe(OccurrenceStateValue.MISSED);
+    expect(state(any, 0, '2026-12-20', { status: RoutineMarkStatus.DONE } as never)).toBe(
+      OccurrenceStateValue.DONE,
+    );
+  });
+
+  it('SHOULD keep ONCE overdue at any age', () => {
+    schedule = { frequency: { kind: RoutineFrequencyKind.ONCE }, startDate: '2025-01-01' };
+    expect(state(any, 0, '2025-01-01')).toBe(OccurrenceStateValue.OVERDUE);
+  });
+
+  it("SHOULD keep today's late occurrence OVERDUE", () => {
+    schedule = daily;
+    expect(state(exact('08:00'), 900)).toBe(OccurrenceStateValue.OVERDUE);
   });
 });

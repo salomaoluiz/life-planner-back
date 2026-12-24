@@ -15,6 +15,7 @@ import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/Fil
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
@@ -25,6 +26,7 @@ import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSw
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
+import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
@@ -56,10 +58,12 @@ const USE_CASES = [
   GetRoutineBalanceUseCase,
   GetRoutineByIdUseCase,
   GetRoutineDayUseCase,
+  GetRoutineOverdueUseCase,
   GetRoutineWeekUseCase,
   ListRoutinesUseCase,
   RemoveRoutineAssigneesByMemberUseCase,
   SetTaskMarkUseCase,
+  SkipTaskMarksBatchUseCase,
   UpdateRoutineTaskUseCase,
   UpdateRoutineUseCase,
 ];

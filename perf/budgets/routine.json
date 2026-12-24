@@ -60,6 +60,15 @@
     "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests.",
     "scenario": ""
   },
+  "GET /api/v1/routines/overdue": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 4096,
+    "maxQueries": 7,
+    "p50Ms": 50,
+    "reason": "Spec 179: access, preferences, members of the family, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides and user names; the spec asked <= 7. One family is 7; a personal-only user is 5 (no member or override reads); +1 per extra family (its member list). Written, not run.",
+    "scenario": "default (one family)"
+  },
   "GET /api/v1/routines/swap-options": {
     "indexes": null,
     "kind": "unmeasured",
@@ -93,7 +102,7 @@
     "maxBytes": 4096,
     "maxQueries": 10,
     "p50Ms": 60,
-    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged.",
+    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same.",
     "scenario": "ownerId={familyId}"
   },
   "PATCH /api/v1/routines/:id": {
@@ -166,6 +175,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 177 asked <= 4 queries; the write takes the lock of the task(s) in id order and runs about 10 to 20 statements in one transaction (the re-read of the task, marks and overrides, the override write, the notices): flagged for owner review.",
+    "scenario": ""
+  },
+  "POST /api/v1/routines/tasks/:taskId/marks/skip-batch": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Reasoned count for a family task: 8 (access, preferences for the clock, task with routine, the task lock, marks of the dates, overrides of the dates, one createMany, one updateMany that expires the open swap requests), plus 2 in the route for the activity group read before and after; the spec asked <= 6, not reachable with the lock and the two checks: flagged for owner review.",
     "scenario": ""
   },
   "PUT /api/v1/routines/tasks/:taskId/marks/:dueDate": {

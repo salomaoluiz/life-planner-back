@@ -96,13 +96,14 @@ describe('GetRoutineWeekUseCase', () => {
 
     expect(spies.findWeekTasks).toHaveBeenCalledTimes(1);
     expect(spies.findMarks).toHaveBeenCalledTimes(1);
+    // Spec 179: the one marks read also covers the 67 days before today (turn alerts).
     expect(spies.findMarks).toHaveBeenCalledWith({
-      from: '2026-12-21',
+      from: '2026-10-17',
       onceTaskIds: [],
       taskIds: ['task-f'],
       to: '2026-12-27',
     });
-    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(['task-f'], '2026-12-21', '2026-12-27');
+    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(['task-f'], '2026-10-17', '2026-12-27');
     expect(swaps.findRequestsForFamilies).toHaveBeenCalledTimes(1);
     expect(result.showUnassigned).toBe(true);
     expect(result.items[0].rowUserId).toBe('user-2');
@@ -136,5 +137,66 @@ describe('GetRoutineWeekUseCase', () => {
 
     expect(result.routines.get('routine-1')).toMatchObject({ readOnly: false });
     expect(result.routines.get('routine-o')).toMatchObject({ readOnly: true });
+  });
+
+  describe('missed and alerts (spec 179)', () => {
+    const weekly = {
+      frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 3 },
+      startDate: '2026-11-02',
+    } as const;
+    function familyWeekly(assigneeIds: string[]) {
+      return dayTaskFixture({ ...weekly, assigneeIds, id: 'task-w', routine: family });
+    }
+
+    it('SHOULD give weekGoals missed only for an ended week', async () => {
+      spies.findWeekTasks.mockResolvedValue([familyWeekly(['user-2'])]);
+      spies.findMarks.mockResolvedValue([markFixture({ dueDate: '2026-12-15', taskId: 'task-w' })]);
+
+      const ended = await setup.execute({ ...base, week: '2026-12-14' });
+      const current = await setup.execute({ ...base, week: '2026-12-21' });
+
+      expect(ended.goals[0]).toMatchObject({ done: 1, missed: 2 });
+      expect(current.goals[0].missed).toBeNull();
+    });
+
+    it('SHOULD return the alerts in any week, past, current and future, with one marks read', async () => {
+      spies.findWeekTasks.mockResolvedValue([familyWeekly(['user-2'])]);
+
+      for (const week of ['2026-06-29', '2026-12-21', '2027-06-21']) {
+        spies.findMarks.mockClear();
+
+        const result = await setup.execute({ ...base, week });
+
+        expect(result.alerts).toEqual([
+          expect.objectContaining({ count: 7, taskId: 'task-w', userId: 'user-2' }),
+        ]);
+        expect(spies.findMarks).toHaveBeenCalledTimes(1);
+        expect(spies.findMarks.mock.calls[0][0].from <= spies.findMarks.mock.calls[0][0].to).toBe(
+          true,
+        );
+      }
+    });
+
+    it('SHOULD give no alert for an archived task or an archived family', async () => {
+      spies.findWeekTasks.mockResolvedValue([
+        dayTaskFixture({
+          ...weekly,
+          archivedAt: new Date(),
+          assigneeIds: ['user-2'],
+          id: 'task-a',
+          routine: family,
+        }),
+        dayTaskFixture({
+          ...weekly,
+          assigneeIds: ['user-1'],
+          id: 'task-old',
+          routine: { ...family, id: 'routine-old', ownerId: 'fam-old' },
+        }),
+      ]);
+
+      const result = await setup.execute({ ...base, week: '2026-12-21' });
+
+      expect(result.alerts).toEqual([]);
+    });
   });
 });

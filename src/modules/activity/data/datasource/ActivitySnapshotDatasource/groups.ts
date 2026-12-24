@@ -162,6 +162,24 @@ async function tripChecklistItems(client: PrismaClient, id: string): Promise<Act
     signature: `${row.title}:${row.group}:${row.days_before}:${row.traveler_id}`,
   }));
 }
+// Spec 179: the marks of one task between two dates (inclusive); id is `<taskId>|<fromDate>|<toDate>`.
+async function routineTaskMarks(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const [taskId, from, to] = id.split('|');
+  const rows = await client.routineTaskMark.findMany({
+    include: { task: { select: { name: true } } },
+    orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
+    where: { due_date: { gte: new Date(from), lte: new Date(to) }, task_id: taskId },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    bookingDate: day(row.due_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_TASK_MARK,
+    label: row.task.name,
+    signature: `${row.status}:${row.skip_reason_key ?? ''}:${row.skip_reason ?? ''}`,
+  }));
+}
 async function tripPackingItems(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
   const rows = await client.tripPackingItem.findMany({
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
@@ -187,6 +205,7 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.PREPAYMENT_ROWS]: async (client, id) =>
     transactions(client, { prepayment_id: id }),
   [ActivityGroupKind.RECURRENCE_ROWS]: recurrenceRows,
+  [ActivityGroupKind.ROUTINE_TASK_MARKS]: routineTaskMarks,
   [ActivityGroupKind.SPLIT_ROWS]: async (client, id) => transactions(client, { split_id: id }),
   [ActivityGroupKind.TRANSACTION_IDS]: async (client, id) =>
     id === '' ? [] : transactions(client, { id: { in: id.split(',') } }),

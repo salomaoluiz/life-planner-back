@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import {
+  MissedBy,
   OccurrenceStateValue,
   RecurrenceUnit,
   RoutineAssignmentMode,
@@ -15,6 +16,7 @@ import {
   RoutineTimeKind,
   RoutineTurnOverrideSource,
   RoutineWeekPersonKind,
+  SKIP_BATCH_MAX,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -37,6 +39,20 @@ export const DayQueryApiSchema = z.object({
   date: DaySchema.optional(),
   ownerId: z.uuid().optional(),
 });
+
+// Spec 179: `GET /routines/overdue`.
+export const OverdueQueryApiSchema = z.strictObject({ ownerId: z.uuid().optional() });
+// Spec 179: `POST /routines/tasks/:taskId/marks/skip-batch` (the count and the dates are checked here: 1 to 14, distinct).
+export const SkipBatchBodyApiSchema = z
+  .strictObject({
+    dueDates: z.array(DaySchema).min(1).max(SKIP_BATCH_MAX),
+    reason: z.string().nullable().optional(),
+    reasonKey: z.enum(RoutineSkipReasonKey).nullable().optional(),
+  })
+  .refine((body) => new Set(body.dueDates).size === body.dueDates.length, {
+    message: 'dueDates must be distinct',
+    path: ['dueDates'],
+  });
 
 // Spec 177: the query strings and the strict bodies of the swap routes (the rules live in the use cases).
 export const SwapRequestsQueryApiSchema = z.object({ familyId: z.uuid().optional() });
@@ -170,6 +186,8 @@ const OccurrenceApiSchema = z.strictObject({
   canRequest: z.boolean(),
   dueDate: DaySchema,
   mark: MarkApiSchema.nullable(),
+  // Spec 179 (additive): the day the unmarked INTERVAL occurrence turns MISSED, so the client flips it at midnight.
+  missedOn: DaySchema.nullable(),
   override: OccurrenceOverrideApiSchema.nullable(),
   // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
   ownerUserId: z.string().nullable(),
@@ -199,16 +217,29 @@ const RoutineRefApiSchema = z.strictObject({
   owner: z.strictObject({ id: z.string(), name: z.string(), type: z.enum(OwnerType) }),
   readOnly: z.boolean(),
 });
+// Spec 179: "X did not do the last N times" (dueDates newest first, at most 5; count is the real one).
+const AlertApiSchema = z.strictObject({
+  count: z.number().int(),
+  dueDates: z.array(DaySchema).max(5),
+  routineId: z.uuid(),
+  taskId: z.uuid(),
+  taskName: z.string(),
+  userId: z.string(),
+});
 const DayApiSchema = z.strictObject({
   date: DaySchema,
   items: z.array(OccurrenceApiSchema),
+  // Spec 179: only OVERDUE, oldest first, at most 5; `previousTotal` counts them all.
   previous: z.array(OccurrenceApiSchema),
+  previousTotal: z.number().int(),
   routines: z.record(z.string(), RoutineRefApiSchema),
   summary: z.strictObject({
     done: z.number().int(),
     due: z.number().int(),
     // Spec 177: OPEN, not expired requests the viewer can accept or refuse.
     incomingRequests: z.number().int(),
+    // Spec 179: the viewer's own OVERDUE occurrences (the badge of the Today item), today's late ones included.
+    myOverdue: z.number().int(),
     skipped: z.number().int(),
   }),
   // Additive to the spec contract: the user's time zone, so the client can recompute OVERDUE every minute.
@@ -219,6 +250,8 @@ const DayApiSchema = z.strictObject({
 });
 // Spec 178: the week grid. `items` are the day occurrences plus the row that holds each one (null = "No fixed owner").
 const WeekApiSchema = z.strictObject({
+  // Spec 179: turn alerts relative to today, whatever week is viewed.
+  alerts: z.array(AlertApiSchema),
   days: z.array(DaySchema),
   items: z.array(OccurrenceApiSchema.extend({ rowUserId: z.string().nullable() })),
   people: z.array(
@@ -237,6 +270,8 @@ const WeekApiSchema = z.strictObject({
   weekGoals: z.array(
     z.strictObject({
       done: z.number().int(),
+      // Spec 179: `target - done` (never below 0) once the week ended, else null.
+      missed: z.number().int().nullable(),
       routineId: z.uuid(),
       rowUserId: z.string().nullable(),
       target: z.number().int(),
@@ -248,6 +283,50 @@ const WeekApiSchema = z.strictObject({
     }),
   ),
 });
+// Spec 179: the Overdue read. Items are occurrences (never marked); `ownerUserId` is the person the item is listed under.
+const OverdueItemApiSchema = z.strictObject({
+  dueDate: DaySchema,
+  missedBy: z.enum(MissedBy).nullable(),
+  missedOn: DaySchema.nullable(),
+  override: OccurrenceOverrideApiSchema.nullable(),
+  ownerUserId: z.string().nullable(),
+  routineId: z.uuid(),
+  state: z.enum([OccurrenceStateValue.MISSED, OccurrenceStateValue.OVERDUE]),
+  task: z.strictObject({
+    assigneeIds: z.array(z.string()),
+    assignmentMode: z.enum(RoutineAssignmentMode),
+    frequencyKind: z.enum(RoutineFrequencyKind),
+    name: z.string(),
+    time: TimeApiSchema,
+    weight: z.number().int(),
+  }),
+  taskId: z.uuid(),
+  turnUserId: z.string().nullable(),
+});
+const OverdueApiSchema = z.strictObject({
+  alerts: z.array(AlertApiSchema),
+  counts: z.strictObject({
+    byUser: z.record(z.string(), z.number().int()),
+    mine: z.number().int(),
+    missed: z.number().int(),
+    total: z.number().int(),
+    unassigned: z.number().int(),
+  }),
+  markWindowStart: DaySchema,
+  missed: z.array(OverdueItemApiSchema),
+  overdue: z.array(OverdueItemApiSchema),
+  people: z.array(
+    z.strictObject({
+      kind: z.enum([RoutineWeekPersonKind.MEMBER, RoutineWeekPersonKind.VIEWER]),
+      name: z.string(),
+      userId: z.string(),
+    }),
+  ),
+  routines: z.record(z.string(), RoutineRefApiSchema),
+  timeZone: z.string(),
+  today: DaySchema,
+});
+const SkipBatchApiSchema = z.strictObject({ items: z.array(OccurrenceApiSchema) });
 const BalanceTaskApiSchema = z.strictObject({
   name: z.string(),
   occurrences: z.number().int(),
@@ -401,15 +480,18 @@ const RoutineDetailApiSchema = z.strictObject({
 });
 const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
 
+export type AlertApiType = z.infer<typeof AlertApiSchema>;
 export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
 export type DayApiType = z.infer<typeof DayApiSchema>;
 export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
+export type OverdueApiType = z.infer<typeof OverdueApiSchema>;
 export type OverrideApiType = z.infer<typeof OverrideApiSchema>;
 export type RoutineApiType = z.infer<typeof RoutineApiSchema>;
 export type RoutineDetailApiType = z.infer<typeof RoutineDetailApiSchema>;
 export type RoutineItemApiType = z.infer<typeof RoutineItemApiSchema>;
 export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
+export type SkipBatchApiType = z.infer<typeof SkipBatchApiSchema>;
 export type SwapOccurrenceApiType = z.infer<typeof SwapOccurrenceApiSchema>;
 export type SwapRequestApiType = z.infer<typeof SwapRequestApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
@@ -420,10 +502,12 @@ export type WeekApiType = z.infer<typeof WeekApiSchema>;
 export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
 export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
+export class OverdueOutput extends createZodDto(OverdueApiSchema) {}
 export class OwnerChangeOutput extends createZodDto(OwnerChangeApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}
 export class RoutineItemOutput extends createZodDto(RoutineItemApiSchema) {}
 export class RoutinesOutput extends createZodDto(RoutinesApiSchema) {}
+export class SkipBatchOutput extends createZodDto(SkipBatchApiSchema) {}
 export class SwapAcceptOutput extends createZodDto(SwapAcceptApiSchema) {}
 export class SwapOptionsOutput extends createZodDto(SwapOptionsApiSchema) {}
 export class SwapRequestItemOutput extends createZodDto(SwapRequestItemApiSchema) {}

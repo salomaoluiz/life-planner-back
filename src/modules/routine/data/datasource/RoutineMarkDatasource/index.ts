@@ -29,6 +29,17 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
           task_id: taskId,
         },
       }),
+    // Spec 179: ONE insert (no nested create/deleteMany); the batch only writes dates that hold no mark.
+    createMany: async (writes) =>
+      tx.routineTaskMark.createManyAndReturn({
+        data: writes.map((write) => ({
+          ...toMarkData(write),
+          due_date: toDay(write.dueDate),
+          id: write.id,
+          task_id: write.taskId,
+          turn_user_id: write.turnUserId,
+        })),
+      }),
     delete: async (taskId, dueDate) => {
       const result = await tx.routineTaskMark.deleteMany({
         where: { due_date: toDay(dueDate), task_id: taskId },
@@ -55,13 +66,41 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
 
       return result.count;
     },
+    // Spec 179: the same close as `expireOpenRequests` for every date of a batch, in ONE update.
+    expireOpenRequestsOn: async (taskId, dueDates) => {
+      const days = dueDates.map(toDay);
+      const result = await tx.routineSwapRequest.updateMany({
+        data: {
+          resolution: RoutineSwapResolution.MARKED,
+          resolved_at: new Date(),
+          status: RoutineSwapStatus.EXPIRED,
+        },
+        where: {
+          OR: [
+            { due_date: { in: days }, task_id: taskId },
+            { swap_due_date: { in: days }, swap_task_id: taskId },
+          ],
+          status: RoutineSwapStatus.OPEN,
+        },
+      });
+
+      return result.count;
+    },
     find: async (taskId, dueDate) =>
       tx.routineTaskMark.findUnique({
         where: { task_id_due_date: { due_date: toDay(dueDate), task_id: taskId } },
       }),
+    findMany: async (taskId, dueDates) =>
+      tx.routineTaskMark.findMany({
+        where: { due_date: { in: dueDates.map(toDay) }, task_id: taskId },
+      }),
     findOverride: async (taskId, dueDate) =>
       tx.routineTaskTurnOverride.findUnique({
         where: { task_id_due_date: { due_date: toDay(dueDate), task_id: taskId } },
+      }),
+    findOverrides: async (taskId, dueDates) =>
+      tx.routineTaskTurnOverride.findMany({
+        where: { due_date: { in: dueDates.map(toDay) }, task_id: taskId },
       }),
     upsert: async (write: RoutineMarkWrite) =>
       tx.routineTaskMark.upsert({

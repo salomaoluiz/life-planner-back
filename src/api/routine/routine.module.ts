@@ -15,7 +15,7 @@ import { UserModule } from '@user/user.module';
 
 @Module({
   // The swap, balance, mark and task controllers first: `routines/swap-requests`, `routines/swap-options`, `routines/balance`,
-  // `routines/day`, `routines/week` and `routines/tasks/:taskId` are never read as `routines/:id`.
+  // `routines/day`, `routines/week`, `routines/overdue` and `routines/tasks/:taskId` are never read as `routines/:id`.
   controllers: [
     RoutineSwapController,
     RoutineBalanceController,

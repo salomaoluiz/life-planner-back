@@ -5,6 +5,7 @@ import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEnt
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   OccurrenceStateValue,
+  ROUTINE_DAY_PREVIOUS_LIMIT,
   ROUTINE_MARK_WINDOW_DAYS,
   ROUTINE_UPCOMING_LIMIT,
   RoutineAssignmentMode,
@@ -19,6 +20,7 @@ import {
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
+import { missedDay } from '@routine/domain/service/MissedRule';
 import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { nextAfter } from '@routine/domain/service/RotationTurn';
@@ -30,8 +32,11 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface DayResult {
   items: OccurrenceData[];
+  // Spec 179: only OVERDUE past occurrences, oldest first, at most ROUTINE_DAY_PREVIOUS_LIMIT; `previousTotal` is the count
+  // before the cap.
   previous: OccurrenceData[];
-  summary: { done: number; due: number; skipped: number };
+  previousTotal: number;
+  summary: { done: number; due: number; myOverdue: number; skipped: number };
   upcoming: OccurrenceData[];
   weekGoals: OccurrenceData[];
 }
@@ -40,6 +45,8 @@ export interface OccurrenceData {
   canRequest: boolean;
   dueDate: string;
   mark: null | RoutineTaskMarkEntity;
+  // Spec 179: the day the unmarked INTERVAL occurrence becomes missed (the client flips at midnight with it); null otherwise.
+  missedOn: null | string;
   // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
   ownerUserId: null | string;
   // Spec 177 FR 4: the per-date override, when there is one.
@@ -243,7 +250,7 @@ export function buildOccurrence(input: {
   const floating = week !== null && !mark && dueDate !== today;
   const state = floating
     ? OccurrenceStateValue.PENDING
-    : occurrenceState({ clock, dueDate, mark, time: task.time });
+    : occurrenceState({ clock, dueDate, mark, task });
   const fields = ownerFields(task, dueDate, mark, overrides);
 
   return {
@@ -260,12 +267,77 @@ export function buildOccurrence(input: {
     }),
     dueDate,
     mark,
+    missedOn: mark ? null : (missedDay(task, dueDate)?.day ?? null),
     request: viewerRequest(requests, { dueDate, now, taskId: task.id, viewerId }),
     state,
     task,
     week,
     ...fields,
   };
+}
+
+// Spec 179 FR 22: the viewer's own overdue: OVERDUE occurrences they own or that belong to a personal routine.
+export function myOverdueCount(items: OccurrenceData[], viewerId: null | string): number {
+  if (viewerId === null) {
+    return 0;
+  }
+
+  return items.filter(
+    (item) =>
+      item.state === OccurrenceStateValue.OVERDUE &&
+      (item.task.routine.ownerType === OwnerType.USER || item.ownerUserId === viewerId),
+  ).length;
+}
+// Spec 179: the unmarked INTERVAL and ONCE occurrences up to today that are OVERDUE (today's late ones included) or MISSED
+// (dueDate >= today - 7), oldest first. TIMES_PER_WEEK has no fixed day and never shows here.
+export function listOpenPast(input: {
+  clock: LocalClock;
+  marks: RoutineTaskMarkEntity[];
+  now: Date;
+  overrides: ReadonlyMap<string, RoutineTurnOverride>;
+  tasks: DayTask[];
+  viewerId: null | string;
+}): OccurrenceData[] {
+  const { clock, marks, now, overrides, tasks, viewerId } = input;
+  const marked = new Set(marks.map((mark) => keyOf(mark.taskId, mark.dueDate)));
+  const result: OccurrenceData[] = [];
+  const windowStart = addDays(clock.today, -ROUTINE_MARK_WINDOW_DAYS);
+
+  for (const task of tasks) {
+    const kind = task.frequency.kind;
+
+    if (kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
+      continue;
+    }
+
+    const from = kind === RoutineFrequencyKind.ONCE ? task.startDate : windowStart;
+
+    for (const dueDate of dueDatesBetween(task, from, clock.today)) {
+      if (marked.has(keyOf(task.id, dueDate))) {
+        continue;
+      }
+
+      const item = buildOccurrence({
+        clock,
+        dueDate,
+        mark: null,
+        now,
+        overrides,
+        requests: [],
+        task,
+        viewerId,
+      });
+
+      if (
+        item.state === OccurrenceStateValue.OVERDUE ||
+        (item.state === OccurrenceStateValue.MISSED && dueDate >= windowStart)
+      ) {
+        result.push(item);
+      }
+    }
+  }
+
+  return result.sort(byDueDate);
 }
 
 // Spec 174 FR 8-12, 20-25 (data part): the occurrences of a day from the active tasks, the marks and the user's clock.
@@ -289,7 +361,6 @@ export function build(input: {
   const isToday = date === today;
   const markByKey = new Map(marks.map((mark) => [keyOf(mark.taskId, mark.dueDate), mark]));
   const items: OccurrenceData[] = [];
-  const previous: OccurrenceData[] = [];
   const upcoming: OccurrenceData[] = [];
   const weekGoals: OccurrenceData[] = [];
 
@@ -325,17 +396,6 @@ export function build(input: {
 
     if (!isToday) {
       continue;
-    }
-
-    const pastFrom =
-      kind === RoutineFrequencyKind.ONCE
-        ? task.startDate
-        : addDays(today, -ROUTINE_MARK_WINDOW_DAYS);
-
-    for (const dueDate of dueDatesBetween(task, pastFrom, addDays(today, -1))) {
-      if (!markByKey.has(keyOf(task.id, dueDate))) {
-        previous.push(occurrence(task, dueDate));
-      }
     }
 
     for (const dueDate of dueDatesBetween(
@@ -380,6 +440,7 @@ export function build(input: {
       canRequest: false,
       dueDate: done[0].dueDate,
       mark: done[0],
+      missedOn: null,
       request: null,
       state: OccurrenceStateValue.DONE,
       task,
@@ -388,8 +449,15 @@ export function build(input: {
     });
   }
 
+  // Spec 179: the open past (OVERDUE and MISSED) is built once; the day keeps the OVERDUE ones, MISSED show in the week and
+  // the Overdue read. The count of the viewer covers today's late occurrences too and ignores the browsed date.
+  const open = listOpenPast({ clock, marks, now, overrides, tasks, viewerId });
+  const overduePast = open.filter(
+    (item) => item.state === OccurrenceStateValue.OVERDUE && item.dueDate < today,
+  );
+  const previous = isToday ? overduePast.slice(0, ROUTINE_DAY_PREVIOUS_LIMIT) : [];
+
   items.sort(byOrder);
-  previous.sort(byDueDate);
   upcoming.sort(byDueDate);
   weekGoals.sort(byOrder);
 
@@ -398,9 +466,11 @@ export function build(input: {
   return {
     items,
     previous,
+    previousTotal: overduePast.length,
     summary: {
       done: items.filter((item) => item.state === OccurrenceStateValue.DONE).length,
       due: items.length - skipped,
+      myOverdue: myOverdueCount(open, viewerId),
       skipped,
     },
     upcoming: upcoming.slice(0, ROUTINE_UPCOMING_LIMIT),
