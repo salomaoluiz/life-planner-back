@@ -23,6 +23,8 @@ import {
   OccurrenceDateParamApiSchema,
   OwnerChangeOutput,
   SetOwnerBodyApiSchema,
+  TaskHistoryOutput,
+  TaskHistoryQueryApiSchema,
   TaskItemOutput,
   TaskTurnsOutput,
   TaskTurnsQueryApiSchema,
@@ -76,6 +78,22 @@ export class RoutineTaskController {
       taskId,
       validate(OccurrenceDateParamApiSchema, dueDate),
       validate(SetOwnerBodyApiSchema, body),
+    );
+  }
+
+  // Spec 182: the month calendar, streak, record, completion rate and doers of one task (archived tasks are readable).
+  @Get(':taskId/history')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: TaskHistoryOutput })
+  async history(
+    @Request() req: Req,
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Query() query: Query,
+  ) {
+    return this.routineService.taskHistory(
+      req.user.id,
+      taskId,
+      validate(TaskHistoryQueryApiSchema, query),
     );
   }
 
