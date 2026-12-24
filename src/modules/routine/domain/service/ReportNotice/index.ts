@@ -4,17 +4,17 @@ import { ReportUnit } from '@routine/domain/service/ReportOccurrences';
 import { previousPeriod } from '@routine/domain/service/ReportPeriod';
 import { roundRate } from '@routine/domain/service/TaskCompletion';
 
-export interface NoticePeriod {
-  end: string;
-  kind: ReportKind;
-  start: string;
-}
 export interface NoticeNumbers {
   done: number;
   missed: number;
   // The viewer's rate on their own turns; null without a closed own turn (and on a personal routine).
   mine: null | number;
   rate: null | number;
+}
+export interface NoticePeriod {
+  end: string;
+  kind: ReportKind;
+  start: string;
 }
 
 // Spec 183 FR 21: on a Monday the week that ended on Sunday, on day 1 the month that ended, on a Monday the 1st both (week first).
@@ -48,13 +48,13 @@ export function noticeNumbers(input: {
 
   return {
     done,
-    missed,
     mine: input.personal
       ? null
       : roundRate(
           own.filter((unit) => unit.outcome === 'DONE').length,
           own.filter((unit) => unit.outcome === 'MISSED').length,
         ),
+    missed,
     rate: roundRate(done, missed),
   };
 }

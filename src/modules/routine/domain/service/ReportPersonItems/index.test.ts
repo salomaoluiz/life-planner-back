@@ -11,7 +11,9 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { filterItems, personItems } from './index';
 
-const formerKeyOf = (id: null | string): string => (id === null ? 'fm-deleted' : `fm-${id}`);
+function formerKeyOf(id: null | string): string {
+  return id === null ? 'fm-deleted' : `fm-${id}`;
+}
 const taskRefs = new Map([
   [
     't1',
@@ -35,21 +37,6 @@ const taskRefs = new Map([
   ],
 ]);
 
-function unit(overrides: Partial<ReportUnit>): ReportUnit {
-  return {
-    ahead: false,
-    daysEarly: null,
-    date: '2026-12-21',
-    doneById: null,
-    kind: 'OCCURRENCE',
-    outcome: 'MISSED',
-    ownerUserId: 'marina',
-    routineId: 'r1',
-    routineOwner: OwnerType.FAMILY,
-    taskId: 't1',
-    ...overrides,
-  };
-}
 function run(units: ReportUnit[], extra: Partial<Parameters<typeof personItems>[0]> = {}) {
   return personItems({
     entries: [],
@@ -61,14 +48,29 @@ function run(units: ReportUnit[], extra: Partial<Parameters<typeof personItems>[
     ...extra,
   });
 }
+function unit(overrides: Partial<ReportUnit>): ReportUnit {
+  return {
+    ahead: false,
+    date: '2026-12-21',
+    daysEarly: null,
+    doneById: null,
+    kind: 'OCCURRENCE',
+    outcome: 'MISSED',
+    ownerUserId: 'marina',
+    routineId: 'r1',
+    routineOwner: OwnerType.FAMILY,
+    taskId: 't1',
+    ...overrides,
+  };
+}
 
 describe('personItems relations', () => {
   it('SHOULD give OWN, BY_OTHER_ON_TURN, IN_PLACE_OF AND UNOWNED to Marina', () => {
     const units = [
-      unit({ date: '2026-12-21', outcome: 'DONE', doneById: 'marina' }),
-      unit({ date: '2026-12-22', outcome: 'DONE', doneById: 'alex' }),
-      unit({ date: '2026-12-23', outcome: 'DONE', doneById: 'marina', ownerUserId: 'pedro' }),
-      unit({ date: '2026-12-24', outcome: 'DONE', doneById: 'marina', ownerUserId: null }),
+      unit({ date: '2026-12-21', doneById: 'marina', outcome: 'DONE' }),
+      unit({ date: '2026-12-22', doneById: 'alex', outcome: 'DONE' }),
+      unit({ date: '2026-12-23', doneById: 'marina', outcome: 'DONE', ownerUserId: 'pedro' }),
+      unit({ date: '2026-12-24', doneById: 'marina', outcome: 'DONE', ownerUserId: null }),
       unit({ date: '2026-12-25', outcome: 'SKIPPED' }),
       unit({ date: '2026-12-26', outcome: 'MISSED' }),
     ];
@@ -97,14 +99,14 @@ describe('personItems relations', () => {
 
   it('SHOULD sort newest first then by task name AND show the days early only on a done ahead', () => {
     const units = [
-      unit({ date: '2026-12-21', outcome: 'DONE', doneById: 'marina', taskId: 't1' }),
+      unit({ date: '2026-12-21', doneById: 'marina', outcome: 'DONE', taskId: 't1' }),
       unit({
-        date: '2026-12-21',
-        outcome: 'DONE',
-        doneById: 'marina',
-        taskId: 't2',
-        daysEarly: 2,
         ahead: true,
+        date: '2026-12-21',
+        daysEarly: 2,
+        doneById: 'marina',
+        outcome: 'DONE',
+        taskId: 't2',
       }),
     ];
     const { items } = run(units);
@@ -163,7 +165,7 @@ describe('personItems relations', () => {
 
 describe('personItems filter, cap AND former members', () => {
   it('SHOULD filter while the counts stay on the full list', () => {
-    const units = [unit({ outcome: 'MISSED' }), unit({ outcome: 'SKIPPED', date: '2026-12-22' })];
+    const units = [unit({ outcome: 'MISSED' }), unit({ date: '2026-12-22', outcome: 'SKIPPED' })];
     const { counts, items } = run(units, { filter: ReportFilter.MISSED });
 
     expect(items).toHaveLength(1);
@@ -184,8 +186,8 @@ describe('personItems filter, cap AND former members', () => {
 
   it('SHOULD resolve a former card by its key AND the deleted account by fm-deleted', () => {
     const units = [
-      unit({ outcome: 'DONE', doneById: 'ghost', ownerUserId: 'ghost' }),
-      unit({ date: '2026-12-22', outcome: 'DONE', doneById: null, ownerUserId: 'pedro' }),
+      unit({ doneById: 'ghost', outcome: 'DONE', ownerUserId: 'ghost' }),
+      unit({ date: '2026-12-22', doneById: null, outcome: 'DONE', ownerUserId: 'pedro' }),
     ];
 
     expect(run(units, { person: { formerKey: 'fm-ghost', userId: null } }).items).toHaveLength(1);

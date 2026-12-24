@@ -1,8 +1,14 @@
-import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ReportUnit } from '@routine/domain/service/ReportOccurrences';
-import { periodBuckets, PeriodBucket, ReportPeriod } from '@routine/domain/service/ReportPeriod';
+import { PeriodBucket, periodBuckets, ReportPeriod } from '@routine/domain/service/ReportPeriod';
 import { roundRate } from '@routine/domain/service/TaskCompletion';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+export interface Overview {
+  done: number;
+  missed: number;
+  rate: null | number;
+  skipped: number;
+}
 export interface RoutineRefLite {
   archived: boolean;
   color: string;
@@ -21,12 +27,6 @@ export interface RoutineRow {
   missed: number;
   name: string;
   owner: { id: string; type: OwnerType };
-  rate: null | number;
-  skipped: number;
-}
-export interface Overview {
-  done: number;
-  missed: number;
   rate: null | number;
   skipped: number;
 }

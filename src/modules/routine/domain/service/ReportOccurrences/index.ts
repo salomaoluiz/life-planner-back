@@ -8,12 +8,12 @@ import {
 } from '@routine/domain/enum';
 import { addDays, dayIn, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
 import { computedOwnerOn, hasOwner, ownerOn } from '@routine/domain/service/OccurrenceOwner';
+import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import {
   countedOutcomes,
   daysEarly,
   OutcomeTask,
 } from '@routine/domain/service/TaskOccurrenceOutcomes';
-import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import { weekOutcomes } from '@routine/domain/service/TaskStreak';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -23,8 +23,8 @@ export interface ReportUnit {
   // True when a DONE occurrence was marked before its due date.
   ahead: boolean;
   // Days before the due date, only on a DONE mark done ahead.
-  daysEarly: null | number;
   date: string;
+  daysEarly: null | number;
   // Who did it (the mark of an occurrence; null on a week and on a missed or skipped one).
   doneById: null | string;
   kind: 'OCCURRENCE' | 'WEEK';
@@ -45,8 +45,8 @@ export interface DoneEntry {
   routineOwner: OwnerType;
   taskId: string;
   // `mark.weight ?? task.weight`; null on a personal routine.
-  weight: null | number;
   weekly: boolean;
+  weight: null | number;
 }
 export interface ReportUnits {
   entries: DoneEntry[];
@@ -64,6 +64,17 @@ function earlier(left: null | string, right: null | string): null | string {
 }
 // Spec 183 decision 9: one window per task whose lower bound is the earlier counting start (the weekly one reaches back to the
 // Monday of `from`) and whose end is the archive day or `until`; a past period reads its last weeks as ended (`until + 1`).
+function toOutcome(state: OccurrenceStateValue): null | ReportOutcome {
+  if (state === OccurrenceStateValue.DONE) {
+    return 'DONE';
+  }
+
+  if (state === OccurrenceStateValue.SKIPPED) {
+    return 'SKIPPED';
+  }
+
+  return state === OccurrenceStateValue.MISSED ? 'MISSED' : null;
+}
 function windowOf(input: {
   clock: LocalClock;
   from: string;
@@ -93,17 +104,6 @@ function windowOf(input: {
     lowerBound: countFrom > start ? countFrom : start,
     lowerBoundIsLookback: false,
   };
-}
-function toOutcome(state: OccurrenceStateValue): ReportOutcome | null {
-  if (state === OccurrenceStateValue.DONE) {
-    return 'DONE';
-  }
-
-  if (state === OccurrenceStateValue.SKIPPED) {
-    return 'SKIPPED';
-  }
-
-  return state === OccurrenceStateValue.MISSED ? 'MISSED' : null;
 }
 
 // Spec 183 FR 5-10: every closed time of the tasks from `from` to `until` with its owner, plus the DONE marks that count. Pure:
@@ -142,13 +142,13 @@ export function buildReportUnits(input: {
       routineOwner: task.routine.ownerType,
       taskId: task.id,
     };
-    const ownerFor = (date: string, mark: null | ReportMark): null | string => {
+    function ownerFor(date: string, mark: null | ReportMark): null | string {
       if (!family) {
         return task.routine.ownerId;
       }
 
       return mark?.turnUserId ?? ownerOn(task, task.rotation, overrides, date);
-    };
+    }
 
     if (family && !weekly && !hasOwner(task, task.rotation)) {
       result.unownedTasks = true;
@@ -176,8 +176,8 @@ export function buildReportUnits(input: {
       result.units.push({
         ...base,
         ahead: outcome.ahead,
-        daysEarly: early ?? null,
         date: outcome.date,
+        daysEarly: early ?? null,
         doneById: done ? (mark?.doneById ?? null) : null,
         kind: 'OCCURRENCE',
         outcome: state,
@@ -225,8 +225,8 @@ function readWeeks(input: {
     result.units.push({
       ...base,
       ahead: false,
-      daysEarly: null,
       date: week.sunday,
+      daysEarly: null,
       doneById: null,
       kind: 'WEEK',
       outcome: done ? 'DONE' : 'MISSED',

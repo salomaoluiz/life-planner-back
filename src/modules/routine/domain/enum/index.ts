@@ -249,24 +249,24 @@ export const REPORT_LOOKBACK_MONTHS = 12;
 export const REPORT_PERSON_LIMIT = 500;
 export const REPORT_HIGHLIGHT_LIMIT = 3;
 export const REPORT_STREAK_MIN = 2;
-export enum ReportKind {
-  MONTH = 'MONTH',
-  WEEK = 'WEEK',
-}
 export enum ReportFilter {
   ALL = 'ALL',
   COVERED = 'COVERED',
   MISSED = 'MISSED',
   SKIPPED = 'SKIPPED',
 }
-export enum ReportRelation {
-  BY_OTHER_ON_TURN = 'BY_OTHER_ON_TURN',
-  IN_PLACE_OF = 'IN_PLACE_OF',
-  OWN = 'OWN',
-  UNOWNED = 'UNOWNED',
+export enum ReportKind {
+  MONTH = 'MONTH',
+  WEEK = 'WEEK',
 }
 export enum ReportPersonKind {
   FORMER_MEMBER = 'FORMER_MEMBER',
   MEMBER = 'MEMBER',
   VIEWER = 'VIEWER',
+}
+export enum ReportRelation {
+  BY_OTHER_ON_TURN = 'BY_OTHER_ON_TURN',
+  IN_PLACE_OF = 'IN_PLACE_OF',
+  OWN = 'OWN',
+  UNOWNED = 'UNOWNED',
 }

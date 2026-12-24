@@ -16,10 +16,6 @@ import { dueDatesBetween, weekTarget } from '@routine/domain/service/RoutineSche
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // What the closed occurrences read of a mark (a `RoutineTaskMarkEntity` or a `ReportMark` fits).
-export type StreakMark = Pick<
-  RoutineTaskMarkEntity,
-  'dueDate' | 'status' | 'taskId' | 'turnUserId'
->;
 export interface ClosedOccurrence {
   dueDate: string;
   outcome: ClosedOutcome;
@@ -33,6 +29,10 @@ export interface MissedAlert {
   dueDates: string[];
   userId: string;
 }
+export type StreakMark = Pick<
+  RoutineTaskMarkEntity,
+  'dueDate' | 'status' | 'taskId' | 'turnUserId'
+>;
 
 // Spec 179 FR 17-21: the closed occurrences (done, skipped or missed) of the last 60 days of a family task, and the ended
 // TIMES_PER_WEEK weeks as one occurrence each, dated at their Sunday. Personal and archived tasks give nothing.

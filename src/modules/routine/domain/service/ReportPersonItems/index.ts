@@ -8,13 +8,6 @@ import {
 import { daysBetween } from '@routine/domain/service/LocalDay';
 import { DoneEntry, ReportOutcome, ReportUnit } from '@routine/domain/service/ReportOccurrences';
 
-export interface PersonItemRef {
-  name: string;
-  routineColor: string;
-  routineIcon: string;
-  routineId: string;
-  routineName: string;
-}
 export interface PersonItem {
   daysEarly: null | number;
   doneById: null | string;
@@ -37,6 +30,13 @@ export interface PersonItemCounts {
   missed: number;
   skipped: number;
 }
+export interface PersonItemRef {
+  name: string;
+  routineColor: string;
+  routineIcon: string;
+  routineId: string;
+  routineName: string;
+}
 export interface PersonItemsResult {
   counts: PersonItemCounts;
   items: PersonItem[];
@@ -55,6 +55,7 @@ export function filterItems(items: PersonItem[], filter: ReportFilter): PersonIt
       return items;
   }
 }
+
 function isCovered(item: PersonItem): boolean {
   return (
     item.relation === ReportRelation.IN_PLACE_OF ||
@@ -74,9 +75,14 @@ export function personItems(input: {
   units: ReportUnit[];
 }): PersonItemsResult {
   const { formerKey, userId } = input.person;
-  const doneBy = (id: null | string): boolean =>
-    formerKey === undefined ? id !== null && id === userId : input.formerKeyOf(id) === formerKey;
-  const owns = (id: null | string): boolean => id !== null && doneBy(id);
+  function doneBy(id: null | string): boolean {
+    return formerKey === undefined
+      ? id !== null && id === userId
+      : input.formerKeyOf(id) === formerKey;
+  }
+  function owns(id: null | string): boolean {
+    return id !== null && doneBy(id);
+  }
   const markOf = new Map(input.marks.map((mark) => [`${mark.taskId}|${mark.dueDate}`, mark]));
   const items: PersonItem[] = [];
 

@@ -3,6 +3,11 @@ import { DoneEntry, ReportUnit } from '@routine/domain/service/ReportOccurrences
 import { roundRate } from '@routine/domain/service/TaskCompletion';
 
 // Spec 183 FR 5-10: the numbers of one person for the period (see the decisions of the plan for what each one counts).
+export interface PeopleSummary {
+  fairShare: null | number;
+  people: PersonCard[];
+  unowned: null | UnownedSummary;
+}
 export interface PersonCard {
   // Marks done by the person that count (decision 2: DONE marks, not closed units).
   done: number;
@@ -24,18 +29,6 @@ export interface UnownedSummary {
   missed: number;
   skipped: number;
 }
-export interface PeopleSummary {
-  fairShare: null | number;
-  people: PersonCard[];
-  unowned: null | UnownedSummary;
-}
-
-function count<T>(items: T[], test: (item: T) => boolean): number {
-  return items.reduce((total, item) => total + (test(item) ? 1 : 0), 0);
-}
-function sumLoad(entries: DoneEntry[]): number {
-  return entries.reduce((total, entry) => total + (entry.weight ?? 0), 0);
-}
 
 export function summarizePeople(input: {
   entries: DoneEntry[];
@@ -43,8 +36,8 @@ export function summarizePeople(input: {
   formerKeyOf: (userId: null | string) => string;
   memberIds: string[];
   names: ReadonlyMap<string, string>;
-  unownedTasks: boolean;
   units: ReportUnit[];
+  unownedTasks: boolean;
   viewerId: string;
 }): PeopleSummary {
   const { entries, familyInScope, formerKeyOf, names, units, viewerId } = input;
@@ -69,7 +62,9 @@ export function summarizePeople(input: {
 
   function cardOf(userId: null | string, kind: ReportPersonKind, formerKey?: string): PersonCard {
     // The deleted account is matched by the null id; a former member by its id.
-    const mine = (id: null | string): boolean => (userId === null ? id === null : id === userId);
+    function mine(id: null | string): boolean {
+      return userId === null ? id === null : id === userId;
+    }
     const doneEntries = entries.filter((entry) => mine(entry.doneById));
     const own = units.filter((unit) => userId !== null && unit.ownerUserId === userId);
     const ownDone = count(own, (unit) => unit.outcome === 'DONE');
@@ -98,7 +93,9 @@ export function summarizePeople(input: {
     };
   }
 
-  const nameOf = (id: string): string => names.get(id) ?? '';
+  function nameOf(id: string): string {
+    return names.get(id) ?? '';
+  }
   const sortedMembers = [...members].sort(
     (left, right) => nameOf(left).localeCompare(nameOf(right)) || left.localeCompare(right),
   );
@@ -146,4 +143,11 @@ export function summarizePeople(input: {
         }
       : null,
   };
+}
+
+function count<T>(items: T[], test: (item: T) => boolean): number {
+  return items.reduce((total, item) => total + (test(item) ? 1 : 0), 0);
+}
+function sumLoad(entries: DoneEntry[]): number {
+  return entries.reduce((total, entry) => total + (entry.weight ?? 0), 0);
 }

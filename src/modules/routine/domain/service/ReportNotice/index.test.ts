@@ -7,8 +7,8 @@ import { noticeNumbers, periodsEndingBefore } from './index';
 function unit(outcome: ReportUnit['outcome'], ownerUserId: null | string): ReportUnit {
   return {
     ahead: false,
-    daysEarly: null,
     date: '2026-12-21',
+    daysEarly: null,
     doneById: null,
     kind: 'OCCURRENCE',
     outcome,
@@ -58,8 +58,8 @@ describe('noticeNumbers', () => {
 
     expect(noticeNumbers({ personal: false, units, viewerId: 'me' })).toEqual({
       done: 3,
-      missed: 1,
       mine: 100,
+      missed: 1,
       rate: 75,
     });
   });

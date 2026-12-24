@@ -9,6 +9,10 @@ import {
 } from '@routine/domain/service/LocalDay';
 
 // Spec 183: the Monday-to-Sunday week or the calendar month a report covers.
+export interface PeriodBucket {
+  from: string;
+  to: string;
+}
 export interface ReportPeriod {
   // The last day that counts: `end`, or today in the current period.
   countUntil: string;
@@ -19,10 +23,6 @@ export interface ReportPeriod {
   // The first and last `start` a request may ask for (12 months back up to the current period).
   range: { first: string; last: string };
   start: string;
-}
-export interface PeriodBucket {
-  from: string;
-  to: string;
 }
 
 // The period of the kind that contains `date`.
@@ -38,14 +38,14 @@ export function periodOf(kind: ReportKind, date: string): { end: string; start: 
   return { end: month.to, start: month.from };
 }
 // The period right before the one that starts on `start`.
+export function belongsTo(period: Pick<ReportPeriod, 'end' | 'start'>, date: string): boolean {
+  return date >= period.start && date <= period.end;
+}
 export function previousPeriod(kind: ReportKind, start: string): { end: string; start: string } {
   return periodOf(kind, addDays(start, -1));
 }
 export function sundayOfWeek(monday: string): string {
   return addDays(monday, 6);
-}
-export function belongsTo(period: Pick<ReportPeriod, 'end' | 'start'>, date: string): boolean {
-  return date >= period.start && date <= period.end;
 }
 // Spec 183 decision 13: 7 day buckets of a week; for a month the buckets split at the Mondays and at the month edges.
 export function periodBuckets(

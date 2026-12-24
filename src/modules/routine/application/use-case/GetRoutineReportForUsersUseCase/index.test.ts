@@ -1,16 +1,21 @@
 import { RoutineMarkStatus } from '@routine/domain/enum';
+import { addDays } from '@routine/domain/service/LocalDay';
 import {
   dailyFamilyTask,
   personalDaily,
   reportMark,
 } from '@routine/domain/service/ReportOccurrences/fixtures';
-import { addDays } from '@routine/domain/service/LocalDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies, swaps } from './index.mocks';
 
 // Monday 2026-12-28 09:00 in Sao Paulo.
 const monday = new Date('2026-12-28T12:00:00.000Z');
+function doneDays(taskId: string, from: string, count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    reportMark(taskId, addDays(from, index), RoutineMarkStatus.DONE, { doneById: 'user-a' }),
+  );
+}
 function user(userId: string, timeZone = 'America/Sao_Paulo') {
   return {
     accessibleOwners: [
@@ -21,11 +26,6 @@ function user(userId: string, timeZone = 'America/Sao_Paulo') {
     timeZone,
     userId,
   };
-}
-function doneDays(taskId: string, from: string, count: number) {
-  return Array.from({ length: count }, (_, index) =>
-    reportMark(taskId, addDays(from, index), RoutineMarkStatus.DONE, { doneById: 'user-a' }),
-  );
 }
 
 describe('GetRoutineReportForUsersUseCase', () => {
@@ -47,8 +47,8 @@ describe('GetRoutineReportForUsersUseCase', () => {
         done: 4,
         end: '2026-12-27',
         kind: 'WEEK',
-        missed: 3,
         mine: 57,
+        missed: 3,
         owner: { id: 'family-1', type: 'FAMILY' },
         rate: 57,
         start: '2026-12-21',

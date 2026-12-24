@@ -3,6 +3,7 @@ import { ReportMark } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineMarkStatus } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
 import { buildAlerts, closedOccurrences } from '@routine/domain/service/MissedStreak';
+import { ReportUnit } from '@routine/domain/service/ReportOccurrences';
 import {
   dailyFamilyTask,
   personalDaily,
@@ -12,7 +13,6 @@ import {
   reportMark,
   weeklyTask,
 } from '@routine/domain/service/ReportOccurrences/fixtures';
-import { ReportUnit } from '@routine/domain/service/ReportOccurrences';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { alertRuns, mostMissed, topStreaks } from './index';
@@ -112,18 +112,20 @@ describe('topStreaks', () => {
 
 describe('mostMissed', () => {
   it('SHOULD count the MISSED units by task, by count then name, at most three', () => {
-    const unit = (taskId: string, outcome: ReportUnit['outcome']): ReportUnit => ({
-      ahead: false,
-      daysEarly: null,
-      date: '2026-12-21',
-      doneById: null,
-      kind: 'OCCURRENCE',
-      outcome,
-      ownerUserId: null,
-      routineId: 'r',
-      routineOwner: OwnerType.FAMILY,
-      taskId,
-    });
+    function unit(taskId: string, outcome: ReportUnit['outcome']): ReportUnit {
+      return {
+        ahead: false,
+        date: '2026-12-21',
+        daysEarly: null,
+        doneById: null,
+        kind: 'OCCURRENCE',
+        outcome,
+        ownerUserId: null,
+        routineId: 'r',
+        routineOwner: OwnerType.FAMILY,
+        taskId,
+      };
+    }
     const tasks = new Map(
       ['a', 'b', 'c', 'd'].map((id) => [id, { name: id.toUpperCase(), routineId: 'r' }]),
     );

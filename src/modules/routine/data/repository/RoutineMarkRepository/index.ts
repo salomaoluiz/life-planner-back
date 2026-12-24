@@ -69,6 +69,17 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     return (await this.datasource.findMarks(input)).map(toMarkEntity);
   }
 
+  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]> {
+    const rows = await this.datasource.findMarkSummaries(input);
+
+    return rows.map((row) => ({
+      doneOn: fromDay(row.done_on),
+      dueDate: fromDay(row.due_date),
+      status: row.status as MarkLite['status'],
+      taskId: row.task_id,
+    }));
+  }
+
   async findReportMarks(input: {
     from: string;
     taskIds: string[];
@@ -86,17 +97,6 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
       taskId: row.task_id,
       turnUserId: row.turn_user_id,
       weight: row.weight,
-    }));
-  }
-
-  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]> {
-    const rows = await this.datasource.findMarkSummaries(input);
-
-    return rows.map((row) => ({
-      doneOn: fromDay(row.done_on),
-      dueDate: fromDay(row.due_date),
-      status: row.status as MarkLite['status'],
-      taskId: row.task_id,
     }));
   }
 

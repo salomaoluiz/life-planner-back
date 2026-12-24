@@ -18,6 +18,9 @@ import { buildReportUnits } from './index';
 
 type Input = Parameters<typeof buildReportUnits>[0];
 
+function line(unit: { date: string; outcome: string; ownerUserId: null | string }): string {
+  return `${unit.date}:${unit.outcome}:${unit.ownerUserId}`;
+}
 function run(input: Partial<Input> & Pick<Input, 'tasks'>) {
   return buildReportUnits({
     clock: REPORT_CLOCK,
@@ -28,9 +31,6 @@ function run(input: Partial<Input> & Pick<Input, 'tasks'>) {
     until: REPORT_TODAY,
     ...input,
   });
-}
-function line(unit: { date: string; outcome: string; ownerUserId: null | string }): string {
-  return `${unit.date}:${unit.outcome}:${unit.ownerUserId}`;
 }
 
 describe('buildReportUnits owners', () => {
@@ -47,7 +47,7 @@ describe('buildReportUnits owners', () => {
       }),
     ];
     const overrides = overridesOf([{ dueDate: '2026-12-22', taskId: 'task-1', userId: 'user-b' }]);
-    const { units } = run({ marks, overrides, tasks: [task], from: '2026-12-21' });
+    const { units } = run({ from: '2026-12-21', marks, overrides, tasks: [task] });
 
     expect(units.map(line).slice(0, 2)).toEqual([
       '2026-12-21:DONE:user-b',

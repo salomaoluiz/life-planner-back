@@ -7,12 +7,12 @@ import { ReportKind } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, clockIn, weekBounds } from '@routine/domain/service/LocalDay';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
-import { buildReportUnits } from '@routine/domain/service/ReportOccurrences';
 import {
-  NoticePeriod,
   noticeNumbers,
+  NoticePeriod,
   periodsEndingBefore,
 } from '@routine/domain/service/ReportNotice';
+import { buildReportUnits } from '@routine/domain/service/ReportOccurrences';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
@@ -21,8 +21,8 @@ export interface ReportNoticeEntry {
   done: number;
   end: string;
   kind: ReportKind;
-  missed: number;
   mine: null | number;
+  missed: number;
   owner: { id: string; type: OwnerType };
   rate: null | number;
   start: string;
@@ -183,8 +183,8 @@ function numbersOf(input: {
     done: numbers.done,
     end: period.end,
     kind: period.kind,
-    missed: numbers.missed,
     mine: numbers.mine,
+    missed: numbers.missed,
     owner: { id: access.ownerId, type: access.owner },
     rate: numbers.rate,
     start: period.start,

@@ -11,8 +11,8 @@ function unit(
 ): ReportUnit {
   return {
     ahead: false,
-    daysEarly: null,
     date,
+    daysEarly: null,
     doneById: null,
     kind: 'OCCURRENCE',
     outcome,

@@ -18,6 +18,20 @@ export const REPORT_TODAY = '2026-12-24';
 export const REPORT_CLOCK = { minutes: 600, today: REPORT_TODAY };
 export const REPORT_ZONE = 'America/Sao_Paulo';
 
+export function overridesOf(
+  rows: { dueDate: string; taskId: string; userId: string }[],
+): Map<string, RoutineTurnOverride> {
+  return new Map(rows.map((row) => [ownerKey(row.taskId, row.dueDate), overrideFixture(row)]));
+}
+export function personalDaily(overrides: Partial<DayTask> = {}): DayTask {
+  const task = dailyFamilyTask();
+
+  return {
+    ...task,
+    routine: { ...task.routine, id: 'routine-p', ownerId: 'user-a', ownerType: OwnerType.USER },
+    ...overrides,
+  };
+}
 export function reportMark(
   taskId: string,
   dueDate: string,
@@ -32,20 +46,6 @@ export function reportMark(
     taskId,
     turnUserId: null,
     weight: null,
-    ...overrides,
-  };
-}
-export function overridesOf(
-  rows: { dueDate: string; taskId: string; userId: string }[],
-): Map<string, RoutineTurnOverride> {
-  return new Map(rows.map((row) => [ownerKey(row.taskId, row.dueDate), overrideFixture(row)]));
-}
-export function personalDaily(overrides: Partial<DayTask> = {}): DayTask {
-  const task = dailyFamilyTask();
-
-  return {
-    ...task,
-    routine: { ...task.routine, id: 'routine-p', ownerId: 'user-a', ownerType: OwnerType.USER },
     ...overrides,
   };
 }

@@ -72,11 +72,11 @@ export interface IRoutineMarkDatasource {
   withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;
 }
 export type MarkRow = Prisma.RoutineTaskMarkGetPayload<object>;
+export type MarkSummaryRow = Pick<MarkRow, 'done_on' | 'due_date' | 'status' | 'task_id'>;
 export type ReportMarkRow = Pick<
   MarkRow,
   'done_by_id' | 'done_on' | 'due_date' | 'status' | 'task_id' | 'turn_user_id' | 'weight'
 >;
-export type MarkSummaryRow = Pick<MarkRow, 'done_on' | 'due_date' | 'status' | 'task_id'>;
 export type TaskWithRoutineRow = Prisma.RoutineTaskGetPayload<{
   include: { routine: true } & typeof TASK_INCLUDE;
 }>;

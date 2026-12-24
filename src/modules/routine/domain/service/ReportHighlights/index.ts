@@ -15,20 +15,6 @@ import { countedOutcomes } from '@routine/domain/service/TaskOccurrenceOutcomes'
 import { streakAndRecord, weekOutcomes } from '@routine/domain/service/TaskStreak';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-export interface StreakHighlight {
-  capped: boolean;
-  length: number;
-  name: string;
-  routineId: string;
-  taskId: string;
-  unit: 'OCCURRENCE' | 'WEEK';
-}
-export interface MissedHighlight {
-  missed: number;
-  name: string;
-  routineId: string;
-  taskId: string;
-}
 export interface AlertRun {
   count: number;
   endedById: null | string;
@@ -39,6 +25,20 @@ export interface AlertRun {
   taskId: string;
   to: string;
   userId: string;
+}
+export interface MissedHighlight {
+  missed: number;
+  name: string;
+  routineId: string;
+  taskId: string;
+}
+export interface StreakHighlight {
+  capped: boolean;
+  length: number;
+  name: string;
+  routineId: string;
+  taskId: string;
+  unit: 'OCCURRENCE' | 'WEEK';
 }
 
 function byName<T extends { name: string; taskId: string }>(left: T, right: T): number {
@@ -162,7 +162,7 @@ export function alertRuns(input: {
         .sort((left, right) => left.dueDate.localeCompare(right.dueDate));
       let missed: string[] = [];
 
-      const finish = (end: (typeof own)[number] | null): void => {
+      function finish(end: (typeof own)[number] | null): void {
         if (missed.length >= MISSED_STREAK_THRESHOLD) {
           const openSince = missed[MISSED_STREAK_THRESHOLD - 1];
           const endedOn = end?.dueDate ?? null;
@@ -184,7 +184,7 @@ export function alertRuns(input: {
         }
 
         missed = [];
-      };
+      }
 
       for (const item of own) {
         if (item.outcome === 'MISSED') {

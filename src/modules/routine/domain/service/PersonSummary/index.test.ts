@@ -9,23 +9,6 @@ const names = new Map([
   ['marina', 'Marina'],
   ['pedro', 'Pedro'],
 ]);
-const formerKeyOf = (id: null | string): string => (id === null ? 'fm-deleted' : `fm-${id}`);
-
-function unit(overrides: Partial<ReportUnit>): ReportUnit {
-  return {
-    ahead: false,
-    daysEarly: null,
-    date: '2026-12-21',
-    doneById: null,
-    kind: 'OCCURRENCE',
-    outcome: 'MISSED',
-    ownerUserId: null,
-    routineId: 'r1',
-    routineOwner: OwnerType.FAMILY,
-    taskId: 't1',
-    ...overrides,
-  };
-}
 function entry(overrides: Partial<DoneEntry>): DoneEntry {
   return {
     date: '2026-12-21',
@@ -40,6 +23,9 @@ function entry(overrides: Partial<DoneEntry>): DoneEntry {
     ...overrides,
   };
 }
+function formerKeyOf(id: null | string): string {
+  return id === null ? 'fm-deleted' : `fm-${id}`;
+}
 function run(
   units: ReportUnit[],
   entries: DoneEntry[],
@@ -51,11 +37,26 @@ function run(
     formerKeyOf,
     memberIds: ['alex', 'marina', 'pedro'],
     names,
-    unownedTasks: false,
     units,
+    unownedTasks: false,
     viewerId: 'pedro',
     ...extra,
   });
+}
+function unit(overrides: Partial<ReportUnit>): ReportUnit {
+  return {
+    ahead: false,
+    date: '2026-12-21',
+    daysEarly: null,
+    doneById: null,
+    kind: 'OCCURRENCE',
+    outcome: 'MISSED',
+    ownerUserId: null,
+    routineId: 'r1',
+    routineOwner: OwnerType.FAMILY,
+    taskId: 't1',
+    ...overrides,
+  };
 }
 
 describe('summarizePeople order', () => {
@@ -109,7 +110,7 @@ describe('summarizePeople covering', () => {
     const units = [
       unit({ outcome: 'MISSED' }),
       unit({ outcome: 'MISSED' }),
-      unit({ outcome: 'DONE', doneById: 'marina' }),
+      unit({ doneById: 'marina', outcome: 'DONE' }),
       unit({ outcome: 'SKIPPED' }),
     ];
     const entries = [entry({ doneById: 'marina', ownerUserId: null })];
