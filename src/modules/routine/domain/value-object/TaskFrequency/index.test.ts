@@ -43,4 +43,42 @@ describe('parseTaskFrequency', () => {
   ])('SHOULD refuse %s with FREQUENCY_INVALID', (_name, raw) => {
     expect(() => parseTaskFrequency(raw)).toThrow(refused);
   });
+
+  describe('floating (spec 185)', () => {
+    it('SHOULD give a WEEK interval no fixed weekdays', () => {
+      expect(
+        parseTaskFrequency({ interval: 2, kind: 'INTERVAL', unit: 'WEEK' }, { floating: true }),
+      ).toEqual({ interval: 2, kind: 'INTERVAL', unit: 'WEEK', weekdays: [] });
+    });
+
+    it('SHOULD refuse weekdays on a floating WEEK interval with FREQUENCY_INVALID', () => {
+      expect(() =>
+        parseTaskFrequency(
+          { interval: 2, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1] },
+          { floating: true },
+        ),
+      ).toThrow(refused);
+    });
+
+    it('SHOULD accept the other units', () => {
+      expect(
+        parseTaskFrequency({ interval: 90, kind: 'INTERVAL', unit: 'DAY' }, { floating: true }),
+      ).toEqual({ interval: 90, kind: 'INTERVAL', unit: 'DAY' });
+    });
+
+    it.each([
+      ['TIMES_PER_WEEK', { kind: 'TIMES_PER_WEEK', timesPerWeek: 2 }],
+      ['ONCE', { kind: 'ONCE' }],
+    ])('SHOULD refuse %s with SCHEDULE_MODE_NOT_ALLOWED', (_name, raw) => {
+      expect(() => parseTaskFrequency(raw, { floating: true })).toThrow(
+        expect.objectContaining({ code: RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED }),
+      );
+    });
+
+    it('SHOULD keep requiring weekdays without the option', () => {
+      expect(() => parseTaskFrequency({ interval: 1, kind: 'INTERVAL', unit: 'WEEK' })).toThrow(
+        refused,
+      );
+    });
+  });
 });

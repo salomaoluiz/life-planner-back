@@ -21,6 +21,7 @@ const client = {
   financialTransfer: { findMany: jest.fn() },
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
+  routineRoom: { findMany: jest.fn() },
   routineTask: { findMany: jest.fn() },
   routineTaskMark: { findMany: jest.fn() },
   tripChecklistItem: { findMany: jest.fn() },
@@ -273,5 +274,33 @@ describe('readGroup of a packing list', () => {
     expect(client.routineTask.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { archived_at: null, routine_id: 'routine-1' } }),
     );
+  });
+
+  it('SHOULD read the rooms of an owner in order as created items (spec 185)', async () => {
+    client.routineRoom.findMany.mockResolvedValue([
+      { id: 'room-1', name: 'Kitchen', position: 0 },
+      { id: 'room-2', name: 'Garage', position: 1 },
+    ]);
+
+    await expect(setup.readGroup(ActivityGroupKind.ROUTINE_ROOMS, 'owner-1')).resolves.toEqual([
+      {
+        action: 'CREATE',
+        entityId: 'room-1',
+        entityType: 'ROUTINE_ROOM',
+        label: 'Kitchen',
+        signature: 'Kitchen:0',
+      },
+      {
+        action: 'CREATE',
+        entityId: 'room-2',
+        entityType: 'ROUTINE_ROOM',
+        label: 'Garage',
+        signature: 'Garage:1',
+      },
+    ]);
+    expect(client.routineRoom.findMany).toHaveBeenCalledWith({
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      where: { owner_id: 'owner-1' },
+    });
   });
 });

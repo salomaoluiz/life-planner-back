@@ -1,4 +1,5 @@
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineScheduleMode } from '@routine/domain/enum';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -22,9 +23,14 @@ export interface RoutineTemplateItemData {
 }
 export interface RoutineTemplateTaskEntity {
   frequency: TaskFrequency;
+  // Spec 185: the stored choice (null: automatic).
+  maintenance: boolean | null;
   name: string;
   notes: null | string;
   position: number;
+  // Spec 185: room NAME, resolved by name key in the target owner.
+  room: null | string;
+  scheduleMode: RoutineScheduleMode;
   time: TaskTimeOfDay;
   weight: number;
 }

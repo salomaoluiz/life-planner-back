@@ -4,6 +4,7 @@ import {
   ROUTINE_TEMPLATE_GROUPS,
   RoutineDayPeriod,
   RoutineFrequencyKind,
+  RoutineScheduleMode,
   RoutineTemplateGroup,
   RoutineTimeKind,
 } from '@routine/domain/enum';
@@ -302,9 +303,12 @@ function toPreset(source: PresetSource, locale: Locale): RoutinePreset {
     name: source.name[locale],
     tasks: source.tasks.map((entry, position) => ({
       frequency: entry.frequency,
+      maintenance: null,
       name: entry.name[locale],
       notes: null,
       position,
+      room: null,
+      scheduleMode: RoutineScheduleMode.CALENDAR,
       time: entry.time,
       weight: entry.weight,
     })),

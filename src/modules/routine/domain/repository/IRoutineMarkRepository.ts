@@ -3,6 +3,7 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
+  FloatingMark,
   MarkLite,
   ReportMark,
   RoutineTaskMarkEntity,
@@ -33,19 +34,40 @@ export interface IRoutineMarkRepository {
   }): Promise<DayTask[]>;
   // Spec 176: ONE read, the active tasks of the active routines of the family (same shape as `findDayTasks`).
   findFamilyTasks(familyId: string): Promise<DayTask[]>;
-  // ONE read: the marks of the window plus every mark of the open ONCE tasks.
+  // ONE statement: the marks of the window plus every mark of the open ONCE tasks plus (spec 185) the LATEST mark of each
+  // `floatingTaskIds` task, which carries `closedSinceRotation` (a mark in the window that is also the latest carries it too).
   findMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     onceTaskIds: string[];
     taskIds: string[];
     to: string;
-  }): Promise<RoutineTaskMarkEntity[]>;
-  // Spec 183: ONE statement, seven scalar columns, of the marks of the tasks due in [from, to] (no query without tasks).
-  findReportMarks(input: { from: string; taskIds: string[]; to: string }): Promise<ReportMark[]>;
-  // Spec 182: ONE statement, scalar columns only, of every mark of the routine's tasks due on or after `from`.
-  findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]>;
-  // Spec 182: ONE read, the marks of one task due in [from, to] (plus every mark of the task when `once`).
+  }): Promise<(FloatingMark | RoutineTaskMarkEntity)[]>;
+  // Spec 185: ONE statement for the maintenance list: the window rows, the latest mark per task and the latest DONE mark per task.
+  findMaintenanceMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<MaintenanceMarks>;
+  // Spec 183: ONE statement, seven scalar columns, of the marks of the tasks due in [from, to] (no query without tasks);
+  // spec 185 adds the latest mark of each floating task.
+  findReportMarks(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<ReportMark[]>;
+  // Spec 182: ONE statement, scalar columns only, of every mark of the routine's tasks due on or after `from`
+  // (spec 185: plus the latest mark of each floating task, whatever its date).
+  findMarkSummaries(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    routineId: string;
+  }): Promise<MarkLite[]>;
+  // Spec 182: ONE read, the marks of one task due in [from, to] (plus every mark of the task when `once`, and the latest mark
+  // when `floating`, spec 185).
   findTaskMarks(input: {
+    floating?: boolean;
     from: string;
     once: boolean;
     taskId: string;
@@ -62,6 +84,14 @@ export interface IRoutineMarkRepository {
   // Locks the task row (SELECT ... FOR UPDATE) inside one transaction, then runs the work.
   withTaskLock<T>(taskId: string, work: (marks: MarkTx) => Promise<T>): Promise<T>;
 }
+// Spec 185: what the maintenance list reads in one statement.
+export interface MaintenanceMarks {
+  // The latest DONE mark per task.
+  lastDone: Map<string, RoutineTaskMarkEntity>;
+  // The latest mark per task (done or skipped), with the marks closed since the rotation anchor.
+  latest: Map<string, FloatingMark>;
+  window: RoutineTaskMarkEntity[];
+}
 export interface MarkTx {
   countDoneInRange(
     taskId: string,
@@ -77,6 +107,10 @@ export interface MarkTx {
   // Spec 179: the OPEN requests with any of the occurrences on either side become EXPIRED / MARKED; returns how many.
   expireOpenRequestsOn(taskId: string, dueDates: string[]): Promise<number>;
   find(taskId: string, dueDate: string): Promise<null | RoutineTaskMarkEntity>;
+  // Spec 185: the LATEST mark of the task (by due date) with the marks closed since the rotation anchor; null without marks.
+  latest(taskId: string): Promise<FloatingMark | null>;
+  // Spec 185: the latest mark of the task due BEFORE `dueDate` (the anchor an undo falls back to).
+  previousTo(taskId: string, dueDate: string): Promise<null | RoutineTaskMarkEntity>;
   // Spec 179: the marks of the task on those dates, ONE read.
   findMany(taskId: string, dueDates: string[]): Promise<RoutineTaskMarkEntity[]>;
   // Spec 177 FR 5: the per-date override of the occurrence (its owner is the stored turn of the mark).
@@ -92,6 +126,8 @@ export interface RoutineMarkWrite {
   id: string;
   markedAt: Date;
   markedById: string;
+  // Spec 185: optional note of a DONE mark; absent or null stores no note.
+  note?: null | string;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;

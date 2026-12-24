@@ -1,6 +1,9 @@
 import { toDay } from '@routine/data/datasource/mapper/RoutineTaskMapper';
-import { MarkRow } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
-import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import {
+  FloatingMarkRow,
+  MarkRow,
+} from '@routine/data/repository/datasource/IRoutineMarkDatasource';
+import { FloatingMark, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
 import { RoutineMarkWrite } from '@routine/domain/repository';
 
@@ -15,11 +18,16 @@ export function toMarkData(write: RoutineMarkWrite) {
     done_on: toDay(write.doneOn),
     marked_at: write.markedAt,
     marked_by_id: write.markedById,
+    note: write.note ?? null,
     skip_reason: write.skipReason,
     skip_reason_key: write.skipReasonKey,
     status: write.status,
     weight: write.weight,
   };
+}
+// Spec 185: a latest-mark row from the raw statements (`closed_since_rotation` is a scalar column of that statement).
+export function toFloatingMark(row: FloatingMarkRow): FloatingMark {
+  return { ...toMarkEntity(row), closedSinceRotation: row.closed_since_rotation ?? 0 };
 }
 export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
   return {
@@ -29,6 +37,7 @@ export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
     id: row.id,
     markedAt: row.marked_at,
     markedById: row.marked_by_id,
+    note: row.note,
     skipReason: row.skip_reason,
     skipReasonKey: row.skip_reason_key as null | RoutineSkipReasonKey,
     status: row.status as RoutineMarkStatus,

@@ -10,6 +10,7 @@ import {
   RoutineDayPeriod,
   RoutineFrequencyKind,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { maskToWeekdays, weekdaysToMask } from '@routine/domain/service/RoutineRules';
@@ -42,8 +43,11 @@ export function frequencyColumns(
         frequency_kind: frequency.kind,
         frequency_unit: frequency.unit,
         times_per_week: null,
+        // Spec 185: a WEEK interval with no fixed days (FROM_LAST_DONE) stores NULL.
         weekdays:
-          frequency.unit === RecurrenceUnit.WEEK ? weekdaysToMask(frequency.weekdays) : null,
+          frequency.unit === RecurrenceUnit.WEEK && frequency.weekdays.length > 0
+            ? weekdaysToMask(frequency.weekdays)
+            : null,
       };
     case RoutineFrequencyKind.ONCE:
       return {
@@ -109,7 +113,7 @@ export function toFrequency(row: FrequencyColumns): TaskFrequency {
       interval,
       kind: RoutineFrequencyKind.INTERVAL,
       unit: RecurrenceUnit.WEEK,
-      weekdays: maskToWeekdays(row.weekdays as number),
+      weekdays: row.weekdays === null ? [] : maskToWeekdays(row.weekdays),
     };
   }
 
@@ -129,11 +133,15 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     endDate: row.end_date ? fromDay(row.end_date) : null,
     frequency: toFrequency(row),
     id: row.id,
+    lastDoneBefore: row.last_done_before ? fromDay(row.last_done_before) : null,
+    maintenance: row.maintenance,
     name: row.name,
     notes: row.notes,
+    roomId: row.room_id,
     rotation: toRotation(row),
     routineId: row.routine_id,
     scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
+    scheduleMode: row.schedule_mode as RoutineScheduleMode,
     startDate: fromDay(row.start_date),
     time: toTime(row),
     updatedAt: row.updated_at,

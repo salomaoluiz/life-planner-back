@@ -7,6 +7,8 @@ export type ReportMark = Pick<
   RoutineTaskMarkEntity,
   'doneById' | 'doneOn' | 'dueDate' | 'status' | 'taskId' | 'turnUserId' | 'weight'
 >;
+// Spec 185: a latest-mark row also carries how many marks of the task are on or after the rotation anchor (0 without rotation).
+export type FloatingMark = { closedSinceRotation: number } & RoutineTaskMarkEntity;
 // Spec 174: one row per task and due date; dates are `YYYY-MM-DD`.
 export interface RoutineTaskMarkEntity {
   doneById: null | string;
@@ -15,6 +17,8 @@ export interface RoutineTaskMarkEntity {
   id: string;
   markedAt: Date;
   markedById: null | string;
+  // Spec 185: optional note of a DONE mark.
+  note: null | string;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;

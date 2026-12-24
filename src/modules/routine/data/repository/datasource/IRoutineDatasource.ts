@@ -1,6 +1,7 @@
 import { Prisma } from '@db/client';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import {
+  RoomMoveStep,
   RoutineTaskUpdate,
   RoutineTaskWrite,
   RoutineUpdate,
@@ -74,6 +75,7 @@ export interface IRoutineDatasource {
     owner: OwnerType,
     ownerId: string,
     assigneeUserId: string,
+    rooms?: RoomMoveStep[],
   ): Promise<RoutineRow>;
   reanchorRotationsOfMember(
     familyId: string,

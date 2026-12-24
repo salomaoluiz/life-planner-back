@@ -4,6 +4,7 @@ import {
   ROUTINE_TASK_WEIGHT,
   ROUTINE_TEMPLATE_LIMITS,
   RoutineErrorCode,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { nameKey } from '@routine/domain/service/RoutineRules';
@@ -76,6 +77,16 @@ export function assertTemplateTasks(tasks: TemplateTaskDraft[]): RoutineTemplate
 
     const notes = task.notes?.trim() ?? '';
 
-    return { frequency, name, notes: notes === '' ? null : notes, position, time, weight };
+    return {
+      frequency,
+      maintenance: null,
+      name,
+      notes: notes === '' ? null : notes,
+      position,
+      room: null,
+      scheduleMode: RoutineScheduleMode.CALENDAR,
+      time,
+      weight,
+    };
   });
 }

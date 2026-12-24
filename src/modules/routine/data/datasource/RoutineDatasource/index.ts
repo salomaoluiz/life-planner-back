@@ -21,6 +21,7 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineAssignmentMode, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import {
+  RoomMoveStep,
   RoutineRotationWrite,
   RoutineTaskUpdate,
   RoutineTaskWrite,
@@ -129,6 +130,12 @@ function taskData(
       : { schedule_changed_on: toDay(write.scheduleChangedOn) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
     ...(write.weight === undefined ? {} : { weight: write.weight }),
+    ...(write.roomId === undefined ? {} : { room_id: write.roomId }),
+    ...(write.scheduleMode === undefined ? {} : { schedule_mode: write.scheduleMode }),
+    ...(write.lastDoneBefore === undefined
+      ? {}
+      : { last_done_before: write.lastDoneBefore === null ? null : toDay(write.lastDoneBefore) }),
+    ...(write.maintenance === undefined ? {} : { maintenance: write.maintenance }),
     ...(write.rotation === undefined
       ? {}
       : {
@@ -138,6 +145,47 @@ function taskData(
               : RoutineAssignmentMode.ROTATION,
         }),
   };
+}
+
+// Spec 185: the tasks of the moved routine follow their rooms (one statement per old room), then any room still owned by another
+// owner is cleared. A new room takes the position the caller computed; the unique name key answers a twin as P2002.
+async function moveRooms(
+  tx: Prisma.TransactionClient,
+  input: { id: string; owner: OwnerType; ownerId: string; steps: RoomMoveStep[] },
+): Promise<void> {
+  for (const step of input.steps) {
+    let target: null | string = null;
+
+    if (step.to.kind === 'EXISTING') {
+      target = step.to.roomId;
+    } else if (step.to.kind === 'CREATE') {
+      const created = await tx.routineRoom.create({
+        data: {
+          color: step.to.room.color,
+          icon: step.to.room.icon,
+          name: step.to.room.name,
+          owner: input.owner,
+          owner_id: input.ownerId,
+          position: step.to.room.position,
+        },
+      });
+
+      target = created.id;
+    }
+
+    await tx.routineTask.updateMany({
+      data: { room_id: target },
+      where: { room_id: step.fromRoomId, routine_id: input.id },
+    });
+  }
+
+  await tx.routineTask.updateMany({
+    data: { room_id: null },
+    where: {
+      room: { OR: [{ owner: { not: input.owner } }, { owner_id: { not: input.ownerId } }] },
+      routine_id: input.id,
+    },
+  });
 }
 
 @Injectable()
@@ -407,6 +455,7 @@ export class RoutineDatasource implements IRoutineDatasource {
     owner: OwnerType,
     ownerId: string,
     assigneeUserId: string,
+    rooms: RoomMoveStep[] = [],
   ): Promise<RoutineRow> {
     try {
       return await this.db.client.$transaction(async (tx) => {
@@ -430,6 +479,7 @@ export class RoutineDatasource implements IRoutineDatasource {
         await tx.routineTaskAssignee.createMany({
           data: taskIds.map((task_id) => ({ task_id, user_id: assigneeUserId })),
         });
+        await moveRooms(tx, { id, owner, ownerId, steps: rooms });
 
         return routine;
       });

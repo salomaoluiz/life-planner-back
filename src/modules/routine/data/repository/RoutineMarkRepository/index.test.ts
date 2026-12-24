@@ -8,6 +8,7 @@ const datasource = {
   countByRoutine: jest.fn(),
   countByTasks: jest.fn(),
   findDayTasks: jest.fn(),
+  findMaintenanceMarks: jest.fn(),
   findMarks: jest.fn(),
   findMarkSummaries: jest.fn(),
   findReportMarks: jest.fn(),
@@ -308,5 +309,83 @@ describe('RoutineMarkRepository', () => {
       from: '2026-12-21',
       to: '2026-12-27',
     });
+  });
+
+  it('SHOULD map the room of a day task AND leave it null without one (spec 185)', async () => {
+    const repository = await setup();
+    const room = { color: '#C2410C', icon: 'x', id: 'room-1', name: 'Kitchen', position: 0 };
+
+    datasource.findDayTasks.mockResolvedValue([
+      { ...taskRow, room, routine: { ...routineRow, owner: 'FAMILY', owner_id: 'f1' } },
+      { ...taskRow, id: 't-2', room: null, routine: routineRow },
+    ]);
+
+    const [withRoom, without] = await repository.findDayTasks([
+      { owner: OwnerType.FAMILY, ownerId: 'f1' },
+    ]);
+
+    expect(withRoom.room).toEqual(room);
+    expect(without.room).toBeNull();
+  });
+
+  it('SHOULD give the closed count only to the latest-mark rows of findMarks (spec 185)', async () => {
+    const repository = await setup();
+    const input = {
+      floatingTaskIds: ['t-1'],
+      from: '2026-12-14',
+      onceTaskIds: [],
+      taskIds: ['t-1'],
+      to: '2026-12-28',
+    };
+
+    datasource.findMarks.mockResolvedValue([
+      { ...markRow, closed_since_rotation: null, note: null },
+      { ...markRow, closed_since_rotation: 2, id: 'm-2', note: 'x' },
+    ]);
+
+    const [plain, latest] = await repository.findMarks(input);
+
+    expect(datasource.findMarks).toHaveBeenCalledWith(input);
+    expect(plain).not.toHaveProperty('closedSinceRotation');
+    expect(latest).toMatchObject({ closedSinceRotation: 2, id: 'm-2', note: 'x' });
+  });
+
+  it('SHOULD sort the maintenance rows into the window, the latest and the latest DONE per task', async () => {
+    const repository = await setup();
+
+    datasource.findMaintenanceMarks.mockResolvedValue([
+      { ...markRow, closed_since_rotation: null, kind: 'WINDOW', note: null },
+      { ...markRow, closed_since_rotation: 1, id: 'm-2', kind: 'LATEST', note: null },
+      { ...markRow, closed_since_rotation: null, id: 'm-3', kind: 'LAST_DONE', note: null },
+    ]);
+
+    const result = await repository.findMaintenanceMarks({
+      from: '2026-10-18',
+      taskIds: ['t-1'],
+      to: '2026-12-24',
+    });
+
+    expect(result.window.map((mark) => mark.id)).toEqual(['m-1']);
+    expect(result.latest.get('t-1')).toMatchObject({ closedSinceRotation: 1, id: 'm-2' });
+    expect(result.lastDone.get('t-1')?.id).toBe('m-3');
+  });
+
+  it('SHOULD read the latest AND the previous mark inside the task lock (spec 185)', async () => {
+    const repository = await setup();
+    const unit = {
+      latest: jest.fn().mockResolvedValueOnce({ ...markRow, closed_since_rotation: 3, note: null }),
+      previousTo: jest.fn().mockResolvedValueOnce(null),
+    };
+
+    datasource.withTaskLock.mockImplementation(async (_id, work) => work(unit));
+
+    const result = await repository.withTaskLock('t-1', async (marks) => ({
+      latest: await marks.latest('t-1'),
+      previous: await marks.previousTo('t-1', '2026-12-21'),
+    }));
+
+    expect(result.latest).toMatchObject({ closedSinceRotation: 3, taskId: 't-1' });
+    expect(result.previous).toBeNull();
+    expect(unit.previousTo).toHaveBeenCalledWith('t-1', '2026-12-21');
   });
 });

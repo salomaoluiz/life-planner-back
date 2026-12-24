@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DEFAULT_ROOM_ICON, roomPresets } from '@routine/domain/service/RoomPresets';
 import { routinePresets } from '@routine/domain/service/RoutineTemplatePresets';
 
 // Spec 173: the two migrations are additive (new types, tables and indexes only) and keep the CHECKs the rules need.
@@ -431,6 +432,90 @@ describe('spec 184 preset icons', () => {
   it('SHOULD use icons of the seeded catalog', () => {
     for (const preset of routinePresets().presets) {
       expect(seed).toContain(`('${preset.icon}',`);
+    }
+  });
+});
+
+// Spec 185: rooms, schedule mode, maintenance and mark note. Additive apart from the weekdays CHECK swap (no data touched).
+const rooms = readFileSync(
+  join(root, '20261231101600_routine_rooms_and_maintenance', 'migration.sql'),
+  'utf8',
+);
+const roomType = readFileSync(
+  join(root, '20261231101700_activity_routine_room_type', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 185 migrations', () => {
+  const code = (sql: string) =>
+    sql
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+
+  it('SHOULD only drop the two weekdays CHECK constraints and nothing else destructive', () => {
+    const body = code(rooms).replace(/ON DELETE SET NULL/g, '');
+
+    expect(body.match(/\bDROP\b/gi)).toHaveLength(2);
+    expect(body.match(/DROP CONSTRAINT "routine(_template)?_tasks_weekdays_check"/g)).toHaveLength(
+      2,
+    );
+    expect(body).not.toMatch(/\b(TRUNCATE|DELETE|RENAME)\b|ALTER\s+TYPE|ALTER\s+COLUMN/i);
+    expect(code(roomType)).not.toMatch(/\b(DROP|TRUNCATE|DELETE)\b/i);
+  });
+
+  it('SHOULD add the activity enum value in its own migration', () => {
+    expect(roomType).toContain(`"ActivityEntityType" ADD VALUE 'ROUTINE_ROOM'`);
+  });
+
+  it('SHOULD key the room name with immutable_unaccent', () => {
+    expect(rooms).toMatch(
+      /"routine_rooms_owner_name_key"[\s\S]*lower\(immutable_unaccent\("name"\)\)/,
+    );
+  });
+
+  it('SHOULD let the weekdays CHECK accept a FROM_LAST_DONE week without weekdays', () => {
+    expect(rooms).toContain(`"schedule_mode" = 'FROM_LAST_DONE'`);
+    expect(rooms).toContain('"routine_tasks_weekdays_check"');
+    expect(rooms).toContain('"routine_template_tasks_weekdays_check"');
+  });
+
+  it.each([
+    'routine_rooms_color_check',
+    'routine_rooms_position_check',
+    'routine_tasks_schedule_mode_check',
+    'routine_tasks_last_done_before_check',
+    'routine_task_marks_note_check',
+    'routine_template_tasks_schedule_mode_check',
+  ])('SHOULD define %s', (name) => {
+    expect(rooms).toContain(name);
+  });
+
+  it('SHOULD null the room of a task when the room is deleted', () => {
+    expect(rooms).toMatch(/"routine_tasks_room_id_fkey"[\s\S]*ON DELETE SET NULL/);
+  });
+
+  it('SHOULD sort after the 184 migrations', () => {
+    const names = readdirSync(root).filter((name) => /^\d{14}_/.test(name));
+
+    expect(names.indexOf('20261231101600_routine_rooms_and_maintenance')).toBeGreaterThan(
+      names.indexOf('20261231101500_activity_routine_template_type'),
+    );
+    expect(names.indexOf('20261231101700_activity_routine_room_type')).toBeGreaterThan(
+      names.indexOf('20261231101600_routine_rooms_and_maintenance'),
+    );
+  });
+});
+
+// Spec 185 FR 2: every room preset icon (plus the default icon and `tools`) exists in the seeded icon catalog (058 plus the 116 stock additions).
+describe('spec 185 room preset icons', () => {
+  const catalog =
+    readFileSync(join(root, '20261030000100_category_icons', 'migration.sql'), 'utf8') +
+    readFileSync(join(root, '20261126120000_stock_catalog_appearance', 'migration.sql'), 'utf8');
+
+  it('SHOULD use icons of the seeded catalog', () => {
+    for (const icon of [...roomPresets().map((room) => room.icon), DEFAULT_ROOM_ICON, 'tools']) {
+      expect(catalog).toContain(`('${icon}',`);
     }
   });
 });

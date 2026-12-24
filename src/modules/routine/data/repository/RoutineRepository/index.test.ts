@@ -279,4 +279,14 @@ describe('RoutineRepository', () => {
     expect(locked.map((task) => task.id)).toEqual(['t-1']);
     expect(datasource.createTasksLocked).toHaveBeenCalledWith('r-1', 'u1', decide);
   });
+
+  it('SHOULD pass the room moves of an owner change to the datasource (spec 185)', async () => {
+    const repository = await setup();
+    const rooms = [{ fromRoomId: 'p1', to: { kind: 'CLEAR' as const } }];
+
+    datasource.moveRoutine.mockResolvedValue(routineRow);
+    await repository.moveRoutine('r-1', OwnerType.FAMILY, 'fam-1', 'u1', rooms);
+
+    expect(datasource.moveRoutine).toHaveBeenCalledWith('r-1', 'FAMILY', 'fam-1', 'u1', rooms);
+  });
 });

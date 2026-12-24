@@ -3,7 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
 import { toOverrideEntity } from '@routine/data/datasource/mapper/RoutineSwapMapper';
 import { fromDay, toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
-import { toMarkEntity } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
+import {
+  toFloatingMark,
+  toMarkEntity,
+} from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
 import {
   DayTaskRow,
   IRoutineMarkDatasource,
@@ -13,16 +16,31 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
+  FloatingMark,
   MarkLite,
   ReportMark,
   RoutineTaskMarkEntity,
 } from '@routine/domain/entity/RoutineTaskMarkEntity';
-import { DoneWeightRow, IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
+import {
+  DoneWeightRow,
+  IRoutineMarkRepository,
+  MaintenanceMarks,
+  MarkTx,
+} from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 function toDayTask(row: DayTaskRow): DayTask {
   return {
     ...toTaskEntity(row),
+    room: row.room
+      ? {
+          color: row.room.color,
+          icon: row.room.icon,
+          id: row.room.id,
+          name: row.room.name,
+          position: row.room.position,
+        }
+      : null,
     routine: {
       archived: row.routine.archived_at !== null,
       archivedAt: row.routine.archived_at,
@@ -60,16 +78,46 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     return this.findDayTasks([{ owner: OwnerType.FAMILY, ownerId: familyId }]);
   }
 
+  async findMaintenanceMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<MaintenanceMarks> {
+    const rows = await this.datasource.findMaintenanceMarks(input);
+    const result: MaintenanceMarks = { lastDone: new Map(), latest: new Map(), window: [] };
+
+    for (const row of rows) {
+      if (row.kind === 'WINDOW') {
+        result.window.push(toMarkEntity(row));
+      } else if (row.kind === 'LATEST') {
+        result.latest.set(row.task_id, toFloatingMark(row));
+      } else {
+        result.lastDone.set(row.task_id, toMarkEntity(row));
+      }
+    }
+
+    return result;
+  }
+
   async findMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     onceTaskIds: string[];
     taskIds: string[];
     to: string;
-  }): Promise<RoutineTaskMarkEntity[]> {
-    return (await this.datasource.findMarks(input)).map(toMarkEntity);
+  }): Promise<(FloatingMark | RoutineTaskMarkEntity)[]> {
+    const rows = await this.datasource.findMarks(input);
+
+    return rows.map((row) =>
+      row.closed_since_rotation === null ? toMarkEntity(row) : toFloatingMark(row),
+    );
   }
 
-  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]> {
+  async findMarkSummaries(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    routineId: string;
+  }): Promise<MarkLite[]> {
     const rows = await this.datasource.findMarkSummaries(input);
 
     return rows.map((row) => ({
@@ -81,6 +129,7 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
   }
 
   async findReportMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     taskIds: string[];
     to: string;
@@ -109,6 +158,7 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
   }
 
   async findTaskMarks(input: {
+    floating?: boolean;
     from: string;
     once: boolean;
     taskId: string;
@@ -167,6 +217,16 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
         },
         findOverrides: async (id, dueDates) =>
           (await unit.findOverrides(id, dueDates)).map(toOverrideEntity),
+        latest: async (id) => {
+          const row = await unit.latest(id);
+
+          return row ? toFloatingMark(row) : null;
+        },
+        previousTo: async (id, dueDate) => {
+          const row = await unit.previousTo(id, dueDate);
+
+          return row ? toMarkEntity(row) : null;
+        },
         upsert: async (write) => toMarkEntity(await unit.upsert(write)),
       }),
     );

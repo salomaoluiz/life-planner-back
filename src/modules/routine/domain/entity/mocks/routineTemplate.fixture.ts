@@ -2,7 +2,12 @@ import {
   RoutineTemplateEntity,
   RoutineTemplateTaskEntity,
 } from '@routine/domain/entity/RoutineTemplateEntity';
-import { RecurrenceUnit, RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
+import {
+  RecurrenceUnit,
+  RoutineFrequencyKind,
+  RoutineScheduleMode,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import { IRoutineTemplateRepository } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -45,9 +50,12 @@ export function routineTemplateTaskFixture(
 ): RoutineTemplateTaskEntity {
   return {
     frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+    maintenance: null,
     name: 'Feed',
     notes: null,
     position: 0,
+    room: null,
+    scheduleMode: RoutineScheduleMode.CALENDAR,
     time: { kind: RoutineTimeKind.ANY },
     weight: 2,
     ...overrides,

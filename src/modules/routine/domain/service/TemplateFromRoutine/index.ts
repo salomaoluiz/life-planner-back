@@ -19,9 +19,13 @@ export function templateTasksFromRoutine(input: {
     })
     .map((task, position) => ({
       frequency: task.frequency,
+      maintenance: task.maintenance,
       name: task.name,
       notes: task.notes,
       position,
+      // Spec 185: the room NAME travels (resolved by name key in the target owner); the use case fills it from the rooms it reads.
+      room: null,
+      scheduleMode: task.scheduleMode,
       time: task.time,
       weight: input.ownerType === OwnerType.FAMILY ? task.weight : ROUTINE_TASK_WEIGHT.DEFAULT,
     }));

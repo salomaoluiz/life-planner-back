@@ -180,6 +180,21 @@ async function routineTaskMarks(client: PrismaClient, id: string): Promise<Activ
     signature: `${row.status}:${row.skip_reason_key ?? ''}:${row.skip_reason ?? ''}`,
   }));
 }
+// Spec 185: the rooms of an owner in order (a reorder); id is the owner id.
+async function routineRooms(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const rows = await client.routineRoom.findMany({
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    where: { owner_id: id },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_ROOM,
+    label: row.name,
+    signature: `${row.name}:${row.position}`,
+  }));
+}
 // Spec 184: the active tasks of a routine as created items; id is the routine id.
 async function routineTasks(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
   const rows = await client.routineTask.findMany({
@@ -220,6 +235,7 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.PREPAYMENT_ROWS]: async (client, id) =>
     transactions(client, { prepayment_id: id }),
   [ActivityGroupKind.RECURRENCE_ROWS]: recurrenceRows,
+  [ActivityGroupKind.ROUTINE_ROOMS]: routineRooms,
   [ActivityGroupKind.ROUTINE_TASK_MARKS]: routineTaskMarks,
   [ActivityGroupKind.ROUTINE_TASKS]: routineTasks,
   [ActivityGroupKind.SPLIT_ROWS]: async (client, id) => transactions(client, { split_id: id }),

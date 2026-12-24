@@ -2233,6 +2233,7 @@ enum ActivityEntityType {
   ROUTINE_SWAP_REQUEST
   ROUTINE_TURN_OVERRIDE
   ROUTINE_TEMPLATE
+  ROUTINE_ROOM
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3603,6 +3604,11 @@ model RoutineTask {
   end_date           DateTime?             @db.Date
   // Spec 182: the day the due dates last changed (frequency or start date edit); history counts from here.
   schedule_changed_on DateTime?            @db.Date
+  // Spec 185: optional room of the routine's owner, schedule mode, the "last done before" date and the maintenance choice (null = automatic).
+  room_id            String?
+  schedule_mode      RoutineScheduleMode   @default(CALENDAR)
+  last_done_before   DateTime?             @db.Date
+  maintenance        Boolean?
   time_kind          RoutineTimeKind
   time_of_day        DateTime?             @db.Time(0)
   day_period         RoutineDayPeriod?
@@ -3614,6 +3620,7 @@ model RoutineTask {
 
   routine   Routine               @relation(fields: [routine_id], references: [id], onDelete: Cascade)
   creator   User?                 @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  room      RoutineRoom?          @relation(fields: [room_id], references: [id], onDelete: SetNull)
   assignees RoutineTaskAssignee[]
   marks     RoutineTaskMark[]
   rotation  RoutineTaskRotation?
@@ -3622,6 +3629,7 @@ model RoutineTask {
   turn_overrides     RoutineTaskTurnOverride[]
 
   @@index([routine_id])
+  @@index([room_id])
   @@map("routine_tasks")
 }
 
@@ -3661,11 +3669,50 @@ model RoutineTemplateTask {
   time_of_day        DateTime?            @db.Time(0)
   day_period         RoutineDayPeriod?
   weight             Int                  @default(2) @db.SmallInt
+  // Spec 185: room name (resolved by name key in the target owner), schedule mode and maintenance choice.
+  room_name          String?              @db.VarChar(40)
+  schedule_mode      RoutineScheduleMode  @default(CALENDAR)
+  maintenance        Boolean?
 
   template RoutineTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
 
   @@unique([template_id, position])
   @@map("routine_template_tasks")
+}
+
+// Spec 185: how a task counts its due dates. CALENDAR = fixed by the calendar; FROM_LAST_DONE = last time done + interval.
+enum RoutineScheduleMode {
+  CALENDAR
+  FROM_LAST_DONE
+}
+
+// Spec 185: rooms of an owner (owner pattern of `routines`, no FK to the family). The unique name key, CHECKs
+// and the weekdays CHECK swap are in the migration (expression index Prisma cannot express).
+model RoutineRoom {
+  id         String    @id @default(uuid())
+  owner      OwnerType
+  owner_id   String
+  name       String    @db.VarChar(40)
+  color      String    @db.VarChar(7)
+  icon       String    @db.VarChar(64)
+  position   Int       @db.SmallInt
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @db.Timestamptz(6)
+
+  tasks RoutineTask[]
+
+  @@index([owner, owner_id, position])
+  @@map("routine_rooms")
+}
+
+// Spec 185: marks that the default rooms were seeded for an owner (deleting every room never reseeds).
+model RoutineRoomList {
+  owner     OwnerType
+  owner_id  String
+  seeded_at DateTime  @db.Timestamptz(6)
+
+  @@id([owner, owner_id])
+  @@map("routine_room_lists")
 }
 
 model RoutineTaskAssignee {
@@ -3707,6 +3754,8 @@ model RoutineTaskMark {
   skip_reason     String?            @db.VarChar(200)
   // Spec 176: the task weight when the mark was written (null: personal or legacy mark).
   weight          Int?               @db.SmallInt
+  // Spec 185: optional note of a DONE mark (CHECK in the migration).
+  note            String?            @db.VarChar(200)
   created_at      DateTime           @default(now()) @db.Timestamptz(6)
   updated_at      DateTime           @updatedAt @db.Timestamptz(6)
 

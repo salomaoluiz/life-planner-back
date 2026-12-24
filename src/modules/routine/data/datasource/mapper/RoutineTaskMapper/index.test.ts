@@ -1,4 +1,6 @@
 import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
+import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
+import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 
 import {
   frequencyColumns,
@@ -26,11 +28,15 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     frequency_kind: 'INTERVAL',
     frequency_unit: 'WEEK',
     id: 't-1',
+    last_done_before: null,
+    maintenance: null,
     name: 'Trash',
     notes: null,
+    room_id: null,
     rotation: null,
     routine_id: 'r-1',
     schedule_changed_on: null,
+    schedule_mode: 'CALENDAR',
     start_date: new Date('2026-12-21T00:00:00.000Z'),
     time_kind: 'EXACT',
     time_of_day: new Date('1970-01-01T20:00:00.000Z'),
@@ -222,5 +228,49 @@ describe('RoutineTaskMapper', () => {
   it('SHOULD map the weight (default 2) to the entity', () => {
     expect(toTaskEntity(row()).weight).toBe(2);
     expect(toTaskEntity(row({ weight: 5 })).weight).toBe(5);
+  });
+
+  it('SHOULD map the room, the schedule mode, the last done day and the maintenance choice (spec 185)', () => {
+    expect(toTaskEntity(row())).toMatchObject({
+      lastDoneBefore: null,
+      maintenance: null,
+      roomId: null,
+      scheduleMode: 'CALENDAR',
+    });
+    expect(
+      toTaskEntity(
+        row({
+          last_done_before: new Date('2026-08-12T00:00:00.000Z'),
+          maintenance: false,
+          room_id: 'room-1',
+          schedule_mode: 'FROM_LAST_DONE',
+        }),
+      ),
+    ).toMatchObject({
+      lastDoneBefore: '2026-08-12',
+      maintenance: false,
+      roomId: 'room-1',
+      scheduleMode: 'FROM_LAST_DONE',
+    });
+  });
+
+  it('SHOULD store a floating WEEK interval with NULL weekdays AND read it back as no fixed days', () => {
+    const frequency: TaskFrequency = {
+      interval: 2,
+      kind: RoutineFrequencyKind.INTERVAL,
+      unit: RecurrenceUnit.WEEK,
+      weekdays: [],
+    };
+
+    expect(frequencyColumns(frequency)).toEqual({
+      frequency_interval: 2,
+      frequency_kind: 'INTERVAL',
+      frequency_unit: 'WEEK',
+      times_per_week: null,
+      weekdays: null,
+    });
+    expect(toTaskEntity(row({ frequency_interval: 2, weekdays: null })).frequency).toEqual(
+      frequency,
+    );
   });
 });

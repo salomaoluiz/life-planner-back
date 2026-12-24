@@ -5,7 +5,7 @@ import {
   RoutineSummaryData,
 } from '@routine/domain/entity/RoutineEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { RoutineRotationUnit } from '@routine/domain/enum';
+import { RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -54,11 +54,13 @@ export interface IRoutineRepository {
   findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskEntity[]>;
   listPage(params: RoutineListParams): Promise<RoutineListRow[]>;
   // FR 19: the owner changes AND the moving user becomes the single assignee of every task, in one transaction.
+  // Spec 185: `rooms` moves the task rooms in the SAME transaction (see RoomMoveStep); a room of another owner is always cleared.
   moveRoutine(
     id: string,
     owner: OwnerType,
     ownerId: string,
     assigneeUserId: string,
+    rooms?: RoomMoveStep[],
   ): Promise<RoutineEntity>;
   // Spec 175 FR 14: one transaction; the rotation rows of the family that hold the user are locked, decided and rewritten.
   reanchorRotationsOfMember(
@@ -81,6 +83,14 @@ export interface RoutineListRow extends RoutineSummaryData {
   routine: RoutineEntity;
   sortKey: string;
 }
+// Spec 185: where the tasks of one room of the old owner go when a routine changes owner.
+export interface RoomMoveStep {
+  fromRoomId: string;
+  to:
+    | { kind: 'CLEAR' }
+    | { kind: 'CREATE'; room: { color: string; icon: string; name: string; position: number } }
+    | { kind: 'EXISTING'; roomId: string };
+}
 export interface RoutineRotationWrite {
   anchorDate: string;
   anchorPosition: number;
@@ -96,8 +106,13 @@ export interface RoutineTaskWrite {
   assigneeIds: string[];
   endDate: null | string;
   frequency: TaskFrequency;
+  // Spec 185: undefined = the default (null) on create and unchanged on update.
+  lastDoneBefore?: null | string;
+  maintenance?: boolean | null;
   name: string;
   notes: null | string;
+  roomId?: null | string;
+  scheduleMode?: RoutineScheduleMode;
   // Spec 175: undefined leaves it alone on update, null switches to ASSIGNEES, an object replaces it in full.
   rotation?: null | RoutineRotationWrite;
   // Spec 182: set by the update use case when the due dates change; absent = unchanged.

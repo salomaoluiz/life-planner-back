@@ -1,6 +1,8 @@
+import { FloatingMarkRow } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
+import { RoutineMarkStatus } from '@routine/domain/enum';
 import { RoutineMarkWrite } from '@routine/domain/repository';
 
-import { toMarkData, toMarkEntity } from './index';
+import { toFloatingMark, toMarkData, toMarkEntity } from './index';
 
 const at = new Date('2026-12-21T12:00:00.000Z');
 
@@ -15,6 +17,7 @@ describe('RoutineTaskMarkMapper', () => {
         id: 'm1',
         marked_at: at,
         marked_by_id: 'u2',
+        note: 'Filter was dirty',
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
@@ -30,6 +33,7 @@ describe('RoutineTaskMarkMapper', () => {
       id: 'm1',
       markedAt: at,
       markedById: 'u2',
+      note: 'Filter was dirty',
       skipReason: null,
       skipReasonKey: null,
       status: 'DONE',
@@ -47,6 +51,7 @@ describe('RoutineTaskMarkMapper', () => {
       id: 'm1',
       markedAt: at,
       markedById: 'u1',
+      note: null,
       skipReason: 'later',
       skipReasonKey: 'NO_TIME',
       status: 'SKIPPED',
@@ -59,6 +64,7 @@ describe('RoutineTaskMarkMapper', () => {
       done_on: new Date('2026-12-21T00:00:00.000Z'),
       marked_at: at,
       marked_by_id: 'u1',
+      note: null,
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
@@ -76,6 +82,7 @@ describe('RoutineTaskMarkMapper', () => {
         id: 'm1',
         marked_at: at,
         marked_by_id: null,
+        note: null,
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
@@ -85,5 +92,50 @@ describe('RoutineTaskMarkMapper', () => {
         weight: null,
       }).weight,
     ).toBeNull();
+  });
+
+  it('SHOULD write the note of a DONE mark AND clear it when the write has none', () => {
+    const write = {
+      doneById: 'u1',
+      doneOn: '2026-12-21',
+      dueDate: '2026-12-21',
+      id: 'm1',
+      markedAt: at,
+      markedById: 'u1',
+      note: 'Changed the filter',
+      skipReason: null,
+      skipReasonKey: null,
+      status: 'DONE',
+      taskId: 't1',
+      turnUserId: null,
+      weight: null,
+    } as RoutineMarkWrite;
+
+    expect(toMarkData(write).note).toBe('Changed the filter');
+    expect(toMarkData({ ...write, note: undefined }).note).toBeNull();
+  });
+
+  it('SHOULD add the marks closed since the rotation to a latest-mark row', () => {
+    const row: FloatingMarkRow = {
+      closed_since_rotation: 2,
+      created_at: at,
+      done_by_id: 'u1',
+      done_on: new Date('2026-12-21T00:00:00.000Z'),
+      due_date: new Date('2026-12-21T00:00:00.000Z'),
+      id: 'm1',
+      marked_at: at,
+      marked_by_id: 'u1',
+      note: null,
+      skip_reason: null,
+      skip_reason_key: null,
+      status: RoutineMarkStatus.DONE,
+      task_id: 't1',
+      turn_user_id: null,
+      updated_at: at,
+      weight: null,
+    };
+
+    expect(toFloatingMark(row)).toMatchObject({ closedSinceRotation: 2, dueDate: '2026-12-21' });
+    expect(toFloatingMark({ ...row, closed_since_rotation: null }).closedSinceRotation).toBe(0);
   });
 });

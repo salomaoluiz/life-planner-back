@@ -102,6 +102,8 @@ export class SkipTaskMarksBatchUseCase implements UseCaseWithParams<
       });
       const dayTask: DayTask = {
         ...task,
+        // Spec 185: the write paths build the day task without a room (the reads carry it).
+        room: null,
         routine: {
           archived: routine.archivedAt !== null,
           color: routine.color,

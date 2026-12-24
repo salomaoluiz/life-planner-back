@@ -8,6 +8,7 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export function dayTaskFixture(overrides: Partial<DayTask> = {}): DayTask {
   return {
     ...taskFixture(),
+    room: null,
     routine: {
       archived: false,
       color: '#4F5BD5',
@@ -28,6 +29,7 @@ export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): Rou
     id: 'mark-1',
     markedAt: new Date('2026-12-21T12:00:00.000Z'),
     markedById: 'user-1',
+    note: null,
     skipReason: null,
     skipReasonKey: null,
     status: RoutineMarkStatus.DONE,
@@ -43,6 +45,9 @@ export function routineMarkRepositorySpies(): Record<keyof IRoutineMarkRepositor
     countByTasks: jest.fn().mockResolvedValue(new Map()),
     findDayTasks: jest.fn().mockResolvedValue([]),
     findFamilyTasks: jest.fn().mockResolvedValue([]),
+    findMaintenanceMarks: jest
+      .fn()
+      .mockResolvedValue({ lastDone: new Map(), latest: new Map(), window: [] }),
     findMarks: jest.fn().mockResolvedValue([]),
     findMarkSummaries: jest.fn().mockResolvedValue([]),
     findReportMarks: jest.fn().mockResolvedValue([]),

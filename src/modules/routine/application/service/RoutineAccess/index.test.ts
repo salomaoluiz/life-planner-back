@@ -40,6 +40,36 @@ describe('RoutineAccess', () => {
     await expect(withRoutineErrors(async () => 1)).resolves.toBe(1);
   });
 
+  it('SHOULD answer 409 for a room name that exists AND 422 for the other room codes', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.ROOM_NAME_TAKEN, 'taken');
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ROOM_NAME_TAKEN', statusCode: 409 },
+      status: 409,
+    });
+
+    for (const code of [
+      RoutineErrorCode.ROOM_LIMIT,
+      RoutineErrorCode.ROOM_NOT_IN_OWNER,
+      RoutineErrorCode.ROOM_ORDER_INVALID,
+      RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED,
+      RoutineErrorCode.LAST_DONE_INVALID,
+      RoutineErrorCode.ROTATION_UNIT_NOT_ALLOWED,
+      RoutineErrorCode.DONE_ON_INVALID,
+      RoutineErrorCode.MARK_NOT_LATEST,
+      RoutineErrorCode.NOTE_NOT_ALLOWED,
+      RoutineErrorCode.NOTE_TOO_LONG,
+    ]) {
+      await expect(
+        withRoutineErrors(async () => {
+          throw new RoutineError(code, 'refused');
+        }),
+      ).rejects.toMatchObject({ status: 422 });
+    }
+  });
+
   it('SHOULD tell an archived family AND refuse a write on it', () => {
     const family = { owner: OwnerType.FAMILY, ownerId: 'fam-1' };
 

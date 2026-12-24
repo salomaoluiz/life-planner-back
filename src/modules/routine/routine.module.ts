@@ -53,11 +53,13 @@ import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutin
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
 import { RoutineNoticeDatasource } from '@routine/data/datasource/RoutineNoticeDatasource';
+import { RoutineRoomDatasource } from '@routine/data/datasource/RoutineRoomDatasource';
 import { RoutineSwapDatasource } from '@routine/data/datasource/RoutineSwapDatasource';
 import { RoutineTemplateDatasource } from '@routine/data/datasource/RoutineTemplateDatasource';
 import { RoutineMarkRepository } from '@routine/data/repository/RoutineMarkRepository';
 import { RoutineNoticeRepository } from '@routine/data/repository/RoutineNoticeRepository';
 import { RoutineRepository } from '@routine/data/repository/RoutineRepository';
+import { RoutineRoomRepository } from '@routine/data/repository/RoutineRoomRepository';
 import { RoutineSwapRepository } from '@routine/data/repository/RoutineSwapRepository';
 import { RoutineTemplateRepository } from '@routine/data/repository/RoutineTemplateRepository';
 
@@ -128,6 +130,8 @@ const USE_CASES = [
     { provide: 'IRoutineRepository', useClass: RoutineRepository },
     { provide: 'IRoutineSwapDatasource', useClass: RoutineSwapDatasource },
     { provide: 'IRoutineSwapRepository', useClass: RoutineSwapRepository },
+    { provide: 'IRoutineRoomDatasource', useClass: RoutineRoomDatasource },
+    { provide: 'IRoutineRoomRepository', useClass: RoutineRoomRepository },
     { provide: 'IRoutineTemplateDatasource', useClass: RoutineTemplateDatasource },
     { provide: 'IRoutineTemplateRepository', useClass: RoutineTemplateRepository },
   ],

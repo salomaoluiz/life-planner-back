@@ -1,5 +1,5 @@
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
-import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { RoutineAssignmentMode, RoutineScheduleMode } from '@routine/domain/enum';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -23,10 +23,16 @@ export interface RoutineTaskEntity {
   endDate: null | string;
   frequency: TaskFrequency;
   id: string;
+  // Spec 185: the "last done before" day of a FROM_LAST_DONE task with no mark yet.
+  lastDoneBefore: null | string;
+  // Spec 185: the stored maintenance choice (null: automatic, see MaintenanceRule).
+  maintenance: boolean | null;
   name: string;
   notes: null | string;
+  roomId: null | string;
   rotation: null | RoutineRotation;
   routineId: string;
+  scheduleMode: RoutineScheduleMode;
   // Spec 182: the day the due dates last changed; null when they never did.
   scheduleChangedOn: null | string;
   startDate: string;
