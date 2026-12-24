@@ -1,5 +1,9 @@
 import {
   PERIOD_END_MINUTES,
+  REPORT_HIGHLIGHT_LIMIT,
+  REPORT_LOOKBACK_MONTHS,
+  REPORT_PERSON_LIMIT,
+  REPORT_STREAK_MIN,
   RecurrenceUnit,
   ROUTINE_DEFAULT_COLOR,
   ROUTINE_HOME_PENDING_LIMIT,
@@ -58,6 +62,8 @@ describe('routine enums', () => {
         'MESSAGE_TOO_LONG',
         'MONTH_OUT_OF_RANGE',
         'OWNER_NOT_MEMBER',
+        'PERIOD_OUT_OF_RANGE',
+        'PERIOD_START_INVALID',
         'ROTATION_MEMBER_DUPLICATED',
         'ROTATION_MEMBER_NOT_MEMBER',
         'ROTATION_MEMBERS_COUNT',
@@ -147,5 +153,18 @@ describe('routine enums', () => {
 
   it('SHOULD keep the home card limits of spec 181', () => {
     expect([ROUTINE_HOME_PENDING_LIMIT, ROUTINE_HOME_WEEK_GOALS_LIMIT]).toEqual([30, 3]);
+  });
+});
+
+describe('spec 183 report constants', () => {
+  it('SHOULD keep the report limits AND the period codes', () => {
+    expect([
+      REPORT_LOOKBACK_MONTHS,
+      REPORT_PERSON_LIMIT,
+      REPORT_HIGHLIGHT_LIMIT,
+      REPORT_STREAK_MIN,
+    ]).toEqual([12, 500, 3, 2]);
+    expect(RoutineErrorCode.PERIOD_START_INVALID).toBe('PERIOD_START_INVALID');
+    expect(RoutineErrorCode.PERIOD_OUT_OF_RANGE).toBe('PERIOD_OUT_OF_RANGE');
   });
 });

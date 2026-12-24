@@ -36,6 +36,8 @@ export enum RoutineErrorCode {
   MESSAGE_TOO_LONG = 'MESSAGE_TOO_LONG',
   MONTH_OUT_OF_RANGE = 'MONTH_OUT_OF_RANGE',
   OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
+  PERIOD_OUT_OF_RANGE = 'PERIOD_OUT_OF_RANGE',
+  PERIOD_START_INVALID = 'PERIOD_START_INVALID',
   ROTATION_MEMBER_DUPLICATED = 'ROTATION_MEMBER_DUPLICATED',
   ROTATION_MEMBER_NOT_MEMBER = 'ROTATION_MEMBER_NOT_MEMBER',
   ROTATION_MEMBERS_COUNT = 'ROTATION_MEMBERS_COUNT',
@@ -241,3 +243,30 @@ export const SWAP_FEEDBACK_HOURS = 24;
 // Spec 181: the Home card reads at most 30 pending rows and 3 week goals (the totals are counted before the cut).
 export const ROUTINE_HOME_PENDING_LIMIT = 30;
 export const ROUTINE_HOME_WEEK_GOALS_LIMIT = 3;
+// Spec 183: the summary report. The lookback is 12 months, the person route lists at most 500 rows, the highlights 3 rows, and a
+// streak is shown from 2 in a row.
+export const REPORT_LOOKBACK_MONTHS = 12;
+export const REPORT_PERSON_LIMIT = 500;
+export const REPORT_HIGHLIGHT_LIMIT = 3;
+export const REPORT_STREAK_MIN = 2;
+export enum ReportKind {
+  MONTH = 'MONTH',
+  WEEK = 'WEEK',
+}
+export enum ReportFilter {
+  ALL = 'ALL',
+  COVERED = 'COVERED',
+  MISSED = 'MISSED',
+  SKIPPED = 'SKIPPED',
+}
+export enum ReportRelation {
+  BY_OTHER_ON_TURN = 'BY_OTHER_ON_TURN',
+  IN_PLACE_OF = 'IN_PLACE_OF',
+  OWN = 'OWN',
+  UNOWNED = 'UNOWNED',
+}
+export enum ReportPersonKind {
+  FORMER_MEMBER = 'FORMER_MEMBER',
+  MEMBER = 'MEMBER',
+  VIEWER = 'VIEWER',
+}
