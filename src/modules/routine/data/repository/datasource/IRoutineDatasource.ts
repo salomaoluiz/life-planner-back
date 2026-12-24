@@ -37,11 +37,21 @@ export interface IRoutineDatasource {
   countActiveTasks(routineId: string): Promise<number>;
   countByOwners(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<RoutineCountRow[]>;
   createRoutine(write: RoutineWrite, creatorId: string): Promise<RoutineRow>;
+  createRoutineWithTasks(
+    write: RoutineWrite,
+    tasks: RoutineTaskWrite[],
+    creatorId: string,
+  ): Promise<{ routine: RoutineRow; tasks: RoutineTaskRow[] }>;
   createTask(
     routineId: string,
     write: RoutineTaskWrite,
     creatorId: string,
   ): Promise<RoutineTaskRow>;
+  createTasksLocked(
+    routineId: string,
+    creatorId: string,
+    decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
+  ): Promise<RoutineTaskRow[]>;
   deleteAssigneesByMember(familyId: string, userId: string): Promise<number>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   deleteRoutine(id: string): Promise<number>;

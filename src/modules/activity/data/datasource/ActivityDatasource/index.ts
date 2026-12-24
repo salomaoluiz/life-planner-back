@@ -59,6 +59,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   ROUTINE_SWAP_REQUEST: tx('routineSwapRequest'),
   ROUTINE_TASK: tx('routineTask'),
   ROUTINE_TASK_MARK: tx('routineTaskMark'),
+  ROUTINE_TEMPLATE: tx('routineTemplate'),
   // The id is `<taskId>:<dueDate>` (the table has a composite key): there is no single row to link to.
   ROUTINE_TURN_OVERRIDE: null,
   SPLIT: tx('financialSplit'),

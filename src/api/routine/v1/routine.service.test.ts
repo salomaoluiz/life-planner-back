@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -96,6 +97,7 @@ const spies = {
   skipBatch: jest.fn(),
   swapRequests: jest.fn(),
   taskHistory: jest.fn(),
+  templateCreate: jest.fn(),
   turns: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
@@ -158,6 +160,7 @@ async function setup(): Promise<RoutineService> {
       { provide: RefuseSwapRequestUseCase, useValue: { execute: spies.refuse } },
       { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
       { provide: SkipTaskMarksBatchUseCase, useValue: { execute: spies.skipBatch } },
+      { provide: RoutineTemplateService, useValue: { createWithTasks: spies.templateCreate } },
     ],
   }).compile();
 
@@ -174,6 +177,28 @@ function summary(overrides = {}) {
 }
 
 describe('RoutineService', () => {
+  it('SHOULD create a plain routine exactly as before AND hand a body with tasks to the template service (spec 184)', async () => {
+    const service = await setup();
+
+    spies.createRoutine.mockResolvedValue(summary());
+    spies.templateCreate.mockResolvedValue({ item: { id: 'r-1' }, taskCount: 2 });
+
+    const plain = await service.create('user-1', {
+      name: 'House',
+      ownerId: 'user-1',
+      ownerType: 'USER',
+    });
+    const withTasks = await service.create('user-1', { name: 'House', tasks: [{ name: 'A' }] });
+
+    expect(Object.keys(plain)).toEqual(['item']);
+    expect(spies.templateCreate).toHaveBeenCalledTimes(1);
+    expect(spies.templateCreate).toHaveBeenCalledWith('user-1', {
+      name: 'House',
+      tasks: [{ name: 'A' }],
+    });
+    expect(withTasks).toEqual({ item: { id: 'r-1' }, taskCount: 2 });
+  });
+
   it('SHOULD list with the readable owners AND map the owner name (family name, "" for personal)', async () => {
     const service = await setup();
 

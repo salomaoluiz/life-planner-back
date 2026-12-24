@@ -2,10 +2,13 @@ import { Module } from '@nestjs/common';
 
 import { ActivityModule } from '@activity/activity.module';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
+import { RoutineContextService } from '@api/routine/v1/routine-context.service';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
+import { RoutineTemplateController } from '@api/routine/v1/routine-template.controller';
+import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { RoutineController } from '@api/routine/v1/routine.controller';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { FamilyModule } from '@family/family.module';
@@ -15,10 +18,12 @@ import { RoutineModule } from '@routine/routine.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
+  // Spec 184: the template controller is first so `routines/templates[/:id]` is never read as `routines/:id`.
   // The notice, swap, balance, mark and task controllers first: `routines/notices/today`, `routines/:id/notices`,
   // `routines/swap-requests`, `routines/swap-options`, `routines/balance`, `routines/day`, `routines/week`,
   // `routines/overdue`, `routines/report`, `routines/report/person/:userKey` and `routines/tasks/:taskId` are never read as `routines/:id`.
   controllers: [
+    RoutineTemplateController,
     RoutineNoticeController,
     RoutineSwapController,
     RoutineBalanceController,
@@ -34,6 +39,6 @@ import { UserModule } from '@user/user.module';
     RoutineModule,
     UserModule,
   ],
-  providers: [RoutineService],
+  providers: [RoutineContextService, RoutineService, RoutineTemplateService],
 })
 export class RoutineAPIModule {}

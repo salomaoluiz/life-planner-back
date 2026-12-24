@@ -143,4 +143,27 @@ describe('RoutineAccess', () => {
       status: 422,
     });
   });
+
+  it('SHOULD answer a taken template name as a 409 and the other template codes as a 422', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.ROUTINE_TEMPLATE_NAME_TAKEN, 'taken');
+      }),
+    ).rejects.toMatchObject({ response: { code: 'ROUTINE_TEMPLATE_NAME_TAKEN' }, status: 409 });
+
+    for (const code of [
+      RoutineErrorCode.ROUTINE_TEMPLATE_EMPTY,
+      RoutineErrorCode.ROUTINE_TEMPLATE_LIMIT,
+      RoutineErrorCode.ROUTINE_TEMPLATE_NOTHING_TO_ADD,
+    ]) {
+      await expect(
+        withRoutineErrors(async () => {
+          throw new RoutineError(code, 'no', { limit: '50' });
+        }),
+      ).rejects.toMatchObject({
+        response: { code, details: { limit: '50' }, statusCode: 422 },
+        status: 422,
+      });
+    }
+  });
 });

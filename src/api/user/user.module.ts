@@ -14,6 +14,7 @@ import { InvestmentModule } from '@investment/investment.module';
 import { DeleteNotificationsByUserUseCase } from '@notification/application/use-case/DeleteNotificationsByUserUseCase';
 import { NotificationModule } from '@notification/notification.module';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
+import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
 import { RoutineModule } from '@routine/routine.module';
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
@@ -47,6 +48,7 @@ import { UserModule } from '@user/user.module';
         DeleteInvestmentsByOwnerUseCase,
         DeleteTripsByOwnerUseCase,
         DeleteRoutinesByOwnerUseCase,
+        DeleteRoutineTemplatesByOwnerUseCase,
         DeletePlaceCategoriesByOwnerUseCase,
         DeleteChecklistTemplatesByOwnerUseCase,
         DeletePackingTemplatesByOwnerUseCase,
@@ -60,6 +62,7 @@ import { UserModule } from '@user/user.module';
         deleteInvestments: DeleteInvestmentsByOwnerUseCase,
         deleteTrips: DeleteTripsByOwnerUseCase,
         deleteRoutines: DeleteRoutinesByOwnerUseCase,
+        deleteRoutineTemplates: DeleteRoutineTemplatesByOwnerUseCase,
         deletePlaceCategories: DeletePlaceCategoriesByOwnerUseCase,
         deleteChecklistTemplates: DeleteChecklistTemplatesByOwnerUseCase,
         deletePackingTemplates: DeletePackingTemplatesByOwnerUseCase,
@@ -72,6 +75,8 @@ import { UserModule } from '@user/user.module';
         { module: 'travel', purge: deleteTrips },
         // Spec 173: personal routines (tasks and assignee rows cascade; assignee rows elsewhere cascade by user FK).
         { module: 'routine', purge: deleteRoutines },
+        // Spec 184: personal routine templates (their tasks cascade).
+        { module: 'routine-templates', purge: deleteRoutineTemplates },
         // Spec 149: after the trips, so no place still uses a category (the FK restricts the delete).
         { module: 'travel-places', purge: deletePlaceCategories },
         { module: 'travel-checklist', purge: deleteChecklistTemplates },

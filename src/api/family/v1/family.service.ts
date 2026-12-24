@@ -26,6 +26,7 @@ import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
+import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
 import { DeletePackingTemplatesByOwnerUseCase } from '@travel/application/use-case/DeletePackingTemplatesByOwnerUseCase';
@@ -56,6 +57,7 @@ export class FamilyService {
     private readonly deleteFinanceDataByOwnerUseCase: DeleteFinanceDataByOwnerUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
     private readonly deleteRoutinesByOwnerUseCase: DeleteRoutinesByOwnerUseCase,
+    private readonly deleteRoutineTemplatesByOwnerUseCase: DeleteRoutineTemplatesByOwnerUseCase,
     private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
     private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
     private readonly deleteChecklistTemplatesByOwnerUseCase: DeleteChecklistTemplatesByOwnerUseCase,
@@ -157,6 +159,11 @@ export class FamilyService {
     await this.deleteTripsByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
     // Spec 173 section 4: its routines (tasks and assignees cascade) go with it and never block the delete.
     await this.deleteRoutinesByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
+    // Spec 184: its routine templates (tasks cascade) go with it.
+    await this.deleteRoutineTemplatesByOwnerUseCase.execute({
+      owner: OwnerType.FAMILY,
+      ownerId: familyId,
+    });
     // Spec 149 section 4: its place categories go after the trips (and their places).
     await this.deletePlaceCategoriesByOwnerUseCase.execute({
       owner: OwnerType.FAMILY,

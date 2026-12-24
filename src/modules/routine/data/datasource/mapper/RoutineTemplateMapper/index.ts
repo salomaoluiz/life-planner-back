@@ -1,0 +1,55 @@
+import { Prisma } from '@db/client';
+import {
+  frequencyColumns,
+  timeColumns,
+  toFrequency,
+  toTime,
+} from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import {
+  TemplateRow,
+  TemplateTaskRow,
+} from '@routine/data/repository/datasource/IRoutineTemplateDatasource';
+import {
+  RoutineTemplateEntity,
+  RoutineTemplateTaskEntity,
+} from '@routine/domain/entity/RoutineTemplateEntity';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+export function templateTaskData(
+  tasks: RoutineTemplateTaskEntity[],
+  templateId: string,
+): Prisma.RoutineTemplateTaskCreateManyInput[] {
+  return tasks.map((task) => ({
+    ...frequencyColumns(task.frequency),
+    ...timeColumns(task.time),
+    name: task.name,
+    notes: task.notes,
+    position: task.position,
+    template_id: templateId,
+    weight: task.weight,
+  }));
+}
+export function toTemplateEntity(row: TemplateRow): RoutineTemplateEntity {
+  return {
+    color: row.color,
+    createdAt: row.created_at,
+    creatorId: row.creator_id,
+    description: row.description,
+    icon: row.icon,
+    id: row.id,
+    name: row.name,
+    owner: row.owner as OwnerType,
+    ownerId: row.owner_id,
+    updatedAt: row.updated_at,
+  };
+}
+export function toTemplateTaskEntity(row: TemplateTaskRow): RoutineTemplateTaskEntity {
+  return {
+    frequency: toFrequency(row),
+    name: row.name,
+    notes: row.notes,
+    position: row.position,
+    time: toTime(row),
+    weight: row.weight,
+  };
+}

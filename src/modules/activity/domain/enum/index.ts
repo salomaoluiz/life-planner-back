@@ -53,6 +53,7 @@ export enum ActivityEntityType {
   ROUTINE_SWAP_REQUEST = 'ROUTINE_SWAP_REQUEST',
   ROUTINE_TASK = 'ROUTINE_TASK',
   ROUTINE_TASK_MARK = 'ROUTINE_TASK_MARK',
+  ROUTINE_TEMPLATE = 'ROUTINE_TEMPLATE',
   ROUTINE_TURN_OVERRIDE = 'ROUTINE_TURN_OVERRIDE',
   SPLIT = 'SPLIT',
   STOCK_PURCHASE_POSTING = 'STOCK_PURCHASE_POSTING',
@@ -94,6 +95,8 @@ export enum ActivityGroupKind {
   INSTALLMENT_PLAN_ROWS = 'INSTALLMENT_PLAN_ROWS',
   PREPAYMENT_ROWS = 'PREPAYMENT_ROWS',
   RECURRENCE_ROWS = 'RECURRENCE_ROWS',
+  // Spec 184: the active tasks of a routine (a routine created with tasks, a batch add); id is the routine id.
+  ROUTINE_TASKS = 'ROUTINE_TASKS',
   // Spec 179: the marks a skip batch wrote for one task; id is `<taskId>|<fromDate>|<toDate>`.
   ROUTINE_TASK_MARKS = 'ROUTINE_TASK_MARKS',
   SPLIT_ROWS = 'SPLIT_ROWS',

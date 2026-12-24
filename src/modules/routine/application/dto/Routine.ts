@@ -5,39 +5,39 @@ import { decodeRoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const ROTATION_INPUT_MAX = 21;
-const IdSchema = z.string().min(1);
-const AccessibleOwnersSchema = z.array(
+export const IdSchema = z.string().min(1);
+export const AccessibleOwnersSchema = z.array(
   z.object({
     archived: z.boolean().optional(),
     owner: z.enum(OwnerType),
     ownerId: IdSchema,
   }),
 );
-const DaySchema = z.iso.date();
-const RoutineNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.routineNameLength);
-const TaskNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.taskNameLength);
-const ColorSchema = z
+export const DaySchema = z.iso.date();
+export const RoutineNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.routineNameLength);
+export const TaskNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.taskNameLength);
+export const ColorSchema = z
   .string()
   .regex(/^#[0-9A-Fa-f]{6}$/)
   .transform((value) => value.toUpperCase());
 // "" and null both clear the text.
-const DescriptionSchema = z
+export const DescriptionSchema = z
   .string()
   .trim()
   .max(ROUTINE_LIMITS.descriptionLength)
   .nullable()
   .transform((value) => (value === '' ? null : value));
-const NotesSchema = z
+export const NotesSchema = z
   .string()
   .trim()
   .max(ROUTINE_LIMITS.notesLength)
   .nullable()
   .transform((value) => (value === '' ? null : value));
 // The shape of frequency and time is checked by the value objects (a logical error is a 422 with its code).
-const RawObjectSchema = z.record(z.string(), z.unknown());
-const IconSchema = z.string().min(1).max(64);
+export const RawObjectSchema = z.record(z.string(), z.unknown());
+export const IconSchema = z.string().min(1).max(64);
 // The user's clock is resolved by the API layer from their time zone; the client never sends "now".
-const ClockSchema = z.object({
+export const ClockSchema = z.object({
   minutes: z.number().int().min(0).max(1439),
   today: z.iso.date(),
 });
@@ -54,7 +54,7 @@ const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
 );
 
 // Fields the API layer adds; never taken from the client.
-const ContextShape = {
+export const ContextShape = {
   accessibleOwners: AccessibleOwnersSchema,
   userId: IdSchema,
 };

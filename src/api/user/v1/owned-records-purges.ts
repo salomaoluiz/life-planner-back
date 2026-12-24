@@ -50,6 +50,8 @@ export const PURGED_MODELS: Record<string, string[]> = {
   notification: ['NotificationItem'],
   // Tasks (`RoutineTask`) and assignees (`RoutineTaskAssignee`) cascade from `Routine` by foreign key.
   routine: ['Routine'],
+  // Spec 184: the template tasks (`RoutineTemplateTask`) cascade from `RoutineTemplate` by foreign key.
+  'routine-templates': ['RoutineTemplate'],
   stock: [
     'StockBrandBarcode',
     'StockCategory',

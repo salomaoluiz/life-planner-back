@@ -49,6 +49,10 @@ export enum RoutineErrorCode {
   ROUTINE_LIMIT = 'ROUTINE_LIMIT',
   ROUTINE_NAME_TAKEN = 'ROUTINE_NAME_TAKEN',
   ROUTINE_OWNER_CHANGE_NOT_ALLOWED = 'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
+  ROUTINE_TEMPLATE_EMPTY = 'ROUTINE_TEMPLATE_EMPTY',
+  ROUTINE_TEMPLATE_LIMIT = 'ROUTINE_TEMPLATE_LIMIT',
+  ROUTINE_TEMPLATE_NAME_TAKEN = 'ROUTINE_TEMPLATE_NAME_TAKEN',
+  ROUTINE_TEMPLATE_NOTHING_TO_ADD = 'ROUTINE_TEMPLATE_NOTHING_TO_ADD',
   SKIP_REASON_TOO_LONG = 'SKIP_REASON_TOO_LONG',
   SWAP_COUNTERPART_INVALID = 'SWAP_COUNTERPART_INVALID',
   SWAP_NOT_ALLOWED = 'SWAP_NOT_ALLOWED',
@@ -270,3 +274,27 @@ export enum ReportRelation {
   OWN = 'OWN',
   UNOWNED = 'UNOWNED',
 }
+
+// Spec 184: routine templates. 500/60 text limits, at most 100 tasks per template and 50 templates per owner. Groups of the app presets in
+// display order.
+export const ROUTINE_TEMPLATE_LIMITS = {
+  descriptionLength: 500,
+  nameLength: 60,
+  tasks: 100,
+  templates: 50,
+} as const;
+export enum RoutineTemplateGroup {
+  HEALTH = 'HEALTH',
+  HOME = 'HOME',
+  PET = 'PET',
+  STUDY = 'STUDY',
+  WORKOUT = 'WORKOUT',
+}
+// The groups in display order (the enum members are sorted by name, not by this order).
+export const ROUTINE_TEMPLATE_GROUPS: RoutineTemplateGroup[] = [
+  RoutineTemplateGroup.HOME,
+  RoutineTemplateGroup.PET,
+  RoutineTemplateGroup.WORKOUT,
+  RoutineTemplateGroup.HEALTH,
+  RoutineTemplateGroup.STUDY,
+];

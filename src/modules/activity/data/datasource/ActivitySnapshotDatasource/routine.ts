@@ -10,7 +10,10 @@ import { PrismaClient } from '@db/client';
 
 // Spec 173 FR 32: name, description, owner, color, icon and whether it is archived.
 async function routine(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
-  const row = await client.routine.findUnique({ where: { id } });
+  const row = await client.routine.findUnique({
+    include: { _count: { select: { tasks: { where: { archived_at: null } } } } },
+    where: { id },
+  });
 
   if (!row) {
     return null;
@@ -26,7 +29,29 @@ async function routine(client: PrismaClient, id: string): Promise<ActivitySnapsh
       icon: row.icon,
       name: row.name,
       owner: row.owner,
+      taskCount: row._count.tasks,
     },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
+// Spec 184 FR 22: name, owner and the number of tasks of a saved template.
+async function routineTemplate(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routineTemplate.findUnique({
+    include: { _count: { select: { tasks: true } } },
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_TEMPLATE,
+    fields: { name: row.name, owner: row.owner, taskCount: row._count.tasks },
     label: row.name,
     modules: ROUTINE,
     owners: [await ownerRef(client, row.owner, row.owner_id)],
@@ -236,5 +261,6 @@ export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReade
   [ActivityEntityType.ROUTINE_SWAP_REQUEST]: routineSwapRequest,
   [ActivityEntityType.ROUTINE_TASK]: routineTask,
   [ActivityEntityType.ROUTINE_TASK_MARK]: routineTaskMark,
+  [ActivityEntityType.ROUTINE_TEMPLATE]: routineTemplate,
   [ActivityEntityType.ROUTINE_TURN_OVERRIDE]: routineTurnOverride,
 };

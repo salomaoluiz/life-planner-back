@@ -22,6 +22,7 @@ import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
+import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
 import { DeletePackingTemplatesByOwnerUseCase } from '@travel/application/use-case/DeletePackingTemplatesByOwnerUseCase';
 import { DeletePlaceCategoriesByOwnerUseCase } from '@travel/application/use-case/DeletePlaceCategoriesByOwnerUseCase';
@@ -57,6 +58,7 @@ const deleteApiTokensMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFinanceDataMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteTripsMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteRoutinesMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteRoutineTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deletePlaceCategoriesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteChecklistTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deletePackingTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
@@ -111,6 +113,7 @@ beforeEach(async () => {
       { provide: DeleteFinanceDataByOwnerUseCase, useValue: deleteFinanceDataMock },
       { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
       { provide: DeleteRoutinesByOwnerUseCase, useValue: deleteRoutinesMock },
+      { provide: DeleteRoutineTemplatesByOwnerUseCase, useValue: deleteRoutineTemplatesMock },
       { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: DeletePlaceCategoriesByOwnerUseCase, useValue: deletePlaceCategoriesMock },
       { provide: DeleteChecklistTemplatesByOwnerUseCase, useValue: deleteChecklistTemplatesMock },
@@ -147,6 +150,7 @@ const mocks = {
   deletePackingTemplates: deletePackingTemplatesMock,
   deletePlaceCategories: deletePlaceCategoriesMock,
   deleteRoutines: deleteRoutinesMock,
+  deleteRoutineTemplates: deleteRoutineTemplatesMock,
   deleteTrips: deleteTripsMock,
   ensureFamilyOwnerUseCase: ensureFamilyOwnerUseCaseMock,
   familyApi: familyApiMock,

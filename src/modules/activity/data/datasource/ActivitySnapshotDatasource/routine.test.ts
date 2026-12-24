@@ -8,6 +8,7 @@ function reader(
   task: unknown = null,
   mark: unknown = null,
   request: unknown = null,
+  template: unknown = null,
 ) {
   const client = {
     family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
@@ -15,6 +16,7 @@ function reader(
     routineSwapRequest: { findUnique: jest.fn().mockResolvedValue(request) },
     routineTask: { findUnique: jest.fn().mockResolvedValue(task) },
     routineTaskMark: { findUnique: jest.fn().mockResolvedValue(mark) },
+    routineTemplate: { findUnique: jest.fn().mockResolvedValue(template) },
     user: { findUnique: jest.fn().mockResolvedValue({ name: 'Ana' }) },
   };
 
@@ -24,6 +26,7 @@ function reader(
 describe('routine snapshots', () => {
   it('SHOULD describe a routine with its owner AND archived flag', async () => {
     const snapshot = await reader({
+      _count: { tasks: 3 },
       archived_at: null,
       color: '#4F5BD5',
       description: 'Chores',
@@ -36,7 +39,13 @@ describe('routine snapshots', () => {
 
     expect(snapshot).toMatchObject({
       entityId: 'r-1',
-      fields: { archived: false, color: '#4F5BD5', description: 'Chores', name: 'House' },
+      fields: {
+        archived: false,
+        color: '#4F5BD5',
+        description: 'Chores',
+        name: 'House',
+        taskCount: 3,
+      },
       label: 'House',
       modules: [ActivityModule.ROUTINE],
       owners: [{ ownerId: 'f-1', ownerName: 'Family', ownerType: 'FAMILY' }],
@@ -342,5 +351,30 @@ describe('routine mark snapshots', () => {
     await expect(
       reader(null).read(ActivityEntityType.ROUTINE_TURN_OVERRIDE, 't-1:2026-12-25'),
     ).resolves.toBeNull();
+  });
+});
+
+describe('routine template snapshots', () => {
+  it('SHOULD describe a template with its owner AND task count', async () => {
+    const snapshot = await reader(null, null, null, null, {
+      _count: { tasks: 7 },
+      id: 'tpl-1',
+      name: 'Pet care',
+      owner: 'FAMILY',
+      owner_id: 'f-1',
+    }).read(ActivityEntityType.ROUTINE_TEMPLATE, 'tpl-1');
+
+    expect(snapshot).toMatchObject({
+      entityId: 'tpl-1',
+      entityType: 'ROUTINE_TEMPLATE',
+      fields: { name: 'Pet care', owner: 'FAMILY', taskCount: 7 },
+      label: 'Pet care',
+      modules: [ActivityModule.ROUTINE],
+      owners: [{ ownerId: 'f-1', ownerName: 'Family', ownerType: 'FAMILY' }],
+    });
+  });
+
+  it('SHOULD answer null for a template that is gone', async () => {
+    await expect(reader(null).read(ActivityEntityType.ROUTINE_TEMPLATE, 'x')).resolves.toBeNull();
   });
 });

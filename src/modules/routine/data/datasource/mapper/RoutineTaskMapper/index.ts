@@ -90,32 +90,7 @@ export function toArchivedView(row: ArchivedTaskRow): ArchivedTaskView {
     time: toTime(row),
   };
 }
-export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
-  return {
-    archivedAt: row.archived_at,
-    assigneeIds: row.assignees.map((assignee) => assignee.user_id).sort(),
-    assignmentMode: row.assignment_mode as RoutineAssignmentMode,
-    createdAt: row.created_at,
-    creatorId: row.creator_id,
-    endDate: row.end_date ? fromDay(row.end_date) : null,
-    frequency: toFrequency(row),
-    id: row.id,
-    name: row.name,
-    notes: row.notes,
-    rotation: toRotation(row),
-    routineId: row.routine_id,
-    scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
-    startDate: fromDay(row.start_date),
-    time: toTime(row),
-    updatedAt: row.updated_at,
-    weight: row.weight,
-  };
-}
-export function toTimeColumn(time: string): Date {
-  return new Date(`1970-01-01T${time}:00.000Z`);
-}
-
-function toFrequency(row: FrequencyColumns): TaskFrequency {
+export function toFrequency(row: FrequencyColumns): TaskFrequency {
   if (row.frequency_kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
     return {
       kind: RoutineFrequencyKind.TIMES_PER_WEEK,
@@ -143,6 +118,30 @@ function toFrequency(row: FrequencyColumns): TaskFrequency {
     kind: RoutineFrequencyKind.INTERVAL,
     unit: row.frequency_unit as Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>,
   };
+}
+export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
+  return {
+    archivedAt: row.archived_at,
+    assigneeIds: row.assignees.map((assignee) => assignee.user_id).sort(),
+    assignmentMode: row.assignment_mode as RoutineAssignmentMode,
+    createdAt: row.created_at,
+    creatorId: row.creator_id,
+    endDate: row.end_date ? fromDay(row.end_date) : null,
+    frequency: toFrequency(row),
+    id: row.id,
+    name: row.name,
+    notes: row.notes,
+    rotation: toRotation(row),
+    routineId: row.routine_id,
+    scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
+    startDate: fromDay(row.start_date),
+    time: toTime(row),
+    updatedAt: row.updated_at,
+    weight: row.weight,
+  };
+}
+export function toTimeColumn(time: string): Date {
+  return new Date(`1970-01-01T${time}:00.000Z`);
 }
 // Members come ordered by position; a gap in the positions keeps the order.
 export function toTime(

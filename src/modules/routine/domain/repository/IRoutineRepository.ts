@@ -17,11 +17,24 @@ export interface IRoutineRepository {
   countActiveTasks(routineId: string): Promise<number>;
   countByOwners(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<RoutineCounts>;
   createRoutine(write: RoutineWrite, creatorId: string): Promise<RoutineEntity>;
+  // Spec 184: the routine and its tasks in ONE transaction (the routine insert rolls back with a task failure).
+  createRoutineWithTasks(
+    write: RoutineWrite,
+    tasks: RoutineTaskWrite[],
+    creatorId: string,
+  ): Promise<{ routine: RoutineEntity; tasks: RoutineTaskEntity[] }>;
   createTask(
     routineId: string,
     write: RoutineTaskWrite,
     creatorId: string,
   ): Promise<RoutineTaskEntity>;
+  // Spec 184: one transaction; the routine row is locked FIRST, then the active names and count are read, `decide` returns the
+  // writes (it may throw: nothing was written) and ONE multi-row insert follows.
+  createTasksLocked(
+    routineId: string,
+    creatorId: string,
+    decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
+  ): Promise<RoutineTaskEntity[]>;
   deleteAssigneesByMember(familyId: string, userId: string): Promise<number>;
   deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
   // The number of tasks that went with it.
