@@ -11,6 +11,7 @@ const mocks = {
   cleanup: { execute: jest.fn() },
   cleanupSwap: { execute: jest.fn() },
   createReminder: { execute: jest.fn() },
+  createReport: { execute: jest.fn() },
   createSummary: { execute: jest.fn() },
   createUrgent: { execute: jest.fn() },
   dropStale: { execute: jest.fn() },
@@ -25,6 +26,7 @@ const mocks = {
   resend: { execute: jest.fn() },
   routineNotice: { collect: jest.fn() },
   routineReminders: { candidateUserIds: jest.fn(), remind: jest.fn() },
+  routineReport: { collect: jest.fn() },
   routineTurnAlerts: { alertsFor: jest.fn() },
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
@@ -38,6 +40,7 @@ function setup() {
     mocks.checkReceipts as never,
     mocks.cleanup as never,
     mocks.createReminder as never,
+    mocks.createReport as never,
     mocks.createSummary as never,
     mocks.createUrgent as never,
     mocks.cleanupSwap as never,
@@ -54,6 +57,7 @@ function setup() {
     mocks.resend as never,
     mocks.routineNotice as never,
     mocks.routineReminders as never,
+    mocks.routineReport as never,
     mocks.routineTurnAlerts as never,
     mocks.sendPending as never,
     mocks.stock as never,
@@ -106,6 +110,8 @@ beforeEach(() => {
   mocks.travelReminders.candidateUserIds.mockResolvedValue([]);
   mocks.travelReminders.remind.mockResolvedValue([]);
   mocks.routineNotice.collect.mockResolvedValue([]);
+  mocks.routineReport.collect.mockResolvedValue([]);
+  mocks.createReport.execute.mockResolvedValue(0);
   mocks.routineReminders.candidateUserIds.mockResolvedValue([]);
   mocks.routineReminders.remind.mockResolvedValue([]);
   mocks.routineTurnAlerts.alertsFor.mockResolvedValue(new Map());
@@ -188,6 +194,7 @@ describe('runSummaries', () => {
     expect(await setup().runSummaries(now)).toEqual({ created: 1, failedUsers: 0, users: 1 });
 
     expect(mocks.stock.collect).toHaveBeenCalledWith({
+      disabledTypesByUser: { 'user-1': ['ROUTINE_REPORT'] },
       localDate: '2026-11-23',
       locales: { 'user-1': 'pt-BR' },
       localMinutes: { 'user-1': 480 },
@@ -204,6 +211,56 @@ describe('runSummaries', () => {
       now,
       preferences: expect.objectContaining({ userId: 'user-1' }),
     });
+  });
+
+  it('SHOULD send the ROUTINE_REPORT items to their own notices AND keep them out of the summary (spec 183)', async () => {
+    const on = { ...defaultPreferences('user-1'), disabledTypes: [] };
+
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { preferences: on })],
+    });
+    mocks.stock.collect.mockResolvedValue([item('mine')]);
+    mocks.routineReport.collect.mockResolvedValue([
+      item('user-1:WEEK:2026-11-16', {
+        module: 'ROUTINE',
+        type: 'ROUTINE_REPORT',
+        userIds: ['user-1'],
+      }),
+    ]);
+    mocks.createReport.execute.mockResolvedValue(1);
+
+    expect(await setup().runSummaries(now)).toEqual({ created: 2, failedUsers: 0, users: 1 });
+    expect(mocks.createReport.execute).toHaveBeenCalledWith({
+      items: [expect.objectContaining({ type: 'ROUTINE_REPORT' })],
+      now,
+      preferences: expect.objectContaining({ userId: 'user-1' }),
+    });
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ sourceId: 'mine' })] }),
+    );
+  });
+
+  it('SHOULD drop a ROUTINE_REPORT item of a user that has the type off AND ask the collector with the disabled types (spec 183)', async () => {
+    const preferences = {
+      ...defaultPreferences('user-1'),
+      disabledTypes: ['ROUTINE_REPORT' as const],
+    };
+
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { preferences })],
+    });
+    mocks.routineReport.collect.mockResolvedValue([
+      item('x', { module: 'ROUTINE', type: 'ROUTINE_REPORT', userIds: ['user-1'] }),
+    ]);
+
+    await setup().runSummaries(now);
+
+    expect(mocks.routineReport.collect).toHaveBeenCalledWith(
+      expect.objectContaining({ disabledTypesByUser: { 'user-1': ['ROUTINE_REPORT'] } }),
+    );
+    expect(mocks.createReport.execute).toHaveBeenCalledWith(expect.objectContaining({ items: [] }));
   });
 
   it('SHOULD skip users that are not due for the summary', async () => {

@@ -16,6 +16,7 @@ import {
   summaryTitle,
   turnText,
 } from '@notification/domain/service/RoutineNoticeCopy';
+import { reportText } from '@notification/domain/service/RoutineReportCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
 import {
   reminderText,
@@ -219,6 +220,20 @@ export function composeRoutineGroup(
     items: sorted.map(
       (item, position): NotificationItem => ({ ...item, dedupeKey: dedupeKeyOf(item), position }),
     ),
+    title: cut(text.title, TITLE_MAX),
+  };
+}
+
+// Spec 183 FR 21-23: the routine report push, one item, the text from the report copy (numbers only).
+export function composeReport(
+  input: NotificationItemInput,
+  locale: NotificationLocale,
+): ComposedNotice {
+  const text = reportText(input.snapshot, locale);
+
+  return {
+    body: cut(text.body, BODY_MAX),
+    items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
     title: cut(text.title, TITLE_MAX),
   };
 }

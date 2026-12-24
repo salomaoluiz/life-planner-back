@@ -6,6 +6,7 @@ import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { RoutineNoticeCollector } from '@api/notification/v1/collectors/RoutineNoticeCollector';
 import { RoutineReminderSource } from '@api/notification/v1/collectors/RoutineReminderSource';
+import { RoutineReportNoticeCollector } from '@api/notification/v1/collectors/RoutineReportNoticeCollector';
 import { RoutineTurnAlertSource } from '@api/notification/v1/collectors/RoutineTurnAlertSource';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { TravelClosingSource } from '@api/notification/v1/collectors/TravelClosingSource';
@@ -21,6 +22,7 @@ import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUser
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
 import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
+import { CreateReportNoticesUseCase } from '@notification/application/use-case/CreateReportNoticesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
 import { DropStaleSwapDeliveriesUseCase } from '@notification/application/use-case/DropStaleSwapDeliveriesUseCase';
@@ -94,6 +96,7 @@ export class NotificationTickService {
     private readonly checkExpoReceiptsUseCase: CheckExpoReceiptsUseCase,
     private readonly cleanupNotificationsUseCase: CleanupNotificationsUseCase,
     private readonly createReminderNoticesUseCase: CreateReminderNoticesUseCase,
+    private readonly createReportNoticesUseCase: CreateReportNoticesUseCase,
     private readonly createSummaryNoticeUseCase: CreateSummaryNoticeUseCase,
     private readonly createUrgentNoticesUseCase: CreateUrgentNoticesUseCase,
     private readonly cleanupSwapRequestsUseCase: CleanupSwapRequestsUseCase,
@@ -110,6 +113,7 @@ export class NotificationTickService {
     private readonly resendUnconfirmedDeliveriesUseCase: ResendUnconfirmedDeliveriesUseCase,
     private readonly routineNoticeCollector: RoutineNoticeCollector,
     private readonly routineReminderSource: RoutineReminderSource,
+    private readonly routineReportNoticeCollector: RoutineReportNoticeCollector,
     private readonly routineTurnAlertSource: RoutineTurnAlertSource,
     private readonly sendPendingDeliveriesUseCase: SendPendingDeliveriesUseCase,
     private readonly stockNoticeCollector: StockNoticeCollector,
@@ -480,6 +484,12 @@ export class NotificationTickService {
     }
 
     const request = {
+      disabledTypesByUser: Object.fromEntries(
+        group.map((target) => [
+          target.user.preferences.userId,
+          target.user.preferences.disabledTypes,
+        ]),
+      ),
       localDate,
       locales: Object.fromEntries(
         group.map((target) => [target.user.preferences.userId, target.user.preferences.locale]),
@@ -512,6 +522,7 @@ export class NotificationTickService {
       this.travelFxAlertSource,
       this.travelClosingSource,
       this.routineNoticeCollector,
+      this.routineReportNoticeCollector,
     ];
 
     try {
@@ -565,6 +576,13 @@ export class NotificationTickService {
     const items = this.itemsFor(target, collected, localDate);
 
     if (mode === 'summary') {
+      // Spec 183: the report push is a notice of its own per owner (before the summary, so a retry never loses it: the dedupe key
+      // keeps it once).
+      const reports = await this.createReportNoticesUseCase.execute({
+        items: items.filter((item) => item.type === 'ROUTINE_REPORT'),
+        now,
+        preferences,
+      });
       // Spec 132: a data-source warning is an urgent notice of its own, never a line of the daily summary.
       const notice = await this.createSummaryNoticeUseCase.execute({
         items: items.filter((item) => !SUMMARY_EXCLUDED.has(item.type)),
@@ -572,7 +590,7 @@ export class NotificationTickService {
         preferences,
       });
 
-      return notice ? 1 : 0;
+      return reports + (notice ? 1 : 0);
     }
 
     // Spec 141, 157: the review reminder and the travel lines live in the daily summary only; the daily expenses notice is

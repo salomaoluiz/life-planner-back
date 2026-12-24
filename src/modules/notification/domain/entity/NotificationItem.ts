@@ -78,8 +78,8 @@ export interface NotificationSnapshot {
   missed?: number;
   periodEnd?: string;
   periodStart?: string;
-  reportRate?: null | number;
   reportKind?: 'MONTH' | 'WEEK';
+  reportRate?: null | number;
 }
 export type RoutineWhose = 'ANY_MEMBER' | 'MINE' | 'PERSONAL' | 'SEVERAL';
 

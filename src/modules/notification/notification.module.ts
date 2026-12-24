@@ -5,6 +5,7 @@ import { CleanupNotificationsUseCase } from '@notification/application/use-case/
 import { ConfirmDeliveriesUseCase } from '@notification/application/use-case/ConfirmDeliveriesUseCase';
 import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
 import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
+import { CreateReportNoticesUseCase } from '@notification/application/use-case/CreateReportNoticesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
 import { DeleteNotificationDeviceUseCase } from '@notification/application/use-case/DeleteNotificationDeviceUseCase';
@@ -42,6 +43,7 @@ const useCases = [
   ConfirmDeliveriesUseCase,
   CreateEventNoticesUseCase,
   CreateReminderNoticesUseCase,
+  CreateReportNoticesUseCase,
   CreateSummaryNoticeUseCase,
   CreateUrgentNoticesUseCase,
   DeleteNotificationDeviceUseCase,
