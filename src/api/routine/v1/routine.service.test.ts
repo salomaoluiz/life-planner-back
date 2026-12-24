@@ -22,6 +22,8 @@ import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineH
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
+import { GetRoutinePersonReportUseCase } from '@routine/application/use-case/GetRoutinePersonReportUseCase';
+import { GetRoutineReportUseCase } from '@routine/application/use-case/GetRoutineReportUseCase';
 import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
@@ -48,6 +50,8 @@ import {
 } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import {
+  ReportFilter,
+  ReportKind,
   RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineTimeKind,
@@ -80,9 +84,11 @@ const spies = {
   notificationUsers: jest.fn(),
   options: jest.fn(),
   overdue: jest.fn(),
+  personReport: jest.fn(),
   preferences: jest.fn(),
   refs: jest.fn(),
   refuse: jest.fn(),
+  report: jest.fn(),
   runInTransaction: jest.fn(),
   setMark: jest.fn(),
   setMute: jest.fn(),
@@ -127,6 +133,8 @@ async function setup(): Promise<RoutineService> {
       { provide: GetRoutineWeekUseCase, useValue: { execute: spies.week } },
       { provide: GetRoutineOverdueUseCase, useValue: { execute: spies.overdue } },
       { provide: GetRoutineHomeUseCase, useValue: { execute: spies.home } },
+      { provide: GetRoutineReportUseCase, useValue: { execute: spies.report } },
+      { provide: GetRoutinePersonReportUseCase, useValue: { execute: spies.personReport } },
       { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
@@ -2128,6 +2136,177 @@ describe('RoutineService notices (spec 180)', () => {
 
       spies.taskHistory.mockRejectedValue(new Error('MONTH_OUT_OF_RANGE'));
       await expect(service.taskHistory(viewer, taskId, {})).rejects.toThrow('MONTH_OUT_OF_RANGE');
+    });
+  });
+
+  describe('report (spec 183)', () => {
+    const viewer = 'user-1';
+
+    function card(overrides = {}) {
+      return {
+        coveredByOthers: 0,
+        coveredOthers: 3,
+        done: 38,
+        kind: 'VIEWER',
+        load: 70,
+        missed: 2,
+        name: 'Alex',
+        ownDone: 41,
+        rate: 95,
+        skipped: 4,
+        userId: viewer,
+        ...overrides,
+      };
+    }
+    function reportData(overrides = {}) {
+      const counts = { done: 93, missed: 17, rate: 85, skipped: 8 };
+
+      return {
+        fairShare: 53,
+        hasRoutines: true,
+        highlights: { alerts: [], mostMissed: [], streaks: [] },
+        overview: { ...counts, previous: { ...counts, rate: 83 }, rateDelta: 2 },
+        owners: [
+          { owner: 'USER', ownerId: viewer },
+          { owner: 'FAMILY', ownerId: 'fam-1' },
+        ],
+        people: [
+          card(),
+          card({ formerKey: 'fm-abc', kind: 'FORMER_MEMBER', name: null, userId: null }),
+        ],
+        period: {
+          countUntil: '2026-12-24',
+          current: true,
+          end: '2026-12-31',
+          kind: 'MONTH',
+          previous: { end: '2026-11-30', start: '2026-11-01' },
+          range: { first: '2025-12-01', last: '2026-12-01' },
+          start: '2026-12-01',
+        },
+        routines: [],
+        series: [],
+        today: '2026-12-24',
+        unowned: { hasTasks: true, missed: 3, skipped: 1 },
+        ...overrides,
+      };
+    }
+
+    it('SHOULD answer the contract with the owner names, the zone AND no e-mail', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([
+        { email: 'one@example.com', status: 'JOINED', userId: viewer },
+      ]);
+      spies.users.mockResolvedValue([{ email: 'one@example.com', id: viewer, name: 'Alex' }]);
+      spies.report.mockResolvedValue(reportData());
+
+      const result = await service.report(viewer, { period: ReportKind.MONTH });
+
+      expect(result.owners).toEqual([
+        { id: viewer, name: null, type: 'USER' },
+        { id: 'fam-1', name: 'Family One', type: 'FAMILY' },
+      ]);
+      expect(result.previous).toEqual({ end: '2026-11-30', start: '2026-11-01' });
+      expect(result.period.range).toEqual({ first: '2025-12-01', last: '2026-12-01' });
+      expect(result.timeZone).toBe('Asia/Tokyo');
+      expect(result.people[1]).toMatchObject({ formerKey: 'fm-abc', name: null, userId: null });
+      expect(JSON.stringify(result)).not.toContain('@');
+      expect(spies.users).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD pass the defaults AND skip the family members for a personal scope', async () => {
+      const service = await setup();
+
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Alex' }]);
+      spies.report.mockResolvedValue(reportData({ fairShare: null, unowned: null }));
+
+      const result = await service.report(viewer, { ownerId: 'PERSONAL' });
+
+      expect(spies.members).not.toHaveBeenCalled();
+      expect(spies.report).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'WEEK',
+          ownerId: 'PERSONAL',
+          start: undefined,
+          userId: viewer,
+        }),
+      );
+      expect(result.fairShare).toBeNull();
+      expect(result.unowned).toBeNull();
+    });
+
+    it('SHOULD let a 404 AND a 422 through', async () => {
+      const service = await setup();
+
+      spies.users.mockResolvedValue([]);
+      await expect(
+        service.report(viewer, { ownerId: '9d1e1c52-9a1f-4e3c-8a3b-1d3f3b0f9f11' }),
+      ).rejects.toThrow();
+      spies.report.mockRejectedValue(new Error('PERIOD_START_INVALID'));
+      await expect(service.report(viewer, {})).rejects.toThrow('PERIOD_START_INVALID');
+    });
+
+    it('SHOULD keep the payload of a family with 100 routines under 32 KB', async () => {
+      const service = await setup();
+      const routines = Array.from({ length: 100 }, (_, index) => ({
+        archived: false,
+        color: '#0E6B4F',
+        done: 44,
+        icon: 'home',
+        id: `7d1e0000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+        missed: 11,
+        name: `Routine number ${index}`,
+        owner: { id: 'fam-1', type: 'FAMILY' },
+        rate: 80,
+        skipped: 3,
+      }));
+      const people = Array.from({ length: 12 }, (_, index) =>
+        card({ name: `Member ${index}`, userId: `user-${index}` }),
+      );
+
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Alex' }]);
+      spies.report.mockResolvedValue(
+        reportData({
+          people,
+          routines,
+          series: Array.from({ length: 31 }, () => ({
+            done: 5,
+            from: '2026-12-01',
+            future: false,
+            missed: 1,
+            to: '2026-12-01',
+          })),
+        }),
+      );
+
+      const result = await service.report(viewer, {});
+
+      expect(JSON.stringify(result).length).toBeLessThan(32768);
+    });
+
+    it('SHOULD answer the person report with the people map AND the former card', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Alex' }]);
+      spies.personReport.mockResolvedValue({
+        counts: { all: 1, covered: 0, missed: 1, skipped: 0 },
+        items: [],
+        people: new Map([[viewer, { kind: 'VIEWER', name: 'Alex' }]]),
+        period: reportData().period,
+        person: { ...card(), fairShare: null },
+        today: '2026-12-24',
+        truncated: false,
+      });
+
+      const result = await service.personReport(viewer, viewer, { filter: ReportFilter.MISSED });
+
+      expect(spies.personReport).toHaveBeenCalledWith(
+        expect.objectContaining({ filter: 'MISSED', userKey: viewer }),
+      );
+      expect(result.people).toEqual({ [viewer]: { kind: 'VIEWER', name: 'Alex' } });
+      expect(result.period).not.toHaveProperty('range');
+      expect(result.timeZone).toBe('Asia/Tokyo');
     });
   });
 });

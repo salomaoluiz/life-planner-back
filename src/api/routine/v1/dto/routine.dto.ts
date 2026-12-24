@@ -9,6 +9,10 @@ import {
   MissedBy,
   OccurrenceStateValue,
   RecurrenceUnit,
+  ReportFilter,
+  ReportKind,
+  ReportPersonKind,
+  ReportRelation,
   RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineFrequencyKind,
@@ -102,6 +106,19 @@ export const WeekQueryApiSchema = z.strictObject({
   ownerId: z.uuid().optional(),
   week: DaySchema.optional(),
 });
+
+// Spec 183: `GET /routines/report` (`start` is a Monday or a 1st: 422 PERIOD_START_INVALID; `ownerId` is ALL, PERSONAL or a family id).
+const ReportOwnerSchema = z.union([z.enum(['ALL', 'PERSONAL']), z.uuid()]);
+export const ReportQueryApiSchema = z.strictObject({
+  ownerId: ReportOwnerSchema.default('ALL'),
+  period: z.enum(ReportKind).default(ReportKind.WEEK),
+  start: DaySchema.optional(),
+});
+export const PersonReportQueryApiSchema = ReportQueryApiSchema.extend({
+  filter: z.enum(ReportFilter).default(ReportFilter.ALL),
+});
+// `userKey` is a user id or the `formerKey` of a former member card.
+export const PersonReportParamApiSchema = z.strictObject({ userKey: z.string().min(1).max(64) });
 
 // Spec 176: `GET /routines/balance`.
 export const BalanceQueryApiSchema = z.object({
@@ -358,6 +375,152 @@ const WeekApiSchema = z.strictObject({
       taskId: z.uuid(),
     }),
   ),
+});
+// Spec 183: the summary report. Numbers only, no per-occurrence list; names come from the user records (id and name, never an
+// e-mail), a former member has neither an id nor a name (`formerKey` identifies the card).
+const ReportRateApiSchema = z.number().int().nullable();
+const ReportCountsApiSchema = z.strictObject({
+  done: z.number().int(),
+  missed: z.number().int(),
+  rate: ReportRateApiSchema,
+  skipped: z.number().int(),
+});
+const ReportPersonApiSchema = z.strictObject({
+  coveredByOthers: z.number().int().nullable(),
+  coveredOthers: z.number().int().nullable(),
+  done: z.number().int(),
+  formerKey: z.string().optional(),
+  kind: z.enum(ReportPersonKind),
+  load: z.number().int().nullable(),
+  missed: z.number().int(),
+  name: z.string().nullable(),
+  ownDone: z.number().int(),
+  rate: ReportRateApiSchema,
+  skipped: z.number().int(),
+  userId: z.string().nullable(),
+});
+const ReportPeriodApiSchema = z.strictObject({
+  countUntil: DaySchema,
+  current: z.boolean(),
+  end: DaySchema,
+  kind: z.enum(ReportKind),
+  start: DaySchema,
+});
+const ReportApiSchema = z.strictObject({
+  fairShare: z.number().int().nullable(),
+  hasRoutines: z.boolean(),
+  highlights: z.strictObject({
+    alerts: z.array(
+      z.strictObject({
+        count: z.number().int(),
+        endedById: z.string().nullable(),
+        endedOn: DaySchema.nullable(),
+        endedState: z.enum(['DONE', 'SKIPPED']).nullable(),
+        from: DaySchema,
+        name: z.string(),
+        taskId: z.string(),
+        to: DaySchema,
+        userId: z.string(),
+      }),
+    ),
+    mostMissed: z.array(
+      z.strictObject({
+        missed: z.number().int(),
+        name: z.string(),
+        routineId: z.string(),
+        taskId: z.string(),
+      }),
+    ),
+    streaks: z.array(
+      z.strictObject({
+        capped: z.boolean(),
+        length: z.number().int(),
+        name: z.string(),
+        routineId: z.string(),
+        taskId: z.string(),
+        unit: z.enum(['OCCURRENCE', 'WEEK']),
+      }),
+    ),
+  }),
+  overview: ReportCountsApiSchema.extend({
+    previous: ReportCountsApiSchema,
+    rateDelta: z.number().int().nullable(),
+  }),
+  owners: z.array(
+    z.strictObject({ id: z.string(), name: z.string().nullable(), type: z.enum(OwnerType) }),
+  ),
+  people: z.array(ReportPersonApiSchema),
+  period: ReportPeriodApiSchema.extend({
+    range: z.strictObject({ first: DaySchema, last: DaySchema }),
+  }),
+  previous: z.strictObject({ end: DaySchema, start: DaySchema }),
+  routines: z.array(
+    z.strictObject({
+      archived: z.boolean(),
+      color: z.string(),
+      done: z.number().int(),
+      icon: z.string(),
+      id: z.string(),
+      missed: z.number().int(),
+      name: z.string(),
+      owner: z.strictObject({ id: z.string(), type: z.enum(OwnerType) }),
+      rate: ReportRateApiSchema,
+      skipped: z.number().int(),
+    }),
+  ),
+  series: z.array(
+    z.strictObject({
+      done: z.number().int(),
+      from: DaySchema,
+      future: z.boolean(),
+      missed: z.number().int(),
+      to: DaySchema,
+    }),
+  ),
+  timeZone: z.string(),
+  today: DaySchema,
+  unowned: z
+    .strictObject({ hasTasks: z.boolean(), missed: z.number().int(), skipped: z.number().int() })
+    .nullable(),
+});
+const PersonReportApiSchema = z.strictObject({
+  counts: z.strictObject({
+    all: z.number().int(),
+    covered: z.number().int(),
+    missed: z.number().int(),
+    skipped: z.number().int(),
+  }),
+  items: z.array(
+    z.strictObject({
+      daysEarly: z.number().int().nullable(),
+      doneById: z.string().nullable(),
+      dueDate: DaySchema,
+      ownerUserId: z.string().nullable(),
+      relation: z.enum(ReportRelation),
+      routineColor: z.string(),
+      routineIcon: z.string(),
+      routineId: z.string(),
+      routineName: z.string(),
+      skipReason: z.string().nullable(),
+      skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
+      state: z.enum(['DONE', 'MISSED', 'SKIPPED']),
+      taskId: z.string(),
+      taskName: z.string(),
+    }),
+  ),
+  // The ids used by `doneById` and `ownerUserId` (never a former member: their ids are null).
+  people: z.record(
+    z.string(),
+    z.strictObject({
+      kind: z.enum([ReportPersonKind.MEMBER, ReportPersonKind.VIEWER]),
+      name: z.string().nullable(),
+    }),
+  ),
+  period: ReportPeriodApiSchema,
+  person: ReportPersonApiSchema.extend({ fairShare: z.number().int().nullable() }),
+  timeZone: z.string(),
+  today: DaySchema,
+  truncated: z.boolean(),
 });
 // Spec 179: the Overdue read. Items are occurrences (never marked); `ownerUserId` is the person the item is listed under.
 const OverdueItemApiSchema = z.strictObject({
@@ -697,6 +860,8 @@ export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
 export type OverdueApiType = z.infer<typeof OverdueApiSchema>;
 export type OverrideApiType = z.infer<typeof OverrideApiSchema>;
+export type PersonReportApiType = z.infer<typeof PersonReportApiSchema>;
+export type ReportApiType = z.infer<typeof ReportApiSchema>;
 export type RoutineApiType = z.infer<typeof RoutineApiSchema>;
 export type RoutineDetailApiType = z.infer<typeof RoutineDetailApiSchema>;
 export type RoutineItemApiType = z.infer<typeof RoutineItemApiSchema>;
@@ -720,6 +885,8 @@ export class NoticesOutput extends createZodDto(RoutineNoticesApiSchema) {}
 export class NoticesTodayOutput extends createZodDto(RoutineNoticesTodayApiSchema) {}
 export class OverdueOutput extends createZodDto(OverdueApiSchema) {}
 export class OwnerChangeOutput extends createZodDto(OwnerChangeApiSchema) {}
+export class PersonReportOutput extends createZodDto(PersonReportApiSchema) {}
+export class ReportOutput extends createZodDto(ReportApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}
 export class RoutineItemOutput extends createZodDto(RoutineItemApiSchema) {}
 export class RoutinesOutput extends createZodDto(RoutinesApiSchema) {}

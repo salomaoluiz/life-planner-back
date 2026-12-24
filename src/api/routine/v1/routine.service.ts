@@ -9,6 +9,8 @@ import {
   OccurrenceApiType,
   OverdueApiType,
   OverrideApiType,
+  PersonReportApiType,
+  ReportApiType,
   RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
@@ -37,6 +39,7 @@ import { NOTIFICATION_TYPE_GROUPS } from '@notification/domain/enum';
 import { localToInstant, timeOfMinute } from '@notification/domain/service/NotificationClock';
 import { previewTitle } from '@notification/domain/service/RoutineNoticeCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
+import { resolveScope } from '@routine/application/service/ReportScope';
 import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
 import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
@@ -52,6 +55,8 @@ import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineH
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
+import { GetRoutinePersonReportUseCase } from '@routine/application/use-case/GetRoutinePersonReportUseCase';
+import { GetRoutineReportUseCase } from '@routine/application/use-case/GetRoutineReportUseCase';
 import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
@@ -77,6 +82,8 @@ import {
   ALERT_DUE_DATES_MAX,
   HistoryPeriod,
   OccurrenceStateValue,
+  ReportFilter,
+  ReportKind,
   RoutineFrequencyKind,
   RoutineSkipReasonKey,
   RoutineSwapKind,
@@ -302,6 +309,8 @@ export class RoutineService {
     private readonly getRoutineWeekUseCase: GetRoutineWeekUseCase,
     private readonly getRoutineOverdueUseCase: GetRoutineOverdueUseCase,
     private readonly getRoutineHomeUseCase: GetRoutineHomeUseCase,
+    private readonly getRoutineReportUseCase: GetRoutineReportUseCase,
+    private readonly getRoutinePersonReportUseCase: GetRoutinePersonReportUseCase,
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -667,6 +676,106 @@ export class RoutineService {
         task: { frequencyKind: RoutineFrequencyKind.TIMES_PER_WEEK, name: goal.task.name },
         taskId: goal.task.id,
       })),
+    };
+  }
+
+  // Spec 183: the summary report of a week or a month. The members of every family in scope and the names (id and name only, never
+  // the e-mail) are read here; the numbers come from the pure services behind the use case.
+  async report(
+    userId: string,
+    query: { ownerId?: string; period?: ReportKind; start?: string },
+  ): Promise<ReportApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const { memberIdsByFamily, names } = await this.reportPeople(
+      userId,
+      accessibleOwners,
+      query.ownerId ?? 'ALL',
+    );
+    const data = await this.getRoutineReportUseCase.execute({
+      accessibleOwners,
+      clock,
+      kind: query.period ?? ReportKind.WEEK,
+      memberIdsByFamily,
+      names,
+      ownerId: query.ownerId ?? 'ALL',
+      start: query.start,
+      timeZone,
+      userId,
+    });
+    const { period } = data;
+
+    return {
+      fairShare: data.fairShare,
+      hasRoutines: data.hasRoutines,
+      highlights: data.highlights,
+      overview: data.overview,
+      owners: data.owners.map((owner) => ({
+        id: owner.ownerId,
+        name: owner.owner === OwnerType.FAMILY ? (familyNames.get(owner.ownerId) ?? '') : null,
+        type: owner.owner,
+      })),
+      people: data.people,
+      period: {
+        countUntil: period.countUntil,
+        current: period.current,
+        end: period.end,
+        kind: period.kind,
+        range: period.range,
+        start: period.start,
+      },
+      previous: period.previous,
+      routines: data.routines,
+      series: data.series,
+      timeZone,
+      today: data.today,
+      unowned: data.unowned,
+    };
+  }
+
+  // Spec 183: what one person did in the period. `userKey` is a user id or the `formerKey` of a former member card.
+  async personReport(
+    userId: string,
+    userKey: string,
+    query: { filter?: ReportFilter; ownerId?: string; period?: ReportKind; start?: string },
+  ): Promise<PersonReportApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const { memberIdsByFamily, names } = await this.reportPeople(
+      userId,
+      accessibleOwners,
+      query.ownerId ?? 'ALL',
+    );
+    const data = await this.getRoutinePersonReportUseCase.execute({
+      accessibleOwners,
+      clock,
+      filter: query.filter ?? ReportFilter.ALL,
+      kind: query.period ?? ReportKind.WEEK,
+      memberIdsByFamily,
+      names,
+      ownerId: query.ownerId ?? 'ALL',
+      start: query.start,
+      timeZone,
+      userId,
+      userKey,
+    });
+    const { period } = data;
+
+    return {
+      counts: data.counts,
+      items: data.items,
+      people: Object.fromEntries(data.people),
+      period: {
+        countUntil: period.countUntil,
+        current: period.current,
+        end: period.end,
+        kind: period.kind,
+        start: period.start,
+      },
+      person: data.person,
+      timeZone,
+      today: data.today,
+      truncated: data.truncated,
     };
   }
 
@@ -1466,6 +1575,25 @@ export class RoutineService {
     const icons = await this.getCategoryIconsUseCase.execute({});
 
     return icons.map((entry) => entry.name);
+  }
+
+  // Spec 183: the accepted members of the families in scope and the names of the viewer and the members (one read).
+  private async reportPeople(
+    userId: string,
+    accessibleOwners: OwnerAccess[],
+    ownerId: string,
+  ): Promise<{ memberIdsByFamily: Map<string, string[]>; names: Map<string, string> }> {
+    const scope = resolveScope({ accessibleOwners, ownerId, userId });
+    const memberIdsByFamily = new Map(
+      await Promise.all(
+        scope.familyIds.map(
+          async (familyId) => [familyId, await this.memberUserIds(userId, familyId)] as const,
+        ),
+      ),
+    );
+    const names = await this.userNames([userId, ...[...memberIdsByFamily.values()].flat()]);
+
+    return { memberIdsByFamily, names };
   }
 
   // Section 4: the accepted members of the family; an unreadable family has none.

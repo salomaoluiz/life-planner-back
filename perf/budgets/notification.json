@@ -39,7 +39,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Collects stock and finance rows for the caller (the same collectors as the tick); its cost follows the stock and finance budgets, measured there.",
+    "reason": "Collects stock and finance rows for the caller (the same collectors as the tick); its cost follows the stock and finance budgets, measured there. Spec 183: on a Monday or a 1st, and only for a user with ROUTINE_REPORT on (it is off by default), the report collector adds THREE grouped reads per batch of users (tasks of the union of owners, scalar marks of the union window, overrides; the spec allowed one): reasoned, not measured (the perf seed holds no routine), no number raised; owner review.",
     "scenario": ""
   },
   "GET /api/v1/notifications/unread-count": {

@@ -19,6 +19,8 @@ const service = {
   deleteMark: jest.fn(),
   home: jest.fn(),
   overdue: jest.fn(),
+  personReport: jest.fn(),
+  report: jest.fn(),
   setMark: jest.fn(),
   skipBatch: jest.fn(),
   week: jest.fn(),
@@ -100,6 +102,47 @@ describe('RoutineMarkController', () => {
     await expect(controller.week(request, { other: '1' })).rejects.toThrow(ValidationError);
   });
 
+  it('SHOULD read the report with the validated query and its defaults (spec 183)', async () => {
+    expect(await controller.report(request, {})).toBe(result);
+    await controller.report(request, { ownerId: 'PERSONAL', period: 'MONTH', start: '2026-12-01' });
+
+    expect(service.report).toHaveBeenNthCalledWith(1, userId, { ownerId: 'ALL', period: 'WEEK' });
+    expect(service.report).toHaveBeenNthCalledWith(2, userId, {
+      ownerId: 'PERSONAL',
+      period: 'MONTH',
+      start: '2026-12-01',
+    });
+    await expect(controller.report(request, { period: 'DAILY' })).rejects.toThrow(ValidationError);
+    await expect(controller.report(request, { start: '2026-13-40' })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(controller.report(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+    await expect(controller.report(request, { other: '1' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD read the person report with the key AND the filter (spec 183)', async () => {
+    expect(await controller.personReport(request, 'fm-abc1234567', {})).toBe(result);
+    await controller.personReport(request, userId, { filter: 'COVERED', ownerId });
+
+    expect(service.personReport).toHaveBeenNthCalledWith(1, userId, 'fm-abc1234567', {
+      filter: 'ALL',
+      ownerId: 'ALL',
+      period: 'WEEK',
+    });
+    expect(service.personReport).toHaveBeenNthCalledWith(2, userId, userId, {
+      filter: 'COVERED',
+      ownerId,
+      period: 'WEEK',
+    });
+    await expect(controller.personReport(request, userId, { filter: 'ALL2' })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(controller.personReport(request, 'x'.repeat(65), {})).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(controller.personReport(request, '', {})).rejects.toThrow(ValidationError);
+  });
+
   it('SHOULD read the overdue list with the validated query (spec 179)', async () => {
     expect(await controller.overdue(request, {})).toBe(result);
     await controller.overdue(request, { ownerId });
@@ -126,6 +169,16 @@ describe('RoutineMarkController', () => {
     expect(Reflect.getMetadata('path', RoutineMarkController)).toBe('routines');
     expect(Reflect.getMetadata('path', RoutineMarkController.prototype.day)).toBe('day');
     expect(Reflect.getMetadata('path', RoutineMarkController.prototype.week)).toBe('week');
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.report)).toBe('report');
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.personReport)).toBe(
+      'report/person/:userKey',
+    );
+    expect(Reflect.getMetadata('__headers__', RoutineMarkController.prototype.report)).toEqual([
+      { name: 'Cache-Control', value: 'private, no-cache' },
+    ]);
+    expect(
+      Reflect.getMetadata(ACTIVITY_METADATA, RoutineMarkController.prototype.report),
+    ).toBeUndefined();
     expect(Reflect.getMetadata('__headers__', RoutineMarkController.prototype.week)).toEqual([
       { name: 'Cache-Control', value: 'private, no-cache' },
     ]);
