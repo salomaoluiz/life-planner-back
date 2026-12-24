@@ -12,7 +12,11 @@ import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { MarkLite, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import {
+  MarkLite,
+  ReportMark,
+  RoutineTaskMarkEntity,
+} from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { DoneWeightRow, IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -21,6 +25,7 @@ function toDayTask(row: DayTaskRow): DayTask {
     ...toTaskEntity(row),
     routine: {
       archived: row.routine.archived_at !== null,
+      archivedAt: row.routine.archived_at,
       color: row.routine.color,
       icon: row.routine.icon,
       id: row.routine.id,
@@ -62,6 +67,26 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     to: string;
   }): Promise<RoutineTaskMarkEntity[]> {
     return (await this.datasource.findMarks(input)).map(toMarkEntity);
+  }
+
+  async findReportMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<ReportMark[]> {
+    if (input.taskIds.length === 0) {
+      return [];
+    }
+
+    return (await this.datasource.findReportMarks(input)).map((row) => ({
+      doneById: row.done_by_id,
+      doneOn: fromDay(row.done_on),
+      dueDate: fromDay(row.due_date),
+      status: row.status as ReportMark['status'],
+      taskId: row.task_id,
+      turnUserId: row.turn_user_id,
+      weight: row.weight,
+    }));
   }
 
   async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]> {

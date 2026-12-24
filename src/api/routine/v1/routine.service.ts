@@ -1256,7 +1256,10 @@ export class RoutineService {
         ownerType: result.routine.owner,
       },
       timeZone: preferences.timeZone,
-      types: NOTIFICATION_TYPE_GROUPS.ROUTINE.map((type) => ({
+      // Spec 183: the report push belongs to the owner, not to one routine: the routine modal never lists it.
+      types: NOTIFICATION_TYPE_GROUPS.ROUTINE.filter(
+        (type): type is Exclude<typeof type, 'ROUTINE_REPORT'> => type !== 'ROUTINE_REPORT',
+      ).map((type) => ({
         enabled: !disabledTypes.includes(type),
         type,
       })),

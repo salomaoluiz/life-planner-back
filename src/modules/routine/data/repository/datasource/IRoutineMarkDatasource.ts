@@ -53,6 +53,7 @@ export interface IRoutineMarkDatasource {
     to: string;
   }): Promise<MarkRow[]>;
   findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkSummaryRow[]>;
+  findReportMarks(input: { from: string; taskIds: string[]; to: string }): Promise<ReportMarkRow[]>;
   findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow>;
   findTaskMarks(input: {
     from: string;
@@ -71,6 +72,10 @@ export interface IRoutineMarkDatasource {
   withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;
 }
 export type MarkRow = Prisma.RoutineTaskMarkGetPayload<object>;
+export type ReportMarkRow = Pick<
+  MarkRow,
+  'done_by_id' | 'done_on' | 'due_date' | 'status' | 'task_id' | 'turn_user_id' | 'weight'
+>;
 export type MarkSummaryRow = Pick<MarkRow, 'done_on' | 'due_date' | 'status' | 'task_id'>;
 export type TaskWithRoutineRow = Prisma.RoutineTaskGetPayload<{
   include: { routine: true } & typeof TASK_INCLUDE;

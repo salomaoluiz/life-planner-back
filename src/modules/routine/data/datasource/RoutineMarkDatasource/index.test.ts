@@ -182,6 +182,34 @@ describe('RoutineMarkDatasource', () => {
     });
   });
 
+  it('SHOULD read the report marks in ONE statement with seven scalar columns', async () => {
+    const datasource = await setup();
+
+    spies.markFindMany.mockResolvedValue([]);
+    await datasource.findReportMarks({ from: '2025-12-25', taskIds: ['t1'], to: '2026-12-31' });
+
+    expect(spies.markFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.markFindMany).toHaveBeenCalledWith({
+      orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
+      select: {
+        done_by_id: true,
+        done_on: true,
+        due_date: true,
+        status: true,
+        task_id: true,
+        turn_user_id: true,
+        weight: true,
+      },
+      where: {
+        due_date: {
+          gte: new Date('2025-12-25T00:00:00.000Z'),
+          lte: new Date('2026-12-31T00:00:00.000Z'),
+        },
+        task_id: { in: ['t1'] },
+      },
+    });
+  });
+
   it('SHOULD read the mark summaries in ONE statement with four scalar columns', async () => {
     const datasource = await setup();
 

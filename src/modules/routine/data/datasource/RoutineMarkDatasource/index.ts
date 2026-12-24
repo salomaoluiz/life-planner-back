@@ -11,6 +11,7 @@ import {
   IRoutineMarkDatasource,
   MarkRow,
   MarkSummaryRow,
+  ReportMarkRow,
   TaskWithRoutineRow,
 } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
@@ -193,6 +194,30 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
       orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
       select: { done_on: true, due_date: true, status: true, task_id: true },
       where: { due_date: { gte: toDay(input.from) }, task: { routine_id: input.routineId } },
+    });
+  }
+
+  // Spec 183: ONE statement, seven scalar columns, ordered by task then due date.
+  async findReportMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<ReportMarkRow[]> {
+    return this.db.client.routineTaskMark.findMany({
+      orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
+      select: {
+        done_by_id: true,
+        done_on: true,
+        due_date: true,
+        status: true,
+        task_id: true,
+        turn_user_id: true,
+        weight: true,
+      },
+      where: {
+        due_date: { gte: toDay(input.from), lte: toDay(input.to) },
+        task_id: { in: input.taskIds },
+      },
     });
   }
 

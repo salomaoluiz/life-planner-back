@@ -45,6 +45,7 @@ export function routineMarkRepositorySpies(): Record<keyof IRoutineMarkRepositor
     findFamilyTasks: jest.fn().mockResolvedValue([]),
     findMarks: jest.fn().mockResolvedValue([]),
     findMarkSummaries: jest.fn().mockResolvedValue([]),
+    findReportMarks: jest.fn().mockResolvedValue([]),
     findTaskForMark: jest.fn(),
     findTaskMarks: jest.fn().mockResolvedValue([]),
     findTimedTasks: jest.fn().mockResolvedValue([]),

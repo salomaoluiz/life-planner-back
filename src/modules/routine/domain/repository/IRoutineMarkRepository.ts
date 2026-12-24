@@ -2,7 +2,7 @@ import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { MarkLite, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { MarkLite, ReportMark, RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
 
@@ -36,6 +36,8 @@ export interface IRoutineMarkRepository {
     taskIds: string[];
     to: string;
   }): Promise<RoutineTaskMarkEntity[]>;
+  // Spec 183: ONE statement, seven scalar columns, of the marks of the tasks due in [from, to] (no query without tasks).
+  findReportMarks(input: { from: string; taskIds: string[]; to: string }): Promise<ReportMark[]>;
   // Spec 182: ONE statement, scalar columns only, of every mark of the routine's tasks due on or after `from`.
   findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkLite[]>;
   // Spec 182: ONE read, the marks of one task due in [from, to] (plus every mark of the task when `once`).
