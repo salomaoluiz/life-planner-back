@@ -23,6 +23,7 @@ import {
   DayQueryApiSchema,
   HomeOutput,
   HomeQueryApiSchema,
+  MarkItemApiType,
   MarkItemOutput,
   OverdueOutput,
   OverdueQueryApiSchema,
@@ -56,6 +57,23 @@ function batchRange(context: ActivityContext): { from: string; to: string } | un
   const dates = [...parsed.data.dueDates].sort();
 
   return { from: dates[0], to: dates[dates.length - 1] };
+}
+
+// Spec 186 FR 25: what the mark took out of the stock goes into its history entry (names and quantities of the response); the
+// stock itself records no entry for it.
+export function consumptionExtra(context: ActivityContext): Record<string, unknown> {
+  const consumption = (context.response as MarkItemApiType | undefined)?.consumption ?? [];
+
+  return consumption.length === 0
+    ? {}
+    : {
+        consumption: consumption.map((entry) => ({
+          consumed: entry.consumed,
+          name: entry.description,
+          ...(entry.skipped === undefined ? {} : { skipped: entry.skipped }),
+          unit: entry.unit,
+        })),
+      };
 }
 
 // Spec 174: the day of occurrences and the marks (done, skipped, undo). Listed first in the module so `routines/day`
@@ -179,6 +197,7 @@ export class RoutineMarkController {
     entityType: ActivityEntityType.ROUTINE_TASK_MARK,
     entryAction: (_context, snapshots) =>
       snapshots.before ? ActivityAction.UPDATE : ActivityAction.CREATE,
+    extra: consumptionExtra,
     idFrom: (context) => markId(context.params.taskId, context.params.dueDate),
   })
   @ZodResponse({ status: 200, type: MarkItemOutput })

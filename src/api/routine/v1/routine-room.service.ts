@@ -12,7 +12,8 @@ import {
   RoomUpdateBodyApiSchema,
 } from '@api/routine/v1/dto/routine-room.dto';
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
-import { toRoomOutput } from '@api/routine/v1/routine-output';
+import { StockSnapshots, toLinkLiteOutput, toRoomOutput } from '@api/routine/v1/routine-output';
+import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { CreateRoutineRoomUseCase } from '@routine/application/use-case/CreateRoutineRoomUseCase';
 import { DeleteRoutineRoomUseCase } from '@routine/application/use-case/DeleteRoutineRoomUseCase';
 import {
@@ -31,6 +32,7 @@ type Body = Record<string, unknown>;
 // The task stays inside the use case: only the fields of the contract go out.
 function toMaintenanceItem(
   item: MaintenanceItemView,
+  snapshots: StockSnapshots,
 ): MaintenanceApiType['sections']['overdue'][number] {
   return {
     frequency: item.frequency,
@@ -45,6 +47,8 @@ function toMaintenanceItem(
     roomId: item.roomId,
     routineId: item.routineId,
     scheduleMode: item.scheduleMode,
+    stockItems: toLinkLiteOutput(item.stockLinks, snapshots),
+    stockMode: item.stockMode,
     taskId: item.taskId,
   };
 }
@@ -61,6 +65,7 @@ export class RoutineRoomService {
     private readonly deleteRoutineRoomUseCase: DeleteRoutineRoomUseCase,
     private readonly getMaintenanceListUseCase: GetMaintenanceListUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
+    private readonly stock: RoutineStockService,
   ) {}
 
   async create(userId: string, body: Body): Promise<RoomItemApiType> {
@@ -105,6 +110,13 @@ export class RoutineRoomService {
       roomId: input.roomId,
       userId,
     });
+    const all = [...data.sections.overdue, ...data.sections.soon, ...data.sections.later];
+    // One batched stock read, only when a task of the list has links.
+    const snapshots = await this.stock.snapshots(
+      all.map((item) => ({ stockLinks: item.stockLinks })),
+      accessibleOwners,
+    );
+
     return {
       counts: data.counts,
       owners: data.owners.map((owner) => ({
@@ -116,9 +128,9 @@ export class RoutineRoomService {
       rooms: data.rooms,
       routines: data.routines,
       sections: {
-        later: data.sections.later.map(toMaintenanceItem),
-        overdue: data.sections.overdue.map(toMaintenanceItem),
-        soon: data.sections.soon.map(toMaintenanceItem),
+        later: data.sections.later.map((item) => toMaintenanceItem(item, snapshots)),
+        overdue: data.sections.overdue.map((item) => toMaintenanceItem(item, snapshots)),
+        soon: data.sections.soon.map((item) => toMaintenanceItem(item, snapshots)),
       },
       today: data.today,
     };

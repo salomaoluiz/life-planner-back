@@ -92,12 +92,13 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 9,
+    "maxQueries": 10,
     "p50Ms": null,
     "params": {
       "id": "stockItem"
     },
-    "scenario": ""
+    "scenario": "",
+    "reason": "Spec 186 raise 9 -> 10 (owner review, rule 18): +1 GetRoutineStockLabelsUseCase (the links, tasks and routines that use the item, in one joined read; the count comes from the same read). The perf seed holds no routine link: written, not run."
   },
   "GET /api/v1/stock/items/:id/movements": {
     "indexes": null,
@@ -108,18 +109,20 @@
     "scenario": "",
     "params": {
       "id": "stockItem"
-    }
+    },
+    "reason": "Spec 186: +1 GetRoutineStockLabelsUseCase only when the page has a ROUTINE movement (the done-by names join the existing author lookup); the perf seed has none, so the budget stays 9."
   },
   "GET /api/v1/stock/items/:id/owner-change-preview": {
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 10,
+    "maxQueries": 11,
     "p50Ms": null,
     "scenario": "owner=USER&ownerId={userId}",
     "params": {
       "id": "stockItem"
-    }
+    },
+    "reason": "Spec 186 raise 10 -> 11 (owner review, rule 18): +1 GetRoutineStockLabelsUseCase to list the routine links the owner change removes (links + tasks + routines in one joined read). The perf seed holds no routine link: written, not run."
   },
   "GET /api/v1/stock/items/:id/prices": {
     "indexes": null,
@@ -258,7 +261,7 @@
     "maxQueries": 0,
     "p50Ms": null,
     "scenario": "",
-    "reason": "Writes are not measured: perf tests only read (spec 093)."
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: an owner change also reads the item snapshot, removes the links of routines of another owner and re-syncs their scheduled demand in the same transaction."
   },
   "PATCH /api/v1/stock/locations/:id": {
     "indexes": null,

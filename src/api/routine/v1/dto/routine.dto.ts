@@ -20,6 +20,7 @@ import {
   RoutineRotationUnit,
   RoutineScheduleMode,
   RoutineSkipReasonKey,
+  RoutineStockMode,
   RoutineSwapKind,
   RoutineSwapStatus,
   RoutineTimeKind,
@@ -172,6 +173,45 @@ export const MaintenanceStateApiSchema = z.strictObject({
   automatic: z.boolean(),
   value: z.boolean(),
 });
+// Spec 186: a stock item a task takes out when it is done. Quantities are decimal strings with 3 places; `state` is the stock state of
+// the link (`PAUSED`: the item unit changed after the link was saved) and `timesLeft` how many times the item still covers the task.
+const StockUnitApiSchema = z.enum(['kilogram', 'liter', 'unit']);
+const StockLinkBase = {
+  description: z.string(),
+  itemId: z.string(),
+  quantity: z.string(),
+  state: z.enum(['LOW', 'OK', 'OUT', 'PAUSED']),
+  stockQuantity: z.string(),
+  timesLeft: z.number().int(),
+  unit: StockUnitApiSchema,
+};
+export const StockLinkApiSchema = z.strictObject({
+  ...StockLinkBase,
+  forecastEmptyDate: DaySchema.nullable(),
+});
+export const StockLinkLiteApiSchema = z.strictObject(StockLinkBase);
+// Home: only the items that are low or out (the badge).
+export const StockLinkHomeApiSchema = z.strictObject({
+  itemId: z.string(),
+  state: z.enum(['LOW', 'OUT']),
+});
+const StockConsumptionApiSchema = z.strictObject({
+  consumed: z.string(),
+  description: z.string(),
+  fromExpiredLot: z.boolean(),
+  itemId: z.string(),
+  outOfStock: z.boolean(),
+  remaining: z.string(),
+  requested: z.string(),
+  skipped: z.enum(['MISSING', 'PAUSED', 'USER']).optional(),
+  unit: StockUnitApiSchema,
+});
+const StockRestoredApiSchema = z.strictObject({
+  description: z.string(),
+  itemId: z.string(),
+  quantity: z.string(),
+  unit: StockUnitApiSchema,
+});
 export const RoutineApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
@@ -208,6 +248,9 @@ export const TaskApiSchema = z.strictObject({
   // Spec 182: the day the due dates last changed (frequency or start date edit); the history counts from here.
   scheduleChangedOn: DaySchema.nullable(),
   startDate: DaySchema,
+  // Spec 186: the items the task takes out (with the forecast date) and when.
+  stockItems: z.array(StockLinkApiSchema),
+  stockMode: z.enum(RoutineStockMode),
   time: TimeApiSchema,
   // Spec 176: effort 1-5 (default 2).
   weight: z.number().int(),
@@ -271,6 +314,9 @@ const OccurrenceApiSchema = z.strictObject({
   roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   state: z.enum(OccurrenceStateValue),
+  // Spec 186: the items of the task and when they are taken out.
+  stockItems: z.array(StockLinkLiteApiSchema),
+  stockMode: z.enum(RoutineStockMode),
   task: z.strictObject({
     assigneeIds: z.array(z.string()),
     // Spec 175 (additive): the mode, the rotation unit and the next due day of a rotation by occurrence.
@@ -342,6 +388,9 @@ const HomeApiSchema = z.strictObject({
       roomId: z.uuid().nullable(),
       routineId: z.string(),
       state: z.enum(['PENDING', 'OVERDUE']),
+      // Spec 186: the low or out items of the task.
+      stockItems: z.array(StockLinkHomeApiSchema),
+      stockMode: z.enum(RoutineStockMode),
       taskId: z.string(),
       timeKind: z.enum(RoutineTimeKind),
       timeOfDay: z.string().nullable(),
@@ -566,6 +615,8 @@ const OverdueItemApiSchema = z.strictObject({
   roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   state: z.enum([OccurrenceStateValue.MISSED, OccurrenceStateValue.OVERDUE]),
+  stockItems: z.array(StockLinkLiteApiSchema),
+  stockMode: z.enum(RoutineStockMode),
   task: z.strictObject({
     assigneeIds: z.array(z.string()),
     assignmentMode: z.enum(RoutineAssignmentMode),
@@ -669,9 +720,13 @@ const BalanceApiSchema = z.strictObject({
   }),
 });
 // Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
+// Spec 186: `consumption` is what the write took out of the stock (empty when nothing was linked or the mark did not move to DONE);
+// `restored` is what DONE -> SKIPPED gave back.
 const MarkItemApiSchema = z.strictObject({
+  consumption: z.array(StockConsumptionApiSchema),
   item: OccurrenceApiSchema,
   nextDueDate: DaySchema.nullable().optional(),
+  restored: z.array(StockRestoredApiSchema).optional(),
 });
 
 // Spec 177: requests to take or swap one occurrence, their answers and the per-date overrides they write.
@@ -750,9 +805,13 @@ const RoutinesApiSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 // Spec 185: `roomsCleared` only on an owner move (the rooms the family could not take, at its 50 room limit).
+// Spec 186: `stockLinksCleared` only on an owner move (the links no item of the new owner could take over).
 const RoutineItemApiSchema = z.strictObject({
   item: RoutineApiSchema,
   roomsCleared: z.number().int().optional(),
+  stockLinksCleared: z
+    .array(z.strictObject({ itemName: z.string(), taskId: z.string(), taskName: z.string() }))
+    .optional(),
 });
 
 // Spec 180: the routine notices modal, the mute switch and the "today you would receive" preview.
@@ -916,6 +975,11 @@ export type RoutineNoticesApiType = z.infer<typeof RoutineNoticesApiSchema>;
 export type RoutineNoticesTodayApiType = z.infer<typeof RoutineNoticesTodayApiSchema>;
 export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
 export type SkipBatchApiType = z.infer<typeof SkipBatchApiSchema>;
+export type StockConsumptionApiType = z.infer<typeof StockConsumptionApiSchema>;
+export type StockLinkApiType = z.infer<typeof StockLinkApiSchema>;
+export type StockLinkHomeApiType = z.infer<typeof StockLinkHomeApiSchema>;
+export type StockLinkLiteApiType = z.infer<typeof StockLinkLiteApiSchema>;
+export type StockRestoredApiType = z.infer<typeof StockRestoredApiSchema>;
 export type SwapOccurrenceApiType = z.infer<typeof SwapOccurrenceApiSchema>;
 export type SwapRequestApiType = z.infer<typeof SwapRequestApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;

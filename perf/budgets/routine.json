@@ -23,7 +23,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the link replace (deleteMany + createMany) and the scheduled demand sync (one upsert + the forecast recompute) join the transaction; unmeasured.",
     "scenario": ""
   },
   "DELETE /api/v1/routines/tasks/:taskId/marks/:dueDate": {
@@ -32,7 +32,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the mark, its consumption and its revert run in one transaction (item lock, one read of items/lots/brands, lot updates, one createMany of movements, restock sync); unmeasured.",
     "scenario": ""
   },
   "DELETE /api/v1/routines/templates/:id": {
@@ -84,7 +84,7 @@
     "maxBytes": 1024,
     "maxQueries": 6,
     "p50Ms": 40,
-    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
+    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged.",
     "scenario": ""
   },
   "GET /api/v1/routines/home": {
@@ -93,7 +93,7 @@
     "maxBytes": 16384,
     "maxQueries": 7,
     "p50Ms": 40,
-    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner). Spec 185: the latest mark of floating tasks rides in the same marks statement.",
+    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner). Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged.",
     "scenario": ""
   },
   "GET /api/v1/routines/maintenance": {
@@ -102,7 +102,7 @@
     "maxBytes": 65536,
     "maxQueries": 5,
     "p50Ms": 80,
-    "reason": "Spec 185 (the spec budget is 6): access (1) + the viewer's time zone preferences (1) + the maintenance tasks with routine, room and assignees in ONE joined read (1) + the marks in ONE raw statement (67 day window for calendar tasks, the latest mark and the latest DONE per task) (1) + FindUsersByIdsUseCase for the done-by names (1) = 5; the sixth is headroom for the family names. The perf seed holds no routine or maintenance task; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Payload: about 350 bytes per item, under 64 KB below 150 maintenance tasks; not paginated. Spec 185 phase 2: measured with the perf account: 5 queries, 540 B (wire 303 B), p50 13 ms (no routine in the seed); queries budget lowered from 6 to 5 (the 6 is the spec limit).",
+    "reason": "Spec 185 (the spec budget is 6): access (1) + the viewer's time zone preferences (1) + the maintenance tasks with routine, room and assignees in ONE joined read (1) + the marks in ONE raw statement (67 day window for calendar tasks, the latest mark and the latest DONE per task) (1) + FindUsersByIdsUseCase for the done-by names (1) = 5; the sixth is headroom for the family names. The perf seed holds no routine or maintenance task; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Payload: about 350 bytes per item, under 64 KB below 150 maintenance tasks; not paginated. Spec 185 phase 2: measured with the perf account: 5 queries, 540 B (wire 303 B), p50 13 ms (no routine in the seed); queries budget lowered from 6 to 5 (the 6 is the spec limit). Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged.",
     "scenario": ""
   },
   "GET /api/v1/routines/notices/today": {
@@ -120,7 +120,7 @@
     "maxBytes": 4096,
     "maxQueries": 9,
     "p50Ms": 50,
-    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
+    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged.",
     "scenario": "ownerId={familyId}"
   },
   "GET /api/v1/routines/report": {
@@ -213,7 +213,7 @@
     "maxBytes": 4096,
     "maxQueries": 10,
     "p50Ms": 60,
-    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
+    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged.",
     "scenario": "ownerId={familyId}"
   },
   "PATCH /api/v1/routines/:id": {
@@ -240,7 +240,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the link replace (deleteMany + createMany) and the scheduled demand sync (one upsert + the forecast recompute) join the transaction; unmeasured.",
     "scenario": ""
   },
   "PATCH /api/v1/routines/templates/:id": {
@@ -276,7 +276,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the link replace (deleteMany + createMany) and the scheduled demand sync (one upsert + the forecast recompute) join the transaction; unmeasured.",
     "scenario": ""
   },
   "POST /api/v1/routines/:id/tasks/batch": {
@@ -366,7 +366,7 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the mark, its consumption and its revert run in one transaction (item lock, one read of items/lots/brands, lot updates, one createMany of movements, restock sync); unmeasured.",
     "scenario": ""
   },
   "PUT /api/v1/routines/tasks/:taskId/occurrences/:dueDate/owner": {

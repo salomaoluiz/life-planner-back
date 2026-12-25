@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
@@ -55,6 +56,7 @@ import {
   ReportKind,
   RoutineAssignmentMode,
   RoutineDayPeriod,
+  RoutineStockMode,
   RoutineTimeKind,
   RoutineWeekPersonKind,
 } from '@routine/domain/enum';
@@ -104,6 +106,22 @@ const spies = {
   users: jest.fn(),
   week: jest.fn(),
 };
+const stockSpies = {
+  applyMark: jest.fn(),
+  facts: jest.fn(),
+  relink: jest.fn(),
+  revert: jest.fn(),
+  snapshots: jest.fn(),
+  syncDemands: jest.fn(),
+};
+const noStock = {
+  consumes: [],
+  gestureId: null,
+  links: [],
+  mode: 'AUTO',
+  revertGestureId: null,
+  skipped: [],
+};
 const owners = [
   { archived: undefined, owner: 'USER', ownerId: 'user-1' },
   { archived: true, owner: 'FAMILY', ownerId: 'fam-1' },
@@ -116,6 +134,15 @@ async function setup(): Promise<RoutineService> {
   spies.refs.mockResolvedValue(new Map());
   spies.notificationUsers.mockResolvedValue([]);
   spies.mutes.mockResolvedValue(new Set());
+  stockSpies.applyMark.mockResolvedValue({ restored: null, results: [] });
+  stockSpies.facts.mockResolvedValue(undefined);
+  stockSpies.relink.mockResolvedValue([]);
+  stockSpies.revert.mockResolvedValue(undefined);
+  stockSpies.snapshots.mockResolvedValue(new Map());
+  stockSpies.syncDemands.mockResolvedValue(undefined);
+  spies.deleteMark.mockResolvedValue({ deleted: true, nextDueDate: null, revertGestureId: null });
+  spies.deleteRoutine.mockResolvedValue({ deleted: 0, taskIds: [] });
+  spies.deleteTask.mockResolvedValue({ taskIds: [] });
 
   const module = await Test.createTestingModule({
     providers: [
@@ -160,6 +187,7 @@ async function setup(): Promise<RoutineService> {
       { provide: RefuseSwapRequestUseCase, useValue: { execute: spies.refuse } },
       { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
       { provide: SkipTaskMarksBatchUseCase, useValue: { execute: spies.skipBatch } },
+      { provide: RoutineStockService, useValue: stockSpies },
       { provide: RoutineTemplateService, useValue: { createWithTasks: spies.templateCreate } },
     ],
   }).compile();
@@ -447,6 +475,7 @@ describe('RoutineService', () => {
       dueDate: '2026-12-21',
       mark: markFixture(),
       state: 'DONE',
+      stock: noStock,
       task: dayTaskFixture(),
       week: null,
     });
@@ -657,6 +686,7 @@ describe('RoutineService', () => {
         mark: markFixture({ weight: 4 }),
         rotationNext: null,
         state: 'DONE',
+        stock: noStock,
         task: dayTaskFixture(),
         turnUserId: null,
         week: null,
@@ -1946,6 +1976,8 @@ describe('RoutineService notices (spec 180)', () => {
             roomId: null,
             routineId,
             state: 'PENDING',
+            stockItems: [],
+            stockMode: 'AUTO',
             taskId,
             timeKind: 'EXACT',
             timeOfDay: '19:00',
@@ -2446,6 +2478,7 @@ describe('RoutineService notices (spec 180)', () => {
         dueDate: '2026-12-21',
         mark: markFixture(),
         state: 'DONE',
+        stock: noStock,
         task: dayTaskFixture(),
         week: null,
       };
@@ -2479,5 +2512,283 @@ describe('RoutineService notices (spec 180)', () => {
       expect(renamed).not.toHaveProperty('roomsCleared');
       expect(spies.updateRoutine.mock.calls[0][0]).toMatchObject({ locale: 'pt-BR' });
     });
+  });
+});
+
+describe('RoutineService stock consumption (spec 186)', () => {
+  const link = { itemId: 'item-1', position: 0, quantity: 0.2, unit: 'kilogram' as const };
+  const snapshot = {
+    description: 'Dog food',
+    forecastEmptyDate: new Date('2026-12-30T00:00:00.000Z'),
+    forecastStatus: 'OK',
+    id: 'item-1',
+    owner: 'USER',
+    ownerId: 'user-1',
+    quantity: 1,
+    unit: 'kilogram',
+  };
+  const linked = { stockLinks: [link], stockMode: RoutineStockMode.AUTO };
+
+  function occurrence(stock: Record<string, unknown> = noStock) {
+    return {
+      dueDate: '2026-12-21',
+      mark: markFixture(),
+      state: 'DONE',
+      stock,
+      task: dayTaskFixture(linked),
+      week: null,
+    };
+  }
+
+  it('SHOULD take the stock out in the transaction of the mark AND answer the consumption (AC 161)', async () => {
+    const service = await setup();
+    const order: string[] = [];
+
+    spies.runInTransaction.mockImplementation(async (work: () => Promise<unknown>) => {
+      order.push('begin');
+      const result = await work();
+
+      order.push('commit');
+
+      return result;
+    });
+    spies.setMark.mockImplementation(async () => {
+      order.push('mark');
+
+      return occurrence({
+        consumes: [{ itemId: 'item-1', linkUnit: 'kilogram', quantity: 0.2 }],
+        gestureId: 'gesture-1',
+        links: [link],
+        mode: 'AUTO',
+        revertGestureId: null,
+        skipped: [],
+      });
+    });
+    stockSpies.applyMark.mockImplementation(async () => {
+      order.push('consume');
+
+      return {
+        restored: null,
+        results: [
+          {
+            consumed: 0.2,
+            description: 'Dog food',
+            fromExpiredLot: false,
+            itemId: 'item-1',
+            outOfStock: false,
+            remaining: 1,
+            requested: 0.2,
+            unit: 'kilogram',
+          },
+        ],
+      };
+    });
+    stockSpies.snapshots.mockResolvedValue(new Map([['item-1', snapshot]]));
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+
+    expect(order).toEqual(['begin', 'mark', 'consume', 'commit']);
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(result.consumption).toEqual([
+      {
+        consumed: '0.200',
+        description: 'Dog food',
+        fromExpiredLot: false,
+        itemId: 'item-1',
+        outOfStock: false,
+        remaining: '1.000',
+        requested: '0.200',
+        unit: 'kilogram',
+      },
+    ]);
+    expect(result).not.toHaveProperty('restored');
+    expect(result.item.stockItems[0]).toMatchObject({ quantity: '0.200', stockQuantity: '1.000' });
+    expect(stockSpies.applyMark).toHaveBeenCalledWith(
+      expect.objectContaining({ markId: 'mark-1', taskId: 'task-1', userId: 'user-1' }),
+    );
+  });
+
+  it('SHOULD reject the mark when the consumption fails (the transaction rolls back)', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue(occurrence({ ...noStock, consumes: [{ itemId: 'item-1' }] }));
+    stockSpies.applyMark.mockRejectedValue(new Error('stock down'));
+
+    await expect(service.setMark('user-1', 'task-1', '2026-12-21', {})).rejects.toThrow(
+      'stock down',
+    );
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD list the item the person skipped AND answer restored on DONE -> SKIPPED', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue(
+      occurrence({
+        ...noStock,
+        links: [link],
+        revertGestureId: 'gesture-1',
+        skipped: [{ itemId: 'item-1', reason: 'USER' }],
+      }),
+    );
+    stockSpies.applyMark.mockResolvedValue({
+      restored: [{ description: 'Dog food', itemId: 'item-1', quantity: 0.2, unit: 'kilogram' }],
+      results: [],
+    });
+    stockSpies.snapshots.mockResolvedValue(new Map([['item-1', snapshot]]));
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', {});
+
+    expect(result.consumption).toEqual([
+      expect.objectContaining({ consumed: '0.000', itemId: 'item-1', skipped: 'USER' }),
+    ]);
+    expect(result.restored).toEqual([
+      { description: 'Dog food', itemId: 'item-1', quantity: '0.200', unit: 'kilogram' },
+    ]);
+  });
+
+  it('SHOULD read no snapshot for the mark of a task without links', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue({ ...occurrence(), task: dayTaskFixture() });
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', {});
+
+    expect(stockSpies.snapshots).toHaveBeenCalledWith([], owners);
+    expect(result.consumption).toEqual([]);
+  });
+
+  it('SHOULD revert the gesture when a mark is deleted AND keep answering nothing', async () => {
+    const service = await setup();
+
+    spies.deleteMark.mockResolvedValue({
+      deleted: true,
+      nextDueDate: null,
+      revertGestureId: 'gesture-1',
+    });
+
+    await expect(service.deleteMark('user-1', 'task-1', '2026-12-21')).resolves.toBeUndefined();
+    expect(stockSpies.revert).toHaveBeenCalledWith('gesture-1', owners);
+
+    stockSpies.revert.mockClear();
+    spies.deleteMark.mockResolvedValue({ deleted: true, nextDueDate: null, revertGestureId: null });
+    await service.deleteMark('user-1', 'task-1', '2026-12-21');
+    expect(stockSpies.revert).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD build the facts, sync the demand AND answer the links on a task write', async () => {
+    const service = await setup();
+    const facts = new Map([['item-1', { owner: 'USER', ownerId: 'user-1', unit: 'kilogram' }]]);
+    const task = taskFixture({ stockLinks: [link] });
+
+    stockSpies.facts.mockResolvedValue(facts);
+    stockSpies.snapshots.mockResolvedValue(new Map([['item-1', snapshot]]));
+    spies.createTask.mockResolvedValue(task);
+    spies.updateTask.mockResolvedValue(task);
+
+    const created = await service.createTask('user-1', 'routine-1', {
+      stockItems: [{ itemId: 'item-1', quantity: '0.2' }],
+    });
+    await service.updateTask('user-1', 'task-1', { stockItems: [] });
+
+    expect(spies.createTask.mock.calls[0][0].stockFacts).toBe(facts);
+    expect(stockSpies.syncDemands).toHaveBeenCalledWith([task.id], expect.any(String));
+    expect(created.item.stockItems[0]).toMatchObject({
+      forecastEmptyDate: '2026-12-30',
+      itemId: 'item-1',
+      state: 'OK',
+      timesLeft: 5,
+    });
+    expect(stockSpies.syncDemands).toHaveBeenCalledTimes(2);
+  });
+
+  it('SHOULD sync no demand for a task write without links', async () => {
+    const service = await setup();
+
+    spies.createTask.mockResolvedValue(taskFixture());
+    await service.createTask('user-1', 'routine-1', {});
+
+    expect(stockSpies.syncDemands).toHaveBeenCalledWith([], expect.any(String));
+  });
+
+  it('SHOULD sync the demand of the tasks a delete, an archive and a move report', async () => {
+    const service = await setup();
+
+    spies.deleteTask.mockResolvedValue({ taskIds: ['task-1'] });
+    spies.deleteRoutine.mockResolvedValue({ deleted: 1, taskIds: ['task-2'] });
+    await service.deleteTask('user-1', 'task-1');
+    await service.delete('user-1', 'routine-1');
+
+    expect(stockSpies.syncDemands).toHaveBeenCalledWith(['task-1'], expect.any(String));
+    expect(stockSpies.syncDemands).toHaveBeenCalledWith(['task-2'], expect.any(String));
+
+    spies.updateRoutine.mockResolvedValue({
+      ...summary({ owner: 'FAMILY', ownerId: 'fam-1' }),
+      needsStockRelink: true,
+      roomsCleared: 0,
+      taskIds: ['task-3'],
+    });
+    stockSpies.relink.mockResolvedValue([
+      { itemName: 'Dog food', taskId: 'task-3', taskName: 'Feed' },
+    ]);
+
+    const moved = await service.update('user-1', 'routine-1', {
+      ownerId: 'fam-1',
+      ownerType: 'FAMILY',
+    });
+
+    expect(stockSpies.relink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        routineId: 'routine-1',
+        targetOwner: { owner: 'FAMILY', ownerId: 'fam-1' },
+      }),
+    );
+    expect(moved.stockLinksCleared).toEqual([
+      { itemName: 'Dog food', taskId: 'task-3', taskName: 'Feed' },
+    ]);
+    expect(stockSpies.syncDemands).toHaveBeenCalledWith(['task-3'], expect.any(String));
+    expect(moved).not.toHaveProperty('needsStockRelink');
+  });
+
+  it('SHOULD read the stock ONCE for the day AND not at all without links', async () => {
+    const service = await setup();
+    const empty = {
+      date: '2026-12-21',
+      incomingRequests: 0,
+      items: [],
+      nobodyLeft: new Set(),
+      previous: [],
+      previousTotal: 0,
+      routines: new Map(),
+      summary: { done: 0, due: 0, maintenanceOverdue: 0, myOverdue: 0, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    };
+
+    spies.day.mockResolvedValue(empty);
+    await service.day('user-1', {});
+
+    expect(stockSpies.snapshots).toHaveBeenCalledTimes(1);
+
+    const item = {
+      canRequest: false,
+      dueDate: '2026-12-21',
+      mark: null,
+      missedOn: null,
+      request: null,
+      state: 'PENDING',
+      task: dayTaskFixture(linked),
+    };
+
+    spies.day.mockResolvedValue({ ...empty, items: [item, item] });
+    stockSpies.snapshots.mockResolvedValue(new Map([['item-1', snapshot]]));
+
+    const day = await service.day('user-1', {});
+
+    expect(stockSpies.snapshots).toHaveBeenCalledTimes(2);
+    expect(stockSpies.snapshots.mock.calls[1][0]).toHaveLength(2);
+    expect(day.items[0]).toMatchObject({ stockMode: 'AUTO' });
+    expect(day.items[0].stockItems[0]).not.toHaveProperty('forecastEmptyDate');
+    expect(JSON.stringify(day)).not.toMatch(/email|creator/i);
   });
 });

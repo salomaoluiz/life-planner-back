@@ -4,6 +4,8 @@ import { MaintenanceQueryInput, MaintenanceQuerySchema } from '@routine/applicat
 import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { RoomRef } from '@routine/domain/entity/RoutineRoomEntity';
+import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
+import { RoutineStockMode } from '@routine/domain/enum';
 import { IRoutineMarkRepository } from '@routine/domain/repository';
 import { addDays } from '@routine/domain/service/LocalDay';
 import {
@@ -35,6 +37,9 @@ export type MaintenanceItemView = {
   lastDone: ({ doneByName: null | string } & Exclude<MaintenanceItem['lastDone'], null>) | null;
   ownerId: string;
   ownerType: OwnerType;
+  // Spec 186: the stock links of the task and when they are taken out (the API layer adds the stock state).
+  stockLinks: RoutineTaskStockLink[];
+  stockMode: RoutineStockMode;
 } & Omit<MaintenanceItem, 'lastDone' | 'task'>;
 
 // Spec 185 FR 20-23: the maintenance tasks of the readable owners (archived families read only). Reads: the day tasks, ONE marks
@@ -101,6 +106,8 @@ export class GetMaintenanceListUseCase implements UseCaseWithParams<
             : null,
           ownerId: task.routine.ownerId,
           ownerType: task.routine.ownerType,
+          stockLinks: task.stockLinks,
+          stockMode: task.stockMode,
         };
       }
       const rooms = new Map<string, RoomRef>();

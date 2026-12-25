@@ -72,6 +72,11 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
         },
       },
       routine: { select: { name: true, owner: true, owner_id: true } },
+      // Spec 186: the linked items by name (joined with the task read, no extra statement).
+      stock_items: {
+        include: { item: { select: { description: true } } },
+        orderBy: { position: 'asc' },
+      },
     },
     relationLoadStrategy: 'join',
     where: { id },
@@ -109,6 +114,12 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       scheduleChangedOn: day(row.schedule_changed_on),
       scheduleMode: row.schedule_mode,
       startDate: day(row.start_date),
+      stockItems: row.stock_items.map((link) => ({
+        name: link.item.description,
+        quantity: link.quantity.toString(),
+        unit: link.unit,
+      })),
+      stockMode: row.stock_mode,
       time: row.time_of_day ? row.time_of_day.toISOString().slice(11, 16) : null,
       timeKind: row.time_kind,
       timesPerWeek: row.times_per_week,

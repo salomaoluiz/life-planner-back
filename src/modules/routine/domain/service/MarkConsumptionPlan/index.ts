@@ -1,4 +1,4 @@
-import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
+import { RoutineLinkUnit, RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
 import {
   ConsumptionSkipReason,
   RoutineErrorCode,
@@ -27,7 +27,7 @@ export interface MarkConsumptionInput {
   stockMode: RoutineStockMode;
 }
 export interface MarkConsumptionResult {
-  consumes: { itemId: string; linkUnit: string; quantity: number }[];
+  consumes: { itemId: string; linkUnit: RoutineLinkUnit; quantity: number }[];
   // `undefined` keeps the stored gesture, `null` clears it, a string stores it.
   gestureId: null | string | undefined;
   revertGestureId: null | string;

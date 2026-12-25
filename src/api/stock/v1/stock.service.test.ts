@@ -491,3 +491,194 @@ describe('lean list (spec 123)', () => {
     expect(detail).toMatchObject({ forecast: { status: 'OK' }, hasForecastRow: false });
   });
 });
+
+describe('routine links and movements (spec 186)', () => {
+  const link = {
+    frequency: { interval: 1, kind: 'INTERVAL', unit: 'DAY', weekdays: [] },
+    ownerId: 'user-id',
+    ownerType: OwnerType.USER,
+    quantity: 0.2,
+    routineColor: '#4F5BD5',
+    routineId: 'routine-1',
+    routineName: 'House',
+    taskId: 'task-1',
+    taskName: 'Feed the dog',
+    unit: 'kilogram',
+  };
+  const other = { ...link, ownerId: 'family-id', ownerType: OwnerType.FAMILY, taskId: 'task-2' };
+
+  function routineMovement(markId?: string) {
+    return Object.assign(mocks.movement('author'), { reason: 'ROUTINE', routineMarkId: markId });
+  }
+
+  it('SHOULD add the routine tasks and their count to the detail with ONE labels read (AC 171)', async () => {
+    useCases.getStockItemById.execute.mockResolvedValue(mocks.view);
+    useCases.getRoutineStockLabels.execute.mockResolvedValue({
+      links: new Map([['item', [link, other]]]),
+      marks: new Map(),
+    });
+
+    const detail = await setup.findById(userId, 'item');
+
+    expect(useCases.getRoutineStockLabels.execute).toHaveBeenCalledTimes(1);
+    expect(useCases.getRoutineStockLabels.execute).toHaveBeenCalledWith({
+      accessibleOwners,
+      itemIds: ['item'],
+    });
+    expect(detail.routineTaskCount).toBe(2);
+    expect(detail.routineTasks[0]).toEqual({
+      frequency: link.frequency,
+      quantity: '0.200',
+      routineColor: '#4F5BD5',
+      routineId: 'routine-1',
+      routineName: 'House',
+      taskId: 'task-1',
+      taskName: 'Feed the dog',
+      unit: 'kilogram',
+    });
+  });
+
+  it('SHOULD answer zero routine tasks for an item no routine uses', async () => {
+    useCases.getStockItemById.execute.mockResolvedValue(mocks.view);
+
+    await expect(setup.findById(userId, 'item')).resolves.toMatchObject({
+      routineTaskCount: 0,
+      routineTasks: [],
+    });
+  });
+
+  it('SHOULD list the links of other owners as removed in the owner change preview', async () => {
+    useCases.getOwnerChangePreview.execute.mockResolvedValue({
+      category: { from: null, to: null },
+      location: { from: null, to: null },
+      shoppingList: { from: null, to: null },
+    });
+    useCases.getRoutineStockLabels.execute.mockResolvedValue({
+      links: new Map([['item', [link, other]]]),
+      marks: new Map(),
+    });
+
+    const preview = await setup.ownerChangePreview(userId, 'item', OwnerType.FAMILY, 'family-id');
+
+    expect(useCases.getRoutineStockLabels.execute).toHaveBeenCalledTimes(1);
+    expect(preview.routineLinksRemoved).toEqual([{ taskId: 'task-1', taskName: 'Feed the dog' }]);
+  });
+
+  it('SHOULD print the routine of a movement, resolve done-by with the author lookup AND mark a deleted one', async () => {
+    useCases.getStockMovements.execute.mockResolvedValue({
+      items: [routineMovement('mark-1'), routineMovement('mark-gone'), routineMovement()],
+      nextCursor: undefined,
+      owner: { owner: OwnerType.USER, ownerId: userId },
+    });
+    useCases.getRoutineStockLabels.execute.mockResolvedValue({
+      links: new Map(),
+      marks: new Map([
+        [
+          'mark-1',
+          {
+            doneById: 'done-by',
+            dueDate: '2026-12-21',
+            markId: 'mark-1',
+            routineId: 'routine-1',
+            taskId: 'task-1',
+            taskName: 'Feed the dog',
+          },
+        ],
+      ]),
+    });
+    useCases.findUsersByIds.execute.mockResolvedValue([
+      { email: 'a@example.com', id: 'author', name: 'Ana' },
+      { email: 'b@example.com', id: 'done-by', name: 'Bia' },
+    ]);
+
+    const page = await setup.findMovements(userId, 'item');
+
+    expect(useCases.getRoutineStockLabels.execute).toHaveBeenCalledTimes(1);
+    expect(useCases.getRoutineStockLabels.execute).toHaveBeenCalledWith({
+      accessibleOwners,
+      markIds: ['mark-1', 'mark-gone'],
+    });
+    expect(useCases.findUsersByIds.execute).toHaveBeenCalledTimes(1);
+    expect(useCases.findUsersByIds.execute.mock.calls[0][0].ids.sort()).toEqual([
+      'author',
+      'done-by',
+    ]);
+    expect(page.items.map((entry) => entry.routine)).toEqual([
+      {
+        doneByName: 'Bia',
+        dueDate: '2026-12-21',
+        routineId: 'routine-1',
+        taskId: 'task-1',
+        taskName: 'Feed the dog',
+      },
+      { deleted: true },
+      { deleted: true },
+    ]);
+    expect(JSON.stringify(page)).not.toMatch(/@example/);
+  });
+
+  it('SHOULD read no labels WHEN the page has no ROUTINE movement', async () => {
+    useCases.getStockMovements.execute.mockResolvedValue({
+      items: [mocks.movement('author')],
+      nextCursor: undefined,
+      owner: { owner: OwnerType.USER, ownerId: userId },
+    });
+
+    const page = await setup.findMovements(userId, 'item');
+
+    expect(useCases.getRoutineStockLabels.execute).not.toHaveBeenCalled();
+    expect(page.items[0]).not.toHaveProperty('routine');
+  });
+
+  it('SHOULD remove the links of other owners and their demand in the transaction of an owner change', async () => {
+    const order: string[] = [];
+
+    mocks.transaction.mockImplementationOnce(async (work: () => Promise<unknown>) => {
+      order.push('begin');
+
+      return work();
+    });
+    useCases.getItemsStockSnapshot.execute.mockResolvedValue([
+      { id: 'item', owner: OwnerType.USER, ownerId: userId },
+    ]);
+    useCases.removeStockLinks.execute.mockImplementation(async () => {
+      order.push('remove');
+
+      return { removed: [{ taskId: 'task-1', taskName: 'Feed' }] };
+    });
+    useCases.getTasksStockDemands.execute.mockResolvedValue({
+      rows: [],
+      sources: [{ sourceId: 'task-1', sourceType: 'ROUTINE_TASK' }],
+    });
+    useCases.setScheduledDemands.execute.mockImplementation(async () => {
+      order.push('demand');
+    });
+    useCases.updateStockItem.execute.mockImplementation(async () => {
+      order.push('update');
+
+      return mocks.view;
+    });
+
+    await setup.update(userId, 'item', { owner: OwnerType.FAMILY, ownerId: 'family-id' });
+
+    expect(order).toEqual(['begin', 'remove', 'demand', 'update']);
+    expect(useCases.removeStockLinks.execute).toHaveBeenCalledWith({
+      itemId: 'item',
+      owner: 'FAMILY',
+      ownerId: 'family-id',
+    });
+  });
+
+  it('SHOULD leave the links alone WHEN the owner does not change', async () => {
+    useCases.getItemsStockSnapshot.execute.mockResolvedValue([
+      { id: 'item', owner: OwnerType.USER, ownerId: userId },
+    ]);
+    useCases.updateStockItem.execute.mockResolvedValue(mocks.view);
+
+    await setup.update(userId, 'item', { owner: OwnerType.USER, ownerId: userId });
+    await setup.update(userId, 'item', { notes: 'n' });
+
+    expect(useCases.removeStockLinks.execute).not.toHaveBeenCalled();
+    expect(useCases.getItemsStockSnapshot.execute).toHaveBeenCalledTimes(1);
+  });
+});

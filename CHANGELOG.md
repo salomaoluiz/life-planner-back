@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.48.0] - 2026-12-31
+
+### Added
+
+- Routine tasks take stock items out when they are marked done (spec 186): up to 5 linked items per task, taken out automatically or after asking, in the same transaction as the mark; undoing the mark (or DONE to SKIPPED) puts them back.
+- The routine reads show the stock state of each linked item (`OK`, `LOW`, `OUT` or `PAUSED`, how many times it still lasts and the forecast date).
+- A stock item lists the routine tasks that use it (`routineTasks`, `routineTaskCount`) and its history shows the routine movements (`reason: ROUTINE`, with the task and who did it).
+- The stock forecast counts the scheduled use of linked tasks (`SCHEDULED`) and the owner move of a routine relinks its items by name.
+
 ## [9.47.0] - 2026-12-30
 
 ### Added
