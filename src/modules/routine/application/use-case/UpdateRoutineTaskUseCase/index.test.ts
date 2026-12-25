@@ -12,11 +12,12 @@ import {
   RoutineFrequencyKind,
   RoutineRotationUnit,
   RoutineScheduleMode,
+  RoutineStockMode,
 } from '@routine/domain/enum';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { markSpies, roomSpies, setup, spies, swaps } from './index.mocks';
+import { markSpies, roomSpies, setup, spies, stockSpies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -815,5 +816,60 @@ describe('UpdateRoutineTaskUseCase', () => {
 
       expect(result.floating?.anchor).toBe('2026-12-20');
     });
+  });
+});
+
+describe('UpdateRoutineTaskUseCase stock links (spec 186)', () => {
+  const facts = new Map([['item-a', { owner: 'USER', ownerId: 'user-1', unit: 'liter' as const }]]);
+
+  it('SHOULD replace the whole list and re-store the unit of the item (AC 168)', async () => {
+    const task = await setup.execute({
+      ...base,
+      stockFacts: facts,
+      stockItems: [{ itemId: 'item-a', quantity: '0.5' }],
+      stockMode: 'ASK',
+    } as never);
+
+    expect(spies.updateTask.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ stockMode: 'ASK' }),
+    );
+    expect(stockSpies.replaceLinks).toHaveBeenCalledWith('task-1', [
+      { itemId: 'item-a', position: 0, quantity: 0.5, unit: 'liter' },
+    ]);
+    expect(task.stockLinks).toEqual([
+      { itemId: 'item-a', position: 0, quantity: 0.5, unit: 'liter' },
+    ]);
+  });
+
+  it('SHOULD remove every link with an empty list AND keep them when the list is omitted', async () => {
+    await setup.execute({ ...base, stockItems: [] });
+
+    expect(stockSpies.replaceLinks).toHaveBeenCalledWith('task-1', []);
+
+    stockSpies.replaceLinks.mockClear();
+    await setup.execute({ ...base, name: 'Other' });
+
+    expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD accept a mode alone and answer the link codes before any write', async () => {
+    await setup.execute({ ...base, stockMode: RoutineStockMode.AUTO });
+
+    expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
+
+    spies.updateTask.mockClear();
+    await expect(
+      setup.execute({ ...base, stockFacts: facts, stockItems: [{ itemId: 'zzz', quantity: 1 }] }),
+    ).rejects.toMatchObject(code('STOCK_ITEM_NOT_FOUND'));
+    expect(spies.updateTask).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse a link write on an archived family', async () => {
+    spies.findRoutineById.mockResolvedValue(
+      routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-old' }),
+    );
+
+    await expect(setup.execute({ ...base, stockItems: [] })).rejects.toBeDefined();
+    expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
   });
 });

@@ -20,6 +20,15 @@ export interface RoutineItemLink {
   taskName: string;
   unit: RoutineTaskStockLink['unit'];
 }
+// What the scheduled demand of a task needs (spec 186 FR 21).
+export interface RoutineDemandTask {
+  endDate: null | string;
+  frequency: TaskFrequency;
+  links: RoutineTaskStockLink[];
+  routineArchived: boolean;
+  taskArchived: boolean;
+  taskId: string;
+}
 // What the history of an item shows for the mark of a routine consumption.
 export interface IRoutineStockRepository {
   // Active tasks of active routines per item (items without links are absent).
@@ -31,6 +40,8 @@ export interface IRoutineStockRepository {
     owner: OwnerType,
     ownerId: string,
   ): Promise<RoutineStockRemoval[]>;
+  // ONE joined read of the tasks (a task that does not exist is absent).
+  findDemandTasks(taskIds: string[]): Promise<RoutineDemandTask[]>;
   // ONE joined read.
   findLinksByItems(itemIds: string[]): Promise<RoutineItemLink[]>;
   // ONE read; a mark whose task is gone is simply absent.

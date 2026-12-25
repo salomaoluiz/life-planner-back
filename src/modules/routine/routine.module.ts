@@ -5,6 +5,7 @@ import { AddTemplateTasksToRoutineUseCase } from '@routine/application/use-case/
 import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CleanupSwapRequestsUseCase } from '@routine/application/use-case/CleanupSwapRequestsUseCase';
 import { CountMarksUseCase } from '@routine/application/use-case/CountMarksUseCase';
+import { CountStockLinksByItemsUseCase } from '@routine/application/use-case/CountStockLinksByItemsUseCase';
 import { CreateRoutineRoomUseCase } from '@routine/application/use-case/CreateRoutineRoomUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
@@ -32,6 +33,7 @@ import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRouti
 import { GetRoutinePersonReportUseCase } from '@routine/application/use-case/GetRoutinePersonReportUseCase';
 import { GetRoutineReportForUsersUseCase } from '@routine/application/use-case/GetRoutineReportForUsersUseCase';
 import { GetRoutineReportUseCase } from '@routine/application/use-case/GetRoutineReportUseCase';
+import { GetRoutineStockLabelsUseCase } from '@routine/application/use-case/GetRoutineStockLabelsUseCase';
 import { GetRoutineTemplateUseCase } from '@routine/application/use-case/GetRoutineTemplateUseCase';
 import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
@@ -40,12 +42,15 @@ import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapReq
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
 import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
 import { GetTasksHistorySummaryUseCase } from '@routine/application/use-case/GetTasksHistorySummaryUseCase';
+import { GetTasksStockDemandsUseCase } from '@routine/application/use-case/GetTasksStockDemandsUseCase';
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutineRoomsUseCase } from '@routine/application/use-case/ListRoutineRoomsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { ListRoutineTemplatesUseCase } from '@routine/application/use-case/ListRoutineTemplatesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
+import { RelinkStockItemsUseCase } from '@routine/application/use-case/RelinkStockItemsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
+import { RemoveStockLinksUseCase } from '@routine/application/use-case/RemoveStockLinksUseCase';
 import { ReorderRoutineRoomsUseCase } from '@routine/application/use-case/ReorderRoutineRoomsUseCase';
 import { SaveRoutineAsTemplateUseCase } from '@routine/application/use-case/SaveRoutineAsTemplateUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
@@ -128,6 +133,11 @@ const USE_CASES = [
   SkipTaskMarksBatchUseCase,
   UpdateRoutineTaskUseCase,
   UpdateRoutineUseCase,
+  CountStockLinksByItemsUseCase,
+  GetRoutineStockLabelsUseCase,
+  GetTasksStockDemandsUseCase,
+  RelinkStockItemsUseCase,
+  RemoveStockLinksUseCase,
 ];
 
 // Spec 173: routines and tasks. Spec 174: the marks of their occurrences. The module imports no other module: the API layer passes the readable owners, the

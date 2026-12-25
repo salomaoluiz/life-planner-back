@@ -143,4 +143,18 @@ describe('RoutineStockDatasource', () => {
       where: { task_id: { in: ['t1'] } },
     });
   });
+
+  it('SHOULD read the demand tasks in ONE statement and nothing without ids', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockResolvedValue([{ id: 't1' }]);
+
+    await expect(datasource.findDemandTasks([])).resolves.toEqual([]);
+    await expect(datasource.findDemandTasks(['t1'])).resolves.toEqual([{ id: 't1' }]);
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.taskFindMany.mock.calls[0][0].where).toEqual({ id: { in: ['t1'] } });
+    expect(spies.taskFindMany.mock.calls[0][0].select.stock_items).toEqual({
+      orderBy: { position: 'asc' },
+    });
+  });
 });

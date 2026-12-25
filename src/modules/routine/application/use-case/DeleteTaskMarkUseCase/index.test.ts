@@ -16,7 +16,11 @@ describe('DeleteTaskMarkUseCase', () => {
     spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
     tx.delete.mockResolvedValue(true);
 
-    await expect(setup.execute(input)).resolves.toEqual({ deleted: true, nextDueDate: null });
+    await expect(setup.execute(input)).resolves.toEqual({
+      deleted: true,
+      nextDueDate: null,
+      revertGestureId: null,
+    });
     expect(spies.withTaskLock).toHaveBeenCalledWith('task-1', expect.any(Function));
     expect(tx.delete).toHaveBeenCalledWith('task-1', '2026-12-21');
   });
@@ -41,6 +45,7 @@ describe('DeleteTaskMarkUseCase', () => {
     await expect(setup.execute({ ...input, dueDate: '2020-01-01' })).resolves.toEqual({
       deleted: false,
       nextDueDate: null,
+      revertGestureId: null,
     });
   });
 
@@ -63,6 +68,20 @@ describe('DeleteTaskMarkUseCase', () => {
   });
 });
 
+describe('DeleteTaskMarkUseCase stock gesture (spec 186)', () => {
+  it('SHOULD return the gesture of the deleted mark so its consumption is reverted (AC 162)', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
+    tx.find.mockResolvedValue(markFixture({ stockGestureId: 'gesture-1' }));
+    tx.delete.mockResolvedValue(true);
+
+    await expect(setup.execute(input)).resolves.toMatchObject({
+      deleted: true,
+      revertGestureId: 'gesture-1',
+    });
+    expect(tx.find).toHaveBeenCalledWith('task-1', '2026-12-21');
+  });
+});
+
 describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', () => {
   const floating = taskFixture({
     frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
@@ -79,6 +98,7 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
       nextDueDate: '2026-11-12',
+      revertGestureId: null,
     });
   });
 
@@ -93,6 +113,7 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
       nextDueDate: '2027-02-20',
+      revertGestureId: null,
     });
   });
 });

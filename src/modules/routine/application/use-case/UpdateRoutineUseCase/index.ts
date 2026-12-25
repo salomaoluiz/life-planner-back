@@ -15,6 +15,7 @@ import {
   RoutineSummaryView,
   toSummaryView,
 } from '@routine/domain/entity/RoutineEntity';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { ROUTINE_LIMITS, RoutineErrorCode, RoutineSwapResolution } from '@routine/domain/enum';
 import {
   IRoutineRepository,
@@ -27,10 +28,22 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 
+interface ApplyResult {
+  needsStockRelink?: boolean;
+  roomsCleared: number;
+  routine: RoutineEntity;
+  taskIds?: string[];
+}
 type Input = ReturnType<typeof UpdateRoutineSchema.parse>;
 
 // Spec 185 FR 24: `roomsCleared` counts the rooms an owner move could not carry (the family is at the 50 room limit); 0 otherwise.
-export type RoutineUpdateView = { roomsCleared: number } & RoutineSummaryView;
+// Spec 186: `needsStockRelink` (owner move only) is true when a task of the routine has stock links, so the API layer relinks them in the
+// same transaction; `taskIds` lists the tasks with links whose scheduled demand changes (archive, reactivate and owner move only).
+export type RoutineUpdateView = {
+  needsStockRelink?: boolean;
+  roomsCleared: number;
+  taskIds?: string[];
+} & RoutineSummaryView;
 
 // Spec 173 FR 3-4, 16, 19: fields, archive / reactivate, or the move of a personal routine to a family.
 export class UpdateRoutineUseCase implements UseCaseWithParams<
@@ -43,12 +56,16 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
   ) {}
 
-  private async apply(
-    current: RoutineEntity,
-    input: Input,
-  ): Promise<{ roomsCleared: number; routine: RoutineEntity }> {
+  private async apply(current: RoutineEntity, input: Input): Promise<ApplyResult> {
     if (input.archived !== undefined) {
-      return { roomsCleared: 0, routine: await this.archive(current, input.archived) };
+      const routine = await this.archive(current, input.archived);
+      const changed = input.archived !== (current.archivedAt !== null);
+
+      return {
+        roomsCleared: 0,
+        routine,
+        ...(changed ? await this.stockTasks(current.id) : {}),
+      };
     }
 
     // Everything but reactivate needs an active routine.
@@ -134,7 +151,12 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
 
       ensureOwnerWritable(input.accessibleOwners, current);
 
-      const { roomsCleared, routine: updated } = await this.apply(current, input);
+      const {
+        needsStockRelink,
+        roomsCleared,
+        routine: updated,
+        taskIds,
+      } = await this.apply(current, input);
 
       return {
         ...toSummaryView(
@@ -142,7 +164,9 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
           await this.routines.findSummary(updated.id),
           input.accessibleOwners,
         ),
+        ...(needsStockRelink === undefined ? {} : { needsStockRelink }),
         roomsCleared,
+        ...(taskIds === undefined ? {} : { taskIds }),
       };
     });
   }
@@ -154,7 +178,7 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     accessibleOwners: OwnerAccess[],
     userId: string,
     locale?: string,
-  ): Promise<{ roomsCleared: number; routine: RoutineEntity }> {
+  ): Promise<ApplyResult> {
     if (current.owner !== OwnerType.USER || ownerType !== OwnerType.FAMILY) {
       throw routineRefusal(
         RoutineErrorCode.ROUTINE_OWNER_CHANGE_NOT_ALLOWED,
@@ -176,7 +200,8 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
 
     await this.assertRoutineRoom(ownerType, ownerId);
 
-    const { cleared, steps } = await this.roomSteps(current, ownerId, locale);
+    const tasks = await this.routines.findTasksByRoutine(current.id, ROUTINE_LIMITS.tasks);
+    const { cleared, steps } = await this.roomSteps(current, ownerId, tasks, locale);
     const routine = await this.routines.moveRoutine(
       current.id,
       ownerType,
@@ -185,7 +210,22 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
       ...(steps.length === 0 ? [] : [steps]),
     );
 
-    return { roomsCleared: cleared, routine };
+    const linked = tasks.filter((task) => task.stockLinks.length > 0).map((task) => task.id);
+
+    return {
+      needsStockRelink: linked.length > 0,
+      roomsCleared: cleared,
+      routine,
+      ...(linked.length > 0 ? { taskIds: linked } : {}),
+    };
+  }
+
+  // Spec 186: the active tasks of the routine that have links (their scheduled demand changes with the archive state).
+  private async stockTasks(routineId: string): Promise<{ taskIds?: string[] }> {
+    const tasks = await this.routines.findTasksByRoutine(routineId, ROUTINE_LIMITS.tasks);
+    const linked = tasks.filter((task) => task.stockLinks.length > 0).map((task) => task.id);
+
+    return linked.length > 0 ? { taskIds: linked } : {};
   }
 
   // Spec 185 FR 24: the rooms the tasks use follow the routine: a room the family has under the same name key is reused, the others are
@@ -194,9 +234,9 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
   private async roomSteps(
     current: RoutineEntity,
     familyId: string,
+    tasks: RoutineTaskEntity[],
     locale?: string,
   ): Promise<{ cleared: number; steps: RoomMoveStep[] }> {
-    const tasks = await this.routines.findTasksByRoutine(current.id, ROUTINE_LIMITS.tasks);
     const usedRoomIds = [
       ...new Set(tasks.flatMap((task) => (task.roomId === null ? [] : [task.roomId]))),
     ];

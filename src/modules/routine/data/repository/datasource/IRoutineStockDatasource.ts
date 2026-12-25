@@ -17,6 +17,12 @@ export const STOCK_LINK_TASK_SELECT = {
   times_per_week: true,
   weekdays: true,
 } satisfies Prisma.RoutineTaskSelect;
+// What the scheduled demand needs of a task: its schedule, end date, archive state and links.
+export const STOCK_DEMAND_TASK_SELECT = {
+  ...STOCK_LINK_TASK_SELECT,
+  end_date: true,
+  stock_items: { orderBy: { position: 'asc' } },
+} satisfies Prisma.RoutineTaskSelect;
 export const STOCK_MARK_LABEL_SELECT = {
   done_by_id: true,
   due_date: true,
@@ -32,6 +38,7 @@ export interface IRoutineStockDatasource {
     owner: OwnerType,
     ownerId: string,
   ): Promise<{ taskId: string; taskName: string }[]>;
+  findDemandTasks(taskIds: string[]): Promise<StockDemandTaskRow[]>;
   findLinksByItems(itemIds: string[]): Promise<StockLinkRow[]>;
   findMarkLabels(markIds: string[]): Promise<StockMarkLabelRow[]>;
   findTaskLinks(taskIds: string[]): Promise<StockLinkBare[]>;
@@ -43,6 +50,9 @@ export interface IRoutineStockDatasource {
     links: { itemId: string; position: number; quantity: number; unit: string }[],
   ): Promise<void>;
 }
+export type StockDemandTaskRow = Prisma.RoutineTaskGetPayload<{
+  select: typeof STOCK_DEMAND_TASK_SELECT;
+}>;
 export type StockLinkBare = Prisma.RoutineTaskStockItemGetPayload<object>;
 export type StockLinkRow = Prisma.RoutineTaskStockItemGetPayload<{
   include: { task: { select: typeof STOCK_LINK_TASK_SELECT } };

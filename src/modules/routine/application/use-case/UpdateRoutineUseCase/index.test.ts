@@ -269,4 +269,61 @@ describe('UpdateRoutineUseCase', () => {
       expect(roomSpies.seed).not.toHaveBeenCalled();
     });
   });
+
+  describe('stock links (spec 186)', () => {
+    const link = { itemId: 'i1', position: 0, quantity: 1, unit: 'unit' as const };
+
+    it('SHOULD tell the service to relink when a task of the moved routine has links (AC 172)', async () => {
+      spies.moveRoutine.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+      spies.findTasksByRoutine.mockResolvedValue([
+        taskFixture({ id: 'with', stockLinks: [link] }),
+        taskFixture({ id: 'without' }),
+      ]);
+
+      await expect(
+        setup.execute({ ...base, ownerId: 'fam-1', ownerType: OwnerType.FAMILY }),
+      ).resolves.toMatchObject({ needsStockRelink: true, taskIds: ['with'] });
+    });
+
+    it('SHOULD say no relink is needed and list nothing when no task has links', async () => {
+      spies.moveRoutine.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+      spies.findTasksByRoutine.mockResolvedValue([taskFixture()]);
+
+      const result = await setup.execute({
+        ...base,
+        ownerId: 'fam-1',
+        ownerType: OwnerType.FAMILY,
+      });
+
+      expect(result.needsStockRelink).toBe(false);
+      expect(result).not.toHaveProperty('taskIds');
+    });
+
+    it('SHOULD list the tasks with links when the routine is archived or reactivated', async () => {
+      spies.findTasksByRoutine.mockResolvedValue([taskFixture({ id: 'with', stockLinks: [link] })]);
+      spies.updateRoutine.mockResolvedValue(routineFixture());
+
+      await expect(setup.execute({ ...base, archived: true })).resolves.toMatchObject({
+        taskIds: ['with'],
+      });
+
+      spies.findRoutineById.mockResolvedValue(routineFixture({ archivedAt: new Date() }));
+      spies.existsRoutineName.mockResolvedValue(false);
+
+      await expect(setup.execute({ ...base, archived: false })).resolves.toMatchObject({
+        taskIds: ['with'],
+      });
+    });
+
+    it('SHOULD not read the tasks again when the archive state does not change', async () => {
+      const result = await setup.execute({ ...base, archived: false });
+
+      expect(spies.findTasksByRoutine).not.toHaveBeenCalled();
+      expect(result).not.toHaveProperty('taskIds');
+    });
+  });
 });

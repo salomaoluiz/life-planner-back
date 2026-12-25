@@ -9,7 +9,7 @@ import {
   RoutineStockMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
-import { IRoutineRepository } from '@routine/domain/repository';
+import { IRoutineRepository, IRoutineStockRepository } from '@routine/domain/repository';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -54,6 +54,19 @@ export function routineRepositorySpies(): Record<keyof IRoutineRepository, jest.
     reanchorRotationsOfMember: jest.fn().mockResolvedValue(0),
     updateRoutine: jest.fn(),
     updateTask: jest.fn(),
+  };
+}
+export function routineStockRepositorySpies(): Record<keyof IRoutineStockRepository, jest.Mock> {
+  return {
+    countByItems: jest.fn().mockResolvedValue(new Map()),
+    deleteLinks: jest.fn(),
+    deleteLinksByItemAndOwnerMismatch: jest.fn().mockResolvedValue([]),
+    findDemandTasks: jest.fn().mockResolvedValue([]),
+    findLinksByItems: jest.fn().mockResolvedValue([]),
+    findMarkLabels: jest.fn().mockResolvedValue([]),
+    findTaskLinks: jest.fn().mockResolvedValue([]),
+    moveLinks: jest.fn(),
+    replaceLinks: jest.fn(),
   };
 }
 export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): RoutineTaskEntity {

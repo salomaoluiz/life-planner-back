@@ -12,9 +12,11 @@ export const spies = {
   linkGroupBy: jest.fn(),
   linkUpdateMany: jest.fn(),
   markFindMany: jest.fn(),
+  taskFindMany: jest.fn(),
 };
 
 const client = {
+  routineTask: { findMany: spies.taskFindMany },
   routineTaskMark: { findMany: spies.markFindMany },
   routineTaskStockItem: {
     createMany: (...args: unknown[]) => {

@@ -3,7 +3,7 @@ import { roomFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { roomSpies, setup, spies } from './index.mocks';
+import { roomSpies, setup, spies, stockSpies } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -440,5 +440,80 @@ describe('CreateRoutineTaskUseCase (spec 185)', () => {
     });
 
     expect(spies.createTask.mock.calls[0][1].rotation.anchorDate).toBe('2027-02-12');
+  });
+});
+
+describe('CreateRoutineTaskUseCase stock links (spec 186)', () => {
+  const facts = new Map([
+    ['item-a', { owner: 'USER', ownerId: 'user-1', unit: 'kilogram' as const }],
+    ['item-b', { owner: 'USER', ownerId: 'user-1', unit: 'unit' as const }],
+    ['item-fam', { owner: 'FAMILY', ownerId: 'fam-1', unit: 'unit' as const }],
+  ]);
+
+  it('SHOULD store the mode, the quantities, the item units and the positions', async () => {
+    const task = await setup.execute({
+      ...base,
+      stockFacts: facts,
+      stockItems: [
+        { itemId: 'item-a', quantity: '0.200' },
+        { itemId: 'item-b', quantity: 2 },
+      ],
+      stockMode: 'ASK',
+    } as never);
+
+    expect(spies.createTask.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ stockMode: 'ASK' }),
+    );
+    expect(stockSpies.replaceLinks).toHaveBeenCalledWith('task-1', [
+      { itemId: 'item-a', position: 0, quantity: 0.2, unit: 'kilogram' },
+      { itemId: 'item-b', position: 1, quantity: 2, unit: 'unit' },
+    ]);
+    expect(task.stockLinks).toHaveLength(2);
+  });
+
+  it('SHOULD leave the links alone and the mode out when the body sends none', async () => {
+    await setup.execute(base);
+
+    expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
+    expect(spies.createTask.mock.calls[0][1]).not.toHaveProperty('stockMode');
+  });
+
+  it('SHOULD answer the link codes before writing anything (AC 163)', async () => {
+    await expect(
+      setup.execute({
+        ...base,
+        stockFacts: facts,
+        stockItems: [{ itemId: 'item-fam', quantity: 1 }],
+      } as never),
+    ).rejects.toMatchObject(code('STOCK_ITEM_NOT_IN_OWNER'));
+    await expect(
+      setup.execute({ ...base, stockFacts: facts, stockItems: [{ itemId: 'nope', quantity: 1 }] }),
+    ).rejects.toMatchObject(code('STOCK_ITEM_NOT_FOUND'));
+    await expect(
+      setup.execute({
+        ...base,
+        stockFacts: facts,
+        stockItems: [
+          { itemId: 'item-a', quantity: 1 },
+          { itemId: 'item-a', quantity: 1 },
+        ],
+      }),
+    ).rejects.toMatchObject(code('STOCK_LINK_DUPLICATE'));
+    await expect(
+      setup.execute({
+        ...base,
+        stockFacts: facts,
+        stockItems: [{ itemId: 'item-b', quantity: 1.5 }],
+      }),
+    ).rejects.toMatchObject(code('STOCK_QUANTITY_INVALID'));
+    await expect(
+      setup.execute({
+        ...base,
+        stockFacts: facts,
+        stockItems: Array.from({ length: 6 }, () => ({ itemId: 'item-a', quantity: 1 })),
+      }),
+    ).rejects.toMatchObject(code('STOCK_LINK_LIMIT'));
+    expect(spies.createTask).not.toHaveBeenCalled();
+    expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
   });
 });

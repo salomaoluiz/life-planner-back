@@ -1,4 +1,4 @@
-import { routineFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies } from './index.mocks';
@@ -13,7 +13,10 @@ describe('DeleteRoutineUseCase', () => {
     spies.findRoutineById.mockResolvedValue(routineFixture());
     spies.deleteRoutine.mockResolvedValue(3);
 
-    await expect(setup.execute({ accessibleOwners, id: 'routine-1' })).resolves.toBe(3);
+    await expect(setup.execute({ accessibleOwners, id: 'routine-1' })).resolves.toEqual({
+      deleted: 3,
+      taskIds: [],
+    });
     expect(spies.deleteRoutine).toHaveBeenCalledWith('routine-1');
   });
 
@@ -21,7 +24,10 @@ describe('DeleteRoutineUseCase', () => {
     spies.findRoutineById.mockResolvedValue(routineFixture({ archivedAt: new Date() }));
     spies.deleteRoutine.mockResolvedValue(0);
 
-    await expect(setup.execute({ accessibleOwners, id: 'routine-1' })).resolves.toBe(0);
+    await expect(setup.execute({ accessibleOwners, id: 'routine-1' })).resolves.toEqual({
+      deleted: 0,
+      taskIds: [],
+    });
   });
 
   it('SHOULD answer 404 for a missing or unreadable routine', async () => {
@@ -45,5 +51,22 @@ describe('DeleteRoutineUseCase', () => {
       status: 422,
     });
     expect(spies.deleteRoutine).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD list the tasks that had stock links so their demand is cleared', async () => {
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({
+        id: 'with',
+        stockLinks: [{ itemId: 'i1', position: 0, quantity: 1, unit: 'unit' }],
+      }),
+      taskFixture({ id: 'without' }),
+    ]);
+    spies.deleteRoutine.mockResolvedValue(2);
+
+    await expect(setup.execute({ accessibleOwners, id: 'routine-1' })).resolves.toEqual({
+      deleted: 2,
+      taskIds: ['with'],
+    });
   });
 });

@@ -24,6 +24,7 @@ import {
   IRoutineMarkRepository,
   IRoutineRepository,
   IRoutineRoomRepository,
+  IRoutineStockRepository,
   IRoutineSwapRepository,
   RoutineRotationWrite,
   RoutineTaskUpdate,
@@ -44,6 +45,7 @@ import {
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
 import { ScheduledTask } from '@routine/domain/service/RoutineSchedule';
+import { assertLinks } from '@routine/domain/service/RoutineStockLinkRules';
 import { changesDueDates } from '@routine/domain/service/ScheduleChange';
 import { overrideStillValid, ownershipChanged } from '@routine/domain/service/SwapCascade';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -64,6 +66,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
     @Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository,
     @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
+    @Inject('IRoutineStockRepository') private readonly stock: IRoutineStockRepository,
   ) {}
 
   private async archive(task: RoutineTaskEntity, archived: boolean): Promise<RoutineTaskEntity> {
@@ -230,6 +233,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
         ...(scheduleChanged ? { scheduleChangedOn: input.clock.today } : {}),
         ...(modeChanged ? { scheduleMode: mode } : {}),
         startDate,
+        ...(input.stockMode === undefined ? {} : { stockMode: input.stockMode }),
         time,
         weight,
       },
@@ -258,7 +262,21 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       }
 
       const { marks, update } = await this.changes(task, routine, input);
-      const updated = await this.routines.updateTask(task.id, update);
+      // Spec 186: the whole list is checked before anything is written; sending it re-stores each unit from the item (AC 168).
+      const links =
+        input.stockItems === undefined
+          ? undefined
+          : assertLinks(input.stockItems, input.stockFacts ?? new Map(), {
+              id: routine.ownerId,
+              type: routine.owner,
+            }).map((link, position) => ({ ...link, position }));
+      const stored = await this.routines.updateTask(task.id, update);
+
+      if (links !== undefined) {
+        await this.stock.replaceLinks(task.id, links);
+      }
+
+      const updated = links === undefined ? stored : { ...stored, stockLinks: links };
 
       if (routine.owner === OwnerType.FAMILY) {
         await this.afterEdit(task, updated, routine, input);

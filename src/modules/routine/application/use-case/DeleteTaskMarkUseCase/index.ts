@@ -13,9 +13,11 @@ import { validate } from '@shared/infra/validation';
 // Spec 174 FR 17: undo is idempotent and never validates the date or the archive state of the task (a mark whose date
 // is no longer due can still be removed); an archived family is still a write and is refused.
 // Spec 185: the new open date of a task counting from the last time done (null for the others), for the undo toast.
+// Spec 186: `revertGestureId` is the stock gesture the deleted mark had (null when none): the API layer reverts it in the same transaction.
 export interface DeletedMark {
   deleted: boolean;
   nextDueDate: null | string;
+  revertGestureId: null | string;
 }
 
 export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput, DeletedMark> {
@@ -35,10 +37,11 @@ export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput,
     const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
 
     return this.marks.withTaskLock(task.id, async (tx) => {
+      const revertGestureId = (await tx.find(task.id, input.dueDate))?.stockGestureId ?? null;
       const deleted = await tx.delete(task.id, input.dueDate);
 
       if (!floating) {
-        return { deleted, nextDueDate: null };
+        return { deleted, nextDueDate: null, revertGestureId };
       }
 
       // Nothing is stored: deleting the latest mark brings the anchor back, so the open date is re-read from the new latest one.
@@ -47,6 +50,7 @@ export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput,
       return {
         deleted,
         nextDueDate: openDateOf(attachFloating([task], latest ? [latest] : [])[0]),
+        revertGestureId,
       };
     });
   }

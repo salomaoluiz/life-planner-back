@@ -195,4 +195,16 @@ describe('applyTemplateTasks rooms (spec 185)', () => {
       }),
     ).toThrow(expect.objectContaining({ code: RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED }));
   });
+
+  it('SHOULD ignore a stock mode or links sent with a template task (spec 186 AC 175)', () => {
+    const { writes } = applyTemplateTasks({
+      ...base,
+      tasks: [
+        input('Feed', { stockItems: [{ itemId: 'i1', quantity: 1 }], stockMode: 'ASK' } as never),
+      ],
+    });
+
+    expect(writes[0]).not.toHaveProperty('stockMode');
+    expect(writes[0]).not.toHaveProperty('stockItems');
+  });
 });

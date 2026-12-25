@@ -3,8 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { OwnerType, StockUnit } from '@db/client';
 import {
   IRoutineStockDatasource,
+  STOCK_DEMAND_TASK_SELECT,
   STOCK_LINK_TASK_SELECT,
   STOCK_MARK_LABEL_SELECT,
+  StockDemandTaskRow,
   StockLinkBare,
   StockLinkRow,
   StockMarkLabelRow,
@@ -67,6 +69,18 @@ export class RoutineStockDatasource implements IRoutineStockDatasource {
     });
 
     return rows.map((row) => ({ taskId: row.task.id, taskName: row.task.name }));
+  }
+
+  // ONE joined read (the tasks, their routine and their links).
+  async findDemandTasks(taskIds: string[]): Promise<StockDemandTaskRow[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.routineTask.findMany({
+      select: STOCK_DEMAND_TASK_SELECT,
+      where: { id: { in: taskIds } },
+    });
   }
 
   async findLinksByItems(itemIds: string[]): Promise<StockLinkRow[]> {

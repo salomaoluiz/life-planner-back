@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing';
 
-import { routineRepositorySpies } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  routineRepositorySpies,
+  routineStockRepositorySpies,
+} from '@routine/domain/entity/mocks/routine.fixture';
 import { routineRoomRepositorySpies } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { routineSwapRepositorySpies } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { routineMarkRepositorySpies } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
@@ -11,6 +14,7 @@ export const spies = routineRepositorySpies();
 export const swaps = routineSwapRepositorySpies();
 export const markSpies = routineMarkRepositorySpies();
 export const roomSpies = routineRoomRepositorySpies();
+export const stockSpies = routineStockRepositorySpies();
 
 export let setup: UpdateRoutineTaskUseCase;
 
@@ -20,6 +24,7 @@ beforeEach(async () => {
   Object.assign(swaps, routineSwapRepositorySpies());
   Object.assign(markSpies, routineMarkRepositorySpies());
   Object.assign(roomSpies, routineRoomRepositorySpies());
+  Object.assign(stockSpies, routineStockRepositorySpies());
 
   const module = await Test.createTestingModule({
     providers: [
@@ -28,6 +33,7 @@ beforeEach(async () => {
       { provide: 'IRoutineSwapRepository', useValue: swaps },
       { provide: 'IRoutineMarkRepository', useValue: markSpies },
       { provide: 'IRoutineRoomRepository', useValue: roomSpies },
+      { provide: 'IRoutineStockRepository', useValue: stockSpies },
     ],
   }).compile();
 

@@ -9,6 +9,7 @@ import { IRoutineStockDatasource } from '@routine/data/repository/datasource/IRo
 import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
 import {
   IRoutineStockRepository,
+  RoutineDemandTask,
   RoutineItemLink,
   RoutineLinkWrite,
   RoutineMarkLabel,
@@ -38,6 +39,19 @@ export class RoutineStockRepository implements IRoutineStockRepository {
     ownerId: string,
   ): Promise<RoutineStockRemoval[]> {
     return this.datasource.deleteLinksByItemAndOwnerMismatch(itemId, owner, ownerId);
+  }
+
+  async findDemandTasks(taskIds: string[]): Promise<RoutineDemandTask[]> {
+    const rows = await this.datasource.findDemandTasks(taskIds);
+
+    return rows.map((row) => ({
+      endDate: row.end_date === null ? null : fromDay(row.end_date),
+      frequency: toFrequency(row),
+      links: row.stock_items.map(toStockLink),
+      routineArchived: row.routine.archived_at !== null,
+      taskArchived: row.archived_at !== null,
+      taskId: row.id,
+    }));
   }
 
   async findLinksByItems(itemIds: string[]): Promise<RoutineItemLink[]> {
