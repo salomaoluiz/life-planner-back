@@ -25,7 +25,12 @@ import {
   TaskTurnsApiType,
   WeekApiType,
 } from '@api/routine/v1/dto/routine.dto';
-import { toRoutineOutput, toTaskOutput } from '@api/routine/v1/routine-output';
+import {
+  roomsInUse,
+  toMaintenanceOutput,
+  toRoutineOutput,
+  toTaskOutput,
+} from '@api/routine/v1/routine-output';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -111,6 +116,7 @@ function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['ma
         id: mark.id,
         markedAt: mark.markedAt.toISOString(),
         markedById: mark.markedById,
+        note: mark.note,
         skipReason: mark.skipReason,
         skipReasonKey: mark.skipReasonKey,
         status: mark.status,
@@ -129,6 +135,7 @@ function toOccurrenceOutput(
   return {
     canRequest: occurrence.canRequest,
     dueDate: occurrence.dueDate,
+    maintenance: toMaintenanceOutput(task).value,
     mark: toMarkOutput(occurrence.mark),
     missedOn: occurrence.missedOn,
     override: occurrence.override
@@ -152,6 +159,7 @@ function toOccurrenceOutput(
           targetUserId: request.targetUserId,
         }
       : null,
+    roomId: task.room?.id ?? null,
     routineId: task.routineId,
     state: occurrence.state,
     task: {
@@ -199,6 +207,7 @@ function toOverdueItemOutput(
         }
       : null,
     ownerUserId,
+    roomId: task.room?.id ?? null,
     routineId: task.routineId,
     state: entry.state === OccurrenceStateValue.MISSED ? entry.state : OccurrenceStateValue.OVERDUE,
     task: {
@@ -397,6 +406,7 @@ export class RoutineService {
       items: day.items.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
       previous: day.previous.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
       previousTotal: day.previousTotal,
+      rooms: roomsInUse([...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals]),
       routines,
       summary: { ...day.summary, incomingRequests: day.incomingRequests },
       timeZone,
@@ -465,6 +475,7 @@ export class RoutineService {
           dueDate: data.today,
           name: item.task.name,
           ownerUserId: item.ownerUserId,
+          roomId: item.task.room?.id ?? null,
           routineId: item.task.routineId,
           state: item.state === OccurrenceStateValue.OVERDUE ? 'OVERDUE' : 'PENDING',
           taskId: item.task.id,
@@ -473,6 +484,7 @@ export class RoutineService {
         };
       }),
       pendingTotal: data.pendingTotal,
+      rooms: roomsInUse([...data.pending, ...data.weekGoals]),
       routines,
       summary: data.summary,
       timeZone,
@@ -620,6 +632,7 @@ export class RoutineService {
         name: names.get(person.userId) ?? '',
         userId: person.userId,
       })),
+      rooms: roomsInUse(week.items),
       routines,
       showUnassigned: week.showUnassigned,
       timeZone,
@@ -834,6 +847,7 @@ export class RoutineService {
         name: names.get(person.userId) ?? '',
         userId: person.userId,
       })),
+      rooms: roomsInUse(listed),
       routines,
       timeZone,
       today: data.today,
@@ -1116,7 +1130,10 @@ export class RoutineService {
       userId,
     } as never);
 
-    return { item: toOccurrenceOutput(occurrence) };
+    return {
+      item: toOccurrenceOutput(occurrence),
+      ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
+    };
   }
 
   // Spec 179: skip several open dates of one task, all or nothing; the answer is one SKIPPED occurrence per date, in order.
@@ -1260,8 +1277,12 @@ export class RoutineService {
       id,
       userId,
     } as never);
+    const { roomsCleared, ...summary } = routine;
 
-    return { item: toRoutineOutput(routine, familyNames) };
+    return {
+      item: toRoutineOutput(summary, familyNames),
+      ...(body.ownerType === undefined ? {} : { roomsCleared }),
+    };
   }
 
   async updateTask(userId: string, taskId: string, body: Body): Promise<TaskItemApiType> {

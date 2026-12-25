@@ -37,7 +37,13 @@ describe('GetRoutineDayUseCase', () => {
     });
     expect(day.date).toBe('2026-12-21');
     expect(day.items[0].state).toBe('DONE');
-    expect(day.summary).toEqual({ done: 1, due: 1, myOverdue: 0, skipped: 0 });
+    expect(day.summary).toEqual({
+      done: 1,
+      due: 1,
+      maintenanceOverdue: 0,
+      myOverdue: 0,
+      skipped: 0,
+    });
     expect(day.routines.get('routine-1')).toMatchObject({ name: 'House', readOnly: false });
   });
 

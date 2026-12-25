@@ -7,7 +7,12 @@ import {
   TaskApiSchema,
   TimeApiSchema,
 } from '@api/routine/v1/dto/routine.dto';
-import { ROUTINE_TEMPLATE_LIMITS, RoutineTemplateGroup } from '@routine/domain/enum';
+import {
+  ROUTINE_ROOM_LIMITS,
+  ROUTINE_TEMPLATE_LIMITS,
+  RoutineScheduleMode,
+  RoutineTemplateGroup,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const TemplateNameSchema = z.string().trim().min(1).max(ROUTINE_TEMPLATE_LIMITS.nameLength);
@@ -17,8 +22,12 @@ const DescriptionSchema = z.string().trim().max(ROUTINE_TEMPLATE_LIMITS.descript
 // `frequency`/`time` is checked by the value objects (422 with its code).
 const InputTaskApiSchema = z.strictObject({
   frequency: z.record(z.string(), z.unknown()),
+  // Spec 185: the stored maintenance choice, the room NAME (resolved or created in the target owner) and the schedule mode.
+  maintenance: z.boolean().nullable().optional(),
   name: z.string().trim().min(1).max(80),
   notes: z.string().trim().max(1000).nullable().optional(),
+  room: z.string().trim().max(ROUTINE_ROOM_LIMITS.nameLength).nullable().optional(),
+  scheduleMode: z.enum(RoutineScheduleMode).optional(),
   time: z.record(z.string(), z.unknown()),
   weight: z.number().optional(),
 });
@@ -44,17 +53,26 @@ export const UpdateTemplateBodyApiSchema = z
     message: 'Send a name or a description',
   });
 export const BatchTasksBodyApiSchema = z.strictObject({
+  // Spec 185: the language of the rooms seeded or created for the owner.
+  locale: z.string().max(20).optional(),
   tasks: z.array(InputTaskApiSchema).min(1).max(ROUTINE_TEMPLATE_LIMITS.tasks),
 });
 // `templateName` of `POST /routines` only feeds the history entry.
 export const TemplateNameApiSchema = TemplateNameSchema.optional();
 
+// Spec 185: `maintenance` is the stored choice (null: automatic); a saved template carries the room NAME, a preset `{ key, name }`.
 const TemplateTaskApiSchema = z.strictObject({
   frequency: FrequencyApiSchema,
+  maintenance: z.boolean().nullable(),
   name: z.string(),
   notes: z.string().nullable(),
+  room: z.string().nullable(),
+  scheduleMode: z.enum(RoutineScheduleMode),
   time: TimeApiSchema,
   weight: z.number().int(),
+});
+const PresetTaskApiSchema = TemplateTaskApiSchema.extend({
+  room: z.strictObject({ key: z.string(), name: z.string() }).nullable(),
 });
 const PresetApiSchema = z.strictObject({
   color: z.string(),
@@ -63,7 +81,7 @@ const PresetApiSchema = z.strictObject({
   icon: z.string(),
   key: z.string(),
   name: z.string(),
-  tasks: z.array(TemplateTaskApiSchema),
+  tasks: z.array(PresetTaskApiSchema),
 });
 // The payloads hold no people: the owner name is the family name or "" for a personal owner (the client shows "Personal").
 const TemplateItemApiSchema = z.strictObject({
@@ -90,15 +108,20 @@ const TemplateWriteApiSchema = z.strictObject({ template: TemplateItemApiSchema 
 const BatchTasksApiSchema = z.strictObject({
   created: z.number().int(),
   items: z.array(TaskApiSchema),
+  // Spec 185: the names of the rooms the batch created in the owner.
+  roomsCreated: z.array(z.string()),
   skipped: z.array(z.string()),
 });
 // `POST /routines`: `taskCount` is present only when `tasks` was sent (the 173 body is byte-identical otherwise).
 const RoutineCreatedApiSchema = z.strictObject({
   item: RoutineApiSchema,
+  // Spec 185: present only when `tasks` was sent.
+  roomsCreated: z.array(z.string()).optional(),
   taskCount: z.number().int().optional(),
 });
 
 export type BatchTasksApiType = z.infer<typeof BatchTasksApiSchema>;
+export type PresetTaskApiType = z.infer<typeof PresetTaskApiSchema>;
 export type RoutineCreatedApiType = z.infer<typeof RoutineCreatedApiSchema>;
 export type TemplateItemApiType = z.infer<typeof TemplateItemApiSchema>;
 export type TemplateReadApiType = z.infer<typeof TemplateReadApiSchema>;

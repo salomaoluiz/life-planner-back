@@ -20,6 +20,7 @@ import {
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
+import { isMaintenance } from '@routine/domain/service/MaintenanceRule';
 import { missedDay } from '@routine/domain/service/MissedRule';
 import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
@@ -41,7 +42,14 @@ export interface DayResult {
   // before the cap.
   previous: OccurrenceData[];
   previousTotal: number;
-  summary: { done: number; due: number; myOverdue: number; skipped: number };
+  // Spec 185: `maintenanceOverdue` = tasks flagged as maintenance with an OVERDUE unmarked occurrence in the loaded data.
+  summary: {
+    done: number;
+    due: number;
+    maintenanceOverdue: number;
+    myOverdue: number;
+    skipped: number;
+  };
   upcoming: OccurrenceData[];
   weekGoals: OccurrenceData[];
 }
@@ -300,6 +308,18 @@ export function myOverdueCount(
   ).length;
 }
 
+// Spec 185 FR 19: the tasks flagged as maintenance (stored choice or default) that have an OVERDUE unmarked occurrence; a task
+// counts once however many dates are late.
+export function maintenanceOverdueCount(items: OccurrenceData[]): number {
+  return new Set(
+    items
+      .filter(
+        (item) => item.state === OccurrenceStateValue.OVERDUE && isMaintenance(item.task).value,
+      )
+      .map((item) => item.task.id),
+  ).size;
+}
+
 function openPast(task: DayTask, today: string): string[] {
   const open = openDateOf(task);
 
@@ -491,6 +511,7 @@ export function build(input: {
     summary: {
       done: items.filter((item) => item.state === OccurrenceStateValue.DONE).length,
       due: items.length - skipped,
+      maintenanceOverdue: maintenanceOverdueCount(open),
       myOverdue: myOverdueCount(open, viewerId),
       skipped,
     },

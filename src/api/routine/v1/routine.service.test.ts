@@ -1943,6 +1943,7 @@ describe('RoutineService notices (spec 180)', () => {
             dueDate: '2026-12-24',
             name: 'Feed Mel',
             ownerUserId: 'user-1',
+            roomId: null,
             routineId,
             state: 'PENDING',
             taskId,
@@ -1951,6 +1952,7 @@ describe('RoutineService notices (spec 180)', () => {
           },
         ],
         pendingTotal: 5,
+        rooms: [],
         routines: { [routineId]: { color: '#C2410C', icon: 'dog', name: 'Mel care' } },
         summary: {
           done: 4,
@@ -2332,6 +2334,150 @@ describe('RoutineService notices (spec 180)', () => {
       expect(result.people).toEqual({ [viewer]: { kind: 'VIEWER', name: 'Alex' } });
       expect(result.period).not.toHaveProperty('range');
       expect(result.timeZone).toBe('Asia/Tokyo');
+    });
+  });
+
+  describe('rooms and maintenance (spec 185)', () => {
+    const roomA = {
+      color: '#2E7D32',
+      icon: 'home',
+      id: 'a1a1a1a1-1111-4111-8111-111111111111',
+      name: 'Kitchen',
+      position: 1,
+    };
+    const roomB = {
+      color: '#C2410C',
+      icon: 'sofa',
+      id: 'b2b2b2b2-2222-4222-8222-222222222222',
+      name: 'Living',
+      position: 0,
+    };
+
+    it('SHOULD map the room, the mode, the last done AND the computed maintenance on a task', async () => {
+      const service = await setup();
+
+      spies.updateTask.mockResolvedValue(
+        taskFixture({
+          frequency: { interval: 3, kind: 'INTERVAL', unit: 'MONTH' } as never,
+          lastDoneBefore: '2026-08-12',
+          maintenance: null,
+          roomId: roomA.id,
+          scheduleMode: 'CALENDAR' as never,
+        }),
+      );
+
+      const { item } = await service.updateTask('user-1', 'task-1', { roomId: roomA.id });
+
+      expect(item).toMatchObject({
+        lastDoneBefore: '2026-08-12',
+        maintenance: { automatic: true, value: true },
+        nextDueDate: null,
+        roomId: roomA.id,
+        scheduleMode: 'CALENDAR',
+      });
+    });
+
+    it('SHOULD answer the open date of a task counting from the last time done AND the stored choice', async () => {
+      const service = await setup();
+      const floating = {
+        anchor: '2026-08-12',
+        closedSinceRotation: 0,
+        markDates: new Set<string>(),
+      };
+
+      spies.createTask.mockResolvedValue(
+        taskFixture({
+          floating,
+          frequency: { interval: 3, kind: 'INTERVAL', unit: 'MONTH' } as never,
+          lastDoneBefore: '2026-08-12',
+          maintenance: false,
+          scheduleMode: 'FROM_LAST_DONE' as never,
+          startDate: '2026-08-12',
+        }),
+      );
+
+      const { item } = await service.createTask('user-1', 'routine-1', { name: 'Filter' });
+
+      expect(item).toMatchObject({
+        maintenance: { automatic: false, value: false },
+        nextDueDate: '2026-11-12',
+        scheduleMode: 'FROM_LAST_DONE',
+      });
+    });
+
+    it('SHOULD list the rooms in use of the day (by position), the room id AND the maintenance flag per item', async () => {
+      const service = await setup();
+      const kitchen = dayTaskFixture({ id: 'task-1', room: roomA });
+      const living = dayTaskFixture({ id: 'task-2', room: roomB });
+      const none = dayTaskFixture({ id: 'task-3' });
+      function occurrence(task: typeof kitchen) {
+        return {
+          dueDate: '2026-12-21',
+          mark: markFixture({ note: 'New filter', taskId: task.id }),
+          state: 'DONE',
+          task,
+          week: null,
+        };
+      }
+
+      spies.day.mockResolvedValue({
+        date: '2026-12-21',
+        items: [occurrence(kitchen), occurrence(living), occurrence(none), occurrence(kitchen)],
+        previous: [],
+        previousTotal: 0,
+        routines: new Map(),
+        summary: { done: 3, due: 3, maintenanceOverdue: 2, myOverdue: 0, skipped: 0 },
+        upcoming: [],
+        weekGoals: [],
+      });
+
+      const day = await service.day('user-1', {});
+
+      expect(day.rooms).toEqual([roomB, roomA]);
+      expect(day.items.map((item) => item.roomId)).toEqual([roomA.id, roomB.id, null, roomA.id]);
+      expect(day.items[0]).toMatchObject({ mark: { note: 'New filter' } });
+      expect(day.items[0].maintenance).toBe(false);
+      expect(day.summary).toMatchObject({ maintenanceOverdue: 2 });
+    });
+
+    it('SHOULD add the next open date to a mark of a floating task AND leave it out otherwise', async () => {
+      const service = await setup();
+      const base = {
+        dueDate: '2026-12-21',
+        mark: markFixture(),
+        state: 'DONE',
+        task: dayTaskFixture(),
+        week: null,
+      };
+
+      spies.setMark.mockResolvedValueOnce({ ...base, nextDueDate: '2027-03-24' });
+      spies.setMark.mockResolvedValueOnce(base);
+
+      await expect(
+        service.setMark('user-1', 'task-1', '2026-12-21', { doneOn: '2026-12-21', note: 'ok' }),
+      ).resolves.toMatchObject({ nextDueDate: '2027-03-24' });
+      expect(spies.setMark.mock.calls[0][0]).toMatchObject({ doneOn: '2026-12-21', note: 'ok' });
+      expect(
+        await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' }),
+      ).not.toHaveProperty('nextDueDate');
+    });
+
+    it('SHOULD answer roomsCleared only on an owner move AND pass the locale through', async () => {
+      const service = await setup();
+
+      spies.updateRoutine.mockResolvedValue({ ...summary(), roomsCleared: 3 });
+
+      const moved = await service.update('user-1', 'r-1', {
+        locale: 'pt-BR',
+        ownerId: 'fam-9',
+        ownerType: 'FAMILY',
+      });
+      const renamed = await service.update('user-1', 'r-1', { name: 'House' });
+
+      expect(moved.roomsCleared).toBe(3);
+      expect(moved.item).not.toHaveProperty('roomsCleared');
+      expect(renamed).not.toHaveProperty('roomsCleared');
+      expect(spies.updateRoutine.mock.calls[0][0]).toMatchObject({ locale: 'pt-BR' });
     });
   });
 });

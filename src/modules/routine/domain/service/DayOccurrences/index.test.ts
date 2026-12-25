@@ -14,6 +14,7 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineSwapKind,
   RoutineSwapStatus,
   RoutineTimeKind,
@@ -21,7 +22,7 @@ import {
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { build, listOpenPast, myOverdueCount } from './index';
+import { build, listOpenPast, maintenanceOverdueCount, myOverdueCount } from './index';
 
 const clock = { minutes: 600, today: '2026-12-21' };
 const daily: Pick<DayTask, 'frequency' | 'startDate'> = {
@@ -51,13 +52,56 @@ function weekly(times: number, id = 'task-w'): DayTask {
   });
 }
 
+describe('maintenanceOverdue (spec 185 FR 19)', () => {
+  const monthly: Pick<DayTask, 'frequency' | 'startDate'> = {
+    frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
+    startDate: '2026-10-15',
+  };
+
+  it('SHOULD count a maintenance task with an overdue date once AND ignore the other tasks', () => {
+    const maintenance = dayTaskFixture({ ...monthly, id: 'm-1', name: 'm-1' });
+    const day = build({
+      clock,
+      date: clock.today,
+      marks: [],
+      tasks: [maintenance, dayTask('daily-1')],
+    });
+
+    // 2026-12-15 is overdue on the 21st; the daily task is not maintenance.
+    expect(day.summary.maintenanceOverdue).toBe(1);
+  });
+
+  it('SHOULD not count a task flagged off, nor a floating task that is not overdue yet', () => {
+    const off = dayTaskFixture({ ...monthly, id: 'm-2', maintenance: false, name: 'm-2' });
+    const calm = dayTaskFixture({
+      ...monthly,
+      id: 'm-3',
+      maintenance: true,
+      name: 'm-3',
+      startDate: '2026-12-25',
+    });
+
+    expect(
+      build({ clock, date: clock.today, marks: [], tasks: [off, calm] }).summary,
+    ).toMatchObject({ maintenanceOverdue: 0 });
+    expect(maintenanceOverdueCount([])).toBe(0);
+    expect(RoutineScheduleMode.CALENDAR).toBe('CALENDAR');
+  });
+});
+
 describe('DayOccurrences.build', () => {
   it('SHOULD list a daily task as pending', () => {
     const day = run([dayTask('task-1')], []);
 
     expect(day.items).toHaveLength(1);
     expect(day.items[0]).toMatchObject({ dueDate: '2026-12-21', mark: null, state: 'PENDING' });
-    expect(day.summary).toEqual({ done: 0, due: 1, myOverdue: 0, skipped: 0 });
+    expect(day.summary).toEqual({
+      done: 0,
+      due: 1,
+      maintenanceOverdue: 0,
+      myOverdue: 0,
+      skipped: 0,
+    });
   });
 
   // Every Tuesday: the 2026-12-15 occurrence is overdue on Monday 2026-12-21 (missed only on the 22nd).
@@ -335,7 +379,13 @@ describe('DayOccurrences.build', () => {
       markFixture({ id: 'm2', status: RoutineMarkStatus.SKIPPED, taskId: 'task-2' }),
     ];
 
-    expect(run(tasks, marks).summary).toEqual({ done: 1, due: 2, myOverdue: 0, skipped: 1 });
+    expect(run(tasks, marks).summary).toEqual({
+      done: 1,
+      due: 2,
+      maintenanceOverdue: 0,
+      myOverdue: 0,
+      skipped: 1,
+    });
   });
 
   it('SHOULD never mark a future day overdue AND respect start and end dates', () => {
