@@ -7,7 +7,7 @@ type Tx = Prisma.TransactionClient;
 // Spec 118 FR 9/10, mirroring the pure `StockRestock` rule in SQL: needs = not stock only and quantity <= minimum
 // (0 without one); the AUTO quantity is ideal - quantity (1 without an ideal, or when it would not be positive).
 // `effective_list_id` = the item's list when it is active and of the same owner, else the owner's default list.
-// Spec 123 FR 15/16: `wants_forecast` = the stored forecast is OK, the item reaches its minimum on or before the next
+// Spec 123 FR 15/16: `wants_forecast` = the stored forecast is OK or SCHEDULED (spec 186), the item reaches its minimum on or before the next
 // trip of its effective list and `forecast_qty` (rounded up, mirror of `forecastQuantity`) is positive. The next trip
 // mirrors `nextTripDate` (last CLOSED purchase + interval, rolled forward; no purchase: today + interval).
 function facts(itemIds: string[], today: Date) {
@@ -15,11 +15,11 @@ function facts(itemIds: string[], today: Date) {
 
   return Prisma.sql`(
     SELECT b.*,
-      COALESCE(NOT b."needs" AND NOT b."stock_only" AND b."forecast_status" = 'OK' AND b."effective_list_id" IS NOT NULL
+      COALESCE(NOT b."needs" AND NOT b."stock_only" AND b."forecast_status" IN ('OK', 'SCHEDULED') AND b."effective_list_id" IS NOT NULL
         AND b."forecast_min_date" <= b."next_trip" AND b."forecast_qty" > 0, false) AS "wants_forecast"
     FROM (
       SELECT c.*,
-        CASE WHEN c."forecast_status" IS DISTINCT FROM 'OK' OR c."next_trip" IS NULL THEN 0
+        CASE WHEN c."forecast_status" IS NULL OR c."forecast_status" NOT IN ('OK', 'SCHEDULED') OR c."next_trip" IS NULL THEN 0
              WHEN c."raw_qty" <= 0 THEN 0
              WHEN c."unit" = 'unit' THEN CEIL(c."raw_qty" - 0.000001)
              ELSE CEIL(c."raw_qty" * 1000 - 0.000001) / 1000 END AS "forecast_qty"

@@ -40,6 +40,7 @@ const spies = {
   lotUpdate: jest.fn(),
   lotUpdateMany: jest.fn(),
   movementCreate: jest.fn(),
+  movementCreateMany: jest.fn(),
   movementDeleteMany: jest.fn(),
   movementFindFirst: jest.fn(),
   movementFindMany: jest.fn(),
@@ -90,6 +91,7 @@ const client = {
   },
   stockMovement: {
     create: spies.movementCreate,
+    createMany: spies.movementCreateMany,
     deleteMany: spies.movementDeleteMany,
     findFirst: spies.movementFindFirst,
     findMany: spies.movementFindMany,

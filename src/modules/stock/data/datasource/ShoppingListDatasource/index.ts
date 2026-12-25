@@ -58,13 +58,16 @@ async function itemsWithAutoRows(tx: Tx, key: OwnerKey, listId?: string): Promis
   return rows.map((row) => row.item_id as string);
 }
 
-// The items of the owner that can hold a FORECAST row: a computed OK forecast, or a forecast row already there.
+// The items of the owner that can hold a FORECAST row: a computed OK or SCHEDULED forecast (spec 186), or a forecast row already there.
 async function itemsWithForecast(tx: Tx, key: OwnerKey): Promise<string[]> {
   const items = await tx.stockItem.findMany({
     select: { id: true },
     where: {
       ...key,
-      OR: [{ forecast_status: 'OK' }, { shopping_list_rows: { some: { origin: 'FORECAST' } } }],
+      OR: [
+        { forecast_status: { in: ['OK', 'SCHEDULED'] } },
+        { shopping_list_rows: { some: { origin: 'FORECAST' } } },
+      ],
       stock_only: false,
     },
   });

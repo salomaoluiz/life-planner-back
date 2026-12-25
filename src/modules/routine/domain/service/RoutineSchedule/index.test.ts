@@ -3,6 +3,7 @@ import { addDays } from '@routine/domain/service/LocalDay';
 
 import { SCHEDULE_FIXTURES } from './fixtures';
 import {
+  averagePerDay,
   countDueBetween,
   dueDatesBetween,
   firstDueOnOrAfter,
@@ -159,4 +160,37 @@ describe('RoutineSchedule', () => {
       expect(firstDueOnOrAfter(SCHEDULE_FIXTURES[7].task, '2026-12-24')).toBeNull();
     });
   });
+});
+
+describe('RoutineSchedule.averagePerDay', () => {
+  function interval(unit: RecurrenceUnit, every: number, weekdays?: number[]) {
+    return {
+      frequency:
+        unit === RecurrenceUnit.WEEK
+          ? { interval: every, kind: RoutineFrequencyKind.INTERVAL, unit, weekdays: weekdays ?? [] }
+          : { interval: every, kind: RoutineFrequencyKind.INTERVAL, unit },
+    } as Pick<ScheduledTask, 'frequency'>;
+  }
+
+  it.each([
+    ['DAY x1', interval(RecurrenceUnit.DAY, 1), 1],
+    ['DAY x3', interval(RecurrenceUnit.DAY, 3), 1 / 3],
+    ['WEEK x1 Mon/Wed/Fri', interval(RecurrenceUnit.WEEK, 1, [1, 3, 5]), 3 / 7],
+    ['WEEK x2 Monday', interval(RecurrenceUnit.WEEK, 2, [1]), 1 / 14],
+    ['WEEK x2 floating', interval(RecurrenceUnit.WEEK, 2), 1 / 14],
+    ['MONTH x1', interval(RecurrenceUnit.MONTH, 1), 1 / 30.4375],
+    ['MONTH x3 (from last done)', interval(RecurrenceUnit.MONTH, 3), 1 / 91.3125],
+    ['YEAR x1', interval(RecurrenceUnit.YEAR, 1), 1 / 365.25],
+    [
+      'TIMES_PER_WEEK 3',
+      { frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 3 } },
+      3 / 7,
+    ],
+    ['ONCE', { frequency: { kind: RoutineFrequencyKind.ONCE } }, 0],
+  ] as [string, Pick<ScheduledTask, 'frequency'>, number][])(
+    'SHOULD answer %s',
+    (_name, task, expected) => {
+      expect(averagePerDay(task)).toBeCloseTo(expected, 10);
+    },
+  );
 });

@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { archivedOwners } from '@stock/application/mocks/stock.mocks';
+import { StockMovementReasons } from '@stock/domain/entity/StockMovementEntity';
 
 import {
   captured,
@@ -29,6 +30,17 @@ describe('execute', () => {
       lotUpdates: [{ id: 'a', quantity: 5 }],
     });
     expect(view.item.id).toBe('item');
+  });
+
+  it('SHOULD refuse a routine gesture with 409 before the window check (spec 186)', async () => {
+    const routine = movement('a', -3);
+
+    routine.reason = StockMovementReasons.ROUTINE;
+    run({ item: item([lot('a', 2)]), movements: [routine] });
+
+    await expect(
+      setup.execute({ ...base, now: new Date(createdAt.getTime() + 600_001) }),
+    ).rejects.toThrow(new ConflictException('Undo the routine mark instead'));
   });
 
   it('SHOULD answer 404 WHEN the user has no such gesture', async () => {

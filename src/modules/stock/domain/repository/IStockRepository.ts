@@ -44,6 +44,28 @@ export interface MovementOperation {
   update?: { currency?: string; openedAt?: Date; quantity?: number; unitPriceCents?: number };
 }
 
+// Spec 186: one lot step of a routine consumption; `quantity` is positive, `newLotQuantity` what the lot keeps.
+export interface RoutineConsumeOperation {
+  itemId: string;
+  lotId: string;
+  newLotQuantity: number;
+  quantity: number;
+}
+export interface RoutineConsumptionInput {
+  gestureId: string;
+  itemIds: string[];
+  // Runs inside the item lock with every lot of the items; throwing writes nothing.
+  planner: (items: StockEntity[]) => RoutineConsumeOperation[];
+  routineMarkId: string;
+  routineTaskId: string;
+  userId: string;
+}
+export interface RoutineRevertResult {
+  // The items of the gesture as they are after the revert (empty when the gesture has no routine movement).
+  items: StockEntity[];
+  restored: { itemId: string; lotId: string; quantity: number }[];
+}
+
 // Runs inside the item lock with EVERY lot of the item (quantity 0 included). Throwing aborts without writing.
 export type IStockRepository = {
   // Deletes the movements of the gesture and applies the plan in ONE transaction under the item lock.
@@ -63,6 +85,9 @@ export type IStockRepository = {
   ): Promise<
     { item: StockEntity; movements: StockMovementEntity[]; replayed: boolean } | undefined
   >;
+  // Spec 186: ONE lock statement (items in id order), ONE read, the lot updates and ONE `createMany` of ROUTINE movements, joining
+  // the ambient transaction. Returns the items after the commit.
+  applyRoutineConsumption(input: RoutineConsumptionInput): Promise<{ items: StockEntity[] }>;
   // Item, first lot and ENTRY movement in one transaction.
   create(params: CreateStockRepositoryParams): Promise<StockEntity>;
   delete(id: string): Promise<void>;
@@ -76,6 +101,12 @@ export type IStockRepository = {
     owners: OwnerAccess[],
     code: string,
   ): Promise<{ brandId: string; item: StockEntity }[]>;
+  // Spec 186: the items of the owner whose name key (lowercase, no accents, trimmed) matches one of `names`, ONE raw read.
+  findByNameKeys(
+    owner: OwnerType,
+    ownerId: string,
+    names: string[],
+  ): Promise<{ description: string; id: string; unit: StockUnits }[]>;
   // The item (open lots only) that owns the lot.
   findByLotId(lotId: string): Promise<StockEntity | undefined>;
   // The items (open lots only) in the order of `ids`; unknown ids are skipped.
@@ -109,6 +140,12 @@ export type IStockRepository = {
   findStaleForecastItemIds(owners: OwnerAccess[], today: Date): Promise<string[]>;
   // Recomputes the forecast and the automatic rows of the items in one transaction.
   refreshForecasts(itemIds: string[], today: Date): Promise<void>;
+  // Spec 186: deletes the ROUTINE movements of the gesture (any user) and puts the quantities back, joining the ambient
+  // transaction. `guard` sees the locked items before anything is written and may throw. Idempotent: no movement, no change.
+  revertRoutineGesture(
+    gestureId: string,
+    guard?: (items: StockEntity[]) => void,
+  ): Promise<RoutineRevertResult>;
   // Spec 123 FR 25: stores (or, with null, clears) the dismissed leftover of the lot.
   setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void>;
   update(params: UpdateStockRepositoryParams): Promise<StockEntity>;

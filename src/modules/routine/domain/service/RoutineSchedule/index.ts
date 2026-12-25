@@ -394,3 +394,37 @@ function calendarFirstDueOnOrAfter(task: ScheduledTask, from: string): null | st
 export function nextDueAfter(task: ScheduledTask, date: string): null | string {
   return firstDueOnOrAfter(task, addDays(date, 1));
 }
+
+const DAYS_PER_MONTH = 30.4375;
+const DAYS_PER_YEAR = 365.25;
+const DAYS_PER_WEEK = 7;
+
+// Spec 186 (FR 21): the average number of due days per day, used to turn a link quantity into a daily stock demand.
+// TIMES_PER_WEEK is t/7 (no Monday/Sunday convention); ONCE has no recurring demand; a FROM_LAST_DONE task uses its interval
+// with the calendar form of its unit. The caller decides about archived tasks.
+export function averagePerDay(task: Pick<ScheduledTask, 'frequency'>): number {
+  const frequency = task.frequency;
+
+  switch (frequency.kind) {
+    case RoutineFrequencyKind.INTERVAL:
+      break;
+    case RoutineFrequencyKind.ONCE:
+      return 0;
+    case RoutineFrequencyKind.TIMES_PER_WEEK:
+      return frequency.timesPerWeek / DAYS_PER_WEEK;
+  }
+
+  switch (frequency.unit) {
+    case RecurrenceUnit.DAY:
+      return 1 / frequency.interval;
+    case RecurrenceUnit.MONTH:
+      return 1 / (DAYS_PER_MONTH * frequency.interval);
+    case RecurrenceUnit.WEEK: {
+      const days = frequency.weekdays.length > 0 ? frequency.weekdays.length : 1;
+
+      return days / (DAYS_PER_WEEK * frequency.interval);
+    }
+    case RecurrenceUnit.YEAR:
+      return 1 / (DAYS_PER_YEAR * frequency.interval);
+  }
+}

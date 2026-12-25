@@ -303,3 +303,66 @@ describe('findExpiringLots (spec 124)', () => {
     ]);
   });
 });
+
+const rawLotItem = {
+  id: 'item',
+  lots: [{ id: 'lot', item_id: 'item', quantity: { toString: () => '2' } }],
+};
+
+describe('routine consumption (spec 186)', () => {
+  it('SHOULD translate the planner and the operations to columns AND map the items', async () => {
+    mocks.datasource.applyRoutineConsumption.mockImplementation(async (params) => {
+      expect(params.planner([rawLotItem])).toEqual([
+        { item_id: 'item', lot_id: 'lot', new_lot_quantity: 1, quantity: 1 },
+      ]);
+
+      return [rawLotItem];
+    });
+
+    const planner = jest
+      .fn()
+      .mockReturnValue([{ itemId: 'item', lotId: 'lot', newLotQuantity: 1, quantity: 1 }]);
+    const result = await setup.applyRoutineConsumption({
+      gestureId: 'g',
+      itemIds: ['item'],
+      planner,
+      routineMarkId: 'mark',
+      routineTaskId: 'task',
+      userId: 'user',
+    });
+
+    expect(mocks.datasource.applyRoutineConsumption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gesture_id: 'g',
+        item_ids: ['item'],
+        routine_mark_id: 'mark',
+        routine_task_id: 'task',
+        user_id: 'user',
+      }),
+    );
+    expect(planner).toHaveBeenCalledWith([mocks.entity]);
+    expect(result).toEqual({ items: [mocks.entity] });
+  });
+
+  it('SHOULD run the guard, put the quantities back and report what was restored', async () => {
+    mocks.datasource.revertRoutineGesture.mockImplementation(async (_gesture, planner) => {
+      const updates = planner({
+        items: [rawLotItem],
+        movements: [{ item_id: 'item', lot_id: 'lot', quantity: -1 }],
+      });
+
+      expect(updates).toEqual([{ id: 'lot', quantity: 3 }]);
+
+      return { items: [rawLotItem], movements: [] };
+    });
+
+    const guard = jest.fn();
+    const result = await setup.revertRoutineGesture('g', guard);
+
+    expect(guard).toHaveBeenCalledWith([mocks.entity]);
+    expect(result).toEqual({
+      items: [mocks.entity],
+      restored: [{ itemId: 'item', lotId: 'lot', quantity: 1 }],
+    });
+  });
+});

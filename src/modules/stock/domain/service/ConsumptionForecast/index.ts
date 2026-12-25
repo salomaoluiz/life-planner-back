@@ -3,7 +3,8 @@ import { compareNullsLast } from '@stock/domain/service/NullsLast';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
 
 // Spec 123 FR 1-8, 16, 22, 23, 33: every rule of the consumption forecast, pure.
-export type ForecastStatus = 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK';
+// `SCHEDULED` (spec 186): no learned rate yet, the rate comes from the routine tasks that take the item out.
+export type ForecastStatus = 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK' | 'SCHEDULED';
 
 // One calendar day of the window (`ageDays` = days before today, 1 = yesterday). `startQuantity` is the item quantity
 // at the start of that day, rebuilt by the caller; days at 0 never count (FR 3).
@@ -19,6 +20,8 @@ export interface ForecastInput {
   quantity: number;
   // Days between the first and the last CONSUME of the window.
   minQuantity?: number;
+  // Spec 186: the sum of the scheduled demands of the item (0 or absent: none). Never added to the learned rate: the larger wins.
+  scheduledDailyRate?: number;
   spanDays: number;
   today: Date;
   unit: StockUnits;
@@ -49,6 +52,7 @@ const MIN_CONSUMES = 2;
 const KG_LITER_LEFTOVER_MILLI = 50;
 
 export function computeForecast(input: ForecastInput): ForecastResult {
+  const scheduled = input.scheduledDailyRate ?? 0;
   const counted = input.days.filter((entry) => entry.startQuantity > 0);
 
   if (
@@ -56,7 +60,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     input.spanDays < MIN_SPAN_DAYS ||
     counted.length < MIN_COUNTED_DAYS
   ) {
-    return { dailyRate: 0, status: 'INSUFFICIENT_DATA' };
+    return withoutLearned(input, 'INSUFFICIENT_DATA', scheduled);
   }
 
   let weighted = 0;
@@ -69,21 +73,14 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     weights += weight;
   }
 
-  const dailyRate = fromMilli(Math.round((weighted / weights) * 1000));
+  const learned = fromMilli(Math.round((weighted / weights) * 1000));
 
-  if (dailyRate <= 0) {
-    return { dailyRate: 0, status: 'NO_CONSUMPTION' };
+  if (learned <= 0) {
+    return withoutLearned(input, 'NO_CONSUMPTION', scheduled);
   }
 
-  const toMin = Math.max(0, Math.floor((input.quantity - (input.minQuantity ?? 0)) / dailyRate));
-  const toEmpty = Math.max(0, Math.floor(input.quantity / dailyRate));
-
-  return {
-    dailyRate,
-    emptyDate: addDays(input.today, toEmpty),
-    minDate: addDays(input.today, toMin),
-    status: 'OK',
-  };
+  // The scheduled rate only wins when it is larger (never the sum: the learned rate already includes the routines).
+  return projected(input, Math.max(learned, scheduled), 'OK', scheduled > learned);
 }
 
 function addDays(date: Date, days: number): Date {
@@ -94,6 +91,34 @@ function ceilMilli(value: number): number {
 }
 function leftoverThresholdMilli(unit: StockUnits): number {
   return unit === StockUnits.UNIT ? 1000 : KG_LITER_LEFTOVER_MILLI;
+}
+function projected(
+  input: ForecastInput,
+  dailyRate: number,
+  status: ForecastStatus,
+  fromSchedule: boolean,
+): ForecastResult {
+  // A rate that comes from the schedule (a quotient like 1.2 / 0.2) must not lose a day to float error.
+  const slack = fromSchedule ? 1e-9 : 0;
+  const toMin = Math.max(
+    0,
+    Math.floor((input.quantity - (input.minQuantity ?? 0)) / dailyRate + slack),
+  );
+  const toEmpty = Math.max(0, Math.floor(input.quantity / dailyRate + slack));
+
+  return {
+    dailyRate,
+    emptyDate: addDays(input.today, toEmpty),
+    minDate: addDays(input.today, toMin),
+    status,
+  };
+}
+function withoutLearned(
+  input: ForecastInput,
+  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION',
+  scheduled: number,
+): ForecastResult {
+  return scheduled > 0 ? projected(input, scheduled, 'SCHEDULED', true) : { dailyRate: 0, status };
 }
 
 // FR 16: the quantity of the FORECAST row; 0 means no row.

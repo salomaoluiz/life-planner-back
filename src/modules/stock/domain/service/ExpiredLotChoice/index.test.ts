@@ -50,4 +50,20 @@ describe('planConsumeWithChoice', () => {
       discards: [],
     });
   });
+
+  it('SHOULD take the valid lots and then the expired ones WHEN VALID_THEN_EXPIRED', () => {
+    expect(planConsumeWithChoice([expired, valid], 4, 'VALID_THEN_EXPIRED', rules, today)).toEqual({
+      consumes: [
+        { lotId: 'new', quantity: 3 },
+        { lotId: 'old', quantity: 1 },
+      ],
+      discards: [],
+    });
+  });
+
+  it('SHOULD return undefined WHEN VALID_THEN_EXPIRED and the stock is short', () => {
+    expect(
+      planConsumeWithChoice([expired, valid], 9, 'VALID_THEN_EXPIRED', rules, today),
+    ).toBeUndefined();
+  });
 });

@@ -763,3 +763,153 @@ describe('waste reads (spec 123 FR 30)', () => {
     expect(spies.queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('Method applyRoutineConsumption (spec 186)', () => {
+  function lotRow(id: string, itemId: string, quantity: number) {
+    return { brand_id: 'brand', id, item_id: itemId, quantity };
+  }
+  const params = {
+    gesture_id: 'g',
+    item_ids: ['b-item', 'a-item', 'b-item'],
+    routine_mark_id: 'mark',
+    routine_task_id: 'task',
+    user_id: 'user',
+  };
+
+  beforeEach(() => {
+    spies.queryRaw.mockResolvedValue([]);
+    spies.stockFindMany.mockResolvedValue([
+      { id: 'a-item', lots: [lotRow('lot-a', 'a-item', 2)] },
+      { id: 'b-item', lots: [lotRow('lot-b', 'b-item', 1)] },
+    ]);
+  });
+
+  it('SHOULD lock the items in ONE ordered statement and read them once', async () => {
+    await setup.applyRoutineConsumption({ ...params, planner: () => [] });
+
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+    const statement = spies.queryRaw.mock.calls[0][0];
+
+    expect(statement.strings.join('?')).toContain('ORDER BY "id" FOR UPDATE');
+    expect(statement.values).toEqual([['a-item', 'b-item']]);
+    expect(spies.stockFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD write nothing WHEN the planner answers no step', async () => {
+    const items = await setup.applyRoutineConsumption({ ...params, planner: () => [] });
+
+    expect(items).toHaveLength(2);
+    expect(spies.lotUpdate).not.toHaveBeenCalled();
+    expect(spies.movementCreateMany).not.toHaveBeenCalled();
+    expect(spies.sync).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD update each lot, create ONE batch of ROUTINE movements and sync the rows once', async () => {
+    const planner = jest.fn().mockReturnValue([
+      { item_id: 'a-item', lot_id: 'lot-a', new_lot_quantity: 1.5, quantity: 0.5 },
+      { item_id: 'b-item', lot_id: 'lot-b', new_lot_quantity: 0, quantity: 1 },
+    ]);
+
+    const items = await setup.applyRoutineConsumption({ ...params, planner });
+
+    expect(spies.lotUpdate).toHaveBeenCalledTimes(2);
+    expect(spies.lotUpdate).toHaveBeenCalledWith({
+      data: { quantity: 1.5 },
+      where: { id: 'lot-a' },
+    });
+    expect(spies.movementCreate).not.toHaveBeenCalled();
+    expect(spies.movementCreateMany).toHaveBeenCalledTimes(1);
+    expect(spies.movementCreateMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        brand_id: 'brand',
+        gesture_id: 'g',
+        lot_id: 'lot-a',
+        quantity: -0.5,
+        reason: 'ROUTINE',
+        routine_mark_id: 'mark',
+        routine_task_id: 'task',
+        type: 'CONSUME',
+        user_id: 'user',
+      }),
+      expect.objectContaining({ lot_id: 'lot-b', quantity: -1 }),
+    ]);
+    expect(spies.sync).toHaveBeenCalledTimes(1);
+    expect(spies.sync).toHaveBeenCalledWith(expect.anything(), ['a-item', 'b-item'], {
+      clearDismissal: true,
+    });
+    expect(Number(items[0].lots[0].quantity)).toBe(1.5);
+  });
+
+  it('SHOULD write nothing WHEN the planner throws', async () => {
+    await expect(
+      setup.applyRoutineConsumption({
+        ...params,
+        planner: () => {
+          throw new Error('refused');
+        },
+      }),
+    ).rejects.toThrow('refused');
+    expect(spies.lotUpdate).not.toHaveBeenCalled();
+    expect(spies.movementCreateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('Method revertRoutineGesture (spec 186)', () => {
+  const movement = { item_id: 'item', lot_id: 'lot', quantity: -1 };
+
+  beforeEach(() => {
+    spies.queryRaw.mockResolvedValue([]);
+    spies.stockFindMany.mockResolvedValue([
+      { id: 'item', lots: [{ brand_id: 'brand', id: 'lot', item_id: 'item', quantity: 0 }] },
+    ]);
+  });
+
+  it('SHOULD answer nothing and write nothing WHEN the gesture has no routine movement', async () => {
+    spies.movementFindMany.mockResolvedValue([]);
+
+    expect(await setup.revertRoutineGesture('g', jest.fn())).toEqual({ items: [], movements: [] });
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+    expect(spies.movementDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD find the movements by gesture and reason only (any user), then delete them by the same filter', async () => {
+    spies.movementFindMany.mockResolvedValue([movement]);
+
+    await setup.revertRoutineGesture('g', () => [{ id: 'lot', quantity: 1 }]);
+
+    expect(spies.movementFindMany).toHaveBeenCalledWith({
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      where: { gesture_id: 'g', reason: 'ROUTINE' },
+    });
+    expect(spies.movementDeleteMany).toHaveBeenCalledWith({
+      where: { gesture_id: 'g', reason: 'ROUTINE' },
+    });
+    expect(spies.lotUpdate).toHaveBeenCalledWith({ data: { quantity: 1 }, where: { id: 'lot' } });
+    expect(spies.sync).toHaveBeenCalledWith(expect.anything(), ['item'], { clearDismissal: false });
+  });
+});
+
+describe('Method findByNameKeys (spec 186)', () => {
+  it('SHOULD read once with the SQL key on both sides', async () => {
+    spies.queryRaw.mockResolvedValue([{ description: 'Ração', id: 'a', unit: 'kilogram' }]);
+
+    const result = await setup.findByNameKeys('FAMILY', 'family', ['racao', ' RAÇÃO ']);
+
+    expect(result).toHaveLength(1);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+    const statement = spies.queryRaw.mock.calls[0][0];
+
+    expect(statement.strings.join('?')).toContain(
+      'lower(immutable_unaccent(trim(i."description")))',
+    );
+    expect(statement.strings.join('?')).toContain('unnest(');
+    expect(statement.values).toEqual(['FAMILY', 'family', ['racao', ' RAÇÃO ']]);
+  });
+
+  it('SHOULD not read WHEN there is no name', async () => {
+    expect(await setup.findByNameKeys('FAMILY', 'family', [])).toEqual([]);
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});

@@ -20,11 +20,14 @@ import {
   MovementOptions,
   MovementPlanner,
   NewBrandParams,
+  RoutineConsumptionInput,
+  RoutineRevertResult,
   StockFilter,
   StockSnapshot,
   UpdateStockRepositoryParams,
 } from '@stock/domain/repository';
 import { daysBetween, effectiveExpiration } from '@stock/domain/service/LotExpiration';
+import { plan as planRevert } from '@stock/domain/service/RoutineRevertPlan';
 
 function toDatasourceBrand(brand: NewBrandParams): NewBrandDatasourceParams {
   return {
@@ -135,6 +138,25 @@ export class StockRepository implements IStockRepository {
     };
   }
 
+  async applyRoutineConsumption(input: RoutineConsumptionInput): Promise<{ items: StockEntity[] }> {
+    const items = await this.stockDatasource.applyRoutineConsumption({
+      gesture_id: input.gestureId,
+      item_ids: input.itemIds,
+      planner: (rows) =>
+        input.planner(rows.map((row) => StockMapper.toDomain(row))).map((operation) => ({
+          item_id: operation.itemId,
+          lot_id: operation.lotId,
+          new_lot_quantity: operation.newLotQuantity,
+          quantity: operation.quantity,
+        })),
+      routine_mark_id: input.routineMarkId,
+      routine_task_id: input.routineTaskId,
+      user_id: input.userId,
+    });
+
+    return { items: items.map((item) => StockMapper.toDomain(item)) };
+  }
+
   async create(params: CreateStockRepositoryParams): Promise<StockEntity> {
     const result = await this.stockDatasource.create({
       brand: toDatasourceBrand(params.brand),
@@ -204,6 +226,20 @@ export class StockRepository implements IStockRepository {
     const result = await this.stockDatasource.findByLotId(lotId);
 
     return result ? StockMapper.toDomain(result) : undefined;
+  }
+
+  async findByNameKeys(
+    owner: OwnerType,
+    ownerId: string,
+    names: string[],
+  ): Promise<{ description: string; id: string; unit: StockUnits }[]> {
+    const rows = await this.stockDatasource.findByNameKeys(owner, ownerId, names);
+
+    return rows.map((row) => ({
+      description: row.description,
+      id: row.id,
+      unit: row.unit as StockUnits,
+    }));
   }
 
   async findByOwners(owners: OwnerAccess[], filter?: StockFilter): Promise<StockEntity[]> {
@@ -306,6 +342,37 @@ export class StockRepository implements IStockRepository {
 
   async refreshForecasts(itemIds: string[], today: Date): Promise<void> {
     await this.stockDatasource.refreshForecasts(itemIds, today);
+  }
+
+  async revertRoutineGesture(
+    gestureId: string,
+    guard?: (items: StockEntity[]) => void,
+  ): Promise<RoutineRevertResult> {
+    const restored: RoutineRevertResult['restored'] = [];
+    const context = await this.stockDatasource.revertRoutineGesture(gestureId, (rows) => {
+      guard?.(rows.items.map((item) => StockMapper.toDomain(item)));
+
+      const lots = rows.items.flatMap((item) => item.lots);
+      const result = planRevert(
+        rows.movements.map((movement) => ({
+          lotId: movement.lot_id,
+          quantity: Number(movement.quantity.toString()),
+        })),
+        lots.map((lot) => ({ id: lot.id, quantity: Number(lot.quantity.toString()) })),
+      );
+
+      for (const entry of result.restored) {
+        restored.push({
+          itemId: lots.find((lot) => lot.id === entry.lotId)?.item_id as string,
+          lotId: entry.lotId,
+          quantity: entry.quantity,
+        });
+      }
+
+      return result.lotUpdates;
+    });
+
+    return { items: context.items.map((item) => StockMapper.toDomain(item)), restored };
   }
 
   async setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void> {
