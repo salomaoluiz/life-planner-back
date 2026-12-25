@@ -4,6 +4,7 @@ import {
   DueTimedOccurrencesInput,
   DueTimedOccurrencesSchema,
 } from '@routine/application/dto/Notice';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { DayRoutine, DayTask } from '@routine/domain/entity/DayTask';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { RoutineAssignmentMode, RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
@@ -12,6 +13,7 @@ import {
   IRoutineNoticeRepository,
   IRoutineSwapRepository,
 } from '@routine/domain/repository';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { computedOwnerOn, ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { recipientsOf, Whose } from '@routine/domain/service/RoutineNoticeRecipients';
 import { dueDatesBetween } from '@routine/domain/service/RoutineSchedule';
@@ -63,7 +65,7 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
         .filter((access) => access.owner === OwnerType.FAMILY && access.archived)
         .map((access) => access.ownerId),
     );
-    const tasks = found.filter(
+    const timed = found.filter(
       (task) =>
         task.time.kind === RoutineTimeKind.EXACT &&
         task.frequency.kind !== RoutineFrequencyKind.TIMES_PER_WEEK &&
@@ -72,7 +74,7 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
         ),
     );
 
-    if (tasks.length === 0) {
+    if (timed.length === 0) {
       return { mutes: new Set(), occurrences: [] };
     }
 
@@ -80,7 +82,7 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
       typeof input.memberIdsByFamily === 'function'
         ? await input.memberIdsByFamily([
             ...new Set(
-              tasks
+              timed
                 .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
                 .map((task) => task.routine.ownerId),
             ),
@@ -88,12 +90,11 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
         : input.memberIdsByFamily;
     const marks = await this.marks.findMarks({
       from,
-      onceTaskIds: tasks
-        .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-        .map((task) => task.id),
-      taskIds: tasks.map((task) => task.id),
+      ...markScope(timed),
+      taskIds: timed.map((task) => task.id),
       to,
     });
+    const tasks = attachFloating(timed, marks);
     const familyTaskIds = tasks
       .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
       .map((task) => task.id);

@@ -11,6 +11,7 @@ import {
   RoutineAssignmentMode,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineScheduleMode,
   RoutineSkipReasonKey,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -422,3 +423,152 @@ function markedAgainst() {
     startDate: '2026-12-20',
   });
 }
+
+// Spec 185 (clock 2026-12-24): a task counting from the last time done, every 3 months, last done before 2026-08-12.
+describe('SetTaskMarkUseCase counting from the last time done', () => {
+  const today = { minutes: 600, today: '2026-12-24' };
+  const floating = taskFixture({
+    frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
+    lastDoneBefore: '2026-08-12',
+    scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+    startDate: '2026-08-12',
+  });
+  const input = {
+    accessibleOwners,
+    clock: today,
+    dueDate: '2026-11-12',
+    loadMemberIds,
+    taskId: 'task-1',
+    userId: 'user-1',
+  };
+  function latestMark(dueDate: string, overrides = {}) {
+    return { ...markFixture({ doneOn: dueDate, dueDate, ...overrides }), closedSinceRotation: 0 };
+  }
+
+  beforeEach(() => {
+    loadMemberIds.mockResolvedValue(['user-1']);
+    tx.find.mockResolvedValue(null);
+    tx.latest.mockResolvedValue(null);
+    tx.previousTo.mockResolvedValue(null);
+    found(floating);
+  });
+
+  it('SHOULD mark the open date 42 days late and answer the next date counted from today', async () => {
+    const result = await setup.execute({ ...input, status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ doneOn: '2026-12-24', dueDate: '2026-11-12', note: null }),
+    );
+    expect(result.nextDueDate).toBe('2027-03-24');
+  });
+
+  it('SHOULD count from a done day up to 7 days back (AC 198)', async () => {
+    const result = await setup.execute({ ...input, doneOn: '2026-12-20', status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ doneOn: '2026-12-20' }));
+    expect(result.nextDueDate).toBe('2027-03-20');
+  });
+
+  it.each([
+    ['more than 7 days back', '2026-12-10', null],
+    ['in the future', '2026-12-25', null],
+    ['before the previous anchor', '2026-12-22', '2026-12-23'],
+  ])('SHOULD refuse a done day %s', async (_name, doneOn, anchor) => {
+    tx.previousTo.mockResolvedValue(anchor === null ? null : markFixture({ doneOn: anchor }));
+
+    expect(await codeOf(setup.execute({ ...input, doneOn, status: 'DONE' }))).toBe(
+      RoutineErrorCode.DONE_ON_INVALID,
+    );
+  });
+
+  it('SHOULD refuse a done day on a CALENDAR task', async () => {
+    found(taskFixture(daily));
+
+    expect(
+      await codeOf(
+        setup.execute({ ...input, doneOn: '2026-12-23', dueDate: '2026-12-24', status: 'DONE' }),
+      ),
+    ).toBe(RoutineErrorCode.DONE_ON_INVALID);
+  });
+
+  it('SHOULD refuse a projected date and accept the open date only (a new mark)', async () => {
+    expect(await codeOf(setup.execute({ ...input, dueDate: '2026-12-20', status: 'DONE' }))).toBe(
+      RoutineErrorCode.MARK_DATE_NOT_DUE,
+    );
+  });
+
+  it('SHOULD answer the date after a skip counted from its due date and keep the last done (AC 200)', async () => {
+    tx.latest.mockResolvedValue(latestMark('2026-12-24'));
+
+    const result = await setup.execute({
+      ...input,
+      clock: { minutes: 0, today: '2027-03-25' },
+      dueDate: '2027-03-24',
+      status: 'SKIPPED',
+    });
+
+    expect(result.nextDueDate).toBe('2027-06-24');
+  });
+
+  it('SHOULD refuse to change an older mark and allow a note-only edit of it', async () => {
+    tx.latest.mockResolvedValue(latestMark('2027-03-24'));
+    tx.find.mockResolvedValue(
+      markFixture({ doneOn: '2026-12-24', dueDate: '2026-12-24', note: 'old' }),
+    );
+
+    expect(
+      await codeOf(setup.execute({ ...input, dueDate: '2026-12-24', status: 'SKIPPED' })),
+    ).toBe(RoutineErrorCode.MARK_NOT_LATEST);
+    expect(
+      await codeOf(
+        setup.execute({ ...input, doneOn: '2026-12-22', dueDate: '2026-12-24', status: 'DONE' }),
+      ),
+    ).toBe(RoutineErrorCode.MARK_NOT_LATEST);
+
+    await setup.execute({ ...input, dueDate: '2026-12-24', note: 'new', status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ doneOn: '2026-12-24', dueDate: '2026-12-24', note: 'new' }),
+    );
+  });
+
+  it('SHOULD refuse a note on a skip, a note over 200 characters and accept 200', async () => {
+    expect(await codeOf(setup.execute({ ...input, note: 'x', status: 'SKIPPED' }))).toBe(
+      RoutineErrorCode.NOTE_NOT_ALLOWED,
+    );
+    expect(await codeOf(setup.execute({ ...input, note: 'x'.repeat(201), status: 'DONE' }))).toBe(
+      RoutineErrorCode.NOTE_TOO_LONG,
+    );
+
+    await setup.execute({ ...input, note: ` ${'x'.repeat(200)} `, status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ note: 'x'.repeat(200) }));
+  });
+
+  it('SHOULD keep the note on an idempotent re-PUT, clear it with null and drop it on a skip', async () => {
+    tx.find.mockResolvedValue(
+      markFixture({ doneOn: '2026-12-20', dueDate: '2026-11-12', note: 'kept' }),
+    );
+    tx.latest.mockResolvedValue(latestMark('2026-11-12'));
+
+    await setup.execute({ ...input, status: 'DONE' });
+    await setup.execute({ ...input, note: null, status: 'DONE' });
+    await setup.execute({ ...input, status: 'SKIPPED' });
+
+    expect(tx.upsert.mock.calls.map(([write]) => [write.status, write.note, write.doneOn])).toEqual(
+      [
+        ['DONE', 'kept', '2026-12-20'],
+        ['DONE', null, '2026-12-20'],
+        ['SKIPPED', null, '2026-12-24'],
+      ],
+    );
+  });
+
+  it('SHOULD accept a note on a CALENDAR task', async () => {
+    found(taskFixture(daily));
+
+    await setup.execute({ ...input, dueDate: '2026-12-24', note: 'ok', status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ note: 'ok' }));
+  });
+});

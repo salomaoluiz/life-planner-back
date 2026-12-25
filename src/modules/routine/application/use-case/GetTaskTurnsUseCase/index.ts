@@ -1,20 +1,24 @@
 import { Inject } from '@nestjs/common';
 
 import { TaskTurnsInput, TaskTurnsSchema } from '@routine/application/dto/Swap';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { loadReadable, rotationOf } from '@routine/application/service/SwapOccurrence';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   ROUTINE_MARK_WINDOW_DAYS,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineScheduleMode,
   SWAP_FEEDBACK_HOURS,
   SWAP_REQUEST_DAYS_AHEAD,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { inOpenRequest, requestable, viewerRequest } from '@routine/domain/service/DayOccurrences';
+import { onlyOpenDate } from '@routine/domain/service/FloatingSchedule';
 import { addDays } from '@routine/domain/service/LocalDay';
 import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
@@ -68,7 +72,7 @@ export class GetTaskTurnsUseCase implements UseCaseWithParams<TaskTurnsInput, Ta
         throw new RoutineError(RoutineErrorCode.DATE_OUT_OF_RANGE, 'The range is out of bounds');
       }
 
-      const { routine, task } = await loadReadable(
+      const { routine, task: stored } = await loadReadable(
         this.marks,
         input.accessibleOwners,
         input.taskId,
@@ -77,19 +81,32 @@ export class GetTaskTurnsUseCase implements UseCaseWithParams<TaskTurnsInput, Ta
       const now = input.now ?? new Date();
       const header = {
         familyId: isFamily ? routine.ownerId : null,
-        id: task.id,
-        name: task.name,
+        id: stored.id,
+        name: stored.name,
         routineId: routine.id,
         routineName: routine.name,
-        time: task.time,
-        weight: task.weight,
+        time: stored.time,
+        weight: stored.weight,
       };
 
-      if (task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
+      if (stored.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
         return { items: [], task: header };
       }
 
-      const dates = dueDatesBetween(task, from, to);
+      // Spec 185: a task counting from the last time done reads its marks first (its dates come from them) and only its open
+      // occurrence can change hands.
+      const floating = stored.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
+      const readMarks = async (): Promise<RoutineTaskMarkEntity[]> =>
+        this.marks.findMarks({
+          floatingTaskIds: floating ? [stored.id] : [],
+          from,
+          onceTaskIds: [],
+          taskIds: [stored.id],
+          to,
+        });
+      const early = floating ? await readMarks() : null;
+      const task = early === null ? stored : attachFloating([stored], early)[0];
+      const dates = onlyOpenDate(task, dueDatesBetween(task, from, to));
 
       if (dates.length === 0) {
         return { items: [], task: header };
@@ -102,9 +119,7 @@ export class GetTaskTurnsUseCase implements UseCaseWithParams<TaskTurnsInput, Ta
         ]),
       );
       const markByDate = new Map(
-        (await this.marks.findMarks({ from, onceTaskIds: [], taskIds: [task.id], to })).map(
-          (mark) => [mark.dueDate, mark],
-        ),
+        (early ?? (await readMarks())).map((mark) => [mark.dueDate, mark]),
       );
       const { requests } = isFamily
         ? await this.swaps.findRequestsForFamilies({

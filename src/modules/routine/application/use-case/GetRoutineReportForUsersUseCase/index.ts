@@ -1,11 +1,13 @@
 import { Inject } from '@nestjs/common';
 
 import { ReportForUsersInput, ReportForUsersSchema } from '@routine/application/dto/Notice';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { ReportKind } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, clockIn, weekBounds } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import {
   noticeNumbers,
@@ -66,9 +68,9 @@ export class GetRoutineReportForUsersUseCase implements UseCaseWithParams<
       }
     }
 
-    const tasks = await this.marks.findWeekTasks([...owners.values()]);
+    const loadedTasks = await this.marks.findWeekTasks([...owners.values()]);
 
-    if (tasks.length === 0) {
+    if (loadedTasks.length === 0) {
       return result;
     }
 
@@ -82,10 +84,12 @@ export class GetRoutineReportForUsersUseCase implements UseCaseWithParams<
       7,
     );
     const marks = await this.marks.findReportMarks({
+      floatingTaskIds: markScope(loadedTasks).floatingTaskIds,
       from,
-      taskIds: tasks.map((task) => task.id),
+      taskIds: loadedTasks.map((task) => task.id),
       to,
     });
+    const tasks = attachFloating(loadedTasks, marks);
     const familyTaskIds = tasks
       .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
       .map((task) => task.id);

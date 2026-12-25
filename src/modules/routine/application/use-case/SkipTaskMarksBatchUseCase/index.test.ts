@@ -10,6 +10,7 @@ import {
   RecurrenceUnit,
   RoutineAssignmentMode,
   RoutineFrequencyKind,
+  RoutineScheduleMode,
   RoutineSkipReasonKey,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -232,5 +233,40 @@ describe('SkipTaskMarksBatchUseCase', () => {
       setup.execute({ ...base, dueDates: ['2026-12-19', '2026-12-19'] }),
     ).rejects.toThrow();
     expect(spies.withTaskLock).not.toHaveBeenCalled();
+  });
+});
+
+describe('SkipTaskMarksBatchUseCase counting from the last time done (spec 185)', () => {
+  const floating = taskFixture({
+    frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
+    lastDoneBefore: '2026-08-12',
+    scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+    startDate: '2026-08-12',
+  });
+  const input = { ...base, clock: { minutes: 600, today: '2026-12-24' } };
+
+  beforeEach(() => {
+    tx.findMany.mockResolvedValue([]);
+    tx.findOverrides.mockResolvedValue([]);
+    tx.latest.mockResolvedValue(null);
+    found(floating);
+  });
+
+  it('SHOULD skip the open date, however old', async () => {
+    const result = await setup.execute({ ...input, dueDates: ['2026-11-12'] });
+
+    expect(result.map((item) => item.dueDate)).toEqual(['2026-11-12']);
+    expect(tx.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD refuse more than one date AND a date that is not the open one', async () => {
+    expect(
+      await codeOf(setup.execute({ ...input, dueDates: ['2026-11-12', '2027-02-12'] })),
+    ).toMatchObject({
+      code: 'MARK_DATE_NOT_DUE',
+    });
+    expect(await codeOf(setup.execute({ ...input, dueDates: ['2026-12-01'] }))).toMatchObject({
+      code: 'MARK_NOT_ALLOWED',
+    });
   });
 });

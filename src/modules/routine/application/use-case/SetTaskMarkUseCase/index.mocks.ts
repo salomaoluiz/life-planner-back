@@ -15,6 +15,8 @@ export const tx = {
   expireOpenRequests: jest.fn(),
   find: jest.fn(),
   findOverride: jest.fn(),
+  latest: jest.fn(),
+  previousTo: jest.fn(),
   upsert: jest.fn(),
 };
 // The order in which the lock and the transaction calls happen.

@@ -89,6 +89,7 @@ describe('GetTaskHistoryUseCase', () => {
     expect(data.range).toEqual({ firstMonth: '2026-11', lastMonth: '2026-12' });
     expect(spies.findTaskMarks).toHaveBeenCalledTimes(1);
     expect(spies.findTaskMarks).toHaveBeenCalledWith({
+      floating: false,
       from: '2026-11-01',
       once: false,
       taskId: 'task-1',

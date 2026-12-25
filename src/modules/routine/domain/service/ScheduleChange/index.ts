@@ -3,6 +3,8 @@ import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 
 interface ScheduleShape {
   frequency: TaskFrequency;
+  // Spec 185: switching how the dates are counted moves them too.
+  scheduleMode?: string;
   startDate: string;
 }
 
@@ -17,11 +19,12 @@ function normalized(frequency: TaskFrequency): string {
   return JSON.stringify(frequency);
 }
 
-// Spec 182 FR 26: true when an edit moves the due dates (frequency or start date), so the history counts from the edit day.
+// Spec 182 FR 26: true when an edit moves the due dates (frequency, schedule mode or start date), so the history counts from the edit day.
 // The order of the weekdays is not a change.
 export function changesDueDates(before: ScheduleShape, after: ScheduleShape): boolean {
   return (
     before.startDate !== after.startDate ||
+    (after.scheduleMode !== undefined && before.scheduleMode !== after.scheduleMode) ||
     normalized(before.frequency) !== normalized(after.frequency)
   );
 }

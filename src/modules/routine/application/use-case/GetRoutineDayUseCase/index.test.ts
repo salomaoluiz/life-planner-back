@@ -29,6 +29,7 @@ describe('GetRoutineDayUseCase', () => {
     expect(spies.findDayTasks).toHaveBeenCalledTimes(1);
     expect(spies.findMarks).toHaveBeenCalledTimes(1);
     expect(spies.findMarks).toHaveBeenCalledWith({
+      floatingTaskIds: [],
       from: '2026-12-14',
       onceTaskIds: [],
       taskIds: ['task-1'],

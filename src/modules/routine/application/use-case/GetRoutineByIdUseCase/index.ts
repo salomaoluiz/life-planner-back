@@ -8,6 +8,7 @@ import { RoutineSummaryView, toSummaryView } from '@routine/domain/entity/Routin
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { ROUTINE_LIMITS } from '@routine/domain/enum';
 import { IRoutineRepository } from '@routine/domain/repository';
+import { isMaintenance, MaintenanceState } from '@routine/domain/service/MaintenanceRule';
 import { nameKey } from '@routine/domain/service/RoutineRules';
 import { TaskSummary } from '@routine/domain/service/TaskHistoryStats';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -17,7 +18,14 @@ export interface RoutineDetail {
   archivedTasks: ({ history: null | TaskSummary } & ArchivedTaskView)[];
   // Spec 174 FR 29: the marks a delete would take with it, on the routine and on each task.
   item: { markCount: number } & RoutineSummaryView;
-  tasks: ({ history: null | TaskSummary; markCount: number } & RoutineTaskEntity)[];
+  // Spec 185: `maintenance` stays the stored choice, `maintenanceState` the computed one (choice or default), `nextDueDate` the open date of a task counting from
+  // the last time done (null for the others).
+  tasks: ({
+    history: null | TaskSummary;
+    maintenanceState: MaintenanceState;
+    markCount: number;
+    nextDueDate: null | string;
+  } & RoutineTaskEntity)[];
 }
 
 const ARCHIVED_TASKS_LIMIT = 50;
@@ -70,7 +78,9 @@ export class GetRoutineByIdUseCase implements UseCaseWithParams<GetRoutineInput,
       tasks: tasks.map((task) => ({
         ...task,
         history: history.get(task.id) ?? null,
+        maintenanceState: isMaintenance(task),
         markCount: markCounts.tasks.get(task.id) ?? 0,
+        nextDueDate: history.get(task.id)?.nextDueDate ?? null,
       })),
     };
   }

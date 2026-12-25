@@ -98,6 +98,7 @@ describe('GetRoutineWeekUseCase', () => {
     expect(spies.findMarks).toHaveBeenCalledTimes(1);
     // Spec 179: the one marks read also covers the 67 days before today (turn alerts).
     expect(spies.findMarks).toHaveBeenCalledWith({
+      floatingTaskIds: [],
       from: '2026-10-17',
       onceTaskIds: [],
       taskIds: ['task-f'],

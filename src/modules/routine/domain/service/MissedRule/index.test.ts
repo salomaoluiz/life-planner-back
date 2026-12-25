@@ -1,3 +1,6 @@
+import { attach } from '@routine/domain/service/FloatingSchedule';
+import { floatingTask } from '@routine/domain/service/FloatingSchedule/fixtures';
+
 import { MISSED_CASES } from './fixtures';
 import { isMissed, missedDay } from './index';
 
@@ -54,5 +57,17 @@ describe('isMissed', () => {
         task: item.task,
       }),
     ).toBe(true);
+  });
+});
+
+describe('a task counting from the last time done', () => {
+  const task = attach(floatingTask({ lastDoneBefore: '2026-08-12' }), []);
+
+  it.each(['2026-11-13', '2026-11-19', '2027-02-20'])('SHOULD never be missed on %s', (today) => {
+    expect(isMissed({ clock: { today }, dueDate: '2026-11-12', mark: null, task })).toBe(false);
+  });
+
+  it('SHOULD have no missed day', () => {
+    expect(missedDay(task, '2026-11-12')).toBeNull();
   });
 });

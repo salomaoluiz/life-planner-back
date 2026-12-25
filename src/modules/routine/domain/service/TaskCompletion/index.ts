@@ -34,12 +34,14 @@ export function completion(input: {
   const { cutByCountFrom, from } = historyPeriodStart(key, window);
   const to = window.countUntil;
   const weekly = input.task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK;
-  const counted: Pick<Outcome, 'state'>[] = weekly
+  const counted: Pick<Outcome, 'late' | 'state'>[] = weekly
     ? weeks.filter((week) => week.closed && (week.sunday > to || week.sunday >= from))
     : outcomes.filter((outcome) => outcome.closed && outcome.date >= from && outcome.date <= to);
   function count(state: OccurrenceStateValue): number {
     return counted.filter((outcome) => outcome.state === state).length;
   }
+  // Spec 185: counting from the last time done nothing is missed; the rate is the DONE on time over every DONE.
+  const late = counted.filter((outcome) => outcome.late === true).length;
   const done = count(OccurrenceStateValue.DONE);
   const missed = count(OccurrenceStateValue.MISSED);
 
@@ -49,7 +51,7 @@ export function completion(input: {
     from,
     key,
     missed,
-    rate: roundRate(done, missed),
+    rate: roundRate(done - late, missed + late),
     skipped: count(OccurrenceStateValue.SKIPPED),
     to,
     unit: weekly ? 'WEEK' : 'OCCURRENCE',

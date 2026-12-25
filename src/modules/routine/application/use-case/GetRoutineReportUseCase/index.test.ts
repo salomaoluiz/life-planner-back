@@ -79,6 +79,7 @@ describe('GetRoutineReportUseCase', () => {
       to: '2026-12-31',
     });
     expect(spies.findReportMarks.mock.calls[1][0]).toEqual({
+      floatingTaskIds: [],
       from: '2025-12-24',
       taskIds: ['task-1'],
       to: '2026-12-24',

@@ -8,7 +8,11 @@ import {
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { LocalClock } from '@routine/domain/service/LocalDay';
 import { turnOn } from '@routine/domain/service/RotationTurn';
-import { firstDueOnOrAfter, ScheduledTask } from '@routine/domain/service/RoutineSchedule';
+import {
+  firstDueOnOrAfter,
+  openDateOf,
+  ScheduledTask,
+} from '@routine/domain/service/RoutineSchedule';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -35,12 +39,14 @@ function laterOf(a: string, b: string): string {
 // FR 5-8: the rotation of a task write, in the order of the contract; returns the index of the start member.
 export function assertValid(input: {
   familyMemberIds: string[];
+  // Spec 185: the task counts from the last time done (a rotation by week or month has no fixed periods then).
+  floating?: boolean;
   frequencyKind: RoutineFrequencyKind;
   hasAssignees: boolean;
   ownerType: OwnerType;
   rotation: { memberIds: string[]; startMemberId?: string; unit: RoutineRotationUnit };
 }): { startPosition: number } {
-  const { familyMemberIds, frequencyKind, hasAssignees, ownerType, rotation } = input;
+  const { familyMemberIds, floating, frequencyKind, hasAssignees, ownerType, rotation } = input;
   const { memberIds, startMemberId, unit } = rotation;
 
   if (ownerType !== OwnerType.FAMILY || frequencyKind === RoutineFrequencyKind.ONCE) {
@@ -56,6 +62,13 @@ export function assertValid(input: {
 
   if (frequencyKind === RoutineFrequencyKind.TIMES_PER_WEEK && unit !== RoutineRotationUnit.WEEK) {
     throw fail(RoutineErrorCode.ROTATION_UNIT_INVALID, 'A weekly target rotates each week');
+  }
+
+  if (floating === true && unit !== RoutineRotationUnit.OCCURRENCE) {
+    throw fail(
+      RoutineErrorCode.ROTATION_UNIT_NOT_ALLOWED,
+      'A task counting from the last time done rotates each occurrence',
+    );
   }
 
   if (memberIds.length < ROTATION_MIN_MEMBERS || memberIds.length > ROTATION_MAX_MEMBERS) {
@@ -92,8 +105,10 @@ export function anchorFor(input: {
     return { anchorDate: from, anchorPosition: startPosition };
   }
 
+  // Spec 185: a task counting from the last time done starts its rotation on the open date.
   return {
-    anchorDate: firstDueOnOrAfter(task, from) ?? task.startDate,
+    anchorDate:
+      (task.floating ? openDateOf(task) : firstDueOnOrAfter(task, from)) ?? task.startDate,
     anchorPosition: startPosition,
   };
 }

@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { NoticesTodayInput, NoticesTodaySchema } from '@routine/application/dto/Notice';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
 import {
@@ -10,6 +11,7 @@ import {
   muteKey,
 } from '@routine/domain/repository';
 import { clockIn } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { buildDayLines } from '@routine/domain/service/RoutineDayLines';
 import { recipientsOf } from '@routine/domain/service/RoutineNoticeRecipients';
@@ -50,9 +52,9 @@ export class GetRoutineNoticesTodayUseCase implements UseCaseWithParams<
   async execute(params: NoticesTodayInput): Promise<TodayPreviewItem[]> {
     const input = validate(NoticesTodaySchema, params);
     const owners = input.accessibleOwners.filter((access) => !access.archived);
-    const tasks = await this.marks.findDayTasks(owners);
+    const loadedTasks = await this.marks.findDayTasks(owners);
 
-    if (tasks.length === 0) {
+    if (loadedTasks.length === 0) {
       return [];
     }
 
@@ -60,12 +62,11 @@ export class GetRoutineNoticesTodayUseCase implements UseCaseWithParams<
     const today = clock.today;
     const marks = await this.marks.findMarks({
       from: today,
-      onceTaskIds: tasks
-        .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-        .map((task) => task.id),
-      taskIds: tasks.map((task) => task.id),
+      ...markScope(loadedTasks),
+      taskIds: loadedTasks.map((task) => task.id),
       to: today,
     });
+    const tasks = attachFloating(loadedTasks, marks);
     const familyTaskIds = tasks
       .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
       .map((task) => task.id);

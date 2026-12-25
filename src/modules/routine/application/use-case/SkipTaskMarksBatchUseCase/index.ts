@@ -1,6 +1,7 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { SkipBatchInput, SkipBatchSchema } from '@routine/application/dto/Mark';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import {
   assertRoutineWritable,
   routineRefusal,
@@ -9,10 +10,17 @@ import {
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { RoutineAssignmentMode, RoutineErrorCode, RoutineMarkStatus } from '@routine/domain/enum';
+import {
+  RoutineAssignmentMode,
+  RoutineErrorCode,
+  RoutineMarkStatus,
+  RoutineScheduleMode,
+} from '@routine/domain/enum';
 import { IRoutineMarkRepository, RoutineMarkWrite } from '@routine/domain/repository';
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
+import { onlyOpenDate } from '@routine/domain/service/FloatingSchedule';
 import { assertBatchDate, markId, normalizeSkip } from '@routine/domain/service/MarkRules';
+import { isOpenOlderAllowed } from '@routine/domain/service/MarkScope';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { isDueOn } from '@routine/domain/service/RoutineSchedule';
@@ -46,6 +54,14 @@ export class SkipTaskMarksBatchUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.TASK_ARCHIVED, 'The task is archived');
       }
 
+      const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
+      if (floating && input.dueDates.length > 1) {
+        throw routineRefusal(
+          RoutineErrorCode.MARK_DATE_NOT_DUE,
+          'A task counting from the last time done has one open date',
+        );
+      }
+
       const skip = normalizeSkip(input.skipReasonKey, input.skipReason);
       const isFamily = routine.owner === OwnerType.FAMILY;
       const rotation =
@@ -62,16 +78,23 @@ export class SkipTaskMarksBatchUseCase implements UseCaseWithParams<
           ]),
         );
 
+        // Spec 185: a task counting from the last time done has ONE open date; it is the only one a batch can skip.
+        const latest = floating ? ((await tx.latest(task.id)) ?? null) : null;
+        const scheduled = floating ? attachFloating([task], latest ? [latest] : [])[0] : task;
+
         for (const dueDate of input.dueDates) {
           assertBatchDate({
             clock: input.clock,
             dueDate,
             endDate: task.endDate,
             frequencyKind: task.frequency.kind,
-            isDue: isDueOn(task, dueDate),
+            isDue: floating
+              ? onlyOpenDate(scheduled, [dueDate]).length === 1
+              : isDueOn(task, dueDate),
             marked: existing.has(dueDate),
+            openOlderAllowed: isOpenOlderAllowed(task),
             startDate: task.startDate,
-            state: occurrenceState({ clock: input.clock, dueDate, mark: null, task }),
+            state: occurrenceState({ clock: input.clock, dueDate, mark: null, task: scheduled }),
           });
         }
 
@@ -89,7 +112,7 @@ export class SkipTaskMarksBatchUseCase implements UseCaseWithParams<
           taskId: task.id,
           turnUserId:
             isFamily && (hasOwner(task, rotation) || overrides.has(ownerKey(task.id, dueDate)))
-              ? ownerOn(task, rotation, overrides, dueDate)
+              ? ownerOn(scheduled, rotation, overrides, dueDate)
               : null,
           weight: isFamily ? task.weight : null,
         }));

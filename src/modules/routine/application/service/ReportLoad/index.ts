@@ -1,3 +1,4 @@
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { ReportMark } from '@routine/domain/entity/RoutineTaskMarkEntity';
@@ -5,6 +6,7 @@ import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride'
 import { MISSED_STREAK_LOOKBACK_DAYS } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { buildReportUnits, DoneEntry, ReportUnit } from '@routine/domain/service/ReportOccurrences';
 import { belongsTo, ReportPeriod } from '@routine/domain/service/ReportPeriod';
@@ -28,17 +30,28 @@ export async function loadReport<M extends ReportMark>(input: {
   marks: IRoutineMarkRepository;
   owners: OwnerAccess[];
   period: ReportPeriod;
-  readMarks: (range: { from: string; taskIds: string[]; to: string }) => Promise<M[]>;
+  readMarks: (range: {
+    floatingTaskIds: string[];
+    from: string;
+    taskIds: string[];
+    to: string;
+  }) => Promise<M[]>;
   swaps: IRoutineSwapRepository;
   timeZone: string;
   withPrevious: boolean;
 }): Promise<LoadedReport<M>> {
   const { period } = input;
-  const tasks = await input.marks.findWeekTasks(input.owners);
+  const loadedTasks = await input.marks.findWeekTasks(input.owners);
   const first = input.withPrevious ? period.previous.start : period.start;
   const from = weekBounds(first).from;
   const to = addDays(period.countUntil, 7);
-  const marks = await input.readMarks({ from, taskIds: tasks.map((task) => task.id), to });
+  const marks = await input.readMarks({
+    floatingTaskIds: markScope(loadedTasks).floatingTaskIds,
+    from,
+    taskIds: loadedTasks.map((task) => task.id),
+    to,
+  });
+  const tasks = attachFloating(loadedTasks, marks);
   const familyTaskIds = tasks
     .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
     .map((task) => task.id);

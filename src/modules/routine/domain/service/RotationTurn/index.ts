@@ -5,6 +5,7 @@ import {
   firstDueOnOrAfter,
   isDueOn,
   nextDueAfter,
+  openDateOf,
   ScheduledTask,
 } from '@routine/domain/service/RoutineSchedule';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
@@ -116,6 +117,51 @@ function turnsFromAnchor(task: ScheduledTask, rotation: RoutineRotation, date: s
     : -activePeriods(task, unit, dateStart, anchorStart);
 }
 
+// Spec 185 decision 10: `date` in whole steps of the interval after the open date (a projected date; 0 is the open date).
+function stepsAfter(task: ScheduledTask, open: string, date: string): number {
+  const frequency = task.frequency;
+
+  if (frequency.kind !== RoutineFrequencyKind.INTERVAL) {
+    return 0;
+  }
+
+  const days = Math.round((Date.parse(date) - Date.parse(open)) / 86_400_000);
+  const [openYear, openMonth] = open.split('-').map(Number);
+  const [year, month] = date.split('-').map(Number);
+  const months = (year - openYear) * 12 + (month - openMonth);
+
+  switch (frequency.unit) {
+    case RecurrenceUnit.DAY:
+      return Math.round(days / frequency.interval);
+    case RecurrenceUnit.MONTH:
+      return Math.round(months / frequency.interval);
+    case RecurrenceUnit.WEEK:
+      return Math.round(days / (7 * frequency.interval));
+    case RecurrenceUnit.YEAR:
+      return Math.round(months / (12 * frequency.interval));
+  }
+}
+// Spec 185 decision 10: the open date has the member after the ones that closed since the anchor, each projected date the next
+// one. A loaded mark date (the caller reads the stored turn first) falls back to the members before the open one.
+function floatingPosition(
+  task: ScheduledTask,
+  rotation: RoutineRotation,
+  state: NonNullable<ScheduledTask['floating']>,
+  date: string,
+): number {
+  const size = rotation.memberIds.length;
+  const open = openDateOf(task);
+  const base = rotation.anchorPosition + state.closedSinceRotation;
+
+  if (state.markDates.has(date) && (open === null || date < open)) {
+    const after = [...state.markDates].filter((day) => day > date).length;
+
+    return wrap(base - 1 - after, size);
+  }
+
+  return wrap(base + (open === null ? 0 : stepsAfter(task, open, date)), size);
+}
+
 // The position (index in `memberIds`) whose turn it is on `date`; null when nobody has the turn that day.
 export function turnPositionOn(
   task: ScheduledTask,
@@ -126,6 +172,10 @@ export function turnPositionOn(
 
   if (size === 0 || !hasTurn(task, date)) {
     return null;
+  }
+
+  if (task.floating) {
+    return floatingPosition(task, rotation, task.floating, date);
   }
 
   return wrap(rotation.anchorPosition + turnsFromAnchor(task, rotation, date), size);

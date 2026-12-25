@@ -3,7 +3,7 @@ import { addDays } from '@routine/domain/service/LocalDay';
 import { nextDueAfter, ScheduledTask } from '@routine/domain/service/RoutineSchedule';
 
 // Spec 179 FR 1: the day an unmarked occurrence becomes missed: the next due date of the same task or 7 days after, whichever
-// comes first. ONCE and TIMES_PER_WEEK never become missed.
+// comes first. ONCE, TIMES_PER_WEEK and (spec 185) a task counting from the last time done never become missed.
 export function isMissed(input: {
   clock: { today: string };
   dueDate: string;
@@ -22,7 +22,7 @@ export function missedDay(
   task: ScheduledTask,
   dueDate: string,
 ): { by: MissedBy; day: string } | null {
-  if (task.frequency.kind !== RoutineFrequencyKind.INTERVAL) {
+  if (task.floating || task.frequency.kind !== RoutineFrequencyKind.INTERVAL) {
     return null;
   }
 

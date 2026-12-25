@@ -6,8 +6,10 @@ import {
   RoutineDayPeriod,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineScheduleMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
+import { attach } from '@routine/domain/service/FloatingSchedule';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
 import { occurrencePeriod, occurrenceState } from './index';
@@ -108,5 +110,26 @@ describe('occurrenceState', () => {
   it("SHOULD keep today's late occurrence OVERDUE", () => {
     schedule = daily;
     expect(state(exact('08:00'), 900)).toBe(OccurrenceStateValue.OVERDUE);
+  });
+
+  it('SHOULD keep an open date of a task counting from the last done OVERDUE at 42 days, never MISSED (spec 185)', () => {
+    const task = attach(
+      taskFixture({
+        frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
+        lastDoneBefore: '2026-08-12',
+        scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        startDate: '2026-08-12',
+      }),
+      [],
+    );
+
+    expect(
+      occurrenceState({
+        clock: { minutes: 0, today: '2026-12-24' },
+        dueDate: '2026-11-12',
+        mark: null,
+        task,
+      }),
+    ).toBe(OccurrenceStateValue.OVERDUE);
   });
 });

@@ -27,6 +27,8 @@ export interface TaskStats {
 }
 // What the routine detail chips show.
 export interface TaskSummary {
+  // Spec 185: the open date of a task counting from the last time done (set by the summary use case, absent otherwise).
+  nextDueDate?: null | string;
   rate30: null | number;
   streak: number;
   streakCapped: boolean;

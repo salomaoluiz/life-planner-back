@@ -1,4 +1,6 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import { RecurrenceUnit, RoutineFrequencyKind, RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies, tx } from './index.mocks';
@@ -14,7 +16,7 @@ describe('DeleteTaskMarkUseCase', () => {
     spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
     tx.delete.mockResolvedValue(true);
 
-    await expect(setup.execute(input)).resolves.toBe(true);
+    await expect(setup.execute(input)).resolves.toEqual({ deleted: true, nextDueDate: null });
     expect(spies.withTaskLock).toHaveBeenCalledWith('task-1', expect.any(Function));
     expect(tx.delete).toHaveBeenCalledWith('task-1', '2026-12-21');
   });
@@ -36,7 +38,10 @@ describe('DeleteTaskMarkUseCase', () => {
     });
     tx.delete.mockResolvedValue(false);
 
-    await expect(setup.execute({ ...input, dueDate: '2020-01-01' })).resolves.toBe(false);
+    await expect(setup.execute({ ...input, dueDate: '2020-01-01' })).resolves.toEqual({
+      deleted: false,
+      nextDueDate: null,
+    });
   });
 
   it('SHOULD answer 404 for an unreadable task AND 422 on an archived family', async () => {
@@ -55,5 +60,39 @@ describe('DeleteTaskMarkUseCase', () => {
     });
     await expect(setup.execute(input)).rejects.toMatchObject({ status: 422 });
     expect(tx.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', () => {
+  const floating = taskFixture({
+    frequency: { interval: 3, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.MONTH },
+    lastDoneBefore: '2026-08-12',
+    scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+    startDate: '2026-08-12',
+  });
+
+  it('SHOULD answer the open date back at the last time done before once the only mark is undone (AC 199)', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: floating });
+    tx.delete.mockResolvedValue(true);
+    tx.latest.mockResolvedValue(null);
+
+    await expect(setup.execute(input)).resolves.toEqual({
+      deleted: true,
+      nextDueDate: '2026-11-12',
+    });
+  });
+
+  it('SHOULD answer the date counted from the mark before when an older one remains', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: floating });
+    tx.delete.mockResolvedValue(true);
+    tx.latest.mockResolvedValue({
+      ...markFixture({ doneOn: '2026-11-20', dueDate: '2026-11-12' }),
+      closedSinceRotation: 0,
+    });
+
+    await expect(setup.execute(input)).resolves.toEqual({
+      deleted: true,
+      nextDueDate: '2027-02-20',
+    });
   });
 });

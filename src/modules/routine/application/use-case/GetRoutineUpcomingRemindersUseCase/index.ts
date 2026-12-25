@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { UpcomingRemindersInput, UpcomingRemindersSchema } from '@routine/application/dto/Notice';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { loadReadableRoutine } from '@routine/application/service/RoutineAccess';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
@@ -18,6 +19,7 @@ import {
   IRoutineSwapRepository,
 } from '@routine/domain/repository';
 import { addDays, clockIn } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { recipientsOf, swappedAway, Whose } from '@routine/domain/service/RoutineNoticeRecipients';
 import { fireAt, inQuiet } from '@routine/domain/service/RoutineReminderPlan';
@@ -88,7 +90,7 @@ export class GetRoutineUpcomingRemindersUseCase implements UseCaseWithParams<
 
     const today = clockIn(input.timeZone, input.now).today;
     const to = addDays(today, ROUTINE_NOTICES_DAYS_AHEAD - 1);
-    const tasks = (
+    const loadedTasks = (
       await this.marks.findTimedTasks({ from: today, routineId: routine.id, to })
     ).filter(
       (task) =>
@@ -96,18 +98,17 @@ export class GetRoutineUpcomingRemindersUseCase implements UseCaseWithParams<
         task.frequency.kind !== RoutineFrequencyKind.TIMES_PER_WEEK,
     );
 
-    if (tasks.length === 0) {
+    if (loadedTasks.length === 0) {
       return { muted, routine, upcoming: [] };
     }
 
     const marks = await this.marks.findMarks({
       from: today,
-      onceTaskIds: tasks
-        .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-        .map((task) => task.id),
-      taskIds: tasks.map((task) => task.id),
+      ...markScope(loadedTasks),
+      taskIds: loadedTasks.map((task) => task.id),
       to,
     });
+    const tasks = attachFloating(loadedTasks, marks);
     const overrides = new Map<string, RoutineTurnOverride>(
       (routine.owner === OwnerType.FAMILY
         ? await this.swaps.findOverridesBetween(

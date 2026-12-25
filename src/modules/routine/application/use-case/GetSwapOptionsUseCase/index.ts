@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { SwapOptionsInput, SwapOptionsSchema } from '@routine/application/dto/Swap';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { rotationOf } from '@routine/application/service/SwapOccurrence';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
@@ -14,7 +15,9 @@ import {
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
+import { onlyOpenDate } from '@routine/domain/service/FloatingSchedule';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { nameKey } from '@routine/domain/service/RoutineRules';
@@ -82,28 +85,27 @@ export class GetSwapOptionsUseCase implements UseCaseWithParams<SwapOptionsInput
 
       const now = input.now ?? new Date();
       const last = addDays(clock.today, SWAP_REQUEST_DAYS_AHEAD);
-      const tasks = (await this.marks.findFamilyTasks(familyId)).filter(
+      const candidates = (await this.marks.findFamilyTasks(familyId)).filter(
         (task) =>
           task.frequency.kind !== RoutineFrequencyKind.TIMES_PER_WEEK &&
           hasOwner(task, rotationOf(task)),
       );
-      const taskIds = tasks.map((task) => task.id);
+      const taskIds = candidates.map((task) => task.id);
       const overrides = new Map<string, RoutineTurnOverride>(
         (await this.swaps.findOverridesBetween(taskIds, clock.today, last)).map((override) => [
           ownerKey(override.taskId, override.dueDate),
           override,
         ]),
       );
-      const marked = new Set(
-        (
-          await this.marks.findMarks({
-            from: clock.today,
-            onceTaskIds: [],
-            taskIds,
-            to: last,
-          })
-        ).map((mark) => ownerKey(mark.taskId, mark.dueDate)),
-      );
+      const marks = await this.marks.findMarks({
+        floatingTaskIds: markScope(candidates).floatingTaskIds,
+        from: clock.today,
+        onceTaskIds: [],
+        taskIds,
+        to: last,
+      });
+      const marked = new Set(marks.map((mark) => ownerKey(mark.taskId, mark.dueDate)));
+      const tasks = attachFloating(candidates, marks);
       const { requests } = await this.swaps.findRequestsForFamilies({
         familyIds: [familyId],
         since: now,
@@ -112,7 +114,8 @@ export class GetSwapOptionsUseCase implements UseCaseWithParams<SwapOptionsInput
       const options: SwapOption[] = [];
 
       for (const task of tasks) {
-        for (const dueDate of dueDatesBetween(task, clock.today, last)) {
+        // Spec 185: a task counting from the last time done can only change hands on its open occurrence.
+        for (const dueDate of onlyOpenDate(task, dueDatesBetween(task, clock.today, last))) {
           if (
             ownerOn(task, rotationOf(task), overrides, dueDate) !== targetUserId ||
             marked.has(ownerKey(task.id, dueDate)) ||

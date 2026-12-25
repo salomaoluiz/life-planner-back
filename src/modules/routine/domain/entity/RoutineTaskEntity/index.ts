@@ -14,6 +14,14 @@ export interface ArchivedTaskView {
   startDate: string;
   time: TaskTimeOfDay;
 }
+// Spec 185: what a FROM_LAST_DONE task needs to find its dates, built by `FloatingSchedule.attach` from the loaded marks
+// (never stored): the anchor day (last done, a skip counts its due date, or `lastDoneBefore`), how many marks are on or after
+// the rotation anchor and every loaded mark date.
+export interface FloatingState {
+  anchor: null | string;
+  closedSinceRotation: number;
+  markDates: ReadonlySet<string>;
+}
 export interface RoutineTaskEntity {
   archivedAt: Date | null;
   assigneeIds: string[];
@@ -21,6 +29,8 @@ export interface RoutineTaskEntity {
   createdAt: Date;
   creatorId: null | string;
   endDate: null | string;
+  // Spec 185: only on a FROM_LAST_DONE task that went through `FloatingSchedule.attach` (the schedule functions read it).
+  floating?: FloatingState;
   frequency: TaskFrequency;
   id: string;
   // Spec 185: the "last done before" day of a FROM_LAST_DONE task with no mark yet.

@@ -17,7 +17,7 @@ import { HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 // What the history needs of a task (a `RoutineTaskEntity` fits).
 export type OutcomeTask = Pick<
   RoutineTaskEntity,
-  'endDate' | 'frequency' | 'scheduleChangedOn' | 'startDate' | 'time'
+  'endDate' | 'floating' | 'frequency' | 'scheduleChangedOn' | 'startDate' | 'time'
 >;
 // One counted due date (INTERVAL and ONCE): its state, and whether it was done ahead of time.
 export interface OffScheduleMark {
@@ -28,6 +28,10 @@ export interface Outcome {
   ahead: boolean;
   closed: boolean;
   date: string;
+  // Spec 185: only on a task counting from the last time done. A DONE that came after its due date is `late` (it breaks the
+  // streak and weighs against the rate) and carries the days of delay.
+  daysLate?: null | number;
+  late?: boolean;
   state: OccurrenceStateValue;
 }
 
@@ -70,6 +74,7 @@ export function countedOutcomes(input: {
         ahead: isAhead(mark, date),
         closed: CLOSED.includes(state),
         date,
+        ...(task.floating ? lateness(mark, date) : {}),
         state,
       };
     },
@@ -153,6 +158,15 @@ export function offScheduleMarks(input: {
     .sort((left, right) => left.date.localeCompare(right.date));
 }
 
+// Spec 185: a DONE mark made after its due date is late by that many days.
 function isAhead(mark: MarkLite | null, dueDate: string): boolean {
   return mark !== null && mark.status === RoutineMarkStatus.DONE && mark.doneOn < dueDate;
+}
+function lateness(
+  mark: MarkLite | null,
+  dueDate: string,
+): Required<Pick<Outcome, 'daysLate' | 'late'>> {
+  const late = mark !== null && mark.status === RoutineMarkStatus.DONE && mark.doneOn > dueDate;
+
+  return { daysLate: late ? daysBetween(dueDate, mark.doneOn) : null, late };
 }

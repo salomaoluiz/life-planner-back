@@ -1,16 +1,14 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { OverdueQueryInput, OverdueQuerySchema } from '@routine/application/dto/Overdue';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { DayRoutine } from '@routine/domain/entity/DayTask';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import {
-  MISSED_STREAK_LOOKBACK_DAYS,
-  ROUTINE_MARK_WINDOW_DAYS,
-  RoutineFrequencyKind,
-} from '@routine/domain/enum';
+import { MISSED_STREAK_LOOKBACK_DAYS, ROUTINE_MARK_WINDOW_DAYS } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { buildOverdue, OverdueResult } from '@routine/domain/service/OverdueList';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -53,17 +51,16 @@ export class GetRoutineOverdueUseCase implements UseCaseWithParams<OverdueQueryI
             .map((access) => access.ownerId),
         ),
       ];
-      const tasks = await this.marks.findDayTasks(owners);
+      const loadedTasks = await this.marks.findDayTasks(owners);
       // The 60 days of the alerts plus the 7 days of a TIMES_PER_WEEK week that starts before them.
       const from = addDays(clock.today, -(MISSED_STREAK_LOOKBACK_DAYS + ROUTINE_MARK_WINDOW_DAYS));
       const marks = await this.marks.findMarks({
         from,
-        onceTaskIds: tasks
-          .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-          .map((task) => task.id),
-        taskIds: tasks.map((task) => task.id),
+        ...markScope(loadedTasks),
+        taskIds: loadedTasks.map((task) => task.id),
         to: clock.today,
       });
+      const tasks = attachFloating(loadedTasks, marks);
       const familyTaskIds = tasks
         .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
         .map((task) => task.id);

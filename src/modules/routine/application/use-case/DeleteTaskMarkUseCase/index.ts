@@ -1,18 +1,27 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { DeleteMarkInput, DeleteMarkSchema } from '@routine/application/dto/Mark';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { ensureOwnerWritable } from '@routine/application/service/RoutineAccess';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineScheduleMode } from '@routine/domain/enum';
 import { IRoutineMarkRepository } from '@routine/domain/repository';
+import { openDateOf } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
 // Spec 174 FR 17: undo is idempotent and never validates the date or the archive state of the task (a mark whose date
 // is no longer due can still be removed); an archived family is still a write and is refused.
-export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput, boolean> {
+// Spec 185: the new open date of a task counting from the last time done (null for the others), for the undo toast.
+export interface DeletedMark {
+  deleted: boolean;
+  nextDueDate: null | string;
+}
+
+export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput, DeletedMark> {
   constructor(@Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository) {}
 
-  async execute(params: DeleteMarkInput): Promise<boolean> {
+  async execute(params: DeleteMarkInput): Promise<DeletedMark> {
     const input = validate(DeleteMarkSchema, params);
     const found = await this.marks.findTaskForMark(input.taskId);
 
@@ -22,8 +31,23 @@ export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput,
 
     ensureOwnerWritable(input.accessibleOwners, found.routine);
 
-    return this.marks.withTaskLock(found.task.id, async (tx) =>
-      tx.delete(found.task.id, input.dueDate),
-    );
+    const { task } = found;
+    const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
+
+    return this.marks.withTaskLock(task.id, async (tx) => {
+      const deleted = await tx.delete(task.id, input.dueDate);
+
+      if (!floating) {
+        return { deleted, nextDueDate: null };
+      }
+
+      // Nothing is stored: deleting the latest mark brings the anchor back, so the open date is re-read from the new latest one.
+      const latest = (await tx.latest(task.id)) ?? null;
+
+      return {
+        deleted,
+        nextDueDate: openDateOf(attachFloating([task], latest ? [latest] : [])[0]),
+      };
+    });
   }
 }

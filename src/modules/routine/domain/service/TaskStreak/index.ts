@@ -24,6 +24,10 @@ export interface WeekOutcome extends Outcome {
   sunday: string;
 }
 
+// Spec 182 and 185: a MISSED occurrence, or a DONE that came late (counting from the last time done), breaks the run.
+function breaks(outcome: Outcome): boolean {
+  return outcome.state === OccurrenceStateValue.MISSED || outcome.late === true;
+}
 function weekState(onGoal: boolean, ended: boolean): OccurrenceStateValue {
   if (onGoal) {
     return OccurrenceStateValue.DONE;
@@ -102,7 +106,7 @@ function record(outcomes: Outcome[], window: HistoryWindow): RecordResult {
   }
 
   for (const outcome of outcomes) {
-    if (outcome.state === OccurrenceStateValue.MISSED) {
+    if (breaks(outcome)) {
       close();
       missBefore = true;
     } else if (outcome.state === OccurrenceStateValue.DONE) {
@@ -127,7 +131,7 @@ function streak(outcomes: Outcome[], window: HistoryWindow): StreakResult {
   for (let index = outcomes.length - 1; index >= 0; index -= 1) {
     const outcome = outcomes[index];
 
-    if (outcome.state === OccurrenceStateValue.MISSED) {
+    if (breaks(outcome)) {
       missedOn = outcome.date;
       break;
     }

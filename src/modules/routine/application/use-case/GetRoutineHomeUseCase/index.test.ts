@@ -70,6 +70,7 @@ describe('GetRoutineHomeUseCase', () => {
     expect(swaps.findRequestsForFamilies).not.toHaveBeenCalled();
     expect(spies.findDayTasks).toHaveBeenCalledWith(personalOnly);
     expect(spies.findMarks).toHaveBeenCalledWith({
+      floatingTaskIds: [],
       from: '2026-12-14',
       onceTaskIds: [],
       taskIds: ['a', 'b'],

@@ -1,6 +1,7 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { GetTaskHistoryInput, GetTaskHistorySchema } from '@routine/application/dto/History';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
@@ -15,9 +16,10 @@ import {
   OccurrenceStateValue,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
-import { addDays, monthBounds } from '@routine/domain/service/LocalDay';
+import { addDays, daysBetween, monthBounds } from '@routine/domain/service/LocalDay';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { dueDatesBetween } from '@routine/domain/service/RoutineSchedule';
@@ -43,6 +45,8 @@ export interface HistoryDay {
   actions?: HistoryAction[];
   date: string;
   daysEarly?: number;
+  // Spec 185: only for a task counting from the last time done; the days a DONE came after its due date (null when on time).
+  daysLate?: null | number;
   kind: HistoryDayKind;
   mark: HistoryMark | null;
   ownerUserId: null | string;
@@ -55,6 +59,7 @@ export type HistoryMark = Pick<
   | 'doneOn'
   | 'markedAt'
   | 'markedById'
+  | 'note'
   | 'skipReason'
   | 'skipReasonKey'
   | 'status'
@@ -76,6 +81,11 @@ export interface TaskHistoryData {
   window: HistoryWindow;
 }
 
+function lateDays(mark: null | RoutineTaskMarkEntity, dueDate: string): null | number {
+  return mark !== null && mark.status === RoutineMarkStatus.DONE && mark.doneOn > dueDate
+    ? daysBetween(dueDate, mark.doneOn)
+    : null;
+}
 function stateOfMark(mark: RoutineTaskMarkEntity): OccurrenceStateValue {
   return mark.status === RoutineMarkStatus.DONE
     ? OccurrenceStateValue.DONE
@@ -87,6 +97,7 @@ function toHistoryMark(mark: RoutineTaskMarkEntity): HistoryMark {
     doneOn: mark.doneOn,
     markedAt: mark.markedAt,
     markedById: mark.markedById,
+    note: mark.note,
     skipReason: mark.skipReason,
     skipReasonKey: mark.skipReasonKey,
     status: mark.status,
@@ -133,6 +144,7 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
         actions: dayActions({ clock, date, mark, readOnly, state, task }),
         date,
         ...(early === undefined ? {} : { daysEarly: early }),
+        ...(task.floating ? { daysLate: lateDays(mark, date) } : {}),
         kind: HistoryDayKind.DUE,
         mark: mark ? toHistoryMark(mark) : null,
         ownerUserId: mark?.turnUserId ?? ownerOn(task, task.rotation, overrides, date),
@@ -206,11 +218,14 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
         routine.archivedAt !== null ||
         isOwnerArchived(input.accessibleOwners, routine);
       const marks = await this.marks.findTaskMarks({
+        floating: task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE,
         from: monthBounds(range.firstMonth).from,
         once: task.frequency.kind === RoutineFrequencyKind.ONCE,
         taskId: task.id,
         to: addDays(window.countUntil, 7),
       });
+      // Spec 185: the open and projected dates of a task counting from the last time done come from its marks.
+      const [scheduled] = attachFloating([task], marks);
       const overrides = await this.overridesOf(routine, task, bounds);
       const days = this.daysOf({
         bounds,
@@ -218,7 +233,7 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
         marks,
         overrides,
         readOnly,
-        task,
+        task: scheduled,
         window,
       });
       const period = input.period ?? HistoryPeriod.D30;
@@ -226,7 +241,7 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
         clock,
         key: period,
         marks,
-        task,
+        task: scheduled,
         window,
         withDoers: routine.owner === OwnerType.FAMILY,
       });

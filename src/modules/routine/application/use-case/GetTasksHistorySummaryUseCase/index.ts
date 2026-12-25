@@ -1,11 +1,14 @@
 import { Inject } from '@nestjs/common';
 
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { MarkLite } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineFrequencyKind } from '@routine/domain/enum';
 import { IRoutineMarkRepository } from '@routine/domain/repository';
 import { LocalClock } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
+import { openDateOf } from '@routine/domain/service/RoutineSchedule';
 import { summarize, TaskSummary } from '@routine/domain/service/TaskHistoryStats';
 import { historyWindow, HistoryWindow } from '@routine/domain/service/TaskHistoryWindow';
 import { OutcomeTask } from '@routine/domain/service/TaskOccurrenceOutcomes';
@@ -61,17 +64,29 @@ export class GetTasksHistorySummaryUseCase implements UseCaseWithParams<
     const from = [...windows.values()].map((window) => window.lowerBound).sort()[0];
     const byTask = new Map<string, MarkLite[]>();
 
-    for (const mark of await this.marks.findMarkSummaries({ from, routineId: routine.id })) {
+    const rows = await this.marks.findMarkSummaries({
+      floatingTaskIds: markScope(tasks).floatingTaskIds,
+      from,
+      routineId: routine.id,
+    });
+
+    for (const mark of rows) {
       byTask.set(mark.taskId, [...(byTask.get(mark.taskId) ?? []), mark]);
     }
+
+    // Spec 185: a task counting from the last time done reads its open date from the latest mark of the same statement.
+    const scheduled = new Map(attachFloating(tasks, rows).map((task) => [task.id, task]));
 
     for (const entry of entries) {
       const window = windows.get(entry.id);
 
       if (window) {
+        const task = scheduled.get(entry.id) ?? entry.task;
+        const summary = summarize({ clock, marks: byTask.get(entry.id) ?? [], task, window });
+
         summaries.set(
           entry.id,
-          summarize({ clock, marks: byTask.get(entry.id) ?? [], task: entry.task, window }),
+          summary && task.floating ? { ...summary, nextDueDate: openDateOf(task) } : summary,
         );
       }
     }

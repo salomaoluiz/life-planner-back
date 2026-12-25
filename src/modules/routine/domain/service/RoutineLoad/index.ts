@@ -1,3 +1,4 @@
+import { FloatingState } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { ROUTINE_BALANCE_SUGGESTIONS, RoutineAssignmentMode } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
@@ -12,6 +13,8 @@ export interface LoadTask {
   assigneeIds: string[];
   assignmentMode: RoutineAssignmentMode;
   endDate: null | string;
+  // Spec 185: the state of a task counting from the last time done (its projected dates count inside the week).
+  floating?: FloatingState;
   frequency: TaskFrequency;
   id: string;
   name: string;

@@ -25,7 +25,12 @@ import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { nextAfter } from '@routine/domain/service/RotationTurn';
 import { nameKey } from '@routine/domain/service/RoutineRules';
-import { dueDatesBetween, isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
+import {
+  dueDatesBetween,
+  isDueOn,
+  openDateOf,
+  weekTarget,
+} from '@routine/domain/service/RoutineSchedule';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { assertRequestable } from '@routine/domain/service/SwapRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -294,6 +299,12 @@ export function myOverdueCount(
       (item.task.routine.ownerType === OwnerType.USER || item.ownerUserId === viewerId),
   ).length;
 }
+
+function openPast(task: DayTask, today: string): string[] {
+  const open = openDateOf(task);
+
+  return open !== null && open <= today ? [open] : [];
+}
 // Spec 179: the unmarked INTERVAL and ONCE occurrences up to today that are OVERDUE (today's late ones included) or MISSED
 // (dueDate >= today - 7), oldest first. TIMES_PER_WEEK has no fixed day and never shows here.
 export function listOpenPast(input: {
@@ -316,9 +327,13 @@ export function listOpenPast(input: {
       continue;
     }
 
+    // Spec 185: a task counting from the last time done has ONE open occurrence, however old (no window, never missed).
     const from = kind === RoutineFrequencyKind.ONCE ? task.startDate : windowStart;
+    const dates = task.floating
+      ? openPast(task, clock.today)
+      : dueDatesBetween(task, from, clock.today);
 
-    for (const dueDate of dueDatesBetween(task, from, clock.today)) {
+    for (const dueDate of dates) {
       if (marked.has(keyOf(task.id, dueDate))) {
         continue;
       }
