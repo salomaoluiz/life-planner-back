@@ -18,12 +18,13 @@ const REQUIRED_REFRESH_CALLS: Record<string, number> = {
 // Writers whose changes never alter a total: the category copy of a family only swaps `category_id` to a user
 // category (the early-payment total is keyed by the system category, which copies never touch); the invoice payment
 // only creates the paid debit row of an ACCOUNT (no card); a transfer (spec 098) writes account rows only;
-// the trip link (spec 144) only sets `trip_id`.
+// the trip link (spec 144) only sets `trip_id`; the routine link (spec 187) only sets `routine_id`/`routine_task_id`.
 const NO_TOTALS_EFFECT = [
   'FinanceCategoryDatasource',
   // Spec 167: only clears `financing_id`/`financing_month` of an account row (unlink); no card, no total.
   'FinanceFinancingDatasource',
   'FinanceInvoicePaymentDatasource',
+  'FinanceRoutineDatasource',
   // Spec 160: account rows only (never a card row), so no invoice total changes.
   'FinanceSettlementDatasource',
   'FinanceTransferDatasource',
