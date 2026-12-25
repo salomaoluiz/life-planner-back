@@ -26,6 +26,7 @@ export enum RoutineErrorCode {
   ASSIGNEE_DUPLICATED = 'ASSIGNEE_DUPLICATED',
   ASSIGNEE_NOT_ALLOWED = 'ASSIGNEE_NOT_ALLOWED',
   ASSIGNEE_NOT_MEMBER = 'ASSIGNEE_NOT_MEMBER',
+  CONSUMPTION_ITEM_NOT_LINKED = 'CONSUMPTION_ITEM_NOT_LINKED',
   DATE_OUT_OF_RANGE = 'DATE_OUT_OF_RANGE',
   DONE_ON_INVALID = 'DONE_ON_INVALID',
   FREQUENCY_INVALID = 'FREQUENCY_INVALID',
@@ -65,6 +66,11 @@ export enum RoutineErrorCode {
   ROUTINE_TEMPLATE_NOTHING_TO_ADD = 'ROUTINE_TEMPLATE_NOTHING_TO_ADD',
   SCHEDULE_MODE_NOT_ALLOWED = 'SCHEDULE_MODE_NOT_ALLOWED',
   SKIP_REASON_TOO_LONG = 'SKIP_REASON_TOO_LONG',
+  STOCK_ITEM_NOT_FOUND = 'STOCK_ITEM_NOT_FOUND',
+  STOCK_ITEM_NOT_IN_OWNER = 'STOCK_ITEM_NOT_IN_OWNER',
+  STOCK_LINK_DUPLICATE = 'STOCK_LINK_DUPLICATE',
+  STOCK_LINK_LIMIT = 'STOCK_LINK_LIMIT',
+  STOCK_QUANTITY_INVALID = 'STOCK_QUANTITY_INVALID',
   SWAP_COUNTERPART_INVALID = 'SWAP_COUNTERPART_INVALID',
   SWAP_NOT_ALLOWED = 'SWAP_NOT_ALLOWED',
   SWAP_REQUEST_NOT_OPEN = 'SWAP_REQUEST_NOT_OPEN',
@@ -322,3 +328,16 @@ export const ROUTINE_MARK_NOTE_MAX = 200;
 export const ROUTINE_LAST_DONE_MAX_YEARS = 10;
 export const MAINTENANCE_SOON_DAYS = 30;
 export const FLOATING_DONE_ON_BACK_DAYS = 7;
+
+// Spec 186: stock items a task consumes when marked done. AUTO takes the linked quantities, ASK lets the person confirm them.
+// At most 5 links per task, a quantity above 0 up to 1,000,000, and the Today "low stock" badge shows from 3 times left.
+export enum RoutineStockMode {
+  ASK = 'ASK',
+  AUTO = 'AUTO',
+}
+export const ROUTINE_STOCK_LINK_LIMIT = 5;
+export const ROUTINE_STOCK_LOW_TIMES = 3;
+export const ROUTINE_STOCK_MAX_QUANTITY = 1_000_000;
+// Why a linked item was not consumed by a mark: the person turned it off, the link unit differs from the item unit (paused) or the
+// item no longer exists.
+export type ConsumptionSkipReason = 'MISSING' | 'PAUSED' | 'USER';

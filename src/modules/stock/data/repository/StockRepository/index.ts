@@ -10,7 +10,7 @@ import {
 } from '@stock/data/repository/datasource/IStockDatasource';
 import { ExpiringLot } from '@stock/domain/entity/ExpiringLot';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
-import StockEntity from '@stock/domain/entity/StockEntity';
+import StockEntity, { StockUnits } from '@stock/domain/entity/StockEntity';
 import StockMovementEntity from '@stock/domain/entity/StockMovementEntity';
 import {
   CreateStockRepositoryParams,
@@ -21,6 +21,7 @@ import {
   MovementPlanner,
   NewBrandParams,
   StockFilter,
+  StockSnapshot,
   UpdateStockRepositoryParams,
 } from '@stock/domain/repository';
 import { daysBetween, effectiveExpiration } from '@stock/domain/service/LotExpiration';
@@ -264,6 +265,24 @@ export class StockRepository implements IStockRepository {
     const rows = await this.stockDatasource.findMovements(itemId, limit, cursor);
 
     return rows.map((row) => StockMapper.toMovement(row));
+  }
+
+  async findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshot[]> {
+    const rows = await this.stockDatasource.findSnapshots(ids, owners);
+
+    return rows.map((row) => ({
+      description: row.description,
+      forecastEmptyDate: row.forecast_empty_date ?? undefined,
+      forecastStatus: row.forecast_status ?? undefined,
+      id: row.id,
+      minQuantity: row.min_quantity === null ? undefined : Number(row.min_quantity.toString()),
+      owner: OwnerType[row.owner],
+      ownerId: row.owner_id,
+      quantity:
+        row.lots.reduce((sum, lot) => sum + Math.round(Number(lot.quantity.toString()) * 1000), 0) /
+        1000,
+      unit: row.unit as StockUnits,
+    }));
   }
 
   async findStaleForecastItemIds(owners: OwnerAccess[], today: Date): Promise<string[]> {

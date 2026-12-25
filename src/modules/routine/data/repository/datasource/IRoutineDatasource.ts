@@ -14,6 +14,8 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 export const TASK_INCLUDE = {
   assignees: { select: { user_id: true } },
   rotation: { include: { members: { orderBy: { position: 'asc' } } } },
+  // Spec 186: the links come in the SAME joined read (no extra statement).
+  stock_items: { orderBy: { position: 'asc' } },
 } satisfies Prisma.RoutineTaskInclude;
 
 export type ArchivedTaskRow = { archived_at: Date } & Pick<

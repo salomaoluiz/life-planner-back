@@ -153,6 +153,8 @@ export class StockMapper {
       note: raw.note ?? undefined,
       quantity: toNumber(raw.quantity),
       reason: raw.reason ? StockMovementReasons[raw.reason] : undefined,
+      routineMarkId: raw.routine_mark_id ?? undefined,
+      routineTaskId: raw.routine_task_id ?? undefined,
       type: StockMovementTypes[raw.type],
       unitPriceCents: raw.unit_price_cents ?? undefined,
       userId: raw.user_id ?? undefined,

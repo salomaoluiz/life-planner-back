@@ -195,7 +195,7 @@ const ForecastApiSchema = z.object({
   dailyRate: z.number(),
   emptyDate: DayApiSchema.nullable(),
   minDate: DayApiSchema.nullable(),
-  status: z.enum(['INSUFFICIENT_DATA', 'NO_CONSUMPTION', 'OK']),
+  status: z.enum(['INSUFFICIENT_DATA', 'NO_CONSUMPTION', 'OK', 'SCHEDULED']),
   weeklyRate: z.number(),
 });
 const LeftoverApiSchema = z.object({

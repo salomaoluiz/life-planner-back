@@ -80,6 +80,8 @@ export type IStockRepository = {
   findByLotId(lotId: string): Promise<StockEntity | undefined>;
   // The items (open lots only) in the order of `ids`; unknown ids are skipped.
   findByIds(ids: string[]): Promise<StockEntity[]>;
+  // Spec 186: the light read the routine task form and the forecast need, ONE `findMany`; `owners` limits it to readable items.
+  findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshot[]>;
   // Spec 117 FR 28: item ids ranked by movement count since `since` (ties by latest movement).
   // Spec 124 FR 29: the lots of these owners inside their item's warning window, expired ones included.
   findExpiringLots(owners: OwnerAccess[], today: string): Promise<ExpiringLot[]>;
@@ -111,6 +113,18 @@ export type IStockRepository = {
   setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void>;
   update(params: UpdateStockRepositoryParams): Promise<StockEntity>;
 };
+// Spec 186: an item with its total quantity (every lot) and the stored forecast, owner included.
+export interface StockSnapshot {
+  description: string;
+  forecastEmptyDate?: Date;
+  forecastStatus?: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK' | 'SCHEDULED';
+  id: string;
+  minQuantity?: number;
+  owner: OwnerType;
+  ownerId: string;
+  quantity: number;
+  unit: StockUnits;
+}
 // Spec 117 FR 8/9: what a gesture change sees, inside the item lock.
 export interface GestureContext {
   // Lots with a movement outside the gesture at/after it started (a later movement touched them).

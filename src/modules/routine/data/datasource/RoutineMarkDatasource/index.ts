@@ -31,7 +31,7 @@ type Tx = Prisma.TransactionClient;
 
 // Spec 185: the raw statements list the columns of `routine_task_marks` explicitly so the UNION branches line up.
 const MARK_COLUMNS = Prisma.raw(
-  'm."id", m."task_id", m."due_date", m."status", m."done_by_id", m."marked_by_id", m."turn_user_id", m."marked_at", m."done_on", m."skip_reason_key", m."skip_reason", m."weight", m."note", m."created_at", m."updated_at"',
+  'm."id", m."task_id", m."due_date", m."status", m."done_by_id", m."marked_by_id", m."turn_user_id", m."marked_at", m."done_on", m."skip_reason_key", m."skip_reason", m."weight", m."note", m."stock_gesture_id", m."created_at", m."updated_at"',
 );
 // The marks of the task on or after its rotation anchor (0 without a rotation): what `RotationTurn` needs for a floating task.
 function closedSinceRotation(alias: string): Prisma.Sql {

@@ -229,6 +229,38 @@ describe('spec 117', () => {
     ]);
     expect(await setup.findFrequentItemIds([owner], new Date(), 5)).toEqual(['a']);
   });
+  it('SHOULD map a snapshot with the summed lot quantity AND the optional fields undefined WHEN null (spec 186)', async () => {
+    mocks.datasource.findSnapshots.mockResolvedValue([
+      {
+        description: 'Coffee',
+        forecast_empty_date: null,
+        forecast_status: null,
+        id: 'a',
+        lots: [
+          { quantity: { toString: () => '0.100' } },
+          { quantity: { toString: () => '0.200' } },
+        ],
+        min_quantity: null,
+        owner: 'USER',
+        owner_id: 'u1',
+        unit: 'kilogram',
+      },
+    ]);
+
+    expect(await setup.findSnapshots(['a'], [owner])).toEqual([
+      {
+        description: 'Coffee',
+        forecastEmptyDate: undefined,
+        forecastStatus: undefined,
+        id: 'a',
+        minQuantity: undefined,
+        owner: 'USER',
+        ownerId: 'u1',
+        quantity: 0.3,
+        unit: 'kilogram',
+      },
+    ]);
+  });
 });
 
 describe('findExpiringLots (spec 124)', () => {

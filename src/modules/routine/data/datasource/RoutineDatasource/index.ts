@@ -154,7 +154,7 @@ async function insertTasks(
       ),
     });
 
-    return rows.map((row) => ({ ...row, assignees: [], rotation: null }));
+    return rows.map((row) => ({ ...row, assignees: [], rotation: null, stock_items: [] }));
   } catch (error) {
     throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);
   }
@@ -171,7 +171,7 @@ function rotationCreate(
 }
 function taskData(
   write: Partial<RoutineTaskWrite>,
-): Omit<Prisma.RoutineTaskUncheckedUpdateInput, 'assignees' | 'rotation'> {
+): Omit<Prisma.RoutineTaskUncheckedUpdateInput, 'assignees' | 'rotation' | 'stock_items'> {
   return {
     ...(write.name === undefined ? {} : { name: write.name }),
     ...(write.notes === undefined ? {} : { notes: write.notes }),
@@ -191,6 +191,7 @@ function taskData(
       ? {}
       : { last_done_before: write.lastDoneBefore === null ? null : toDay(write.lastDoneBefore) }),
     ...(write.maintenance === undefined ? {} : { maintenance: write.maintenance }),
+    ...(write.stockMode === undefined ? {} : { stock_mode: write.stockMode }),
     ...(write.rotation === undefined
       ? {}
       : {

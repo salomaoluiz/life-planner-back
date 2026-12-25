@@ -1,3 +1,4 @@
+import { Prisma } from '@db/client';
 import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -38,6 +39,8 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     schedule_changed_on: null,
     schedule_mode: 'CALENDAR',
     start_date: new Date('2026-12-21T00:00:00.000Z'),
+    stock_items: [],
+    stock_mode: 'AUTO',
     time_kind: 'EXACT',
     time_of_day: new Date('1970-01-01T20:00:00.000Z'),
     times_per_week: null,
@@ -272,5 +275,43 @@ describe('RoutineTaskMapper', () => {
     expect(toTaskEntity(row({ frequency_interval: 2, weekdays: null })).frequency).toEqual(
       frequency,
     );
+  });
+
+  it('SHOULD map the stock mode AND the links (Decimal to number, in the order read)', () => {
+    const entity = toTaskEntity(
+      row({
+        stock_items: [
+          {
+            created_at: at,
+            item_id: 'i-1',
+            position: 0,
+            quantity: new Prisma.Decimal('0.200'),
+            task_id: 't-1',
+            unit: 'kilogram',
+            updated_at: at,
+          },
+          {
+            created_at: at,
+            item_id: 'i-2',
+            position: 1,
+            quantity: new Prisma.Decimal('2'),
+            task_id: 't-1',
+            unit: 'unit',
+            updated_at: at,
+          },
+        ],
+        stock_mode: 'ASK',
+      }),
+    );
+
+    expect(entity.stockMode).toBe('ASK');
+    expect(entity.stockLinks).toEqual([
+      { itemId: 'i-1', position: 0, quantity: 0.2, unit: 'kilogram' },
+      { itemId: 'i-2', position: 1, quantity: 2, unit: 'unit' },
+    ]);
+  });
+
+  it('SHOULD default to AUTO with no links', () => {
+    expect(toTaskEntity(row())).toMatchObject({ stockLinks: [], stockMode: 'AUTO' });
   });
 });

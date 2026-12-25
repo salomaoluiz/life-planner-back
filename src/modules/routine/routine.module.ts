@@ -60,12 +60,14 @@ import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
 import { RoutineNoticeDatasource } from '@routine/data/datasource/RoutineNoticeDatasource';
 import { RoutineRoomDatasource } from '@routine/data/datasource/RoutineRoomDatasource';
+import { RoutineStockDatasource } from '@routine/data/datasource/RoutineStockDatasource';
 import { RoutineSwapDatasource } from '@routine/data/datasource/RoutineSwapDatasource';
 import { RoutineTemplateDatasource } from '@routine/data/datasource/RoutineTemplateDatasource';
 import { RoutineMarkRepository } from '@routine/data/repository/RoutineMarkRepository';
 import { RoutineNoticeRepository } from '@routine/data/repository/RoutineNoticeRepository';
 import { RoutineRepository } from '@routine/data/repository/RoutineRepository';
 import { RoutineRoomRepository } from '@routine/data/repository/RoutineRoomRepository';
+import { RoutineStockRepository } from '@routine/data/repository/RoutineStockRepository';
 import { RoutineSwapRepository } from '@routine/data/repository/RoutineSwapRepository';
 import { RoutineTemplateRepository } from '@routine/data/repository/RoutineTemplateRepository';
 
@@ -140,6 +142,8 @@ const USE_CASES = [
     { provide: 'IRoutineNoticeDatasource', useClass: RoutineNoticeDatasource },
     { provide: 'IRoutineNoticeRepository', useClass: RoutineNoticeRepository },
     { provide: 'IRoutineRepository', useClass: RoutineRepository },
+    { provide: 'IRoutineStockDatasource', useClass: RoutineStockDatasource },
+    { provide: 'IRoutineStockRepository', useClass: RoutineStockRepository },
     { provide: 'IRoutineSwapDatasource', useClass: RoutineSwapDatasource },
     { provide: 'IRoutineSwapRepository', useClass: RoutineSwapRepository },
     { provide: 'IRoutineRoomDatasource', useClass: RoutineRoomDatasource },

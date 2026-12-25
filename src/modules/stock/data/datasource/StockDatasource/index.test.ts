@@ -512,6 +512,29 @@ describe('Method findFrequentItemIds / findByIds', () => {
   });
 });
 
+describe('Method findSnapshots (spec 186)', () => {
+  it('SHOULD read the items with their lot quantities in ONE findMany and scope it to the owners', async () => {
+    spies.stockFindMany.mockResolvedValue([{ id: 'a' }]);
+
+    expect(await setup.findSnapshots([], undefined)).toEqual([]);
+    expect(await setup.findSnapshots(['a'], [])).toEqual([]);
+    expect(spies.stockFindMany).not.toHaveBeenCalled();
+    expect(await setup.findSnapshots(['a'], mocks.owners)).toEqual([{ id: 'a' }]);
+    expect(spies.stockFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.stockFindMany.mock.calls[0][0]).toMatchObject({
+      select: { lots: { select: { quantity: true }, where: { quantity: { gt: 0 } } }, owner: true },
+      where: { id: { in: ['a'] }, OR: expect.any(Array) },
+    });
+  });
+
+  it('SHOULD not filter by owner WHEN no owners are given', async () => {
+    spies.stockFindMany.mockResolvedValue([]);
+    await setup.findSnapshots(['a']);
+
+    expect(spies.stockFindMany.mock.calls[0][0].where).toEqual({ id: { in: ['a'] } });
+  });
+});
+
 describe('forecast refresh (spec 123)', () => {
   const today = new Date('2026-11-25T00:00:00.000Z');
 

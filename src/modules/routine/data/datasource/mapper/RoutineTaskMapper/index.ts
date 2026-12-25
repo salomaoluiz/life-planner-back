@@ -4,6 +4,7 @@ import {
   RoutineTaskRow,
 } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineLinkUnit, RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
 import {
   RecurrenceUnit,
   RoutineAssignmentMode,
@@ -11,6 +12,7 @@ import {
   RoutineFrequencyKind,
   RoutineRotationUnit,
   RoutineScheduleMode,
+  RoutineStockMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { maskToWeekdays, weekdaysToMask } from '@routine/domain/service/RoutineRules';
@@ -123,6 +125,20 @@ export function toFrequency(row: FrequencyColumns): TaskFrequency {
     unit: row.frequency_unit as Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>,
   };
 }
+// Spec 186: a link row (Decimal quantity to number with 3 decimals).
+export function toStockLink(row: {
+  item_id: string;
+  position: number;
+  quantity: Prisma.Decimal;
+  unit: string;
+}): RoutineTaskStockLink {
+  return {
+    itemId: row.item_id,
+    position: row.position,
+    quantity: Number(row.quantity.toFixed(3)),
+    unit: row.unit as RoutineLinkUnit,
+  };
+}
 export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
   return {
     archivedAt: row.archived_at,
@@ -143,6 +159,8 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
     scheduleMode: row.schedule_mode as RoutineScheduleMode,
     startDate: fromDay(row.start_date),
+    stockLinks: row.stock_items.map(toStockLink),
+    stockMode: row.stock_mode as RoutineStockMode,
     time: toTime(row),
     updatedAt: row.updated_at,
     weight: row.weight,

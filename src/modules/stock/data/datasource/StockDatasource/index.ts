@@ -16,6 +16,7 @@ import {
   NewBrandDatasourceParams,
   StockFilterDatasourceParams,
   StockItemWithLots,
+  StockSnapshotRow,
   UpdateStockDatasourceParams,
 } from '@stock/data/repository/datasource/IStockDatasource';
 import { ExpiringLotRow } from '@stock/domain/entity/ExpiringLot';
@@ -684,6 +685,27 @@ export class StockDatasource implements IStockDatasource {
         true,
       ),
     );
+  }
+
+  async findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshotRow[]> {
+    if (ids.length === 0 || owners?.length === 0) {
+      return [];
+    }
+
+    return this.db.client.stockItem.findMany({
+      select: {
+        description: true,
+        forecast_empty_date: true,
+        forecast_status: true,
+        id: true,
+        lots: { select: { quantity: true }, where: { quantity: { gt: 0 } } },
+        min_quantity: true,
+        owner: true,
+        owner_id: true,
+        unit: true,
+      },
+      where: { id: { in: ids }, ...(owners ? toOwnerWhere(owners) : {}) },
+    });
   }
 
   async setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void> {

@@ -8,6 +8,7 @@ export enum StockMovementReasons {
   MANUAL = 'MANUAL',
   OTHER = 'OTHER',
   PURCHASE = 'PURCHASE',
+  ROUTINE = 'ROUTINE',
   SPOILED = 'SPOILED',
 }
 export enum StockMovementTypes {
@@ -33,6 +34,8 @@ interface IStockMovementEntity {
   gestureId?: string;
   note?: string;
   reason?: StockMovementReasons;
+  routineMarkId?: string;
+  routineTaskId?: string;
   unitPriceCents?: number;
   userId?: string;
   valueCents?: number;
@@ -50,6 +53,8 @@ class StockMovementEntity {
   note?: string;
   quantity: number;
   reason?: StockMovementReasons;
+  routineMarkId?: string;
+  routineTaskId?: string;
   type: StockMovementTypes;
   unitPriceCents?: number;
   userId?: string;
@@ -68,6 +73,8 @@ class StockMovementEntity {
     this.itemId = params.itemId;
     this.lotId = params.lotId;
     this.note = params.note;
+    this.routineMarkId = params.routineMarkId;
+    this.routineTaskId = params.routineTaskId;
     this.quantity = params.quantity;
     this.reason = params.reason;
     this.type = params.type;

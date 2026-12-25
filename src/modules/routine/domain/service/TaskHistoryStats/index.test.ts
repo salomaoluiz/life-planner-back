@@ -25,6 +25,7 @@ function entity(
     skipReason: null,
     skipReasonKey: null,
     status: RoutineMarkStatus.DONE,
+    stockGestureId: null,
     taskId: 'task-1',
     turnUserId: null,
     weight: null,

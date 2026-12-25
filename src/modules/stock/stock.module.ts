@@ -79,6 +79,7 @@ import { AiUsageDatasource } from '@stock/data/datasource/AiUsageDatasource';
 import { ShoppingListDatasource } from '@stock/data/datasource/ShoppingListDatasource';
 import { StockCatalogDatasource } from '@stock/data/datasource/StockCatalogDatasource';
 import { StockDatasource } from '@stock/data/datasource/StockDatasource';
+import { StockDemandDatasource } from '@stock/data/datasource/StockDemandDatasource';
 import { StockSuggestionDatasource } from '@stock/data/datasource/StockSuggestionDatasource';
 import { AiUsageRepository } from '@stock/data/repository/AiUsageRepository';
 import { MarketRepository } from '@stock/data/repository/MarketRepository';
@@ -86,6 +87,7 @@ import { PurchaseRepository } from '@stock/data/repository/PurchaseRepository';
 import { ShoppingListRepository } from '@stock/data/repository/ShoppingListRepository';
 import { StockBrandRepository } from '@stock/data/repository/StockBrandRepository';
 import { StockCatalogRepository } from '@stock/data/repository/StockCatalogRepository';
+import { StockDemandRepository } from '@stock/data/repository/StockDemandRepository';
 import { StockRepository } from '@stock/data/repository/StockRepository';
 import { StockSuggestionRepository } from '@stock/data/repository/StockSuggestionRepository';
 
@@ -181,6 +183,8 @@ const useCases = [
     { provide: 'IStockCatalogDatasource', useClass: StockCatalogDatasource },
     { provide: 'IStockCatalogRepository', useClass: StockCatalogRepository },
     { provide: 'IStockDatasource', useClass: StockDatasource },
+    { provide: 'IStockDemandDatasource', useClass: StockDemandDatasource },
+    { provide: 'IStockDemandRepository', useClass: StockDemandRepository },
     { provide: 'IStockRepository', useClass: StockRepository },
     { provide: 'IStockSuggestionDatasource', useClass: StockSuggestionDatasource },
     { provide: 'IStockSuggestionRepository', useClass: StockSuggestionRepository },

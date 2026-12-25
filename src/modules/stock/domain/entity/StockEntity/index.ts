@@ -17,7 +17,7 @@ export interface StockForecast {
   leftoverLotId?: string;
   leftoverQuantity?: number;
   minDate?: Date;
-  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK';
+  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK' | 'SCHEDULED';
   wasteRatio90d?: number;
 }
 

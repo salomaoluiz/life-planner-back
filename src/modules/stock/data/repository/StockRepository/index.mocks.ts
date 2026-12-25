@@ -22,6 +22,7 @@ const datasource = {
   findExpiringLots: jest.fn(),
   findFrequentItemIds: jest.fn(),
   findMovements: jest.fn(),
+  findSnapshots: jest.fn(),
   update: jest.fn(),
 };
 const spies = {

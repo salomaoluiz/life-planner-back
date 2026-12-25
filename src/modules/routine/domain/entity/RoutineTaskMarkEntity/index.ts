@@ -21,7 +21,9 @@ export interface RoutineTaskMarkEntity {
   note: null | string;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
+  // Spec 186: gesture of the stock movements the mark wrote (null: none), revert deletes by it.
   status: RoutineMarkStatus;
+  stockGestureId: null | string;
   taskId: string;
   turnUserId: null | string;
   weight: null | number;

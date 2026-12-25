@@ -6,6 +6,7 @@ import {
   RoutineFrequencyKind,
   RoutineRotationUnit,
   RoutineScheduleMode,
+  RoutineStockMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { IRoutineRepository } from '@routine/domain/repository';
@@ -80,6 +81,8 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
     scheduleChangedOn: null,
     scheduleMode: RoutineScheduleMode.CALENDAR,
     startDate: '2026-12-21',
+    stockLinks: [],
+    stockMode: RoutineStockMode.AUTO,
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),
     weight: 2,

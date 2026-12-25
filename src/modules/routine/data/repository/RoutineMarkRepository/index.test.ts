@@ -50,6 +50,8 @@ const taskRow = {
   rotation: null,
   routine_id: 'r-1',
   start_date: new Date('2026-12-21T00:00:00.000Z'),
+  stock_items: [],
+  stock_mode: 'AUTO',
   time_kind: 'ANY',
   time_of_day: null,
   times_per_week: null,

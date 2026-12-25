@@ -5,7 +5,7 @@ import {
   RoutineSummaryData,
 } from '@routine/domain/entity/RoutineEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
+import { RoutineRotationUnit, RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -121,6 +121,8 @@ export interface RoutineTaskWrite {
   // Spec 182: set by the update use case when the due dates change; absent = unchanged.
   scheduleChangedOn?: string;
   startDate: string;
+  // Spec 186: undefined = AUTO on create and unchanged on update; the links are written by `IRoutineStockRepository.replaceLinks`.
+  stockMode?: RoutineStockMode;
   time: TaskTimeOfDay;
   // Spec 176: 1-5; absent on create = the database default (2), absent on update = unchanged.
   weight?: number;

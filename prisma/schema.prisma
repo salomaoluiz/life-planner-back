@@ -639,6 +639,8 @@ enum StockForecastStatus {
   OK
   INSUFFICIENT_DATA
   NO_CONSUMPTION
+  // Spec 186: no learned rate yet, the rate comes from routine tasks that consume the item.
+  SCHEDULED
 }
 
 enum StockDiscardValueSource {
@@ -653,6 +655,19 @@ enum StockMovementReason {
   EXPIRED
   SPOILED
   OTHER
+  // Spec 186: consumption written by a routine mark (CONSUME rows only, CHECK in the migration).
+  ROUTINE
+}
+
+// Spec 186: how a routine task takes its linked stock out when marked done.
+enum RoutineStockMode {
+  AUTO
+  ASK
+}
+
+// Spec 186: the kind of source behind a scheduled stock demand row.
+enum StockDemandSource {
+  ROUTINE_TASK
 }
 
 // `owner_id` points to a user or a family, so it has no FK. Unit values are lowercase in the DB and on the wire.
@@ -700,6 +715,8 @@ model StockItem {
   purchase_rows      StockPurchaseRow[]
   price_history      StockPriceHistory[]
   brands             StockItemBrand[]
+  routine_links      RoutineTaskStockItem[]
+  scheduled_demands  StockScheduledDemand[]
 
   @@index([owner, owner_id])
   @@index([owner, owner_id, category_id])
@@ -799,6 +816,24 @@ model StockLot {
   @@map("stock_lots")
 }
 
+// Spec 186: expected daily consumption of an item declared by a source (a routine task), read by the forecast sync.
+// FK-scoped (no owner columns); `unit` is the unit the rate was written in, so a unit change pauses the row.
+model StockScheduledDemand {
+  item_id        String
+  source_type    StockDemandSource
+  source_id      String
+  unit           StockUnit
+  daily_quantity Decimal           @db.Decimal(14, 6)
+  until          DateTime?         @db.Date
+  updated_at     DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
+
+  item StockItem @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@id([item_id, source_type, source_id])
+  @@index([source_type, source_id])
+  @@map("stock_scheduled_demands")
+}
+
 // Immutable: no `updated_at`, no update or delete route.
 model StockMovement {
   id               String                   @id @default(uuid())
@@ -818,9 +853,14 @@ model StockMovement {
   value_cents      Int?
   currency         String?                  @db.VarChar(3)
   value_source     StockDiscardValueSource?
+  // Spec 186: the routine task and mark behind a ROUTINE consumption (SET NULL when deleted, the row stays).
+  routine_task_id  String?
+  routine_mark_id  String?
   created_at       DateTime                 @default(now()) @db.Timestamptz(6)
 
   item          StockItem          @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  routine_task  RoutineTask?       @relation(fields: [routine_task_id], references: [id], onDelete: SetNull)
+  routine_mark  RoutineTaskMark?   @relation(fields: [routine_mark_id], references: [id], onDelete: SetNull)
   lot           StockLot           @relation(fields: [lot_id], references: [id], onDelete: Cascade)
   brand         StockItemBrand?    @relation(fields: [brand_id], references: [id], onDelete: SetNull)
   user          User?              @relation(fields: [user_id], references: [id], onDelete: SetNull)
@@ -829,6 +869,8 @@ model StockMovement {
   @@index([item_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([gesture_id])
   @@index([created_at])
+  @@index([routine_task_id])
+  @@index([routine_mark_id])
   @@map("stock_movements")
 }
 
@@ -3609,6 +3651,8 @@ model RoutineTask {
   schedule_mode      RoutineScheduleMode   @default(CALENDAR)
   last_done_before   DateTime?             @db.Date
   maintenance        Boolean?
+  // Spec 186: when the linked stock items are taken out (links in `stock_items`).
+  stock_mode         RoutineStockMode      @default(AUTO)
   time_kind          RoutineTimeKind
   time_of_day        DateTime?             @db.Time(0)
   day_period         RoutineDayPeriod?
@@ -3627,6 +3671,8 @@ model RoutineTask {
   swap_requests      RoutineSwapRequest[] @relation("RoutineSwapMain")
   swap_side_requests RoutineSwapRequest[] @relation("RoutineSwapSide")
   turn_overrides     RoutineTaskTurnOverride[]
+  stock_items        RoutineTaskStockItem[]
+  stock_movements    StockMovement[]
 
   @@index([routine_id])
   @@index([room_id])
@@ -3756,6 +3802,8 @@ model RoutineTaskMark {
   weight          Int?               @db.SmallInt
   // Spec 185: optional note of a DONE mark (CHECK in the migration).
   note            String?            @db.VarChar(200)
+  // Spec 186: gesture of the stock movements this mark wrote (revert deletes by it).
+  stock_gesture_id String?           @db.Uuid
   created_at      DateTime           @default(now()) @db.Timestamptz(6)
   updated_at      DateTime           @updatedAt @db.Timestamptz(6)
 
@@ -3763,12 +3811,31 @@ model RoutineTaskMark {
   done_by   User?       @relation("RoutineMarkDoneBy", fields: [done_by_id], references: [id], onDelete: SetNull)
   marked_by User?       @relation("RoutineMarkMarkedBy", fields: [marked_by_id], references: [id], onDelete: SetNull)
   turn_user User?       @relation("RoutineMarkTurn", fields: [turn_user_id], references: [id], onDelete: SetNull)
+  stock_movements StockMovement[]
 
   @@unique([task_id, due_date])
   @@index([done_by_id])
   @@index([marked_by_id])
   @@index([turn_user_id])
   @@map("routine_task_marks")
+}
+
+// Spec 186: stock items a routine task consumes when marked done (at most 5 per task, CHECKs in the migration). FK-scoped.
+model RoutineTaskStockItem {
+  task_id    String
+  item_id    String
+  quantity   Decimal     @db.Decimal(14, 3)
+  unit       StockUnit
+  position   Int         @db.SmallInt
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at DateTime    @updatedAt @db.Timestamptz(6)
+
+  task RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  item StockItem   @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, item_id])
+  @@index([item_id])
+  @@map("routine_task_stock_items")
 }
 
 // Spec 175: a rotation between family members (2 to 20, ordered); only the anchor is stored, the turn of a date is computed.

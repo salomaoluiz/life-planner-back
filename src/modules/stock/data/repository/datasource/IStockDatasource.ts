@@ -102,6 +102,19 @@ export type StockItemWithLots = {
   forecast_row?: { list_id: string; quantity: { toString(): string } } | null;
   lots: StockLot[];
 } & StockItem;
+export type StockSnapshotRow = {
+  lots: { quantity: { toString(): string } }[];
+} & Pick<
+  StockItem,
+  | 'description'
+  | 'forecast_empty_date'
+  | 'forecast_status'
+  | 'id'
+  | 'min_quantity'
+  | 'owner_id'
+  | 'owner'
+  | 'unit'
+>;
 // Receives the locked item and ALL its lots (quantity 0 included).
 export type MovementPlannerDatasource = (
   item: StockItem,
@@ -133,11 +146,13 @@ export interface IStockDatasource {
   ): Promise<{ brand_id: string; item: StockItemWithLots }[]>;
   findById(id: string, withForecastRow?: boolean): Promise<null | StockItemWithLots>;
   findByIds(ids: string[]): Promise<StockItemWithLots[]>;
+  // Spec 186: ONE `findMany` with the lot quantities (no brands, no forecast row).
   findByLotId(lotId: string): Promise<null | StockItemWithLots>;
   findByOwners(
     owners: OwnerAccess[],
     filter?: StockFilterDatasourceParams,
   ): Promise<StockItemWithLots[]>;
+  findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshotRow[]>;
   // Spec 124 FR 29: lots with quantity > 0 whose effective expiration is inside the item's window (or past), one statement.
   findExpiringLots(owners: OwnerAccess[], today: string): Promise<ExpiringLotRow[]>;
   findFirstDiscardDate(owners: OwnerAccess[]): Promise<Date | null>;

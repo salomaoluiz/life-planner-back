@@ -507,6 +507,77 @@ describe('spec 185 migrations', () => {
   });
 });
 
+// Spec 186: routine stock consumption. Additive: enums in their own migration, then tables, columns and CHECKs.
+const stockEnums = readFileSync(
+  join(root, '20261231101800_routine_stock_enums', 'migration.sql'),
+  'utf8',
+);
+const stockTables = readFileSync(
+  join(root, '20261231101900_routine_stock_consumption', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 186 migrations', () => {
+  const code = (sql: string) =>
+    sql
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+
+  it('SHOULD hold only enum statements in the enums migration', () => {
+    const body = code(stockEnums);
+
+    expect(body).toContain(`"StockMovementReason" ADD VALUE 'ROUTINE'`);
+    expect(body).toContain(`"StockForecastStatus" ADD VALUE 'SCHEDULED'`);
+    expect(body).toContain(`CREATE TYPE "RoutineStockMode" AS ENUM ('AUTO', 'ASK')`);
+    expect(body).toContain(`CREATE TYPE "StockDemandSource" AS ENUM ('ROUTINE_TASK')`);
+    expect(body).not.toMatch(/CREATE TABLE|\bDROP\b|TRUNCATE|DELETE/i);
+  });
+
+  it('SHOULD be additive in the tables migration', () => {
+    const body = code(stockTables).replace(/ON DELETE (SET NULL|CASCADE)/g, '');
+
+    expect(body).not.toMatch(/\b(DROP|TRUNCATE|DELETE|RENAME)\b|ALTER\s+TYPE|ALTER\s+COLUMN/i);
+    expect(body).toContain('CREATE TABLE "routine_task_stock_items"');
+    expect(body).toContain('CREATE TABLE "stock_scheduled_demands"');
+  });
+
+  it.each([
+    'routine_task_stock_items_quantity_check',
+    'routine_task_stock_items_position_check',
+    'stock_movements_routine_ref_check',
+    'stock_movements_routine_type_check',
+    'stock_scheduled_demands_daily_quantity_check',
+  ])('SHOULD define %s', (name) => {
+    expect(stockTables).toContain(name);
+  });
+
+  it('SHOULD use TEXT ids for tasks, items and marks and UUID only for the gesture', () => {
+    expect(stockTables).not.toMatch(
+      /"(task_id|item_id|routine_task_id|routine_mark_id|source_id)" UUID/,
+    );
+    expect(stockTables).toContain('"stock_gesture_id" UUID');
+  });
+
+  it('SHOULD keep movements when a task or mark is deleted and cascade links with their task or item', () => {
+    expect(stockTables).toMatch(/"stock_movements_routine_task_id_fkey"[^;]*ON DELETE SET NULL/);
+    expect(stockTables).toMatch(/"stock_movements_routine_mark_id_fkey"[^;]*ON DELETE SET NULL/);
+    expect(stockTables).toMatch(/"routine_task_stock_items_task_id_fkey"[^,]*ON DELETE CASCADE/);
+    expect(stockTables).toMatch(/"routine_task_stock_items_item_id_fkey"[^,]*ON DELETE CASCADE/);
+  });
+
+  it('SHOULD sort after the 185 migrations', () => {
+    const names = readdirSync(root).filter((name) => /^\d{14}_/.test(name));
+
+    expect(names.indexOf('20261231101800_routine_stock_enums')).toBeGreaterThan(
+      names.indexOf('20261231101700_activity_routine_room_type'),
+    );
+    expect(names.indexOf('20261231101900_routine_stock_consumption')).toBeGreaterThan(
+      names.indexOf('20261231101800_routine_stock_enums'),
+    );
+  });
+});
+
 // Spec 185 FR 2: every room preset icon (plus the default icon and `tools`) exists in the seeded icon catalog (058 plus the 116 stock additions).
 describe('spec 185 room preset icons', () => {
   const catalog =

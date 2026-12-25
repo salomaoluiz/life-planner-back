@@ -33,7 +33,7 @@ export interface ForecastView {
   dailyRate: number;
   emptyDate?: Date;
   minDate?: Date;
-  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK';
+  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK' | 'SCHEDULED';
   weeklyRate: number;
 }
 export interface StockItemView {
