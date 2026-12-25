@@ -34,6 +34,8 @@ describe('FinanceRecurrenceMapper.toDomain', () => {
       owner: 'USER',
       ownerId: mocks.raw.owner_id,
       projected: false,
+      routineId: null,
+      routineTaskId: null,
       skippedNumbers: [3],
       startDate: '2026-10-05',
       status: 'ACTIVE',
@@ -101,5 +103,19 @@ it('SHOULD map the destination of a transfer series (spec 098)', () => {
     toAccount: { icon: 'bank', id: 'acc-to', name: 'Savings' },
     toAccountId: 'acc-to',
     toCurrency: 'USD',
+  });
+});
+
+it('SHOULD map the routine and its task of the series (spec 187)', () => {
+  expect(
+    FinanceRecurrenceMapper.toDomain({
+      ...mocks.raw,
+      routine_id: 'routine-1',
+      routine_task_id: 'task-1',
+    }),
+  ).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
+  expect(FinanceRecurrenceMapper.toDomain(mocks.raw)).toMatchObject({
+    routineId: null,
+    routineTaskId: null,
   });
 });

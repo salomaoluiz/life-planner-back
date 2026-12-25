@@ -640,6 +640,17 @@ describe('Method update', () => {
     spies.findUnique.mockResolvedValue({ ...mocks.transaction, account_id: 'acc-1', value: 100 });
   });
 
+  it('SHOULD never write the routine columns on an update, so an edited row keeps its link (spec 187)', async () => {
+    spies.queryRaw.mockResolvedValue(lockedRow);
+    spies.update.mockResolvedValue({ ...mocks.transaction, account_id: 'acc-1', value: 100 });
+
+    await setup.update({ description: 'New', id: mocks.transaction.id, value: 100 });
+
+    const data = spies.update.mock.lastCall?.[0].data as Record<string, unknown>;
+
+    expect(Object.keys(data).filter((key) => key.startsWith('routine'))).toEqual([]);
+  });
+
   it('SHOULD update only the sent columns AND return the row with relations read after the commit', async () => {
     spies.queryRaw.mockResolvedValue(lockedRow);
     spies.update.mockResolvedValue({

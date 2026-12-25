@@ -578,6 +578,111 @@ describe('spec 186 migrations', () => {
   });
 });
 
+// Spec 187: routine expense links. Additive; the only DROP is the widened CHECK of stock_movements (a constraint swap).
+const expenseLinks = readFileSync(
+  join(root, '20261231102000_routine_expense_links', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 187 migration', () => {
+  const code = expenseLinks
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+
+  it('SHOULD only drop the discard value CHECK and nothing else destructive', () => {
+    const body = code.replace(/ON DELETE SET NULL/g, '');
+
+    expect(body.match(/\bDROP\b/gi)).toHaveLength(1);
+    expect(body.match(/DROP CONSTRAINT "stock_movements_discard_value_check"/g)).toHaveLength(1);
+    expect(body).not.toMatch(
+      /DROP\s+(TABLE|COLUMN|TYPE|INDEX)|\bTRUNCATE\b|\bDELETE\s+FROM\b|ALTER\s+COLUMN|\bRENAME\b|\bUPDATE\s+"/i,
+    );
+  });
+
+  it('SHOULD re-add the discard CHECK allowing values on routine CONSUME', () => {
+    expect(code).toMatch(
+      /ADD CONSTRAINT "stock_movements_discard_value_check"[\s\S]*"type" = 'CONSUME' AND "reason" = 'ROUTINE'/,
+    );
+  });
+
+  it.each([
+    'financial_transactions',
+    'financial_installment_plans',
+    'financial_recurrences',
+    'financial_splits',
+  ])('SHOULD add the pair, its CHECK and TEXT FKs on %s', (table) => {
+    expect(code).toContain(
+      `ALTER TABLE "${table}" ADD COLUMN "routine_id" TEXT, ADD COLUMN "routine_task_id" TEXT`,
+    );
+    expect(code).toContain(
+      `"${table}_routine_task_check" CHECK ("routine_task_id" IS NULL OR "routine_id" IS NOT NULL)`,
+    );
+    expect(code).toMatch(
+      new RegExp(
+        `"${table}_routine_id_fkey" FOREIGN KEY \\("routine_id"\\) REFERENCES "routines"\\("id"\\) ON DELETE SET NULL`,
+      ),
+    );
+    expect(code).toMatch(
+      new RegExp(
+        `"${table}_routine_task_id_fkey" FOREIGN KEY \\("routine_task_id"\\) REFERENCES "routine_tasks"\\("id"\\) ON DELETE SET NULL`,
+      ),
+    );
+  });
+
+  it('SHOULD define the five partial indexes', () => {
+    for (const name of [
+      'financial_transactions_routine_idx',
+      'financial_installment_plans_routine_idx',
+      'financial_recurrences_routine_idx',
+      'financial_splits_routine_idx',
+      'financial_transactions_routine_task_idx',
+    ]) {
+      expect(code).toMatch(
+        new RegExp(`CREATE INDEX "${name}"[^;]*WHERE "routine(_task)?_id" IS NOT NULL;`),
+      );
+    }
+  });
+
+  it('SHOULD define the inheritance functions and the deferred bump triggers', () => {
+    for (const name of [
+      'finance_inherit_routine_transaction',
+      'finance_inherit_routine_occurrence',
+      'finance_bump_routine',
+      'finance_bump_routine_task',
+      'financial_transactions_inherit_routine',
+      'financial_splits_inherit_routine',
+    ]) {
+      expect(code).toContain(`"${name}"`);
+    }
+    expect(code).toMatch(
+      /CONSTRAINT TRIGGER "routines_bump_finance_versions" AFTER UPDATE OR DELETE ON "routines" DEFERRABLE INITIALLY DEFERRED/,
+    );
+    expect(code).toMatch(
+      /CONSTRAINT TRIGGER "routine_tasks_bump_finance_versions" AFTER UPDATE OR DELETE ON "routine_tasks" DEFERRABLE INITIALLY DEFERRED/,
+    );
+  });
+
+  it('SHOULD copy the routine and the task from ONE source', () => {
+    expect(code).toContain('INTO src FROM (');
+    expect(code).toContain('ORDER BY s.pri LIMIT 1');
+  });
+
+  it('SHOULD NOT redefine the trip or booking functions nor use a uuid id', () => {
+    expect(code).not.toContain('finance_inherit_trip');
+    expect(code).not.toContain('finance_inherit_trip_booking');
+    expect(code).not.toMatch(/"routine(_task)?_id" UUID/i);
+  });
+
+  it('SHOULD sort after the 186 migrations', () => {
+    const names = readdirSync(root).filter((name) => /^\d{14}_/.test(name));
+
+    expect(names.indexOf('20261231102000_routine_expense_links')).toBeGreaterThan(
+      names.indexOf('20261231101900_routine_stock_consumption'),
+    );
+  });
+});
+
 // Spec 185 FR 2: every room preset icon (plus the default icon and `tools`) exists in the seeded icon catalog (058 plus the 116 stock additions).
 describe('spec 185 room preset icons', () => {
   const catalog =

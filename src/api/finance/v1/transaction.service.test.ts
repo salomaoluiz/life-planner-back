@@ -2,6 +2,7 @@ import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEn
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+import { toTransactionItem } from './transaction.service';
 import { mocks, setup, spies } from './transaction.service.mocks';
 
 describe('create', () => {
@@ -619,5 +620,22 @@ describe('financing payment rows (spec 167)', () => {
       financingIds: ['financing-1'],
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+});
+
+describe('toTransactionItem routine link (spec 187)', () => {
+  it('SHOULD omit routineId and routineTaskId when null AND include both when set', () => {
+    const plain = toTransactionItem(new TransactionEntityFixture().build());
+
+    expect(plain.routineId).toBeUndefined();
+    expect(plain.routineTaskId).toBeUndefined();
+
+    const linked = toTransactionItem({
+      ...new TransactionEntityFixture().build(),
+      routineId: 'routine-1',
+      routineTaskId: 'task-1',
+    });
+
+    expect(linked).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
   });
 });

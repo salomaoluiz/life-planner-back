@@ -24,6 +24,17 @@ describe('GetProjectionsUseCase', () => {
     });
   });
 
+  it('SHOULD carry the routine and the task of the series on every occurrence (spec 187)', async () => {
+    mocks.recurrenceRepository.findByOwners.mockResolvedValue([
+      { ...mocks.series, routineId: 'routine-1', routineTaskId: 'task-1' },
+    ]);
+
+    const result = await setup.execute(base);
+
+    expect(result.every((item) => item.routineId === 'routine-1')).toBe(true);
+    expect(result.every((item) => item.routineTaskId === 'task-1')).toBe(true);
+  });
+
   it('SHOULD flag the occurrences of a projected series (spec 096)', async () => {
     const result = await setup.execute(base);
 

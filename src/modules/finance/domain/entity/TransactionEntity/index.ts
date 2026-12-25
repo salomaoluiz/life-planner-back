@@ -99,6 +99,9 @@ interface ITransactionEntity {
   transferId?: null | string;
   // Spec 144: the trip the row belongs to (opaque id).
   financingId?: null | string;
+  // Spec 187: the routine (and optional task) the row is linked to.
+  routineId?: null | string;
+  routineTaskId?: null | string;
   tripId?: null | string;
   // Set by the export read only.
   tripName?: null | string;
@@ -156,6 +159,8 @@ class TransactionEntity {
   refundedName: null | string;
   refundedPlanId: null | string;
   refundedTransactionId: null | string;
+  routineId: null | string;
+  routineTaskId: null | string;
   splitId: null | string;
   splitPosition: null | number;
   stockPurchaseId: null | string;
@@ -213,6 +218,8 @@ class TransactionEntity {
     this.descriptionInherited = params.descriptionInherited ?? false;
     this.transferId = params.transferId ?? null;
     this.financingId = params.financingId ?? null;
+    this.routineId = params.routineId ?? null;
+    this.routineTaskId = params.routineTaskId ?? null;
     this.tripId = params.tripId ?? null;
     this.tripName = params.tripName ?? null;
     this.type = params.type;

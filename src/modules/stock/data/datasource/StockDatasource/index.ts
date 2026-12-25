@@ -133,6 +133,14 @@ async function lastPaidPrice(
         where: { item_id: itemId, unit: item.unit },
       })
     : [];
+
+  return pickLastPrice(rows, brandId);
+}
+// The last price of the lot's brand, else the cheapest last price among the item's brands.
+function pickLastPrice(
+  rows: { brand_id: string; currency: string; unit_price_cents: number }[],
+  brandId?: string,
+): { currency: string; unitPriceCents: number } | undefined {
   const own = rows.find((row) => row.brand_id === brandId);
   const picked =
     own ?? [...rows].sort((a, b) => a.unit_price_cents - b.unit_price_cents)[0] ?? undefined;
@@ -140,6 +148,37 @@ async function lastPaidPrice(
   return picked
     ? { currency: picked.currency, unitPriceCents: picked.unit_price_cents }
     : undefined;
+}
+// Spec 187: the last paid prices (item unit only) of SEVERAL items in ONE statement, so a routine gesture never reads
+// them one item at a time. Items with no history are absent from the map.
+function hasLotPrice(lot: { unit_price_cents: null | number } | undefined): boolean {
+  return lot?.unit_price_cents !== null && lot?.unit_price_cents !== undefined;
+}
+async function lastPaidPricesOfItems(
+  tx: Prisma.TransactionClient,
+  items: { id: string; unit: string }[],
+): Promise<Map<string, { brand_id: string; currency: string; unit_price_cents: number }[]>> {
+  const byItem = new Map<
+    string,
+    { brand_id: string; currency: string; unit_price_cents: number }[]
+  >();
+
+  if (items.length === 0) {
+    return byItem;
+  }
+
+  const rows = await tx.stockPriceHistory.findMany({
+    distinct: ['item_id', 'brand_id'],
+    orderBy: [{ item_id: 'asc' }, { brand_id: 'asc' }, { date: 'desc' }, { created_at: 'desc' }],
+    select: { brand_id: true, currency: true, item_id: true, unit_price_cents: true },
+    where: { OR: items.map((item) => ({ item_id: item.id, unit: item.unit as StockUnit })) },
+  });
+
+  for (const row of rows) {
+    byItem.set(row.item_id, [...(byItem.get(row.item_id) ?? []), row]);
+  }
+
+  return byItem;
 }
 
 // Spec 123 FR 25: any movement on a lot clears its dismissed leftover warning.
@@ -462,19 +501,48 @@ export class StockDatasource implements IStockDatasource {
         await tx.stockLot.update({ data: { quantity }, where: { id } });
       }
 
+      // Spec 187: the value of what was taken out, recorded now and never recomputed (lot price, else the last paid
+      // price of the item, else NONE). The last prices of all items without a lot price come in ONE statement.
+      const itemsById = new Map(items.map((item) => [item.id, item]));
+      const unpriced = [
+        ...new Set(
+          operations
+            .filter((operation) => !hasLotPrice(lots.get(operation.lot_id)))
+            .map((operation) => operation.item_id),
+        ),
+      ].flatMap((id) => {
+        const item = itemsById.get(id);
+
+        return item ? [{ id, unit: item.unit }] : [];
+      });
+      const lastPrices = await lastPaidPricesOfItems(tx, unpriced);
+
       await tx.stockMovement.createMany({
-        data: operations.map((operation) => ({
-          brand_id: lots.get(operation.lot_id)?.brand_id,
-          gesture_id: params.gesture_id,
-          item_id: operation.item_id,
-          lot_id: operation.lot_id,
-          quantity: -operation.quantity,
-          reason: 'ROUTINE' as const,
-          routine_mark_id: params.routine_mark_id,
-          routine_task_id: params.routine_task_id,
-          type: 'CONSUME' as const,
-          user_id: params.user_id,
-        })),
+        data: operations.map((operation) => {
+          const lot = lots.get(operation.lot_id);
+          const value = discardValue({
+            lastPrice: pickLastPrice(lastPrices.get(operation.item_id) ?? [], lot?.brand_id),
+            lotCurrency: lot?.currency ?? undefined,
+            lotPriceCents: lot?.unit_price_cents ?? undefined,
+            quantity: operation.quantity,
+          });
+
+          return {
+            brand_id: lot?.brand_id,
+            currency: value.currency,
+            gesture_id: params.gesture_id,
+            item_id: operation.item_id,
+            lot_id: operation.lot_id,
+            quantity: -operation.quantity,
+            reason: 'ROUTINE' as const,
+            routine_mark_id: params.routine_mark_id,
+            routine_task_id: params.routine_task_id,
+            type: 'CONSUME' as const,
+            user_id: params.user_id,
+            value_cents: value.valueCents,
+            value_source: value.source,
+          };
+        }),
       });
       await clearLeftoverDismissals(tx, [...updates.keys()]);
       await syncRestockRows(tx, itemIds, { clearDismissal: true });

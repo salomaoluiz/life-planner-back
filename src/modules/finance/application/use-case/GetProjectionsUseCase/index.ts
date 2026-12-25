@@ -354,6 +354,8 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
         ownerId: series.ownerId,
         projected: series.projected,
         recurrenceId: series.id,
+        routineId: series.routineId,
+        routineTaskId: series.routineTaskId,
         tags: series.tags,
         tripId: series.tripId,
         type: series.type,

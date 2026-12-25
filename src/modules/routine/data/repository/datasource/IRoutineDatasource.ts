@@ -67,7 +67,13 @@ export interface IRoutineDatasource {
   ): Promise<boolean>;
   existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean>;
   findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskRow[]>;
+  findLookups(params: {
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineIds: string[];
+    taskIds: string[];
+  }): Promise<RoutineLookupsRow[]>;
   findRoutineById(id: string): Promise<null | RoutineRow>;
+  findRoutineWithTasks(id: string): Promise<null | RoutineWithTasksRow>;
   findSummaries(routineIds: string[]): Promise<RoutineSummaryRow[]>;
   findTaskById(taskId: string): Promise<null | RoutineTaskRow>;
   findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskRow[]>;
@@ -100,6 +106,13 @@ export interface RoutineListQuery {
 export interface RoutineListRow extends RoutineRow {
   sort_key: string;
 }
+export interface RoutineLookupsRow {
+  color: string;
+  icon: string;
+  id: string;
+  name: string;
+  tasks: { id: string; name: string }[];
+}
 export type RoutineRow = Prisma.RoutineGetPayload<object>;
 export interface RoutineSummaryRow {
   assignee_ids: string[];
@@ -108,3 +121,6 @@ export interface RoutineSummaryRow {
   task_preview: string[];
 }
 export type RoutineTaskRow = Prisma.RoutineTaskGetPayload<{ include: typeof TASK_INCLUDE }>;
+export type RoutineWithTasksRow = {
+  tasks: { archived_at: Date | null; id: string; name: string }[];
+} & RoutineRow;

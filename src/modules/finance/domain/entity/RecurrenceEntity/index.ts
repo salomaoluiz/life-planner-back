@@ -39,6 +39,9 @@ interface IRecurrenceEntity {
   toAccount?: null | TransactionAccountSummary;
   toAccountId?: null | string;
   toCurrency?: CurrencyCode | null;
+  // Spec 187: the routine (and optional task) the row is linked to.
+  routineId?: null | string;
+  routineTaskId?: null | string;
   tripId?: null | string;
   type: TransactionType;
   updatedAt: Date;
@@ -82,6 +85,8 @@ class RecurrenceEntity {
   // Spec 043: the tags the occurrences of the series get, in the stored order.
   tags: TagRef[];
   // Spec 098: set = transfer series from `accountId` to `toAccountId`.
+  routineId: null | string;
+  routineTaskId: null | string;
   toAccount: null | TransactionAccountSummary;
   toAccountId: null | string;
   tripId: null | string;
@@ -120,6 +125,8 @@ class RecurrenceEntity {
     this.tags = params.tags ?? [];
     this.toAccount = params.toAccount ?? null;
     this.toAccountId = params.toAccountId ?? null;
+    this.routineId = params.routineId ?? null;
+    this.routineTaskId = params.routineTaskId ?? null;
     this.tripId = params.tripId ?? null;
     this.toCurrency = params.toCurrency ?? null;
     this.type = params.type;

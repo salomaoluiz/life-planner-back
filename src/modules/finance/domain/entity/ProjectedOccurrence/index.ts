@@ -35,6 +35,9 @@ export interface ProjectedOccurrence {
   projected: boolean;
   recurrenceId: string;
   tags: TagRef[];
+  // Spec 187: the routine and task of the series.
+  routineId?: null | string;
+  routineTaskId?: null | string;
   // Spec 144: the trip of the series.
   tripId?: null | string;
   // Spec 098: set on the two sides of a transfer series occurrence.

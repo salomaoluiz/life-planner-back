@@ -146,6 +146,8 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     projected: transaction.projected ? true : undefined,
     recurrenceFrequency: transaction.recurrenceFrequency ?? undefined,
     recurrenceId: transaction.recurrenceId ?? undefined,
+    routineId: transaction.routineId ?? undefined,
+    routineTaskId: transaction.routineTaskId ?? undefined,
     splitId: transaction.splitId ?? undefined,
     splitPosition: transaction.splitPosition ?? undefined,
     stockPurchaseId: transaction.stockPurchaseId ?? undefined,

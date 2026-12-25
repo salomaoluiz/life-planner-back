@@ -54,6 +54,8 @@ const rawTransactionMock: FinancialTransactionWithRelations = {
   refunded_plan_id: null,
   refunded_transaction: null,
   refunded_transaction_id: null,
+  routine_id: null,
+  routine_task_id: null,
   split_id: null,
   split_position: null,
   stock_purchase_id: null,

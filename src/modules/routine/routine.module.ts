@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
 import { AddTemplateTasksToRoutineUseCase } from '@routine/application/use-case/AddTemplateTasksToRoutineUseCase';
+import { AssertRoutineLinkableUseCase } from '@routine/application/use-case/AssertRoutineLinkableUseCase';
 import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CleanupSwapRequestsUseCase } from '@routine/application/use-case/CleanupSwapRequestsUseCase';
 import { CountMarksUseCase } from '@routine/application/use-case/CountMarksUseCase';
@@ -27,6 +28,7 @@ import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineB
 import { GetRoutineDaySummaryForUsersUseCase } from '@routine/application/use-case/GetRoutineDaySummaryForUsersUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineHomeUseCase';
+import { GetRoutineLookupsUseCase } from '@routine/application/use-case/GetRoutineLookupsUseCase';
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
@@ -92,6 +94,8 @@ const USE_CASES = [
   SaveRoutineAsTemplateUseCase,
   UpdateRoutineTemplateUseCase,
   AcceptSwapRequestUseCase,
+  AssertRoutineLinkableUseCase,
+  GetRoutineLookupsUseCase,
   CancelSwapRequestUseCase,
   CleanupSwapRequestsUseCase,
   CreateSwapRequestUseCase,

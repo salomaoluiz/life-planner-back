@@ -121,6 +121,7 @@ describe('routine enums', () => {
         'TASK_DATES_INVALID',
         'TASK_LIMIT',
         'TASK_NAME_TAKEN',
+        'TASK_NOT_IN_ROUTINE',
         'TIME_INVALID',
         'WEEK_NOT_MONDAY',
         'WEEK_OUT_OF_RANGE',
