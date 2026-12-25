@@ -1,0 +1,50 @@
+import { dayTaskFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import { RecurrenceUnit, RoutineFrequencyKind, RoutineScheduleMode } from '@routine/domain/enum';
+
+import { buildMaintenanceList } from './index';
+
+const yearly = {
+  interval: 1,
+  kind: RoutineFrequencyKind.INTERVAL,
+  unit: RecurrenceUnit.YEAR,
+} as const;
+
+describe('buildMaintenanceList', () => {
+  it('SHOULD put a series that ended last in later with no next date', () => {
+    const ended = dayTaskFixture({
+      endDate: '2026-06-01',
+      frequency: yearly,
+      id: 'ended',
+      startDate: '2026-01-01',
+    });
+    const open = dayTaskFixture({ frequency: yearly, id: 'open', startDate: '2027-06-01' });
+    const result = buildMaintenanceList({
+      lastDoneByTask: new Map(),
+      tasks: [ended, open],
+      today: '2026-12-24',
+      windowMarks: [],
+    });
+
+    expect(result.sections.later.map((item) => item.taskId)).toEqual(['open', 'ended']);
+    expect(result.sections.later[1].next).toBeNull();
+    expect(result.counts).toEqual({ later: 2, overdue: 0, soon: 0 });
+  });
+
+  it('SHOULD keep the last time done off a floating task until a mark exists', () => {
+    const task = dayTaskFixture({
+      frequency: yearly,
+      id: 't',
+      lastDoneBefore: '2026-12-01',
+      scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+      startDate: '2026-12-01',
+    });
+    const [item] = buildMaintenanceList({
+      lastDoneByTask: new Map(),
+      tasks: [task],
+      today: '2026-12-24',
+      windowMarks: [],
+    }).sections.later;
+
+    expect(item).toMatchObject({ lastDone: null, lastDoneBefore: '2026-12-01' });
+  });
+});

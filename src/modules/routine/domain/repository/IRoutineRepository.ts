@@ -110,6 +110,9 @@ export interface RoutineTaskWrite {
   lastDoneBefore?: null | string;
   maintenance?: boolean | null;
   name: string;
+  // Spec 185: a room that does not exist yet, created in the SAME transaction as the batch (deduplicated by name key) and used by
+  // the task. Only the batch writes (`createRoutineWithTasks`, `createTasksLocked`) honor it.
+  newRoom?: { color: string; icon: string; name: string };
   notes: null | string;
   roomId?: null | string;
   scheduleMode?: RoutineScheduleMode;

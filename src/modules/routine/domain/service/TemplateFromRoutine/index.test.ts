@@ -1,4 +1,5 @@
 import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { templateTasksFromRoutine } from './index';
@@ -49,5 +50,35 @@ describe('templateTasksFromRoutine', () => {
     });
 
     expect(result.map((task) => task.notes)).toEqual(['first', 'second']);
+  });
+});
+
+describe('templateTasksFromRoutine rooms (spec 185)', () => {
+  it('SHOULD copy the room name, the mode and the choice AND never the last time done', () => {
+    const [result] = templateTasksFromRoutine({
+      ownerType: OwnerType.USER,
+      rooms: [{ id: 'room-1', name: 'Kitchen' }],
+      tasks: [
+        taskFixture({
+          lastDoneBefore: '2026-08-12',
+          maintenance: false,
+          roomId: 'room-1',
+          scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        }),
+      ],
+    });
+
+    expect(result).toMatchObject({
+      maintenance: false,
+      room: 'Kitchen',
+      scheduleMode: 'FROM_LAST_DONE',
+    });
+    expect(result).not.toHaveProperty('lastDoneBefore');
+  });
+
+  it('SHOULD store no room for a task without one', () => {
+    expect(
+      templateTasksFromRoutine({ ownerType: OwnerType.USER, tasks: [taskFixture()] })[0].room,
+    ).toBeNull();
   });
 });

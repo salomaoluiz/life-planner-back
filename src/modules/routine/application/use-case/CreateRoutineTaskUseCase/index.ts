@@ -9,12 +9,20 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
-import { ROUTINE_LIMITS, RoutineErrorCode } from '@routine/domain/enum';
-import { IRoutineRepository, RoutineRotationWrite } from '@routine/domain/repository';
+import { ROUTINE_LIMITS, RoutineErrorCode, RoutineScheduleMode } from '@routine/domain/enum';
+import {
+  IRoutineRepository,
+  IRoutineRoomRepository,
+  RoutineRotationWrite,
+} from '@routine/domain/repository';
+import { attach } from '@routine/domain/service/FloatingSchedule';
 import { anchorFor, assertValid } from '@routine/domain/service/RotationRules';
 import {
   assertAssigneesForOwner,
   assertDates,
+  assertLastDoneBefore,
+  assertScheduleMode,
+  assertTaskRoom,
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -28,7 +36,10 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
   CreateTaskInput,
   RoutineTaskEntity
 > {
-  constructor(@Inject('IRoutineRepository') private readonly routines: IRoutineRepository) {}
+  constructor(
+    @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
+    @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
+  ) {}
 
   async execute(params: CreateTaskInput): Promise<RoutineTaskEntity> {
     const input = validate(CreateTaskSchema, params);
@@ -42,11 +53,21 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
 
       assertRoutineWritable(routine, input.accessibleOwners);
 
-      const frequency = parseTaskFrequency(input.frequency);
+      // Spec 185: counting from the last time done keeps no weekdays and starts on the day of the last time done (else today).
+      const mode = input.scheduleMode ?? RoutineScheduleMode.CALENDAR;
+      const floating = mode === RoutineScheduleMode.FROM_LAST_DONE;
+      const frequency = parseTaskFrequency(input.frequency, { floating });
       const time = parseTaskTimeOfDay(input.time);
       const endDate = input.endDate ?? null;
+      const startDate = input.startDate ?? input.lastDoneBefore ?? input.clock.today;
 
-      assertDates(input.startDate, endDate, frequency.kind);
+      assertScheduleMode({ frequency, mode, rotationUnit: input.rotation?.unit });
+      assertLastDoneBefore(input.lastDoneBefore, mode, input.clock.today);
+      assertDates(startDate, endDate, frequency.kind);
+
+      if (input.roomId) {
+        assertTaskRoom(await this.rooms.findById(input.roomId), routine);
+      }
 
       const memberIds =
         routine.owner === OwnerType.FAMILY ? await input.loadMemberIds(routine.ownerId) : [];
@@ -54,7 +75,7 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
       const rotation =
         input.rotation === undefined
           ? undefined
-          : this.rotationWrite({ endDate, frequency, input, memberIds, routine });
+          : this.rotationWrite({ endDate, frequency, input, memberIds, mode, routine, startDate });
       const assigneeIds =
         rotation === undefined
           ? assertAssigneesForOwner({
@@ -75,21 +96,28 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.TASK_LIMIT, 'Too many tasks');
       }
 
-      return this.routines.createTask(
+      const created = await this.routines.createTask(
         routine.id,
         {
           assigneeIds,
           endDate,
           frequency,
+          ...(input.lastDoneBefore === undefined ? {} : { lastDoneBefore: input.lastDoneBefore }),
+          ...(input.maintenance === undefined ? {} : { maintenance: input.maintenance }),
           name: input.name,
           notes: input.notes ?? null,
+          ...(input.roomId === undefined ? {} : { roomId: input.roomId }),
           ...(rotation === undefined ? {} : { rotation }),
-          startDate: input.startDate,
+          ...(input.scheduleMode === undefined ? {} : { scheduleMode: input.scheduleMode }),
+          startDate,
           time,
           ...(weight === undefined ? {} : { weight }),
         },
         input.userId,
       );
+
+      // The view of a task counting from the last time done carries its open date (no mark exists yet).
+      return floating ? attach(created, []) : created;
     });
   }
 
@@ -98,12 +126,15 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
     frequency: TaskFrequency;
     input: ReturnType<typeof CreateTaskSchema.parse>;
     memberIds: string[];
+    mode: RoutineScheduleMode;
     routine: RoutineEntity;
+    startDate: string;
   }): RoutineRotationWrite {
-    const { endDate, frequency, input, memberIds, routine } = params;
+    const { endDate, frequency, input, memberIds, mode, routine, startDate } = params;
     const rotation = input.rotation as NonNullable<typeof input.rotation>;
     const { startPosition } = assertValid({
       familyMemberIds: memberIds,
+      floating: mode === RoutineScheduleMode.FROM_LAST_DONE,
       frequencyKind: frequency.kind,
       hasAssignees: input.assigneeIds.length > 0,
       ownerType: routine.owner,
@@ -112,7 +143,16 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
     const anchor = anchorFor({
       clock: input.clock,
       startPosition,
-      task: { endDate, frequency, startDate: input.startDate },
+      task: attach(
+        {
+          endDate,
+          frequency,
+          lastDoneBefore: input.lastDoneBefore ?? null,
+          scheduleMode: mode,
+          startDate,
+        },
+        [],
+      ),
     });
 
     return { ...anchor, memberIds: rotation.memberIds, unit: rotation.unit };

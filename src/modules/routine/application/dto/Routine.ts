@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ROUTINE_LIMITS, RoutineRotationUnit } from '@routine/domain/enum';
+import { ROUTINE_LIMITS, RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
 import { decodeRoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -82,6 +82,8 @@ export const UpdateRoutineSchema = z
     icon: IconSchema.optional(),
     iconCatalog: z.array(z.string()).optional(),
     id: IdSchema,
+    // Spec 185: the language of the rooms seeded for the family on an owner move (unknown: en-US).
+    locale: z.string().max(20).optional(),
     name: RoutineNameSchema.optional(),
     ownerId: IdSchema.optional(),
     ownerType: z.enum(OwnerType).optional(),
@@ -130,25 +132,41 @@ export const GetRoutineSchema = DeleteRoutineSchema.extend({
 });
 export type GetRoutineInput = z.input<typeof GetRoutineSchema>;
 
-export const CreateTaskSchema = z.strictObject({
-  ...ContextShape,
-  assigneeIds: z
-    .array(IdSchema)
-    .max(ROUTINE_LIMITS.assignees + 1)
-    .default([]),
-  clock: ClockSchema,
-  endDate: DaySchema.nullable().optional(),
-  frequency: RawObjectSchema,
-  loadMemberIds: MemberLoaderSchema,
-  name: TaskNameSchema,
-  notes: NotesSchema.optional(),
-  rotation: RotationInputSchema.optional(),
-  routineId: IdSchema,
-  startDate: DaySchema,
-  time: RawObjectSchema,
-  // Spec 176: integer 1-5 is checked by the rules (WEIGHT_INVALID answers 422, not 400).
-  weight: z.number().optional(),
-});
+export const CreateTaskSchema = z
+  .strictObject({
+    ...ContextShape,
+    assigneeIds: z
+      .array(IdSchema)
+      .max(ROUTINE_LIMITS.assignees + 1)
+      .default([]),
+    clock: ClockSchema,
+    endDate: DaySchema.nullable().optional(),
+    frequency: RawObjectSchema,
+    // Spec 185: the day of the last time done (only with FROM_LAST_DONE, checked by the rules: LAST_DONE_INVALID).
+    lastDoneBefore: DaySchema.nullable().optional(),
+    loadMemberIds: MemberLoaderSchema,
+    // Spec 185: true / false stores the choice, null / absent = automatic.
+    maintenance: z.boolean().nullable().optional(),
+    name: TaskNameSchema,
+    notes: NotesSchema.optional(),
+    roomId: IdSchema.nullable().optional(),
+    rotation: RotationInputSchema.optional(),
+    routineId: IdSchema,
+    scheduleMode: z.enum(RoutineScheduleMode).optional(),
+    // Spec 185: absent only for FROM_LAST_DONE (the server picks it); the rules answer the rest.
+    startDate: DaySchema.optional(),
+    time: RawObjectSchema,
+    // Spec 176: integer 1-5 is checked by the rules (WEIGHT_INVALID answers 422, not 400).
+    weight: z.number().optional(),
+  })
+  .superRefine((value, context) => {
+    if (
+      value.startDate === undefined &&
+      value.scheduleMode !== RoutineScheduleMode.FROM_LAST_DONE
+    ) {
+      context.addIssue({ code: 'custom', message: 'startDate is required', path: ['startDate'] });
+    }
+  });
 export type CreateTaskInput = z.input<typeof CreateTaskSchema>;
 
 export const UpdateTaskSchema = z
@@ -163,10 +181,14 @@ export const UpdateTaskSchema = z
     endDate: DaySchema.nullable().optional(),
     expectedAssigneeIds: z.array(IdSchema).max(ROUTINE_LIMITS.assignees).optional(),
     frequency: RawObjectSchema.optional(),
+    lastDoneBefore: DaySchema.nullable().optional(),
     loadMemberIds: MemberLoaderSchema,
+    maintenance: z.boolean().nullable().optional(),
     name: TaskNameSchema.optional(),
     notes: NotesSchema.optional(),
+    roomId: IdSchema.nullable().optional(),
     rotation: RotationInputSchema.nullable().optional(),
+    scheduleMode: z.enum(RoutineScheduleMode).optional(),
     startDate: DaySchema.optional(),
     taskId: IdSchema,
     time: RawObjectSchema.optional(),
@@ -177,9 +199,13 @@ export const UpdateTaskSchema = z
       'assigneeIds',
       'endDate',
       'frequency',
+      'lastDoneBefore',
+      'maintenance',
       'name',
       'notes',
+      'roomId',
       'rotation',
+      'scheduleMode',
       'startDate',
       'time',
       'weight',

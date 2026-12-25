@@ -1,7 +1,8 @@
-import { routineFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { roomViewFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies, swaps } from './index.mocks';
+import { roomSpies, setup, spies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -172,5 +173,100 @@ describe('UpdateRoutineUseCase', () => {
     await setup.execute({ ...base, archived: false });
 
     expect(swaps.cancelOpenForRoutine).not.toHaveBeenCalled();
+  });
+
+  describe('rooms on an owner move (spec 185, AC 205)', () => {
+    const family = { owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+    const move = { ...base, ownerId: 'fam-1', ownerType: OwnerType.FAMILY };
+
+    beforeEach(() => {
+      spies.moveRoutine.mockResolvedValue(routineFixture(family));
+      spies.findTasksByRoutine.mockResolvedValue([
+        taskFixture({ id: 'a', roomId: 'p-kitchen' }),
+        taskFixture({ id: 'b', roomId: 'p-office' }),
+        taskFixture({ id: 'c', roomId: 'p-kitchen' }),
+        taskFixture({ id: 'd', roomId: null }),
+      ]);
+      roomSpies.list.mockImplementation(async (owner: OwnerType) =>
+        owner === OwnerType.USER
+          ? [
+              roomViewFixture({ id: 'p-kitchen', name: 'Kitchen' }),
+              roomViewFixture({ color: '#123456', icon: 'home', id: 'p-office', name: 'Office' }),
+              roomViewFixture({ id: 'p-unused', name: 'Garage' }),
+            ]
+          : [
+              roomViewFixture({
+                id: 'f-cozinha',
+                name: 'KITCHEN',
+                owner,
+                ownerId: 'fam-1',
+                position: 3,
+              }),
+            ],
+      );
+    });
+
+    it('SHOULD reuse the family room by name key AND create the rest, in ONE move call', async () => {
+      await expect(setup.execute(move)).resolves.toMatchObject({ roomsCleared: 0 });
+
+      expect(spies.moveRoutine).toHaveBeenCalledTimes(1);
+      expect(spies.moveRoutine).toHaveBeenCalledWith('routine-1', 'FAMILY', 'fam-1', 'user-1', [
+        { fromRoomId: 'p-kitchen', to: { kind: 'EXISTING', roomId: 'f-cozinha' } },
+        {
+          fromRoomId: 'p-office',
+          to: {
+            kind: 'CREATE',
+            room: { color: '#123456', icon: 'home', name: 'Office', position: 4 },
+          },
+        },
+      ]);
+    });
+
+    it('SHOULD seed the family first AND use the seeded rooms for the match', async () => {
+      roomSpies.findSeed.mockResolvedValue(null);
+      roomSpies.seed.mockResolvedValue([
+        roomViewFixture({
+          id: 'f-kitchen',
+          name: 'Kitchen',
+          owner: OwnerType.FAMILY,
+          ownerId: 'fam-1',
+        }),
+      ]);
+
+      await setup.execute({ ...move, locale: 'en-US' });
+
+      expect(roomSpies.seed).toHaveBeenCalledWith('FAMILY', 'fam-1', expect.any(Array));
+      expect(spies.moveRoutine.mock.calls[0][4][0]).toEqual({
+        fromRoomId: 'p-kitchen',
+        to: { kind: 'EXISTING', roomId: 'f-kitchen' },
+      });
+    });
+
+    it('SHOULD clear the rooms the family cannot take at 50 rooms AND count them', async () => {
+      roomSpies.list.mockImplementation(async (owner: OwnerType) =>
+        owner === OwnerType.USER
+          ? [
+              roomViewFixture({ id: 'p-kitchen', name: 'Kitchen' }),
+              roomViewFixture({ id: 'p-office', name: 'Office' }),
+            ]
+          : Array.from({ length: 50 }, (_, index) =>
+              roomViewFixture({ id: `f-${index}`, name: `Room ${index}`, position: index }),
+            ),
+      );
+
+      await expect(setup.execute(move)).resolves.toMatchObject({ roomsCleared: 2 });
+      expect(spies.moveRoutine.mock.calls[0][4]).toEqual([
+        { fromRoomId: 'p-kitchen', to: { kind: 'CLEAR' } },
+        { fromRoomId: 'p-office', to: { kind: 'CLEAR' } },
+      ]);
+    });
+
+    it('SHOULD not touch the rooms when no task uses one', async () => {
+      spies.findTasksByRoutine.mockResolvedValue([taskFixture({ roomId: null })]);
+
+      await expect(setup.execute(move)).resolves.toMatchObject({ roomsCleared: 0 });
+      expect(roomSpies.list).not.toHaveBeenCalled();
+      expect(roomSpies.seed).not.toHaveBeenCalled();
+    });
   });
 });

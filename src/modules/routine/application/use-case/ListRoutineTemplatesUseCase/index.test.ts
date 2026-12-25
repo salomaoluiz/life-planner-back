@@ -7,7 +7,7 @@ describe('ListRoutineTemplatesUseCase', () => {
   it('SHOULD return the presets even with no owner access and read no template', async () => {
     const result = await setup.execute({ accessibleOwners: [] });
 
-    expect(result.presets).toHaveLength(11);
+    expect(result.presets).toHaveLength(12);
     expect(result.groups).toHaveLength(5);
     expect(result.items).toEqual([]);
     expect(templateSpies.listByOwners).toHaveBeenCalledWith([]);

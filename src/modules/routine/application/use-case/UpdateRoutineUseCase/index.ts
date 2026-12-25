@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { UpdateRoutineInput, UpdateRoutineSchema } from '@routine/application/dto/Routine';
+import { seedIfNeeded } from '@routine/application/service/RoomSeed';
 import {
   assertIcon,
   ensureOwnerWritable,
@@ -15,26 +16,39 @@ import {
   toSummaryView,
 } from '@routine/domain/entity/RoutineEntity';
 import { ROUTINE_LIMITS, RoutineErrorCode, RoutineSwapResolution } from '@routine/domain/enum';
-import { IRoutineRepository, IRoutineSwapRepository } from '@routine/domain/repository';
+import {
+  IRoutineRepository,
+  IRoutineRoomRepository,
+  IRoutineSwapRepository,
+  RoomMoveStep,
+} from '@routine/domain/repository';
+import { nextPosition, planOwnerMove } from '@routine/domain/service/RoomRules';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 
 type Input = ReturnType<typeof UpdateRoutineSchema.parse>;
 
+// Spec 185 FR 24: `roomsCleared` counts the rooms an owner move could not carry (the family is at the 50 room limit); 0 otherwise.
+export type RoutineUpdateView = { roomsCleared: number } & RoutineSummaryView;
+
 // Spec 173 FR 3-4, 16, 19: fields, archive / reactivate, or the move of a personal routine to a family.
 export class UpdateRoutineUseCase implements UseCaseWithParams<
   UpdateRoutineInput,
-  RoutineSummaryView
+  RoutineUpdateView
 > {
   constructor(
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
+    @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
   ) {}
 
-  private async apply(current: RoutineEntity, input: Input): Promise<RoutineEntity> {
+  private async apply(
+    current: RoutineEntity,
+    input: Input,
+  ): Promise<{ roomsCleared: number; routine: RoutineEntity }> {
     if (input.archived !== undefined) {
-      return this.archive(current, input.archived);
+      return { roomsCleared: 0, routine: await this.archive(current, input.archived) };
     }
 
     // Everything but reactivate needs an active routine.
@@ -49,6 +63,7 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
         input.ownerId,
         input.accessibleOwners,
         input.userId,
+        input.locale,
       );
     }
 
@@ -66,12 +81,15 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
       throw routineRefusal(RoutineErrorCode.ROUTINE_NAME_TAKEN, 'A routine with this name exists');
     }
 
-    return this.routines.updateRoutine(current.id, {
-      color: input.color,
-      description: input.description,
-      icon: input.icon,
-      name: input.name,
-    });
+    return {
+      roomsCleared: 0,
+      routine: await this.routines.updateRoutine(current.id, {
+        color: input.color,
+        description: input.description,
+        icon: input.icon,
+        name: input.name,
+      }),
+    };
   }
 
   private async archive(current: RoutineEntity, archived: boolean): Promise<RoutineEntity> {
@@ -108,7 +126,7 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     }
   }
 
-  async execute(params: UpdateRoutineInput): Promise<RoutineSummaryView> {
+  async execute(params: UpdateRoutineInput): Promise<RoutineUpdateView> {
     const input = validate(UpdateRoutineSchema, params);
 
     return withRoutineErrors(async () => {
@@ -116,13 +134,16 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
 
       ensureOwnerWritable(input.accessibleOwners, current);
 
-      const updated = await this.apply(current, input);
+      const { roomsCleared, routine: updated } = await this.apply(current, input);
 
-      return toSummaryView(
-        updated,
-        await this.routines.findSummary(updated.id),
-        input.accessibleOwners,
-      );
+      return {
+        ...toSummaryView(
+          updated,
+          await this.routines.findSummary(updated.id),
+          input.accessibleOwners,
+        ),
+        roomsCleared,
+      };
     });
   }
 
@@ -132,7 +153,8 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     ownerId: string,
     accessibleOwners: OwnerAccess[],
     userId: string,
-  ): Promise<RoutineEntity> {
+    locale?: string,
+  ): Promise<{ roomsCleared: number; routine: RoutineEntity }> {
     if (current.owner !== OwnerType.USER || ownerType !== OwnerType.FAMILY) {
       throw routineRefusal(
         RoutineErrorCode.ROUTINE_OWNER_CHANGE_NOT_ALLOWED,
@@ -154,6 +176,53 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
 
     await this.assertRoutineRoom(ownerType, ownerId);
 
-    return this.routines.moveRoutine(current.id, ownerType, ownerId, userId);
+    const { cleared, steps } = await this.roomSteps(current, ownerId, locale);
+    const routine = await this.routines.moveRoutine(
+      current.id,
+      ownerType,
+      ownerId,
+      userId,
+      ...(steps.length === 0 ? [] : [steps]),
+    );
+
+    return { roomsCleared: cleared, routine };
+  }
+
+  // Spec 185 FR 24: the rooms the tasks use follow the routine: a room the family has under the same name key is reused, the others are
+  // created (the family is seeded first, else its first read would collide with them) until the family reaches the limit. The writes
+  // run inside `moveRoutine`, in the same transaction as the move.
+  private async roomSteps(
+    current: RoutineEntity,
+    familyId: string,
+    locale?: string,
+  ): Promise<{ cleared: number; steps: RoomMoveStep[] }> {
+    const tasks = await this.routines.findTasksByRoutine(current.id, ROUTINE_LIMITS.tasks);
+    const usedRoomIds = [
+      ...new Set(tasks.flatMap((task) => (task.roomId === null ? [] : [task.roomId]))),
+    ];
+
+    if (usedRoomIds.length === 0) {
+      return { cleared: 0, steps: [] };
+    }
+
+    const seeded = await seedIfNeeded(this.rooms, OwnerType.FAMILY, familyId, locale);
+    const familyRooms = seeded ?? (await this.rooms.list(OwnerType.FAMILY, familyId));
+    const personalRooms = await this.rooms.list(current.owner, current.ownerId);
+    const plan = planOwnerMove({ familyRooms, personalRooms, usedRoomIds });
+    let position = nextPosition(familyRooms);
+    const steps: RoomMoveStep[] = [];
+
+    for (const [fromRoomId, entry] of plan.map) {
+      if ('familyRoomId' in entry) {
+        steps.push({ fromRoomId, to: { kind: 'EXISTING', roomId: entry.familyRoomId } });
+      } else if ('create' in entry) {
+        steps.push({ fromRoomId, to: { kind: 'CREATE', room: { ...entry.create, position } } });
+        position += 1;
+      } else {
+        steps.push({ fromRoomId, to: { kind: 'CLEAR' } });
+      }
+    }
+
+    return { cleared: plan.cleared, steps };
   }
 }

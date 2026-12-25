@@ -1,8 +1,9 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { roomViewFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { routineTemplateFixture } from '@routine/domain/entity/mocks/routineTemplate.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies, templateSpies } from './index.mocks';
+import { roomSpies, setup, spies, templateSpies } from './index.mocks';
 
 const owners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -171,5 +172,38 @@ describe('SaveRoutineAsTemplateUseCase', () => {
     await expect(setup.execute({ ...base, input: newInput() })).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe('SaveRoutineAsTemplateUseCase rooms (spec 185)', () => {
+  it('SHOULD store the room name, mode and choice of each task', async () => {
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({ id: 't1', maintenance: true, name: 'a', roomId: 'room-1' }),
+      taskFixture({ id: 't2', name: 'b' }),
+    ]);
+    roomSpies.list.mockResolvedValue([roomViewFixture({ id: 'room-1', name: 'Kitchen' })]);
+    templateSpies.create.mockImplementation(async (write) =>
+      routineTemplateFixture({ ...write, id: 'new' }),
+    );
+
+    await setup.execute({ ...base, input: newInput() });
+
+    const tasks = templateSpies.create.mock.calls[0][1];
+
+    expect(tasks.map((entry: { room: null | string }) => entry.room)).toEqual(['Kitchen', null]);
+    expect(tasks[0]).toMatchObject({ maintenance: true, scheduleMode: 'CALENDAR' });
+  });
+
+  it('SHOULD not read the rooms when no task has one', async () => {
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([taskFixture()]);
+    templateSpies.create.mockImplementation(async (write) =>
+      routineTemplateFixture({ ...write, id: 'new' }),
+    );
+
+    await setup.execute({ ...base, input: newInput() });
+
+    expect(roomSpies.list).not.toHaveBeenCalled();
   });
 });

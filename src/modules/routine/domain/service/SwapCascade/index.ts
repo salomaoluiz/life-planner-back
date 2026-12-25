@@ -7,7 +7,14 @@ import { dueDatesBetween, isDueOn } from '@routine/domain/service/RoutineSchedul
 
 type EditedTask = Pick<
   RoutineTaskEntity,
-  'assigneeIds' | 'assignmentMode' | 'endDate' | 'frequency' | 'id' | 'rotation' | 'startDate'
+  | 'assigneeIds'
+  | 'assignmentMode'
+  | 'endDate'
+  | 'frequency'
+  | 'id'
+  | 'rotation'
+  | 'scheduleMode'
+  | 'startDate'
 >;
 
 // Who owns each due date of the next 14 days (computed, no overrides): the observable result of a rotation.
@@ -18,11 +25,12 @@ function turns(task: EditedTask, today: string): string {
   return JSON.stringify(dates.map((date) => [date, ownerOn(task, task.rotation, none, date)]));
 }
 
-// Spec 177 FR 16: an edit that changes the assignees, the mode, the rotation (unit, members, order, start), the frequency or
+// Spec 177 FR 16: an edit that changes the assignees, the mode (spec 185: also how the dates are counted), the rotation (unit, members, order, start), the frequency or
 // the start date. A rotation sent again with the same people, order and turns is no change.
 export function ownershipChanged(before: EditedTask, after: EditedTask, today: string): boolean {
   if (
     before.assignmentMode !== after.assignmentMode ||
+    before.scheduleMode !== after.scheduleMode ||
     before.startDate !== after.startDate ||
     JSON.stringify(before.frequency) !== JSON.stringify(after.frequency) ||
     JSON.stringify([...before.assigneeIds].sort()) !== JSON.stringify([...after.assigneeIds].sort())

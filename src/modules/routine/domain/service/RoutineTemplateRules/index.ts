@@ -1,20 +1,26 @@
 import { RoutineTemplateTaskEntity } from '@routine/domain/entity/RoutineTemplateEntity';
 import {
   ROUTINE_LIMITS,
+  ROUTINE_ROOM_LIMITS,
   ROUTINE_TASK_WEIGHT,
   ROUTINE_TEMPLATE_LIMITS,
   RoutineErrorCode,
   RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
-import { nameKey } from '@routine/domain/service/RoutineRules';
+import { assertScheduleMode, nameKey } from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
 export interface TemplateTaskDraft {
   frequency: unknown;
+  // Spec 185: undefined = the automatic choice.
+  maintenance?: boolean | null;
   name: string;
   notes?: null | string;
+  // Spec 185: the room NAME (1-40 characters), resolved by name key in the owner that uses the template.
+  room?: null | string;
+  scheduleMode?: RoutineScheduleMode;
   time: unknown;
   weight?: number;
 }
@@ -60,7 +66,19 @@ export function assertTemplateTasks(tasks: TemplateTaskDraft[]): RoutineTemplate
 
     seen.add(key);
 
-    const frequency = parseTaskFrequency(task.frequency);
+    const mode = task.scheduleMode ?? RoutineScheduleMode.CALENDAR;
+    const frequency = parseTaskFrequency(task.frequency, {
+      floating: mode === RoutineScheduleMode.FROM_LAST_DONE,
+    });
+
+    assertScheduleMode({ frequency, mode });
+
+    const room = task.room?.trim() ?? '';
+
+    if (room.length > ROUTINE_ROOM_LIMITS.nameLength) {
+      throw new Error('The room name has 1 to 40 characters');
+    }
+
     const time = parseTaskTimeOfDay(task.time);
     const weight = task.weight ?? ROUTINE_TASK_WEIGHT.DEFAULT;
 
@@ -79,12 +97,12 @@ export function assertTemplateTasks(tasks: TemplateTaskDraft[]): RoutineTemplate
 
     return {
       frequency,
-      maintenance: null,
+      maintenance: task.maintenance ?? null,
       name,
       notes: notes === '' ? null : notes,
       position,
-      room: null,
-      scheduleMode: RoutineScheduleMode.CALENDAR,
+      room: room === '' ? null : room,
+      scheduleMode: mode,
       time,
       weight,
     };

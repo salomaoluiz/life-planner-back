@@ -9,20 +9,26 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import {
+  RecurrenceUnit,
   ROUTINE_LIMITS,
   RoutineAssignmentMode,
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineSwapResolution,
 } from '@routine/domain/enum';
 import {
+  IRoutineMarkRepository,
   IRoutineRepository,
+  IRoutineRoomRepository,
   IRoutineSwapRepository,
   RoutineRotationWrite,
   RoutineTaskUpdate,
 } from '@routine/domain/repository';
+import { attach } from '@routine/domain/service/FloatingSchedule';
 import {
   anchorFor,
   assertValid,
@@ -32,8 +38,12 @@ import {
 import {
   assertAssigneesForOwner,
   assertDates,
+  assertLastDoneBefore,
+  assertScheduleMode,
+  assertTaskRoom,
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
+import { ScheduledTask } from '@routine/domain/service/RoutineSchedule';
 import { changesDueDates } from '@routine/domain/service/ScheduleChange';
 import { overrideStillValid, ownershipChanged } from '@routine/domain/service/SwapCascade';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
@@ -52,6 +62,8 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
+    @Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository,
+    @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
   ) {}
 
   private async archive(task: RoutineTaskEntity, archived: boolean): Promise<RoutineTaskEntity> {
@@ -88,37 +100,93 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
     task: RoutineTaskEntity,
     routine: RoutineEntity,
     input: Input,
-  ): Promise<RoutineTaskUpdate> {
+  ): Promise<{ marks: RoutineTaskMarkEntity[]; update: RoutineTaskUpdate }> {
     const weight = assertWeight({
       current: task.weight,
       ownerType: routine.owner,
       weight: input.weight,
     });
+    const mode = input.scheduleMode ?? task.scheduleMode;
+    const floating = mode === RoutineScheduleMode.FROM_LAST_DONE;
+    const modeChanged = mode !== task.scheduleMode;
     const frequency =
-      input.frequency === undefined ? undefined : parseTaskFrequency(input.frequency);
+      input.frequency === undefined ? undefined : parseTaskFrequency(input.frequency, { floating });
+    const effective = frequency ?? task.frequency;
+    const stored = task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
+
+    // Spec 185: the mode and the frequency go together; switching back needs the weekdays the mode dropped.
+    assertScheduleMode({
+      frequency: effective,
+      mode,
+      rotationUnit: input.rotation === null ? undefined : (input.rotation ?? stored)?.unit,
+    });
+
+    if (
+      !floating &&
+      effective.kind === RoutineFrequencyKind.INTERVAL &&
+      effective.unit === RecurrenceUnit.WEEK &&
+      effective.weekdays.length === 0
+    ) {
+      throw routineRefusal(
+        RoutineErrorCode.FREQUENCY_INVALID,
+        'A weekly task on a fixed calendar needs weekdays',
+      );
+    }
+
+    // The marks of a task counting from the last time done decide its anchor (one read, only for that mode).
+    const marks = floating
+      ? await this.marks.findTaskMarks({
+          floating: true,
+          from: input.clock.today,
+          once: false,
+          taskId: task.id,
+          to: input.clock.today,
+        })
+      : [];
+    const hasMarks = marks.length > 0;
+    const lastDone = this.lastDoneChange({ floating, hasMarks, input, mode, task });
+    const startDate = this.startDateFor({ hasMarks, input, lastDone, modeChanged, task });
     const time = input.time === undefined ? undefined : parseTaskTimeOfDay(input.time);
-    const kind = (frequency ?? task.frequency).kind;
+    const kind = effective.kind;
     // Going to ONCE drops the end date; the other kinds keep it unless the client sends one.
     const dropsEnd = kind === RoutineFrequencyKind.ONCE && task.endDate !== null;
     const endDate = input.endDate === undefined && dropsEnd ? null : input.endDate;
     const touchesDates =
-      frequency !== undefined || input.startDate !== undefined || input.endDate !== undefined;
+      frequency !== undefined ||
+      startDate !== undefined ||
+      input.endDate !== undefined ||
+      modeChanged;
 
     if (touchesDates) {
       assertDates(
-        input.startDate ?? task.startDate,
+        startDate ?? task.startDate,
         endDate === undefined ? task.endDate : endDate,
         kind,
       );
     }
 
+    if (input.roomId) {
+      assertTaskRoom(await this.rooms.findById(input.roomId), routine);
+    }
+
     const rotationChange = await this.rotationChange({
-      endDate,
+      floating,
       frequency,
       input,
       kind,
+      modeChanged,
       routine,
-      task,
+      stored: task,
+      task: attach(
+        {
+          endDate: endDate === undefined ? task.endDate : endDate,
+          frequency: effective,
+          lastDoneBefore: lastDone.value,
+          scheduleMode: mode,
+          startDate: startDate ?? task.startDate,
+        },
+        marks,
+      ),
     });
     let assigneeIds: string[] | undefined;
 
@@ -138,24 +206,33 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       await this.assertNameFree(task.routineId, input.name, task.id);
     }
 
-    // Spec 182 FR 26: a frequency or start date edit that moves the due dates restarts the history count today.
-    const scheduleChanged = changesDueDates(task, {
-      frequency: frequency ?? task.frequency,
-      startDate: input.startDate ?? task.startDate,
-    });
+    // Spec 182 FR 26: a frequency, mode or start date edit that moves the due dates restarts the history count today.
+    const scheduleChanged =
+      changesDueDates(task, {
+        frequency: effective,
+        scheduleMode: mode,
+        startDate: startDate ?? task.startDate,
+      }) || lastDone.changed;
 
     return {
-      assigneeIds,
-      endDate,
-      expectedAssigneeIds: input.expectedAssigneeIds,
-      frequency,
-      name: input.name,
-      notes: input.notes,
-      ...(rotationChange.rotation === undefined ? {} : { rotation: rotationChange.rotation }),
-      ...(scheduleChanged ? { scheduleChangedOn: input.clock.today } : {}),
-      startDate: input.startDate,
-      time,
-      weight,
+      marks,
+      update: {
+        assigneeIds,
+        endDate,
+        expectedAssigneeIds: input.expectedAssigneeIds,
+        frequency,
+        ...(lastDone.write === undefined ? {} : { lastDoneBefore: lastDone.write }),
+        ...(input.maintenance === undefined ? {} : { maintenance: input.maintenance }),
+        name: input.name,
+        notes: input.notes,
+        ...(input.roomId === undefined ? {} : { roomId: input.roomId }),
+        ...(rotationChange.rotation === undefined ? {} : { rotation: rotationChange.rotation }),
+        ...(scheduleChanged ? { scheduleChangedOn: input.clock.today } : {}),
+        ...(modeChanged ? { scheduleMode: mode } : {}),
+        startDate,
+        time,
+        weight,
+      },
     };
   }
 
@@ -180,17 +257,77 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.TASK_ARCHIVED, 'The task is archived');
       }
 
-      const updated = await this.routines.updateTask(
-        task.id,
-        await this.changes(task, routine, input),
-      );
+      const { marks, update } = await this.changes(task, routine, input);
+      const updated = await this.routines.updateTask(task.id, update);
 
       if (routine.owner === OwnerType.FAMILY) {
         await this.afterEdit(task, updated, routine, input);
       }
 
-      return updated;
+      // Spec 185: a task counting from the last time done answers with its open date (the view reads `floating`).
+      return attach(updated, marks);
     });
+  }
+
+  // Spec 185 FR 14: `value` is the last time done after the edit, `write` what the update stores (undefined: unchanged). It is
+  // ignored once the task has a mark, cleared with the mode.
+  private lastDoneChange(params: {
+    floating: boolean;
+    hasMarks: boolean;
+    input: Input;
+    mode: RoutineScheduleMode;
+    task: RoutineTaskEntity;
+  }): { changed: boolean; value: null | string; write: null | string | undefined } {
+    const { floating, hasMarks, input, mode, task } = params;
+
+    assertLastDoneBefore(input.lastDoneBefore, mode, input.clock.today);
+
+    if (!floating) {
+      return {
+        changed: false,
+        value: null,
+        write: task.lastDoneBefore === null ? undefined : null,
+      };
+    }
+
+    if (input.lastDoneBefore === undefined || hasMarks) {
+      return { changed: false, value: task.lastDoneBefore, write: undefined };
+    }
+
+    return {
+      changed: input.lastDoneBefore !== task.lastDoneBefore,
+      value: input.lastDoneBefore,
+      write: input.lastDoneBefore,
+    };
+  }
+
+  // Spec 185 decision 18: in the new mode an earlier "last done" pulls the start date back to it, and a task switched with nothing
+  // to count from starts today. A date the client sent always wins. Undefined: the start date stays.
+  private startDateFor(params: {
+    hasMarks: boolean;
+    input: Input;
+    lastDone: { value: null | string };
+    modeChanged: boolean;
+    task: RoutineTaskEntity;
+  }): string | undefined {
+    const { hasMarks, input, lastDone, modeChanged, task } = params;
+
+    if (input.startDate !== undefined) {
+      return input.startDate;
+    }
+
+    const floating =
+      (input.scheduleMode ?? task.scheduleMode) === RoutineScheduleMode.FROM_LAST_DONE;
+
+    if (!floating || hasMarks) {
+      return undefined;
+    }
+
+    if (lastDone.value !== null && input.lastDoneBefore !== undefined) {
+      return lastDone.value < task.startDate || modeChanged ? lastDone.value : undefined;
+    }
+
+    return modeChanged && lastDone.value === null ? input.clock.today : undefined;
   }
 
   // Spec 177 FR 16: a change of who owns what cancels the task's OPEN requests; overrides that no longer hold are deleted
@@ -218,23 +355,24 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
   }
 
   private async rotationChange(params: {
-    endDate: null | string | undefined;
+    floating: boolean;
     frequency: TaskFrequency | undefined;
     input: Input;
     kind: RoutineFrequencyKind;
+    modeChanged: boolean;
     routine: RoutineEntity;
-    task: RoutineTaskEntity;
+    // The task as edited (with its floating state), for the anchor of the rotation.
+    task: ScheduledTask;
+    // The task as stored.
+    stored: RoutineTaskEntity;
   }): Promise<{
     assigneeIds: 'plain' | string[] | undefined;
     rotation: null | RoutineRotationWrite | undefined;
   }> {
-    const { endDate, frequency, input, kind, routine, task } = params;
+    const { floating, frequency, input, kind, modeChanged, routine } = params;
+    const task = params.stored;
+    const scheduled = params.task;
     const stored = task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
-    const scheduled = {
-      endDate: endDate === undefined ? task.endDate : endDate,
-      frequency: frequency ?? task.frequency,
-      startDate: input.startDate ?? task.startDate,
-    };
 
     if (input.rotation === null) {
       // Back to ASSIGNEES: the sent assignees (default none) replace the rotation.
@@ -249,6 +387,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
         routine.owner === OwnerType.FAMILY ? await input.loadMemberIds(routine.ownerId) : [];
       const { startPosition } = assertValid({
         familyMemberIds: memberIds,
+        floating,
         frequencyKind: kind,
         hasAssignees: (input.assigneeIds ?? []).length > 0,
         ownerType: routine.owner,
@@ -290,9 +429,15 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
 
     const frequencyChanged =
       frequency !== undefined && JSON.stringify(frequency) !== JSON.stringify(task.frequency);
-    const startDateChanged = input.startDate !== undefined && input.startDate !== task.startDate;
+    const startDateChanged = scheduled.startDate !== task.startDate;
 
-    if (!shouldReanchor({ frequencyChanged, rotationSent: false, startDateChanged })) {
+    if (
+      !shouldReanchor({
+        frequencyChanged: frequencyChanged || modeChanged,
+        rotationSent: false,
+        startDateChanged,
+      })
+    ) {
       return { assigneeIds: undefined, rotation: undefined };
     }
 

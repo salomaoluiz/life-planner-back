@@ -29,6 +29,7 @@ import {
   RoutineWrite,
 } from '@routine/domain/repository';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
+import { nameKey } from '@routine/domain/service/RoutineRules';
 import { Database } from '@shared/infra/db/Database';
 
 function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql {
@@ -76,23 +77,77 @@ function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
 
   return error;
 }
+// Spec 185: the rooms the batch asks for (`newRoom`), created last in the order of the owner in ONE insert; returns the ids by name key.
+async function createBatchRooms(
+  tx: Prisma.TransactionClient,
+  owner: { owner: OwnerType; ownerId: string } | undefined,
+  tasks: RoutineTaskWrite[],
+): Promise<Map<string, string>> {
+  const wanted = new Map<string, { color: string; icon: string; name: string }>();
+
+  for (const task of tasks) {
+    if (task.newRoom && !wanted.has(nameKey(task.newRoom.name))) {
+      wanted.set(nameKey(task.newRoom.name), task.newRoom);
+    }
+  }
+
+  if (wanted.size === 0) {
+    return new Map();
+  }
+
+  if (!owner) {
+    throw new Error('The routine was not found to create its rooms');
+  }
+
+  const last = await tx.routineRoom.aggregate({
+    _max: { position: true },
+    where: { owner: owner.owner, owner_id: owner.ownerId },
+  });
+  const first = (last._max.position ?? -1) + 1;
+  let created: { id: string; name: string }[];
+
+  try {
+    created = await tx.routineRoom.createManyAndReturn({
+      data: [...wanted.values()].map((room, index) => ({
+        color: room.color,
+        icon: room.icon,
+        name: room.name,
+        owner: owner.owner,
+        owner_id: owner.ownerId,
+        position: first + index,
+      })),
+      select: { id: true, name: true },
+    });
+  } catch (error) {
+    throw nameTaken(error, RoutineErrorCode.ROOM_NAME_TAKEN);
+  }
+
+  return new Map(created.map((room) => [nameKey(room.name), room.id]));
+}
 // One `createManyAndReturn` (no assignees, no rotation: the rows come back with empty relations).
 async function insertTasks(
   tx: Prisma.TransactionClient,
   routineId: string,
   creatorId: string,
   tasks: RoutineTaskWrite[],
+  owner: { owner: OwnerType; ownerId: string } | undefined,
 ): Promise<RoutineTaskRow[]> {
   if (tasks.length === 0) {
     return [];
   }
 
   try {
+    const roomIds = await createBatchRooms(tx, owner, tasks);
     const rows = await tx.routineTask.createManyAndReturn({
       data: tasks.map(
         (write) =>
           ({
-            ...taskData(write),
+            ...taskData({
+              ...write,
+              ...(write.newRoom
+                ? { roomId: roomIds.get(nameKey(write.newRoom.name)) ?? null }
+                : {}),
+            }),
             creator_id: creatorId,
             routine_id: routineId,
           }) as Prisma.RoutineTaskCreateManyInput,
@@ -257,7 +312,13 @@ export class RoutineDatasource implements IRoutineDatasource {
         throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
       }
 
-      return { routine, tasks: await insertTasks(tx, routine.id, creatorId, tasks) };
+      return {
+        routine,
+        tasks: await insertTasks(tx, routine.id, creatorId, tasks, {
+          owner: write.owner,
+          ownerId: write.ownerId,
+        }),
+      };
     });
   }
 
@@ -290,7 +351,8 @@ export class RoutineDatasource implements IRoutineDatasource {
     decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
   ): Promise<RoutineTaskRow[]> {
     return this.db.client.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "routines" WHERE "id" = ${routineId} FOR UPDATE`;
+      const locked = await tx.$queryRaw<{ owner: OwnerType; owner_id: string }[]>`
+        SELECT "owner", "owner_id" FROM "routines" WHERE "id" = ${routineId} FOR UPDATE`;
 
       const rows = await tx.$queryRaw<{ name: string }[]>`
         SELECT "name" FROM "routine_tasks"
@@ -298,7 +360,13 @@ export class RoutineDatasource implements IRoutineDatasource {
       const names = rows.map((row) => row.name);
       const writes = decide({ count: names.length, names });
 
-      return insertTasks(tx, routineId, creatorId, writes);
+      return insertTasks(
+        tx,
+        routineId,
+        creatorId,
+        writes,
+        locked[0] ? { owner: locked[0].owner, ownerId: locked[0].owner_id } : undefined,
+      );
     });
   }
 

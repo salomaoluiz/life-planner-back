@@ -3,16 +3,20 @@ import {
   routineFixture,
   taskFixture,
 } from '@routine/domain/entity/mocks/routine.fixture';
+import { roomFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
+import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import {
   RecurrenceUnit,
   RoutineAssignmentMode,
   RoutineFrequencyKind,
   RoutineRotationUnit,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
+import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies, swaps } from './index.mocks';
+import { markSpies, roomSpies, setup, spies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -619,6 +623,197 @@ describe('UpdateRoutineTaskUseCase', () => {
 
       expect(swaps.cancelOpenForTask).not.toHaveBeenCalled();
       expect(swaps.deleteOverridesOutsideSchedule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rooms, mode and maintenance (spec 185)', () => {
+    const monthly: TaskFrequency = {
+      interval: 3,
+      kind: RoutineFrequencyKind.INTERVAL,
+      unit: RecurrenceUnit.MONTH,
+    };
+    function floatingTask(overrides = {}) {
+      return taskFixture({
+        frequency: monthly,
+        lastDoneBefore: '2026-08-12',
+        scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        startDate: '2026-08-12',
+        ...overrides,
+      });
+    }
+    function sent() {
+      return spies.updateTask.mock.calls[0][1] as Record<string, unknown>;
+    }
+
+    it('SHOULD check the room belongs to the owner only when it is sent (AC 196)', async () => {
+      roomSpies.findById.mockResolvedValue(roomFixture());
+      await setup.execute({ ...base, roomId: 'room-1' });
+      expect(sent().roomId).toBe('room-1');
+
+      roomSpies.findById.mockResolvedValue(roomFixture({ ownerId: 'other' }));
+      await expect(setup.execute({ ...base, roomId: 'room-2' })).rejects.toMatchObject(
+        code('ROOM_NOT_IN_OWNER'),
+      );
+
+      roomSpies.findById.mockClear();
+      await setup.execute({ ...base, name: 'Other', roomId: null });
+      expect(roomSpies.findById).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD store the maintenance choice AND clear it with null', async () => {
+      await setup.execute({ ...base, maintenance: false });
+      expect(sent().maintenance).toBe(false);
+
+      spies.updateTask.mockClear();
+      await setup.execute({ ...base, maintenance: null });
+      expect(sent().maintenance).toBeNull();
+    });
+
+    it('SHOULD refuse WEEK x1 with weekdays when switching to the mode (AC 201)', async () => {
+      await expect(
+        setup.execute({ ...base, scheduleMode: RoutineScheduleMode.FROM_LAST_DONE }),
+      ).rejects.toMatchObject(code('SCHEDULE_MODE_NOT_ALLOWED'));
+    });
+
+    it('SHOULD refuse weekdays sent with the mode AND accept WEEK x2 without weekdays', async () => {
+      await expect(
+        setup.execute({
+          ...base,
+          frequency: { interval: 2, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1] },
+          scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        }),
+      ).rejects.toMatchObject(code('FREQUENCY_INVALID'));
+
+      await setup.execute({
+        ...base,
+        frequency: { interval: 2, kind: 'INTERVAL', unit: 'WEEK' },
+        scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+      });
+      expect(sent().scheduleMode).toBe(RoutineScheduleMode.FROM_LAST_DONE);
+    });
+
+    it('SHOULD refuse TIMES_PER_WEEK on a task that counts from the last time done', async () => {
+      spies.findTaskById.mockResolvedValue(floatingTask());
+
+      await expect(
+        setup.execute({ ...base, frequency: { kind: 'TIMES_PER_WEEK', timesPerWeek: 2 } }),
+      ).rejects.toMatchObject(code('SCHEDULE_MODE_NOT_ALLOWED'));
+    });
+
+    it('SHOULD set schedule_changed_on when the mode changes AND cancel the swap requests', async () => {
+      spies.findRoutineById.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+      spies.findTaskById.mockResolvedValue(
+        taskFixture({ assigneeIds: ['user-1'], frequency: monthly }),
+      );
+      spies.updateTask.mockResolvedValue(floatingTask({ assigneeIds: ['user-1'] }));
+      markSpies.findTaskMarks.mockResolvedValue([]);
+
+      await setup.execute({ ...base, scheduleMode: RoutineScheduleMode.FROM_LAST_DONE });
+
+      expect(sent().scheduleChangedOn).toBe('2026-12-23');
+      // Nothing to count from: the task starts today.
+      expect(sent().startDate).toBe('2026-12-23');
+      expect(swaps.cancelOpenForTask).toHaveBeenCalledWith('task-1', 'TASK_EDITED');
+    });
+
+    it('SHOULD require the weekdays when a WEEK task goes back to the calendar', async () => {
+      spies.findTaskById.mockResolvedValue(
+        floatingTask({
+          frequency: {
+            interval: 2,
+            kind: RoutineFrequencyKind.INTERVAL,
+            unit: RecurrenceUnit.WEEK,
+            weekdays: [],
+          },
+        }),
+      );
+
+      await expect(
+        setup.execute({ ...base, scheduleMode: RoutineScheduleMode.CALENDAR }),
+      ).rejects.toMatchObject(code('FREQUENCY_INVALID'));
+
+      await setup.execute({
+        ...base,
+        frequency: { interval: 2, kind: 'INTERVAL', unit: 'WEEK', weekdays: [2] },
+        scheduleMode: RoutineScheduleMode.CALENDAR,
+      });
+      // The last time done is cleared with the mode.
+      expect(sent().lastDoneBefore).toBeNull();
+    });
+
+    it('SHOULD ignore the last time done once the task has a mark', async () => {
+      spies.findTaskById.mockResolvedValue(floatingTask());
+      markSpies.findTaskMarks.mockResolvedValue([markFixture({ dueDate: '2026-11-12' })]);
+
+      await setup.execute({ ...base, lastDoneBefore: '2026-09-01' });
+
+      expect('lastDoneBefore' in sent()).toBe(false);
+    });
+
+    it('SHOULD edit the last time done of a task with no mark AND pull the start date back', async () => {
+      spies.findTaskById.mockResolvedValue(floatingTask());
+
+      await setup.execute({ ...base, lastDoneBefore: '2026-07-01' });
+
+      expect(sent()).toEqual(
+        expect.objectContaining({
+          lastDoneBefore: '2026-07-01',
+          scheduleChangedOn: '2026-12-23',
+          startDate: '2026-07-01',
+        }),
+      );
+
+      spies.updateTask.mockClear();
+      await setup.execute({ ...base, lastDoneBefore: '2026-09-01' });
+      expect(sent().startDate).toBeUndefined();
+    });
+
+    it('SHOULD refuse a last time done in the future or 11 years ago', async () => {
+      spies.findTaskById.mockResolvedValue(floatingTask());
+
+      for (const lastDoneBefore of ['2026-12-24', '2015-12-22']) {
+        await expect(setup.execute({ ...base, lastDoneBefore })).rejects.toMatchObject(
+          code('LAST_DONE_INVALID'),
+        );
+      }
+
+      spies.findTaskById.mockResolvedValue(taskFixture());
+      await expect(setup.execute({ ...base, lastDoneBefore: '2026-09-01' })).rejects.toMatchObject(
+        code('LAST_DONE_INVALID'),
+      );
+    });
+
+    it('SHOULD refuse a task with a rotation by month when it switches to the mode', async () => {
+      spies.findTaskById.mockResolvedValue(
+        taskFixture({
+          assignmentMode: RoutineAssignmentMode.ROTATION,
+          frequency: monthly,
+          rotation: { ...rotationOf(['user-1', 'user-2']), unit: RoutineRotationUnit.MONTH },
+        }),
+      );
+      spies.findRoutineById.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+
+      await expect(
+        setup.execute({ ...base, scheduleMode: RoutineScheduleMode.FROM_LAST_DONE }),
+      ).rejects.toMatchObject(code('ROTATION_UNIT_NOT_ALLOWED'));
+    });
+
+    it('SHOULD answer a floating task with its open date from the latest mark', async () => {
+      const task = floatingTask();
+
+      spies.findTaskById.mockResolvedValue(task);
+      spies.updateTask.mockResolvedValue(task);
+      markSpies.findTaskMarks.mockResolvedValue([
+        markFixture({ doneOn: '2026-12-20', dueDate: '2026-11-12' }),
+      ]);
+
+      const result = await setup.execute({ ...base, name: 'Other' });
+
+      expect(result.floating?.anchor).toBe('2026-12-20');
     });
   });
 });

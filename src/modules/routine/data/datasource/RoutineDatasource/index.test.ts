@@ -664,6 +664,47 @@ describe('RoutineDatasource', () => {
       });
     });
 
+    it('SHOULD create the rooms the batch asks for once each, after the last position, in the same transaction (spec 185)', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw
+        .mockResolvedValueOnce([{ owner: 'USER', owner_id: 'u1' }])
+        .mockResolvedValueOnce([]);
+      spies.roomAggregate.mockResolvedValue({ _max: { position: 6 } });
+      spies.roomCreateManyAndReturn.mockResolvedValue([{ id: 'room-9', name: 'Garage' }]);
+      spies.taskCreateManyAndReturn.mockResolvedValue([{ id: 't-1' }, { id: 't-2' }]);
+
+      const newRoom = { color: '#475467', icon: 'garage', name: 'Garage' };
+
+      await datasource.createTasksLocked('r-1', 'u1', () => [
+        { ...taskWrite, newRoom },
+        { ...taskWrite, name: 'Walk', newRoom: { ...newRoom, name: 'garage' } },
+      ]);
+
+      expect(spies.roomCreateManyAndReturn.mock.calls[0][0].data).toEqual([
+        { ...newRoom, owner: 'USER', owner_id: 'u1', position: 7 },
+      ]);
+      expect(
+        spies.taskCreateManyAndReturn.mock.calls[0][0].data.map(
+          (row: { room_id: string }) => row.room_id,
+        ),
+      ).toEqual(['room-9', 'room-9']);
+    });
+
+    it('SHOULD map a room name collision of the batch to ROOM_NAME_TAKEN', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'u1' }]);
+      spies.roomAggregate.mockResolvedValue({ _max: { position: null } });
+      spies.roomCreateManyAndReturn.mockRejectedValue(unique);
+
+      await expect(
+        datasource.createTasksLocked('r-1', 'u1', () => [
+          { ...taskWrite, newRoom: { color: '#475467', icon: 'home', name: 'Garage' } },
+        ]),
+      ).rejects.toMatchObject({ code: RoutineErrorCode.ROOM_NAME_TAKEN });
+    });
+
     it('SHOULD lock the routine row BEFORE reading the names, hand them to decide and insert once', async () => {
       const datasource = await setup();
       const decide = jest.fn().mockReturnValue([taskWrite]);

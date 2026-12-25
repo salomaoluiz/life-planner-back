@@ -101,7 +101,8 @@ export async function readFacts(
       mark,
       task: scheduled,
     }),
-    task,
+    // Spec 185: the attached task, so `writeOwner` compares against the owner of the open date of a floating task.
+    task: scheduled,
   };
 }
 // Runs `assertRequestable` for `requesterId` against facts read under the lock.

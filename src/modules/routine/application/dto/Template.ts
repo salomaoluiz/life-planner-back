@@ -13,7 +13,11 @@ import {
   RoutineNameSchema,
   TaskNameSchema,
 } from '@routine/application/dto/Routine';
-import { ROUTINE_TEMPLATE_LIMITS } from '@routine/domain/enum';
+import {
+  ROUTINE_ROOM_LIMITS,
+  ROUTINE_TEMPLATE_LIMITS,
+  RoutineScheduleMode,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const TemplateNameSchema = z.string().trim().min(1).max(ROUTINE_TEMPLATE_LIMITS.nameLength);
@@ -22,8 +26,12 @@ const TemplateNameSchema = z.string().trim().min(1).max(ROUTINE_TEMPLATE_LIMITS.
 // frequency/time shape errors are 422 from the value objects, the weight range is checked by the rules (WEIGHT_INVALID).
 export const TemplateTaskInputSchema = z.strictObject({
   frequency: RawObjectSchema,
+  maintenance: z.boolean().nullable().optional(),
   name: TaskNameSchema,
   notes: NotesSchema.optional(),
+  // Spec 185: the room NAME, resolved (or created) by the use case.
+  room: z.string().trim().max(ROUTINE_ROOM_LIMITS.nameLength).nullable().optional(),
+  scheduleMode: z.enum(RoutineScheduleMode).optional(),
   time: RawObjectSchema,
   weight: z.number().optional(),
 });
@@ -39,6 +47,8 @@ export const CreateRoutineWithTasksSchema = z.strictObject({
   description: DescriptionSchema.optional(),
   icon: IconSchema.optional(),
   iconCatalog: z.array(z.string()).optional(),
+  // Spec 185: the language of the rooms seeded for the owner.
+  locale: z.string().max(20).optional(),
   name: RoutineNameSchema,
   ownerId: IdSchema,
   ownerType: z.enum(OwnerType),
@@ -49,6 +59,7 @@ export type CreateRoutineWithTasksInput = z.input<typeof CreateRoutineWithTasksS
 export const AddTemplateTasksSchema = z.strictObject({
   ...ContextShape,
   clock: ClockSchema,
+  locale: z.string().max(20).optional(),
   routineId: IdSchema,
   tasks: TemplateTasksSchema,
 });

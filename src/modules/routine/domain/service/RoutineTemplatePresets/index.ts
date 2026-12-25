@@ -8,6 +8,7 @@ import {
   RoutineTemplateGroup,
   RoutineTimeKind,
 } from '@routine/domain/enum';
+import { roomPresetByKey, RoomPresetKey } from '@routine/domain/service/RoomPresets';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
@@ -19,8 +20,13 @@ export interface RoutinePreset {
   icon: string;
   key: string;
   name: string;
-  tasks: RoutineTemplateTaskEntity[];
+  tasks: PresetTask[];
 }
+// Spec 185: a preset task shows its room as `{ key, name }` (the name localized at read); applying it sends the NAME.
+export type PresetTask = { room: { key: RoomPresetKey; name: string } | null } & Omit<
+  RoutineTemplateTaskEntity,
+  'room'
+>;
 
 type Locale = 'en-US' | 'pt-BR';
 interface PresetSource {
@@ -34,7 +40,11 @@ interface PresetSource {
 }
 interface PresetTaskSource {
   frequency: TaskFrequency;
+  // undefined: false outside the HOME group, null (automatic) inside it.
+  maintenance?: boolean | null;
+  mode?: RoutineScheduleMode;
   name: Text;
+  room: null | RoomPresetKey;
   time: TaskTimeOfDay;
   weight: number;
 }
@@ -63,8 +73,10 @@ function task(
   frequency: TaskFrequency,
   time: TaskTimeOfDay,
   weight: number,
+  room: null | RoomPresetKey = null,
+  mode?: RoutineScheduleMode,
 ): PresetTaskSource {
-  return { frequency, name, time, weight };
+  return { frequency, mode, name, room, time, weight };
 }
 function text(en: string, pt: string): Text {
   return { 'en-US': en, 'pt-BR': pt };
@@ -99,11 +111,23 @@ const PRESETS: PresetSource[] = [
     name: text('Weekly cleaning', 'Limpeza da semana'),
     tasks: [
       task(text('Vacuum the house', 'Aspirar a casa'), week([1, 4]), ANY, 3),
-      task(text('Clean the bathrooms', 'Limpar os banheiros'), week([6]), MORNING, 4),
+      task(text('Clean the bathrooms', 'Limpar os banheiros'), week([6]), MORNING, 4, 'BATHROOM'),
       task(text('Mop the floor', 'Passar pano no chão'), week([3, 6]), ANY, 3),
-      task(text('Dust the furniture', 'Tirar o pó dos móveis'), week([6]), MORNING, 2),
-      task(text('Change the bed sheets', 'Trocar a roupa de cama'), week([6], 2), MORNING, 3),
-      task(text('Clean the fridge', 'Limpar a geladeira'), month(), ANY, 3),
+      task(
+        text('Dust the furniture', 'Tirar o pó dos móveis'),
+        week([6]),
+        MORNING,
+        2,
+        'LIVING_ROOM',
+      ),
+      task(
+        text('Change the bed sheets', 'Trocar a roupa de cama'),
+        week([6], 2),
+        MORNING,
+        3,
+        'BEDROOMS',
+      ),
+      task(text('Clean the fridge', 'Limpar a geladeira'), month(), ANY, 3, 'KITCHEN'),
     ],
   },
   {
@@ -117,9 +141,15 @@ const PRESETS: PresetSource[] = [
     key: 'HOME_KITCHEN',
     name: text('Everyday kitchen', 'Cozinha do dia a dia'),
     tasks: [
-      task(text('Do the dishes', 'Lavar a louça'), day(), EVENING, 2),
-      task(text('Clean the stove and sink', 'Limpar o fogão e a pia'), day(), EVENING, 2),
-      task(text('Take out the trash', 'Tirar o lixo'), week([1, 3, 5]), EVENING, 1),
+      task(text('Do the dishes', 'Lavar a louça'), day(), EVENING, 2, 'KITCHEN'),
+      task(
+        text('Clean the stove and sink', 'Limpar o fogão e a pia'),
+        day(),
+        EVENING,
+        2,
+        'KITCHEN',
+      ),
+      task(text('Take out the trash', 'Tirar o lixo'), week([1, 3, 5]), EVENING, 1, 'KITCHEN'),
       task(text("Plan the week's meals", 'Planejar o cardápio da semana'), week([7]), ANY, 2),
       task(text('Do the grocery shopping', 'Fazer as compras'), week([6]), MORNING, 3),
     ],
@@ -132,10 +162,77 @@ const PRESETS: PresetSource[] = [
     key: 'HOME_LAUNDRY',
     name: text('Laundry', 'Roupas'),
     tasks: [
-      task(text('Do the laundry', 'Lavar roupa'), week([2, 6]), MORNING, 2),
-      task(text('Fold and put away clothes', 'Dobrar e guardar a roupa'), week([2, 6]), EVENING, 2),
-      task(text('Iron clothes', 'Passar roupa'), week([7]), AFTERNOON, 3),
-      task(text('Wash the towels', 'Lavar as toalhas'), week([7]), MORNING, 2),
+      task(text('Do the laundry', 'Lavar roupa'), week([2, 6]), MORNING, 2, 'LAUNDRY'),
+      task(
+        text('Fold and put away clothes', 'Dobrar e guardar a roupa'),
+        week([2, 6]),
+        EVENING,
+        2,
+        'LAUNDRY',
+      ),
+      task(text('Iron clothes', 'Passar roupa'), week([7]), AFTERNOON, 3, 'LAUNDRY'),
+      task(text('Wash the towels', 'Lavar as toalhas'), week([7]), MORNING, 2, 'LAUNDRY'),
+    ],
+  },
+  {
+    color: '#475467',
+    description: text(
+      'Upkeep that comes back every few months.',
+      'Cuidados que voltam a cada alguns meses.',
+    ),
+    group: RoutineTemplateGroup.HOME,
+    icon: 'tools',
+    key: 'HOME_MAINTENANCE',
+    name: text('Home maintenance', 'Manutenção da casa'),
+    tasks: [
+      task(
+        text('Clean the air conditioner filter', 'Limpar o filtro do ar-condicionado'),
+        month(6),
+        ANY,
+        2,
+        'LIVING_ROOM',
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
+      task(
+        text('Change the water purifier refill', 'Trocar o refil do purificador de água'),
+        month(6),
+        ANY,
+        1,
+        'KITCHEN',
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
+      task(
+        text('Clean the water tank', "Limpar a caixa d'água"),
+        month(6),
+        ANY,
+        4,
+        null,
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
+      task(
+        text('Pest control', 'Dedetização'),
+        year(),
+        ANY,
+        3,
+        null,
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
+      task(
+        text('Clean the gutters', 'Limpar as calhas'),
+        year(),
+        ANY,
+        4,
+        'YARD',
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
+      task(
+        text('Check the fire extinguisher', 'Revisar o extintor'),
+        year(),
+        ANY,
+        1,
+        'GARAGE',
+        RoutineScheduleMode.FROM_LAST_DONE,
+      ),
     ],
   },
   {
@@ -290,6 +387,10 @@ export function routinePresets(locale?: string): {
   };
 }
 
+// HOME tasks stay automatic (null); every other group is kept off the Maintenance screen (false).
+function defaultMaintenance(source: PresetSource): boolean | null {
+  return source.group === RoutineTemplateGroup.HOME ? null : false;
+}
 function resolveLocale(locale?: string): Locale {
   return locale === 'pt-BR' ? 'pt-BR' : 'en-US';
 }
@@ -303,12 +404,16 @@ function toPreset(source: PresetSource, locale: Locale): RoutinePreset {
     name: source.name[locale],
     tasks: source.tasks.map((entry, position) => ({
       frequency: entry.frequency,
-      maintenance: null,
+      // PET, HEALTH, WORKOUT and STUDY tasks never land on the Maintenance screen; HOME ones stay automatic.
+      maintenance: entry.maintenance === undefined ? defaultMaintenance(source) : entry.maintenance,
       name: entry.name[locale],
       notes: null,
       position,
-      room: null,
-      scheduleMode: RoutineScheduleMode.CALENDAR,
+      room:
+        entry.room === null
+          ? null
+          : { key: entry.room, name: roomPresetByKey(entry.room, locale).name },
+      scheduleMode: entry.mode ?? RoutineScheduleMode.CALENDAR,
       time: entry.time,
       weight: entry.weight,
     })),

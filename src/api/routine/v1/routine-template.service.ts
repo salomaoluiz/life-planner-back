@@ -53,7 +53,10 @@ function toTemplateItem(
     taskPreview: view.taskPreview,
   };
 }
-function toTemplateTask(task: RoutineTemplateTaskEntity): TemplateTaskApiType {
+// Spec 185 (S4 adds the room, mode and maintenance to the output): a preset task carries its room as `{ key, name }`.
+function toTemplateTask(
+  task: Pick<RoutineTemplateTaskEntity, 'frequency' | 'name' | 'notes' | 'time' | 'weight'>,
+): TemplateTaskApiType {
   return {
     frequency: task.frequency,
     name: task.name,

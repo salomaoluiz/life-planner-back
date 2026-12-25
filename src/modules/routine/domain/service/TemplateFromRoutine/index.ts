@@ -8,6 +8,8 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 // weights, a personal one stores the default. No dates, assignees or rotation travel.
 export function templateTasksFromRoutine(input: {
   ownerType: OwnerType;
+  // Spec 185: the rooms of the routine's owner, to turn a room id into the NAME the template stores.
+  rooms?: { id: string; name: string }[];
   tasks: RoutineTaskEntity[];
 }): RoutineTemplateTaskEntity[] {
   return input.tasks
@@ -23,8 +25,8 @@ export function templateTasksFromRoutine(input: {
       name: task.name,
       notes: task.notes,
       position,
-      // Spec 185: the room NAME travels (resolved by name key in the target owner); the use case fills it from the rooms it reads.
-      room: null,
+      // Spec 185: the room NAME travels (resolved by name key in the target owner); never `lastDoneBefore`.
+      room: input.rooms?.find((room) => room.id === task.roomId)?.name ?? null,
       scheduleMode: task.scheduleMode,
       time: task.time,
       weight: input.ownerType === OwnerType.FAMILY ? task.weight : ROUTINE_TASK_WEIGHT.DEFAULT,

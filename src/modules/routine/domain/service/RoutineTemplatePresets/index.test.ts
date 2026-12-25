@@ -1,4 +1,5 @@
 import { RoutineFrequencyKind, RoutineTemplateGroup, RoutineTimeKind } from '@routine/domain/enum';
+import { ROOM_PRESET_KEYS } from '@routine/domain/service/RoomPresets';
 import {
   assertTemplateName,
   assertTemplateTasks,
@@ -11,6 +12,7 @@ const COUNTS: Record<string, number> = {
   HEALTH_DAILY_MEDICINE: 3,
   HOME_KITCHEN: 5,
   HOME_LAUNDRY: 4,
+  HOME_MAINTENANCE: 6,
   HOME_WEEKLY_CLEANING: 6,
   PET_CAT: 6,
   PET_DOG: 8,
@@ -38,14 +40,14 @@ describe('RoutineTemplatePresets', () => {
     ]);
   });
 
-  it('SHOULD have the 11 presets with their task counts', () => {
+  it('SHOULD have the 12 presets with their task counts', () => {
     const { presets } = routinePresets();
 
     expect(presets.map((preset) => preset.key)).toEqual(PRESET_KEYS);
     expect(Object.fromEntries(presets.map((preset) => [preset.key, preset.tasks.length]))).toEqual(
       COUNTS,
     );
-    expect(PRESET_KEYS).toHaveLength(11);
+    expect(PRESET_KEYS).toHaveLength(12);
   });
 
   it('SHOULD match the spot checks of the table', () => {
@@ -80,7 +82,9 @@ describe('RoutineTemplatePresets', () => {
     for (const preset of routinePresets(locale).presets) {
       expect(assertTemplateName(preset.name)).toBe(preset.name);
       expect(assertTemplateName(preset.description === '' ? 'x' : preset.name)).toBeTruthy();
-      expect(() => assertTemplateTasks(preset.tasks)).not.toThrow();
+      expect(() =>
+        assertTemplateTasks(preset.tasks.map((entry) => ({ ...entry, room: entry.room?.name }))),
+      ).not.toThrow();
       expect(preset.tasks.every((entry) => entry.notes === null)).toBe(true);
       expect(preset.color).toMatch(/^#[0-9A-F]{6}$/);
     }
@@ -92,12 +96,106 @@ describe('RoutineTemplatePresets', () => {
         color: preset.color,
         icon: preset.icon,
         key: preset.key,
-        tasks: preset.tasks.map(({ frequency, time, weight }) => ({ frequency, time, weight })),
+        tasks: preset.tasks.map(({ frequency, maintenance, room, scheduleMode, time, weight }) => ({
+          frequency,
+          maintenance,
+          room: room?.key ?? null,
+          scheduleMode,
+          time,
+          weight,
+        })),
       }));
     }
 
     expect(strip('pt-BR')).toEqual(strip('en-US'));
     expect(routinePresets('xx')).toEqual(routinePresets('en-US'));
     expect(routinePresets(undefined)).toEqual(routinePresets('en-US'));
+  });
+
+  it('SHOULD have 12 presets in 5 groups with 4 in HOME AND the new one after the laundry (spec 185)', () => {
+    const { groups, presets } = routinePresets();
+
+    expect(groups).toHaveLength(5);
+    expect(presets.filter((preset) => preset.group === RoutineTemplateGroup.HOME)).toHaveLength(4);
+    expect(PRESET_KEYS.indexOf('HOME_MAINTENANCE')).toBe(PRESET_KEYS.indexOf('HOME_LAUNDRY') + 1);
+  });
+
+  it('SHOULD define the six tasks of Home maintenance in both languages', () => {
+    const pt = findPreset('HOME_MAINTENANCE', 'pt-BR');
+    const en = findPreset('HOME_MAINTENANCE', 'en-US');
+
+    expect(en).toMatchObject({ color: '#475467', icon: 'tools', name: 'Home maintenance' });
+    expect(pt).toMatchObject({
+      description: 'Cuidados que voltam a cada alguns meses.',
+      name: 'Manutenção da casa',
+    });
+    expect(
+      en?.tasks.map((entry) => [
+        entry.name,
+        entry.frequency,
+        entry.room?.key ?? null,
+        entry.weight,
+        entry.scheduleMode,
+        entry.maintenance,
+        entry.time.kind,
+      ]),
+    ).toEqual(
+      [
+        ['Clean the air conditioner filter', 6, 'MONTH', 'LIVING_ROOM', 2],
+        ['Change the water purifier refill', 6, 'MONTH', 'KITCHEN', 1],
+        ['Clean the water tank', 6, 'MONTH', null, 4],
+        ['Pest control', 1, 'YEAR', null, 3],
+        ['Clean the gutters', 1, 'YEAR', 'YARD', 4],
+        ['Check the fire extinguisher', 1, 'YEAR', 'GARAGE', 1],
+      ].map(([name, interval, unit, room, weight]) => [
+        name,
+        { interval, kind: 'INTERVAL', unit },
+        room,
+        weight,
+        'FROM_LAST_DONE',
+        null,
+        'ANY',
+      ]),
+    );
+    expect(pt?.tasks[0].name).toBe('Limpar o filtro do ar-condicionado');
+    expect(pt?.tasks[0].room).toEqual({ key: 'LIVING_ROOM', name: 'Sala' });
+  });
+
+  it('SHOULD set the rooms of FR 26 AND maintenance false outside HOME', () => {
+    function rooms(key: string) {
+      return Object.fromEntries(
+        findPreset(key)?.tasks.map((entry) => [entry.name, entry.room?.key ?? null]) ?? [],
+      );
+    }
+
+    expect(rooms('HOME_WEEKLY_CLEANING')).toMatchObject({
+      'Change the bed sheets': 'BEDROOMS',
+      'Clean the bathrooms': 'BATHROOM',
+      'Clean the fridge': 'KITCHEN',
+      'Dust the furniture': 'LIVING_ROOM',
+      'Vacuum the house': null,
+    });
+    expect(Object.values(rooms('HOME_LAUNDRY')).every((room) => room === 'LAUNDRY')).toBe(true);
+    expect(rooms('HOME_KITCHEN')).toMatchObject({
+      'Clean the stove and sink': 'KITCHEN',
+      'Do the dishes': 'KITCHEN',
+      'Take out the trash': 'KITCHEN',
+    });
+
+    for (const preset of routinePresets().presets) {
+      const expected = preset.group === RoutineTemplateGroup.HOME ? null : false;
+
+      expect(preset.tasks.every((entry) => entry.maintenance === expected)).toBe(true);
+    }
+  });
+
+  it('SHOULD only use room keys of RoomPresets', () => {
+    const keys = new Set(ROOM_PRESET_KEYS as readonly string[]);
+
+    for (const preset of routinePresets().presets) {
+      for (const entry of preset.tasks) {
+        expect(entry.room === null || keys.has(entry.room.key)).toBe(true);
+      }
+    }
   });
 });
