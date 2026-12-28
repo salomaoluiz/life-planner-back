@@ -1,0 +1,97 @@
+import { faker } from '@faker-js/faker';
+import { Test } from '@nestjs/testing';
+
+import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
+import { RoutineController } from '@api/routine/v1/routine.controller';
+import { RoutineService } from '@api/routine/v1/routine.service';
+import { ValidationError } from '@shared/domain/error/ValidationError';
+import { JwtPayload } from '@shared/infra/jwt/types';
+
+const userId = faker.string.uuid();
+const id = faker.string.uuid();
+const taskId = faker.string.uuid();
+const ownerId = faker.string.uuid();
+const request = { user: { id: userId } } as JwtPayload & Request;
+const result = { ok: true };
+const service = {
+  create: jest.fn(),
+  createTask: jest.fn(),
+  delete: jest.fn(),
+  deleteTask: jest.fn(),
+  get: jest.fn(),
+  list: jest.fn(),
+  update: jest.fn(),
+  updateTask: jest.fn(),
+};
+
+let routines: RoutineController;
+let tasks: RoutineTaskController;
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  Object.values(service).forEach((spy) => spy.mockResolvedValue(result));
+
+  const module = await Test.createTestingModule({
+    controllers: [RoutineTaskController, RoutineController],
+    providers: [{ provide: RoutineService, useValue: service }],
+  }).compile();
+
+  routines = module.get(RoutineController);
+  tasks = module.get(RoutineTaskController);
+});
+
+describe('RoutineController', () => {
+  it('SHOULD list with the validated query (archived defaults to false)', async () => {
+    expect(await routines.list(request, {})).toBe(result);
+    await routines.list(request, { archived: 'true', cursor: 'abc', ownerId });
+
+    expect(service.list).toHaveBeenNthCalledWith(1, userId, { archived: false });
+    expect(service.list).toHaveBeenNthCalledWith(2, userId, {
+      archived: true,
+      cursor: 'abc',
+      ownerId,
+    });
+    await expect(routines.list(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+    await expect(routines.list(request, { archived: 'maybe' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD pass the routine routes to the service with the caller', async () => {
+    const body = { name: 'House' };
+
+    await routines.create(request, body);
+    await routines.get(request, id);
+    await routines.update(request, id, { archived: true });
+    await routines.delete(request, id);
+    await routines.createTask(request, id, { name: 'Trash' });
+
+    expect(service.create).toHaveBeenCalledWith(userId, body);
+    expect(service.get).toHaveBeenCalledWith(userId, id);
+    expect(service.update).toHaveBeenCalledWith(userId, id, { archived: true });
+    expect(service.delete).toHaveBeenCalledWith(userId, id);
+    expect(service.createTask).toHaveBeenCalledWith(userId, id, { name: 'Trash' });
+  });
+});
+
+describe('RoutineTaskController', () => {
+  it('SHOULD pass the task routes to the service with the caller', async () => {
+    await tasks.update(request, taskId, { archived: false });
+    await tasks.delete(request, taskId);
+
+    expect(service.updateTask).toHaveBeenCalledWith(userId, taskId, { archived: false });
+    expect(service.deleteTask).toHaveBeenCalledWith(userId, taskId);
+  });
+
+  it('SHOULD be registered before the routine controller (so `tasks` is never a routine id)', () => {
+    const controllers = Reflect.getMetadata(
+      'controllers',
+      jest.requireActual('@api/routine/routine.module').RoutineAPIModule,
+    ) as unknown[];
+
+    expect(controllers).toEqual([RoutineTaskController, RoutineController]);
+  });
+
+  it('SHOULD route PATCH routines/tasks/<uuid> to the task controller (path metadata)', () => {
+    expect(Reflect.getMetadata('path', RoutineTaskController)).toBe('routines/tasks');
+    expect(Reflect.getMetadata('path', RoutineController)).toBe('routines');
+  });
+});

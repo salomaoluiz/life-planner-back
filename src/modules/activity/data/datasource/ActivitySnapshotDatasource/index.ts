@@ -4,6 +4,7 @@ import { FINANCE_SNAPSHOTS } from '@activity/data/datasource/ActivitySnapshotDat
 import { GROUP_READERS } from '@activity/data/datasource/ActivitySnapshotDatasource/groups';
 import { SnapshotReader } from '@activity/data/datasource/ActivitySnapshotDatasource/helpers';
 import { INVESTMENT_SNAPSHOTS } from '@activity/data/datasource/ActivitySnapshotDatasource/investment';
+import { ROUTINE_SNAPSHOTS } from '@activity/data/datasource/ActivitySnapshotDatasource/routine';
 import { TRAVEL_SNAPSHOTS } from '@activity/data/datasource/ActivitySnapshotDatasource/travel';
 import { ActivityItemInput } from '@activity/domain/entity/ActivityEntry';
 import { ActivitySnapshot } from '@activity/domain/entity/ActivitySnapshot';
@@ -13,6 +14,7 @@ import { Database } from '@shared/infra/db/Database';
 const READERS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   ...FINANCE_SNAPSHOTS,
   ...INVESTMENT_SNAPSHOTS,
+  ...ROUTINE_SNAPSHOTS,
   ...TRAVEL_SNAPSHOTS,
 };
 

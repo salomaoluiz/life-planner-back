@@ -19,6 +19,7 @@ import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
@@ -56,6 +57,7 @@ export class FamilyMemberService {
     private readonly removeFamilyAccountFavoritesUseCase: RemoveFamilyAccountFavoritesUseCase,
     private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly unlinkUserRowsFromFamilyTripsUseCase: UnlinkUserRowsFromFamilyTripsUseCase,
+    private readonly removeRoutineAssigneesByMemberUseCase: RemoveRoutineAssigneesByMemberUseCase,
     private readonly removeFamilyNotificationsUseCase: RemoveFamilyNotificationsUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
@@ -112,6 +114,11 @@ export class FamilyMemberService {
       });
       // Spec 144 section 4 (P10): their personal rows linked to the family's trips leave the trips.
       await this.unlinkUserRowsFromFamilyTripsUseCase.execute({
+        familyId: removed.familyId,
+        userId: removed.userId,
+      });
+      // Spec 173 section 4: their assignee rows on the family's tasks go (a task with none means any member).
+      await this.removeRoutineAssigneesByMemberUseCase.execute({
         familyId: removed.familyId,
         userId: removed.userId,
       });

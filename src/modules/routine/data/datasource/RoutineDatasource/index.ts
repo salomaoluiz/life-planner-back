@@ -1,0 +1,325 @@
+import { Injectable } from '@nestjs/common';
+
+import { OwnerType, Prisma } from '@db/client';
+import {
+  frequencyColumns,
+  timeColumns,
+  toDay,
+} from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import {
+  IRoutineDatasource,
+  RoutineCountRow,
+  RoutineListQuery,
+  RoutineListRow,
+  RoutineRow,
+  RoutineSummaryRow,
+  RoutineTaskRow,
+  TASK_INCLUDE,
+} from '@routine/data/repository/datasource/IRoutineDatasource';
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
+import {
+  RoutineTaskUpdate,
+  RoutineTaskWrite,
+  RoutineUpdate,
+  RoutineWrite,
+} from '@routine/domain/repository';
+import { Database } from '@shared/infra/db/Database';
+
+function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql {
+  return Prisma.join(
+    owners.map(
+      (access) =>
+        Prisma.sql`(r."owner" = ${access.owner}::"OwnerType" AND r."owner_id" = ${access.ownerId})`,
+    ),
+    ' OR ',
+  );
+}
+// A concurrent write that slips past the name check hits the partial unique index.
+function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    return new RoutineError(code, 'The name is already in use');
+  }
+
+  return error;
+}
+function taskData(
+  write: Partial<RoutineTaskWrite>,
+): Omit<Prisma.RoutineTaskUncheckedUpdateInput, 'assignees'> {
+  return {
+    ...(write.name === undefined ? {} : { name: write.name }),
+    ...(write.notes === undefined ? {} : { notes: write.notes }),
+    ...(write.frequency === undefined ? {} : frequencyColumns(write.frequency)),
+    ...(write.startDate === undefined ? {} : { start_date: toDay(write.startDate) }),
+    ...(write.endDate === undefined
+      ? {}
+      : { end_date: write.endDate === null ? null : toDay(write.endDate) }),
+    ...(write.time === undefined ? {} : timeColumns(write.time)),
+  };
+}
+
+@Injectable()
+export class RoutineDatasource implements IRoutineDatasource {
+  constructor(private readonly db: Database) {}
+
+  async countActiveRoutines(owner: OwnerType, ownerId: string): Promise<number> {
+    return this.db.client.routine.count({
+      where: { archived_at: null, owner, owner_id: ownerId },
+    });
+  }
+
+  async countActiveTasks(routineId: string): Promise<number> {
+    return this.db.client.routineTask.count({
+      where: { archived_at: null, routine_id: routineId },
+    });
+  }
+
+  async countByOwners(
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[],
+  ): Promise<RoutineCountRow[]> {
+    return this.db.client.$queryRaw<RoutineCountRow[]>`
+      SELECT (r."archived_at" IS NOT NULL) AS archived, count(*)::int AS count
+      FROM "routines" r
+      WHERE ${ownersSql(owners)}
+      GROUP BY 1`;
+  }
+
+  async createRoutine(write: RoutineWrite, creatorId: string): Promise<RoutineRow> {
+    try {
+      return await this.db.client.routine.create({
+        data: {
+          color: write.color,
+          creator_id: creatorId,
+          description: write.description,
+          icon: write.icon,
+          name: write.name,
+          owner: write.owner,
+          owner_id: write.ownerId,
+        },
+      });
+    } catch (error) {
+      throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
+    }
+  }
+
+  async createTask(
+    routineId: string,
+    write: RoutineTaskWrite,
+    creatorId: string,
+  ): Promise<RoutineTaskRow> {
+    try {
+      return await this.db.client.routineTask.create({
+        data: {
+          ...(taskData(write) as Prisma.RoutineTaskUncheckedCreateInput),
+          assignees: { create: write.assigneeIds.map((user_id) => ({ user_id })) },
+          creator_id: creatorId,
+          routine_id: routineId,
+        },
+        include: TASK_INCLUDE,
+      });
+    } catch (error) {
+      throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);
+    }
+  }
+
+  async deleteAssigneesByMember(familyId: string, userId: string): Promise<number> {
+    const result = await this.db.client.routineTaskAssignee.deleteMany({
+      where: {
+        task: { routine: { owner: 'FAMILY', owner_id: familyId } },
+        user_id: userId,
+      },
+    });
+
+    return result.count;
+  }
+
+  async deleteByOwner(owner: OwnerType, ownerId: string): Promise<number> {
+    const result = await this.db.client.routine.deleteMany({
+      where: { owner, owner_id: ownerId },
+    });
+
+    return result.count;
+  }
+
+  async deleteRoutine(id: string): Promise<number> {
+    const tasks = await this.db.client.routineTask.count({ where: { routine_id: id } });
+
+    await this.db.client.routine.delete({ where: { id } });
+
+    return tasks;
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    await this.db.client.routineTask.delete({ where: { id } });
+  }
+
+  async existsRoutineName(
+    owner: OwnerType,
+    ownerId: string,
+    name: string,
+    exceptId?: string,
+  ): Promise<boolean> {
+    const rows = await this.db.client.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "routines"
+      WHERE "owner" = ${owner}::"OwnerType" AND "owner_id" = ${ownerId} AND "archived_at" IS NULL
+        AND lower(immutable_unaccent("name")) = lower(immutable_unaccent(${name}::text))
+        AND (${exceptId ?? null}::text IS NULL OR "id" <> ${exceptId ?? null}::text)
+      LIMIT 1`;
+
+    return rows.length > 0;
+  }
+
+  async existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean> {
+    const rows = await this.db.client.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "routine_tasks"
+      WHERE "routine_id" = ${routineId} AND "archived_at" IS NULL
+        AND lower(immutable_unaccent("name")) = lower(immutable_unaccent(${name}::text))
+        AND (${exceptId ?? null}::text IS NULL OR "id" <> ${exceptId ?? null}::text)
+      LIMIT 1`;
+
+    return rows.length > 0;
+  }
+
+  async findArchivedTasks(
+    routineId: string,
+    limit: number,
+  ): Promise<{ archived_at: Date; id: string; name: string }[]> {
+    const rows = await this.db.client.routineTask.findMany({
+      orderBy: [{ archived_at: 'desc' }, { id: 'asc' }],
+      select: { archived_at: true, id: true, name: true },
+      take: limit,
+      where: { archived_at: { not: null }, routine_id: routineId },
+    });
+
+    return rows as { archived_at: Date; id: string; name: string }[];
+  }
+
+  async findRoutineById(id: string): Promise<null | RoutineRow> {
+    return this.db.client.routine.findUnique({ where: { id } });
+  }
+
+  // One query for the task count, the first 3 names and the assignee union of every routine in `routineIds`.
+  async findSummaries(routineIds: string[]): Promise<RoutineSummaryRow[]> {
+    if (routineIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.$queryRaw<RoutineSummaryRow[]>`
+      SELECT r."id" AS routine_id,
+        (SELECT count(*)::int FROM "routine_tasks" t
+          WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL) AS task_count,
+        (SELECT coalesce(array_agg(n."name" ORDER BY n."sort_key", n."id"), '{}'::text[])
+          FROM (SELECT t."name", t."id", lower(immutable_unaccent(t."name")) AS sort_key
+            FROM "routine_tasks" t
+            WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL
+            ORDER BY sort_key, t."id" LIMIT 3) n) AS task_preview,
+        (SELECT coalesce(array_agg(DISTINCT a."user_id"), '{}'::text[])
+          FROM "routine_task_assignees" a JOIN "routine_tasks" t ON t."id" = a."task_id"
+          WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL) AS assignee_ids
+      FROM "routines" r
+      WHERE r."id" = ANY(${routineIds}::text[])`;
+  }
+
+  async findTaskById(taskId: string): Promise<null | RoutineTaskRow> {
+    return this.db.client.routineTask.findUnique({
+      include: TASK_INCLUDE,
+      where: { id: taskId },
+    });
+  }
+
+  async findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskRow[]> {
+    return this.db.client.routineTask.findMany({
+      include: TASK_INCLUDE,
+      take: limit,
+      where: { archived_at: null, routine_id: routineId },
+    });
+  }
+
+  // FR 20: ONE raw query for the page, ordered by `(lower(immutable_unaccent(name)), id)`.
+  async listPage(query: RoutineListQuery): Promise<RoutineListRow[]> {
+    const after = query.cursor
+      ? Prisma.sql`AND (lower(immutable_unaccent(r."name")), r."id") > (${query.cursor.key}::text, ${query.cursor.id}::text)`
+      : Prisma.empty;
+    const archived = query.archived
+      ? Prisma.sql`r."archived_at" IS NOT NULL`
+      : Prisma.sql`r."archived_at" IS NULL`;
+
+    return this.db.client.$queryRaw<RoutineListRow[]>`
+      SELECT r.*, lower(immutable_unaccent(r."name")) AS sort_key
+      FROM "routines" r
+      WHERE (${ownersSql(query.owners)}) AND ${archived} ${after}
+      ORDER BY sort_key, r."id"
+      LIMIT ${query.limit}`;
+  }
+
+  async moveRoutine(
+    id: string,
+    owner: OwnerType,
+    ownerId: string,
+    assigneeUserId: string,
+  ): Promise<RoutineRow> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        const routine = await tx.routine.update({
+          data: { owner, owner_id: ownerId },
+          where: { id },
+        });
+        const tasks = await tx.routineTask.findMany({
+          select: { id: true },
+          where: { routine_id: id },
+        });
+        const taskIds = tasks.map((task) => task.id);
+
+        await tx.routineTaskAssignee.deleteMany({ where: { task_id: { in: taskIds } } });
+        await tx.routineTaskAssignee.createMany({
+          data: taskIds.map((task_id) => ({ task_id, user_id: assigneeUserId })),
+        });
+
+        return routine;
+      });
+    } catch (error) {
+      throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
+    }
+  }
+
+  async updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineRow> {
+    try {
+      return await this.db.client.routine.update({
+        data: {
+          ...(update.name === undefined ? {} : { name: update.name }),
+          ...(update.description === undefined ? {} : { description: update.description }),
+          ...(update.color === undefined ? {} : { color: update.color }),
+          ...(update.icon === undefined ? {} : { icon: update.icon }),
+          ...(update.archivedAt === undefined ? {} : { archived_at: update.archivedAt }),
+        },
+        where: { id },
+      });
+    } catch (error) {
+      throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
+    }
+  }
+
+  async updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskRow> {
+    try {
+      return await this.db.client.routineTask.update({
+        data: {
+          ...taskData(update),
+          ...(update.archivedAt === undefined ? {} : { archived_at: update.archivedAt }),
+          ...(update.assigneeIds === undefined
+            ? {}
+            : {
+                assignees: {
+                  create: update.assigneeIds.map((user_id) => ({ user_id })),
+                  deleteMany: {},
+                },
+              }),
+        },
+        include: TASK_INCLUDE,
+        where: { id },
+      });
+    } catch (error) {
+      throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { FinanceModule } from '@finance/finance.module';
 import { HasInvestmentsByOwnerUseCase } from '@investment/application/use-case/HasInvestmentsByOwnerUseCase';
 import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
+import { RoutineModule } from '@routine/routine.module';
 import { HasStockItemsByOwnerUseCase } from '@stock/application/use-case/HasStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
 import { TravelModule } from '@travel/travel.module';
@@ -25,6 +26,7 @@ import { UserModule } from '@user/user.module';
     FinanceModule,
     InvestmentModule,
     NotificationModule,
+    RoutineModule,
     StockModule,
     TravelModule,
     UserModule,

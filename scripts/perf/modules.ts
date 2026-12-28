@@ -5,6 +5,7 @@ export type PerfModule =
   | 'health'
   | 'investment'
   | 'notification'
+  | 'routine'
   | 'stock'
   | 'travel'
   | 'user'
@@ -17,6 +18,7 @@ export const PERF_MODULES: PerfModule[] = [
   'health',
   'investment',
   'notification',
+  'routine',
   'stock',
   'travel',
   'user',
@@ -34,6 +36,7 @@ const FOLDER_TO_MODULE: Record<string, PerfModule> = {
   health: 'health',
   investment: 'investment',
   notification: 'notification',
+  routine: 'routine',
   stock: 'stock',
   travel: 'travel',
   user: 'user',

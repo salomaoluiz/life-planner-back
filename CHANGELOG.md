@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.35.0] - 2026-12-23
+
+### Added
+
+- Routines and tasks API (spec 173): `GET|POST /routines`, `GET|PATCH|DELETE /routines/:id`, `POST /routines/:id/tasks` and `PATCH|DELETE /routines/tasks/:taskId`; a routine is a group with color, icon and a personal or family owner, holding tasks with a frequency (every n days/weeks/months/years, days of the week, times a week, once), a time of day and assignees.
+- Pure `RoutineSchedule` (due dates and weekly targets from the frequency) and archive, reactivate, move to a family (personal only) and delete for routines and tasks, with the 422 codes of the contract.
+- Activity history module `ROUTINE` (entities `ROUTINE` and `ROUTINE_TASK`); family delete and account deletion remove routines, and a member who leaves loses their assignee rows.
+- Migrations `20261231100100_activity_routine_types` and `20261231100200_routines_base` (additive: new tables, types and indexes only).
+
 ## [9.34.0] - 2026-12-23
 
 ### Added

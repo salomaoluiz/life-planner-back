@@ -45,6 +45,9 @@ model User {
   activity_entries                ActivityEntry[]
   notification_items              NotificationItem[]
   trips_created                   Trip[]
+  routines_created                Routine[]
+  routine_tasks_created           RoutineTask[]
+  routine_task_assignees          RoutineTaskAssignee[]
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
@@ -2140,6 +2143,7 @@ enum ActivityModule {
   FINANCE
   INVESTMENT
   TRAVEL
+  ROUTINE
 }
 
 enum ActivityAction {
@@ -2203,6 +2207,8 @@ enum ActivityEntityType {
   TRIP_SETTLEMENT
   TRIP_SAVINGS_GOAL
   TRIP_CURRENCY_PLAN
+  ROUTINE
+  ROUTINE_TASK
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3514,4 +3520,85 @@ model FinanceGoalMonth {
 
   @@id([goal_id, month])
   @@map("finance_goal_months")
+}
+
+// Spec 173: routines (a group with color, icon and owner) holding tasks with a frequency, a time of day and assignees.
+enum RoutineFrequencyKind {
+  INTERVAL
+  TIMES_PER_WEEK
+  ONCE
+}
+
+enum RoutineTimeKind {
+  EXACT
+  PERIOD
+  ANY
+}
+
+enum RoutineDayPeriod {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+model Routine {
+  id          String    @id @default(uuid())
+  owner       OwnerType
+  owner_id    String
+  creator_id  String?
+  name        String    @db.VarChar(60)
+  description String?   @db.VarChar(500)
+  color       String    @db.VarChar(7)
+  icon        String    @db.VarChar(64)
+  archived_at DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @updatedAt @db.Timestamptz(6)
+
+  creator User?         @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  tasks   RoutineTask[]
+
+  @@index([owner, owner_id, archived_at])
+  @@map("routines")
+}
+
+model RoutineTask {
+  id                 String               @id @default(uuid())
+  routine_id         String
+  creator_id         String?
+  name               String               @db.VarChar(80)
+  notes              String?              @db.VarChar(1000)
+  frequency_kind     RoutineFrequencyKind
+  frequency_unit     RecurrenceUnit?
+  frequency_interval Int?
+  // Bit mask, bit 0 = Monday ... bit 6 = Sunday; only for a WEEK interval.
+  weekdays           Int?                 @db.SmallInt
+  times_per_week     Int?                 @db.SmallInt
+  start_date         DateTime             @db.Date
+  end_date           DateTime?            @db.Date
+  time_kind          RoutineTimeKind
+  time_of_day        DateTime?            @db.Time(0)
+  day_period         RoutineDayPeriod?
+  archived_at        DateTime?            @db.Timestamptz(6)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @updatedAt @db.Timestamptz(6)
+
+  routine   Routine                @relation(fields: [routine_id], references: [id], onDelete: Cascade)
+  creator   User?                  @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  assignees RoutineTaskAssignee[]
+
+  @@index([routine_id])
+  @@map("routine_tasks")
+}
+
+model RoutineTaskAssignee {
+  task_id    String
+  user_id    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  task RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, user_id])
+  @@index([user_id])
+  @@map("routine_task_assignees")
 }

@@ -1,0 +1,89 @@
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import {
+  RoutineCounts,
+  RoutineEntity,
+  RoutineSummaryData,
+} from '@routine/domain/entity/RoutineEntity';
+import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
+import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
+import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+export interface IRoutineRepository {
+  countActiveRoutines(owner: OwnerType, ownerId: string): Promise<number>;
+  countActiveTasks(routineId: string): Promise<number>;
+  countByOwners(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<RoutineCounts>;
+  createRoutine(write: RoutineWrite, creatorId: string): Promise<RoutineEntity>;
+  createTask(
+    routineId: string,
+    write: RoutineTaskWrite,
+    creatorId: string,
+  ): Promise<RoutineTaskEntity>;
+  deleteAssigneesByMember(familyId: string, userId: string): Promise<number>;
+  deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  // The number of tasks that went with it.
+  deleteRoutine(id: string): Promise<number>;
+  deleteTask(id: string): Promise<void>;
+  existsRoutineName(
+    owner: OwnerType,
+    ownerId: string,
+    name: string,
+    exceptId?: string,
+  ): Promise<boolean>;
+  existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean>;
+  findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskView[]>;
+  findRoutineById(id: string): Promise<null | RoutineEntity>;
+  findSummary(routineId: string): Promise<RoutineSummaryData>;
+  findTaskById(taskId: string): Promise<null | RoutineTaskEntity>;
+  findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskEntity[]>;
+  listPage(params: RoutineListParams): Promise<RoutineListRow[]>;
+  // FR 19: the owner changes AND the moving user becomes the single assignee of every task, in one transaction.
+  moveRoutine(
+    id: string,
+    owner: OwnerType,
+    ownerId: string,
+    assigneeUserId: string,
+  ): Promise<RoutineEntity>;
+  updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineEntity>;
+  updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskEntity>;
+}
+export interface RoutineListParams {
+  archived: boolean;
+  cursor: null | RoutineCursor;
+  // One more than the page size is read to know whether a next page exists.
+  limit: number;
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+}
+export interface RoutineListRow extends RoutineSummaryData {
+  // `lower(immutable_unaccent(name))`, the keyset key.
+  routine: RoutineEntity;
+  sortKey: string;
+}
+export interface RoutineTaskUpdate extends Partial<RoutineTaskWrite> {
+  archivedAt?: Date | null;
+}
+export interface RoutineTaskWrite {
+  assigneeIds: string[];
+  endDate: null | string;
+  frequency: TaskFrequency;
+  name: string;
+  notes: null | string;
+  startDate: string;
+  time: TaskTimeOfDay;
+}
+export interface RoutineUpdate {
+  archivedAt?: Date | null;
+  color?: string;
+  description?: null | string;
+  icon?: string;
+  name?: string;
+}
+export interface RoutineWrite {
+  color: string;
+  description: null | string;
+  icon: string;
+  name: string;
+  owner: OwnerType;
+  ownerId: string;
+}

@@ -1,0 +1,174 @@
+import { z } from 'zod';
+
+import { ROUTINE_LIMITS } from '@routine/domain/enum';
+import { decodeRoutineCursor } from '@routine/domain/service/RoutineCursor';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const IdSchema = z.string().min(1);
+const AccessibleOwnersSchema = z.array(
+  z.object({
+    archived: z.boolean().optional(),
+    owner: z.enum(OwnerType),
+    ownerId: IdSchema,
+  }),
+);
+const DaySchema = z.iso.date();
+const RoutineNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.routineNameLength);
+const TaskNameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.taskNameLength);
+const ColorSchema = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/)
+  .transform((value) => value.toUpperCase());
+// "" and null both clear the text.
+const DescriptionSchema = z
+  .string()
+  .trim()
+  .max(ROUTINE_LIMITS.descriptionLength)
+  .nullable()
+  .transform((value) => (value === '' ? null : value));
+const NotesSchema = z
+  .string()
+  .trim()
+  .max(ROUTINE_LIMITS.notesLength)
+  .nullable()
+  .transform((value) => (value === '' ? null : value));
+// The shape of frequency and time is checked by the value objects (a logical error is a 422 with its code).
+const RawObjectSchema = z.record(z.string(), z.unknown());
+const IconSchema = z.string().min(1).max(64);
+// Resolves the accepted member ids of a family; the API layer owns the family lookup.
+const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
+  (value) => typeof value === 'function',
+);
+
+// Fields the API layer adds; never taken from the client.
+const ContextShape = {
+  accessibleOwners: AccessibleOwnersSchema,
+  userId: IdSchema,
+};
+
+export const CreateRoutineSchema = z.strictObject({
+  ...ContextShape,
+  color: ColorSchema.optional(),
+  description: DescriptionSchema.optional(),
+  icon: IconSchema.optional(),
+  // The icon names of the shared catalog, resolved by the API layer only when an icon is sent.
+  iconCatalog: z.array(z.string()).optional(),
+  name: RoutineNameSchema,
+  ownerId: IdSchema,
+  ownerType: z.enum(OwnerType),
+});
+export type CreateRoutineInput = z.input<typeof CreateRoutineSchema>;
+
+// Decision 4: three exclusive shapes: fields, `archived` alone, or the move alone.
+export const UpdateRoutineSchema = z
+  .strictObject({
+    ...ContextShape,
+    archived: z.boolean().optional(),
+    color: ColorSchema.optional(),
+    description: DescriptionSchema.optional(),
+    icon: IconSchema.optional(),
+    iconCatalog: z.array(z.string()).optional(),
+    id: IdSchema,
+    name: RoutineNameSchema.optional(),
+    ownerId: IdSchema.optional(),
+    ownerType: z.enum(OwnerType).optional(),
+  })
+  .superRefine((value, context) => {
+    const fields = ['color', 'description', 'icon', 'name'].filter(
+      (key) => (value as Record<string, unknown>)[key] !== undefined,
+    );
+    const moving = value.ownerType !== undefined || value.ownerId !== undefined;
+    const shapes = [value.archived !== undefined, moving, fields.length > 0].filter(Boolean);
+
+    if (shapes.length !== 1) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Send fields, archived or the new owner, one at a time',
+      });
+    }
+
+    if (moving && (value.ownerType === undefined || value.ownerId === undefined)) {
+      context.addIssue({ code: 'custom', message: 'ownerType and ownerId go together' });
+    }
+  });
+export type UpdateRoutineInput = z.input<typeof UpdateRoutineSchema>;
+
+export const ListRoutinesSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  archived: z.boolean().default(false),
+  cursor: z
+    .string()
+    .max(300)
+    .refine((value) => decodeRoutineCursor(value) !== null, 'Invalid cursor')
+    .optional(),
+  ownerId: IdSchema.optional(),
+});
+export type ListRoutinesInput = z.input<typeof ListRoutinesSchema>;
+
+export const GetRoutineSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  id: IdSchema,
+});
+export type GetRoutineInput = z.input<typeof GetRoutineSchema>;
+export const DeleteRoutineSchema = GetRoutineSchema;
+export type DeleteRoutineInput = GetRoutineInput;
+
+export const CreateTaskSchema = z.strictObject({
+  ...ContextShape,
+  assigneeIds: z
+    .array(IdSchema)
+    .max(ROUTINE_LIMITS.assignees + 1)
+    .default([]),
+  endDate: DaySchema.nullable().optional(),
+  frequency: RawObjectSchema,
+  loadMemberIds: MemberLoaderSchema,
+  name: TaskNameSchema,
+  notes: NotesSchema.optional(),
+  routineId: IdSchema,
+  startDate: DaySchema,
+  time: RawObjectSchema,
+});
+export type CreateTaskInput = z.input<typeof CreateTaskSchema>;
+
+export const UpdateTaskSchema = z
+  .strictObject({
+    ...ContextShape,
+    archived: z.boolean().optional(),
+    assigneeIds: z
+      .array(IdSchema)
+      .max(ROUTINE_LIMITS.assignees + 1)
+      .optional(),
+    endDate: DaySchema.nullable().optional(),
+    frequency: RawObjectSchema.optional(),
+    loadMemberIds: MemberLoaderSchema,
+    name: TaskNameSchema.optional(),
+    notes: NotesSchema.optional(),
+    startDate: DaySchema.optional(),
+    taskId: IdSchema,
+    time: RawObjectSchema.optional(),
+  })
+  .superRefine((value, context) => {
+    const others = ['assigneeIds', 'endDate', 'frequency', 'name', 'notes', 'startDate', 'time'];
+    const sent = others.filter((key) => (value as Record<string, unknown>)[key] !== undefined);
+
+    if (value.archived !== undefined && sent.length > 0) {
+      context.addIssue({ code: 'custom', message: 'archived travels alone' });
+    }
+
+    if (value.archived === undefined && sent.length === 0) {
+      context.addIssue({ code: 'custom', message: 'Nothing to update' });
+    }
+  });
+export type UpdateTaskInput = z.input<typeof UpdateTaskSchema>;
+
+export const DeleteTaskSchema = z.object({
+  accessibleOwners: AccessibleOwnersSchema,
+  taskId: IdSchema,
+});
+export type DeleteTaskInput = z.input<typeof DeleteTaskSchema>;
+
+export const OwnerPurgeSchema = z.object({ owner: z.enum(OwnerType), ownerId: IdSchema });
+export type OwnerPurgeInput = z.input<typeof OwnerPurgeSchema>;
+
+export const RemoveAssigneesSchema = z.object({ familyId: IdSchema, userId: IdSchema });
+export type RemoveAssigneesInput = z.input<typeof RemoveAssigneesSchema>;

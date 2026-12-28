@@ -139,6 +139,15 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD delete the routines of the deleted family (spec 173)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deleteRoutines.execute).toHaveBeenCalledWith({
+      owner: 'FAMILY',
+      ownerId: mocks.familyId,
+    });
+  });
+
   it('SHOULD propagate NotFoundException WHEN the JWT user no longer exists AND create nothing', async () => {
     mocks.findUserByIdUseCase.execute.mockRejectedValueOnce(new NotFoundException());
 

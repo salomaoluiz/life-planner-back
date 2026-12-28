@@ -1,0 +1,82 @@
+import {
+  day,
+  ownerRef,
+  ROUTINE,
+  SnapshotReader,
+} from '@activity/data/datasource/ActivitySnapshotDatasource/helpers';
+import { ActivitySnapshot } from '@activity/domain/entity/ActivitySnapshot';
+import { ActivityEntityType } from '@activity/domain/enum';
+import { PrismaClient } from '@db/client';
+
+// Spec 173 FR 32: name, description, owner, color, icon and whether it is archived.
+async function routine(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routine.findUnique({ where: { id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE,
+    fields: {
+      archived: row.archived_at !== null,
+      color: row.color,
+      description: row.description,
+      icon: row.icon,
+      name: row.name,
+      owner: row.owner,
+    },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
+  };
+}
+
+// Spec 173 FR 32: routine name, task name, note, the frequency fields, the time, assignee names (read from the
+// users), start / end and whether it is archived. Names only.
+async function routineTask(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routineTask.findUnique({
+    include: {
+      assignees: { include: { user: { select: { name: true } } } },
+      routine: { select: { name: true, owner: true, owner_id: true } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.start_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_TASK,
+    fields: {
+      archived: row.archived_at !== null,
+      assignees: row.assignees.map((assignee) => assignee.user.name).sort(),
+      endDate: day(row.end_date),
+      frequencyInterval: row.frequency_interval,
+      frequencyKind: row.frequency_kind,
+      frequencyUnit: row.frequency_unit,
+      name: row.name,
+      notes: row.notes,
+      period: row.day_period,
+      routine: row.routine.name,
+      startDate: day(row.start_date),
+      time: row.time_of_day ? row.time_of_day.toISOString().slice(11, 16) : null,
+      timeKind: row.time_kind,
+      timesPerWeek: row.times_per_week,
+      weekdays: row.weekdays,
+    },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.routine.owner, row.routine.owner_id)],
+  };
+}
+
+export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
+  [ActivityEntityType.ROUTINE]: routine,
+  [ActivityEntityType.ROUTINE_TASK]: routineTask,
+};

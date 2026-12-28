@@ -1,0 +1,58 @@
+import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+import { setup, spies } from './index.mocks';
+
+const accessibleOwners = [
+  { owner: OwnerType.USER, ownerId: 'user-1' },
+  { archived: true, owner: OwnerType.FAMILY, ownerId: 'fam-1' },
+];
+
+describe('GetRoutineByIdUseCase', () => {
+  it('SHOULD return the routine with its tasks by name AND the archived ones', async () => {
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({ id: 't-3', name: 'Zebra' }),
+      taskFixture({ id: 't-1', name: 'água' }),
+      taskFixture({ assigneeIds: ['u2'], id: 't-2', name: 'Bath' }),
+      taskFixture({ assigneeIds: ['u1', 'u2'], id: 't-4', name: 'Dishes' }),
+    ]);
+    spies.findArchivedTasks.mockResolvedValue([
+      { archivedAt: new Date('2026-12-01T00:00:00.000Z'), id: 't-9', name: 'Old' },
+    ]);
+
+    const detail = await setup.execute({ accessibleOwners, id: 'routine-1' });
+
+    expect(detail.tasks.map((task) => task.id)).toEqual(['t-1', 't-2', 't-4', 't-3']);
+    expect(detail.item).toMatchObject({ taskCount: 4, taskPreview: ['água', 'Bath', 'Dishes'] });
+    expect(detail.archivedTasks).toHaveLength(1);
+    expect(spies.findTasksByRoutine).toHaveBeenCalledWith('routine-1', 100);
+    expect(spies.findArchivedTasks).toHaveBeenCalledWith('routine-1', 50);
+  });
+
+  it('SHOULD show the assignee union only on a family routine AND read only on an archived family', async () => {
+    spies.findRoutineById.mockResolvedValue(
+      routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+    );
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({ assigneeIds: ['u2'], id: 't-1' }),
+      taskFixture({ assigneeIds: ['u1', 'u2'], id: 't-2', name: 'Other' }),
+    ]);
+
+    const detail = await setup.execute({ accessibleOwners, id: 'routine-1' });
+
+    expect(detail.item).toMatchObject({ assigneeIds: ['u1', 'u2'], readOnly: true });
+  });
+
+  it('SHOULD answer 404 for a missing or unreadable routine', async () => {
+    spies.findRoutineById.mockResolvedValue(null);
+    await expect(setup.execute({ accessibleOwners, id: 'x' })).rejects.toMatchObject({
+      status: 404,
+    });
+
+    spies.findRoutineById.mockResolvedValue(routineFixture({ ownerId: 'other' }));
+    await expect(setup.execute({ accessibleOwners, id: 'x' })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});

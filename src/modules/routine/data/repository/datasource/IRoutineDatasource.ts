@@ -1,0 +1,75 @@
+import { Prisma } from '@db/client';
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import {
+  RoutineTaskUpdate,
+  RoutineTaskWrite,
+  RoutineUpdate,
+  RoutineWrite,
+} from '@routine/domain/repository';
+import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+export const TASK_INCLUDE = {
+  assignees: { select: { user_id: true } },
+} satisfies Prisma.RoutineTaskInclude;
+
+export interface IRoutineDatasource {
+  countActiveRoutines(owner: OwnerType, ownerId: string): Promise<number>;
+  countActiveTasks(routineId: string): Promise<number>;
+  countByOwners(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<RoutineCountRow[]>;
+  createRoutine(write: RoutineWrite, creatorId: string): Promise<RoutineRow>;
+  createTask(
+    routineId: string,
+    write: RoutineTaskWrite,
+    creatorId: string,
+  ): Promise<RoutineTaskRow>;
+  deleteAssigneesByMember(familyId: string, userId: string): Promise<number>;
+  deleteByOwner(owner: OwnerType, ownerId: string): Promise<number>;
+  deleteRoutine(id: string): Promise<number>;
+  deleteTask(id: string): Promise<void>;
+  existsRoutineName(
+    owner: OwnerType,
+    ownerId: string,
+    name: string,
+    exceptId?: string,
+  ): Promise<boolean>;
+  existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean>;
+  findArchivedTasks(
+    routineId: string,
+    limit: number,
+  ): Promise<{ archived_at: Date; id: string; name: string }[]>;
+  findRoutineById(id: string): Promise<null | RoutineRow>;
+  findSummaries(routineIds: string[]): Promise<RoutineSummaryRow[]>;
+  findTaskById(taskId: string): Promise<null | RoutineTaskRow>;
+  findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskRow[]>;
+  listPage(query: RoutineListQuery): Promise<RoutineListRow[]>;
+  moveRoutine(
+    id: string,
+    owner: OwnerType,
+    ownerId: string,
+    assigneeUserId: string,
+  ): Promise<RoutineRow>;
+  updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineRow>;
+  updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskRow>;
+}
+export interface RoutineCountRow {
+  archived: boolean;
+  count: number;
+}
+export interface RoutineListQuery {
+  archived: boolean;
+  cursor: null | RoutineCursor;
+  limit: number;
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+}
+export interface RoutineListRow extends RoutineRow {
+  sort_key: string;
+}
+export type RoutineRow = Prisma.RoutineGetPayload<object>;
+export interface RoutineSummaryRow {
+  assignee_ids: string[];
+  routine_id: string;
+  task_count: number;
+  task_preview: string[];
+}
+export type RoutineTaskRow = Prisma.RoutineTaskGetPayload<{ include: typeof TASK_INCLUDE }>;

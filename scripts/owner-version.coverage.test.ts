@@ -36,6 +36,7 @@ const EXEMPT = new Set([
   'investment_analysis_groups', // not finance: matrix reads carry no ETag (spec 142)
   'investment_review_settings', // not finance: review reads carry no ETag (spec 141)
   'trips', // not finance: travel reads carry no ETag (spec 143: no money data)
+  'routines', // not finance: routine reads carry no ETag and hold no money data (spec 173)
   'trip_checklist_templates', // not finance: travel reads carry no ETag, and a template holds no money data (spec 155)
   'trip_packing_templates', // not finance: travel reads carry no ETag, and a template holds no money data (spec 156)
   'trip_place_categories', // not finance: travel reads carry no ETag, and a category holds no money data (spec 149)

@@ -1,0 +1,61 @@
+import { Test } from '@nestjs/testing';
+
+import { Database } from '@shared/infra/db/Database';
+
+import { RoutineDatasource } from './index';
+
+export const spies = {
+  assigneeCreateMany: jest.fn(),
+  assigneeDeleteMany: jest.fn(),
+  queryRaw: jest.fn(),
+  routineCount: jest.fn(),
+  routineCreate: jest.fn(),
+  routineDelete: jest.fn(),
+  routineDeleteMany: jest.fn(),
+  routineFindUnique: jest.fn(),
+  routineUpdate: jest.fn(),
+  taskCount: jest.fn(),
+  taskCreate: jest.fn(),
+  taskDelete: jest.fn(),
+  taskFindMany: jest.fn(),
+  taskFindUnique: jest.fn(),
+  taskUpdate: jest.fn(),
+};
+
+const client = {
+  $queryRaw: spies.queryRaw,
+  $transaction: jest.fn(),
+  routine: {
+    count: spies.routineCount,
+    create: spies.routineCreate,
+    delete: spies.routineDelete,
+    deleteMany: spies.routineDeleteMany,
+    findUnique: spies.routineFindUnique,
+    update: spies.routineUpdate,
+  },
+  routineTask: {
+    count: spies.taskCount,
+    create: spies.taskCreate,
+    delete: spies.taskDelete,
+    findMany: spies.taskFindMany,
+    findUnique: spies.taskFindUnique,
+    update: spies.taskUpdate,
+  },
+  routineTaskAssignee: {
+    createMany: spies.assigneeCreateMany,
+    deleteMany: spies.assigneeDeleteMany,
+  },
+};
+
+export async function setup(): Promise<RoutineDatasource> {
+  jest.resetAllMocks();
+  client.$transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) =>
+    work(client),
+  );
+
+  const module = await Test.createTestingModule({
+    providers: [RoutineDatasource, { provide: Database, useValue: { client } }],
+  }).compile();
+
+  return module.get(RoutineDatasource);
+}
