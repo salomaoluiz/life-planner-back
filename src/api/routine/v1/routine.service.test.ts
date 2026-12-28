@@ -154,6 +154,21 @@ describe('RoutineService', () => {
     await expect(create.loadMemberIds('fam-1')).resolves.toEqual(['user-1', 'user-3']);
     expect(update).toMatchObject({ taskId: 'task-1' });
     expect(spies.members).toHaveBeenCalledWith({ familyId: 'fam-1', userId: 'user-1' });
+    await expect(update.loadMemberIds('fam-1')).resolves.toEqual(['user-1', 'user-3']);
+  });
+
+  it('SHOULD map archivedAt of routine and task to ISO strings when archived', async () => {
+    const service = await setup();
+    const archivedAt = new Date('2026-01-02T03:04:05.000Z');
+
+    spies.createRoutine.mockResolvedValue(routineFixture({ archivedAt }));
+    spies.createTask.mockResolvedValue(taskFixture({ archivedAt }));
+
+    const routine = await service.create('user-1', { name: 'House' });
+    const task = await service.createTask('user-1', 'routine-1', { name: 'Trash' });
+
+    expect(routine.item.archivedAt).toBe('2026-01-02T03:04:05.000Z');
+    expect(task.item.archivedAt).toBe('2026-01-02T03:04:05.000Z');
   });
 
   it('SHOULD answer no members when the family is unreadable', async () => {
