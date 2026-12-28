@@ -20,9 +20,9 @@
   "GET /api/v1/routines": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 128,
+    "maxBytes": 72,
     "maxQueries": 4,
-    "p50Ms": 30,
+    "p50Ms": 8,
     "scenario": "archived=false"
   },
   "GET /api/v1/routines/:id": {
