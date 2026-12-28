@@ -266,6 +266,20 @@ describe('GIVEN a coded error (spec 104)', () => {
     ).toMatchObject({ code: 'TICKER_NOT_FOUND', message: 'No asset', statusCode: 422 });
   });
 
+  it('SHOULD reply with the refused items of a routine link 422 (spec 187)', () => {
+    const items = [{ groupId: 'group-id', reason: 'OWNER_NOT_ALLOWED' }];
+
+    expect(
+      replied(
+        new UnprocessableEntityException({
+          code: 'ROUTINE_LINK_NOT_ALLOWED',
+          items,
+          message: 'No',
+        }),
+      ),
+    ).toMatchObject({ code: 'ROUTINE_LINK_NOT_ALLOWED', items, statusCode: 422 });
+  });
+
   it('SHOULD reply with the code AND the wait of a 429', () => {
     expect(
       replied(
