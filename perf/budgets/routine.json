@@ -49,7 +49,7 @@
     "maxBytes": 1024,
     "maxQueries": 5,
     "p50Ms": 40,
-    "scenario": "date=today"
+    "scenario": ""
   },
   "PATCH /api/v1/routines/:id": {
     "indexes": null,
