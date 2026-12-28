@@ -318,6 +318,14 @@ export const TransactionLookupsApiSchema = z.strictObject({
       }),
     )
     .optional(),
+  // Spec 187: present only when a row is linked to a routine the caller reads (and the task of such a row).
+  routines: z
+    .record(
+      z.uuid(),
+      z.strictObject({ color: z.string(), icon: z.string(), id: z.string(), name: z.string() }),
+    )
+    .optional(),
+  routineTasks: z.record(z.uuid(), z.strictObject({ id: z.string(), name: z.string() })).optional(),
   // Spec 144: present only when a row belongs to a trip the caller reads.
   trips: z
     .record(z.uuid(), z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }))

@@ -258,6 +258,7 @@ export const TaskApiSchema = z.strictObject({
 // Spec 174: tasks of the detail carry the marks a delete would take with them.
 // Spec 182: the streak and the 30 day rate chips (null for a ONCE task).
 const TaskDetailApiSchema = TaskApiSchema.extend({
+  // Spec 187: the finance rows linked to the task (the delete confirmation says they move to the routine).
   history: z
     .strictObject({
       rate30: z.number().int().nullable(),
@@ -265,6 +266,7 @@ const TaskDetailApiSchema = TaskApiSchema.extend({
       streakCapped: z.boolean(),
     })
     .nullable(),
+  linkedExpenseCount: z.number().int(),
   markCount: z.number().int(),
 });
 const MarkApiSchema = z.strictObject({
@@ -868,7 +870,11 @@ const RoutineDetailApiSchema = z.strictObject({
       name: z.string(),
     }),
   ),
-  item: RoutineApiSchema.extend({ markCount: z.number().int() }),
+  // Spec 187: `linkedExpenseCount` counts the finance rows linked to the routine (the delete confirmation).
+  item: RoutineApiSchema.extend({
+    linkedExpenseCount: z.number().int(),
+    markCount: z.number().int(),
+  }),
   // Spec 180: the viewer muted the routine notices (the header bell shows `bell-off-outline`).
   muted: z.boolean(),
   tasks: z.array(TaskDetailApiSchema),

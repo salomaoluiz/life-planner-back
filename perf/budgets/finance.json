@@ -515,7 +515,8 @@
     "maxBytes": 197380,
     "maxQueries": 12,
     "p50Ms": 98,
-    "scenario": "month={referenceMonth}"
+    "scenario": "month={referenceMonth}",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/month #revalidate": {
     "indexes": null,
@@ -616,7 +617,8 @@
     "maxQueries": 7,
     "p50Ms": 78,
     "scenario": "source=CARD&from={monthStart}&to={monthEnd}",
-    "table": "financial_transactions"
+    "table": "financial_transactions",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/transactions #card-month-revalidate": {
     "indexes": null,
@@ -634,7 +636,8 @@
     "maxQueries": 4,
     "p50Ms": 90,
     "scenario": "from={monthStart}&to={monthEnd}",
-    "table": "financial_transactions"
+    "table": "financial_transactions",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/transactions #month-revalidate": {
     "indexes": null,
@@ -652,7 +655,8 @@
     "maxQueries": 6,
     "p50Ms": 121,
     "scenario": "from={twoYearsStart}&to={monthEnd}&q=perf%20tx%2001",
-    "table": "financial_transactions"
+    "table": "financial_transactions",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/transactions #search-2y-revalidate": {
     "indexes": null,
@@ -670,7 +674,8 @@
     "maxQueries": 6,
     "p50Ms": 87,
     "scenario": "from={monthStart}&to={monthEnd}&q=perf%20tx%2001",
-    "table": "financial_transactions"
+    "table": "financial_transactions",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/transactions #search-month-revalidate": {
     "indexes": null,
@@ -690,7 +695,8 @@
     "params": {
       "id": "transaction"
     },
-    "scenario": ""
+    "scenario": "",
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
   },
   "GET /api/v1/finance/transactions/:id #revalidate": {
     "indexes": null,
@@ -883,7 +889,7 @@
     "maxQueries": 0,
     "maxQueriesInTx": 21,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged.",
     "scenario": ""
   },
   "PATCH /api/v1/finance/transfers/:id": {
@@ -1130,7 +1136,7 @@
     "maxQueries": 0,
     "maxQueriesInTx": 19,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged.",
     "scenario": ""
   },
   "POST /api/v1/finance/transactions/:id/confirm": {

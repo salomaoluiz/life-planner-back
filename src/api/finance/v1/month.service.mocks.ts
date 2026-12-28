@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
 import { MonthService } from '@api/finance/v1/month.service';
+import { RoutineLookupsService } from '@api/finance/v1/routine-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLookupsService } from '@api/finance/v1/trip-lookups.service';
@@ -20,6 +21,9 @@ import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEn
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const financingLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
+};
+const routineLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
 };
 const tripLookupsServiceMock = {
@@ -81,6 +85,7 @@ beforeEach(async () => {
   materializeRecurrencesUseCaseMock.execute.mockResolvedValue(undefined);
   transferLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   tripLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
+  routineLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   financingLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.attach.mockImplementation(async (_owners, _rows, lookups) => lookups);
   splitLookupsServiceMock.forInvoices.mockImplementation(async (_owners, details) =>
@@ -90,6 +95,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       MonthService,
+      { provide: RoutineLookupsService, useValue: routineLookupsServiceMock },
       { provide: TripLookupsService, useValue: tripLookupsServiceMock },
       { provide: FinancingLookupsService, useValue: financingLookupsServiceMock },
       { provide: ExpandCategoryIdsUseCase, useValue: expandCategoryIdsUseCaseMock },
@@ -127,6 +133,7 @@ const mocks = {
   userId,
 };
 const spies = {
+  routineLookupsService: routineLookupsServiceMock,
   splitLookupsService: splitLookupsServiceMock,
   transferLookupsService: transferLookupsServiceMock,
 };

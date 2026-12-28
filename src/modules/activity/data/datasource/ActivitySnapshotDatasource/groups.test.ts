@@ -303,4 +303,29 @@ describe('readGroup of a packing list', () => {
       where: { owner_id: 'owner-1' },
     });
   });
+
+  it('SHOULD list the transactions linked to a routine with the task name as the signature (spec 187)', async () => {
+    client.financialTransaction.findMany.mockResolvedValue([
+      { ...tx, routine_task: { name: 'Yearly vaccine' } },
+      { ...tx, id: 't-2', routine_task: null },
+    ]);
+
+    await expect(
+      setup.readGroup(ActivityGroupKind.ROUTINE_EXPENSE_LINKS, 'routine-1'),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        amountCents: -100,
+        bookingDate: '2026-10-01',
+        entityId: 't-1',
+        entityType: 'TRANSACTION',
+        label: 'Aluguel',
+        signature: 'Yearly vaccine',
+        sourceName: 'Conta',
+      }),
+      expect.objectContaining({ entityId: 't-2', signature: '' }),
+    ]);
+    expect(client.financialTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { routine_id: 'routine-1' } }),
+    );
+  });
 });

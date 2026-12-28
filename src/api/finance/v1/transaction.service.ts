@@ -17,6 +17,7 @@ import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveToday } from '@api/finance/v1/finance-query';
 import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
 import { resolveFinancingContext } from '@api/finance/v1/financing.service';
+import { RoutineLookupsService } from '@api/finance/v1/routine-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
 import { TripLinkService } from '@api/finance/v1/trip-link.service';
@@ -234,6 +235,7 @@ export class TransactionService {
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
     private readonly tripLookupsService: TripLookupsService,
+    private readonly routineLookupsService: RoutineLookupsService,
     private readonly financingLookupsService: FinancingLookupsService,
     private readonly findTransactionFinancingUseCase: FindTransactionFinancingUseCase,
     private readonly syncFinancingItemsUseCase: SyncFinancingItemsUseCase,
@@ -285,7 +287,11 @@ export class TransactionService {
       lookups: await this.financingLookupsService.attach(
         accessibleOwners,
         [resolved],
-        await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+        await this.routineLookupsService.attach(
+          accessibleOwners,
+          [resolved],
+          await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+        ),
       ),
     };
   }
@@ -319,7 +325,11 @@ export class TransactionService {
       lookups: await this.financingLookupsService.attach(
         accessibleOwners,
         [resolved],
-        await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+        await this.routineLookupsService.attach(
+          accessibleOwners,
+          [resolved],
+          await this.tripLookupsService.attach(accessibleOwners, [resolved], created.lookups),
+        ),
       ),
     };
   }
@@ -445,10 +455,14 @@ export class TransactionService {
           await this.financingLookupsService.attach(
             accessibleOwners,
             resolved,
-            await this.tripLookupsService.attach(
+            await this.routineLookupsService.attach(
               accessibleOwners,
               resolved,
-              toTransactionLookups(resolved),
+              await this.tripLookupsService.attach(
+                accessibleOwners,
+                resolved,
+                toTransactionLookups(resolved),
+              ),
             ),
           ),
         ),
@@ -488,7 +502,15 @@ export class TransactionService {
           await this.financingLookupsService.attach(
             accessibleOwners,
             [resolved],
-            await this.tripLookupsService.attach(accessibleOwners, [resolved], withLookups.lookups),
+            await this.routineLookupsService.attach(
+              accessibleOwners,
+              [resolved],
+              await this.tripLookupsService.attach(
+                accessibleOwners,
+                [resolved],
+                withLookups.lookups,
+              ),
+            ),
           ),
         ),
       ),

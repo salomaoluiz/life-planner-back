@@ -3,6 +3,15 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.49.0] - 2026-12-31
+
+### Added
+
+- Finance expenses can be linked to a routine (and to one of its tasks) from the routine: single transactions, installment plans, recurrences and splits link whole, and the routine lists them by month with the total of what already happened, the planned rows apart, the last 12 months and the split per task (spec 187).
+- The routine shows the value of the stock its tasks consumed, apart from the finance total (routine stock movements now store their value).
+- Finance rows carry the routine and task they are linked to (`routineId`, `routineTaskId`, `lookups.routines`, `lookups.routineTasks`), and the routine detail counts its linked expenses (`linkedExpenseCount`).
+- Links survive archiving and moving a routine; deleting a task moves its expenses to the routine; a member who leaves a family loses the links of their personal rows to its routines.
+
 ## [9.48.0] - 2026-12-31
 
 ### Added

@@ -96,6 +96,8 @@ export enum ActivityGroupKind {
   INSTALLMENT_PLAN_ROWS = 'INSTALLMENT_PLAN_ROWS',
   PREPAYMENT_ROWS = 'PREPAYMENT_ROWS',
   RECURRENCE_ROWS = 'RECURRENCE_ROWS',
+  // Spec 187: the finance rows linked to a routine (a link, an unlink or a task change); id is the routine id.
+  ROUTINE_EXPENSE_LINKS = 'ROUTINE_EXPENSE_LINKS',
   // Spec 185: the rooms of an owner (a reorder); id is the owner id.
   ROUTINE_ROOMS = 'ROUTINE_ROOMS',
   // Spec 184: the active tasks of a routine (a routine created with tasks, a batch add); id is the routine id.

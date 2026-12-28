@@ -12,6 +12,7 @@ import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFa
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
+import { UnlinkUserRowsFromFamilyRoutinesUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyRoutinesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
@@ -69,6 +70,7 @@ const removeFamilyAccountFavoritesMock = { execute: jest.fn().mockResolvedValue(
 const removeFamilyNotificationsMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const convertTravelersMock = { execute: jest.fn().mockResolvedValue(0) };
 const unlinkTripRowsMock = { execute: jest.fn().mockResolvedValue(0) };
+const unlinkRoutineRowsMock = { execute: jest.fn().mockResolvedValue({ unlinked: 0 }) };
 const removeRoutineAssigneesMock = { execute: jest.fn().mockResolvedValue(0) };
 const runInTransactionMock = jest.fn(async (work: () => Promise<unknown>) => work());
 const detachTagCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
@@ -118,6 +120,7 @@ beforeEach(async () => {
       { provide: RemoveFamilyNotificationsUseCase, useValue: removeFamilyNotificationsMock },
       { provide: ConvertMemberTravelersToGuestsUseCase, useValue: convertTravelersMock },
       { provide: UnlinkUserRowsFromFamilyTripsUseCase, useValue: unlinkTripRowsMock },
+      { provide: UnlinkUserRowsFromFamilyRoutinesUseCase, useValue: unlinkRoutineRowsMock },
       { provide: RemoveRoutineAssigneesByMemberUseCase, useValue: removeRoutineAssigneesMock },
       {
         provide: RemoveFamilyAccountFavoritesUseCase,
@@ -165,6 +168,7 @@ const mocks = {
   removeRoutineAssignees: removeRoutineAssigneesMock,
   rows: { joined: joinedRow, owner: ownerRow, pending: pendingRow },
   runInTransaction: runInTransactionMock,
+  unlinkRoutineRows: unlinkRoutineRowsMock,
   unlinkTripRows: unlinkTripRowsMock,
   userId,
 };

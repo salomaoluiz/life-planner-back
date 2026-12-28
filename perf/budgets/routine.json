@@ -8,6 +8,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/routines/:id/expense-links/:rowId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 187: unlink = access + the routine + the linked row read + the group of rows + up to 5 updates (scope; the task is cleared with the routine) + the history group reads and entry.",
+    "scenario": ""
+  },
   "DELETE /api/v1/routines/rooms/:roomId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -58,7 +67,25 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The perf seed holds no routine yet (spec 173 ships the base only); the detail reads at most 8 queries: access, the viewer's time zone (spec 182), routine, tasks with assignees and the rotation with its ordered members (one joined read, spec 175), archived tasks, the grouped mark counts (spec 174: one count per level), the grouped 12-month mark summary of every task (spec 182: one statement, four scalar columns, skipped for a routine with only ONCE tasks) and the viewer's mute of the routine (spec 180). Spec 182 raise 6 -> 8 (the time zone read and the mark summary; flagged for owner review, rules 17 and 18); reasoned, not measured, written not run.",
+    "reason": "The perf seed holds no routine yet (spec 173 ships the base only); the detail reads at most 8 queries: access, the viewer's time zone (spec 182), routine, tasks with assignees and the rotation with its ordered members (one joined read, spec 175), archived tasks, the grouped mark counts (spec 174: one count per level), the grouped 12-month mark summary of every task (spec 182: one statement, four scalar columns, skipped for a routine with only ONCE tasks) and the viewer's mute of the routine (spec 180). Spec 182 raise 6 -> 8 (the time zone read and the mark summary; flagged for owner review, rules 17 and 18); reasoned, not measured, written not run. Spec 187: +1 grouped linked-expense count (CountRoutineRowsUseCase: the routine total and the count per task in one statement); 8 -> 9; flagged for owner review (rules 17 and 18); the perf seed holds no routine, written not run.",
+    "scenario": ""
+  },
+  "GET /api/v1/routines/:id/expense-candidates": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": 65536,
+    "maxQueries": 7,
+    "p50Ms": 100,
+    "reason": "Spec 187 (the spec asked <= 4; the plan reasoned 6): the first page reads access (1) + the viewer's time zone for the default 90-day period (1) + the routine with its tasks in ONE joined read (1) + the candidates page (1) + the suggestions (1, first page only) = 5 base; the worst case adds the categories lookup (only when a candidate has a category) and the payer names (ONE call, only with a personal row of the viewer in a family routine) = 7. Later pages skip the suggestions (6 at most). Registered ceiling 7, above the spec and the plan because both leave out the clock read: flagged for owner review (rules 17 and 18). The perf seed holds no routine or linked row; reasoned, not measured, written not run. Payload: 30 candidates plus up to 10 suggestions, about 330 bytes each, under 64 KB.",
+    "scenario": ""
+  },
+  "GET /api/v1/routines/:id/expenses": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": 65536,
+    "maxQueries": 9,
+    "p50Ms": 120,
+    "reason": "Spec 187 (the spec asked <= 6 on the first page and <= 4 on later ones): the first page reads access (1) + the viewer's time zone (1) + the routine with its tasks in ONE joined read (1) + the rows page (1) + the grouped totals of the month and the 12 months in ONE statement (1) + the stock values in ONE grouped statement (1) = 6 base; the worst case adds the categories lookup (only when the page has rows with a category), the FX rates (ONE batched read, only with a foreign row or stock group) and the payer names (ONE call, only with another member's personal row) = 9. Later pages: access, time zone, routine, rows page, categories, payers, rates = 7 at most. The base matches the spec, the worst case does not (the spec leaves out the routine read and the clock): maxQueries 9, raise flagged for owner review (rules 17 and 18). The perf seed holds no linked row and no routine; reasoned, not measured, written not run. Payload: about 330 bytes per item, 30 items per page plus the summary, under 64 KB.",
     "scenario": ""
   },
   "GET /api/v1/routines/:id/notices": {
@@ -225,6 +252,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "PATCH /api/v1/routines/:id/expense-links/:rowId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 187: change task = access + the routine with its tasks + the linked row read + the group of rows + up to 5 updates (scope) + the history group reads and entry.",
+    "scenario": ""
+  },
   "PATCH /api/v1/routines/rooms/:roomId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -259,6 +295,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: with `tasks` it is access (1), icon catalog (1), time zone (1), name exists (1), active count (1), then in one transaction the routine insert (1) and ONE multi-row task insert (1) = 7 (spec <= 7, met), plus the activity recorder (user name, routine snapshot with the task count, task group read, entry insert). Without `tasks` it is unchanged. Flagged for owner review.",
+    "scenario": ""
+  },
+  "POST /api/v1/routines/:id/expense-links": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 187: link = access + the routine with its tasks + the group reads + the owner rows lock (FOR UPDATE in id order) + one update per table (up to 4) + the history group reads (before and after) + the history entry; the groups move whole in ONE transaction.",
     "scenario": ""
   },
   "POST /api/v1/routines/:id/save-as-template": {

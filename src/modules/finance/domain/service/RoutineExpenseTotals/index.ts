@@ -50,6 +50,11 @@ const BRL = 'BRL';
 const WINDOW = 12;
 
 // Rounds half up on the absolute value and keeps the sign: -4000 * 1.5 = -6000.
+export function convert(signed: number, rate: number): number {
+  const cents = Math.floor(Math.abs(signed) * rate + 0.5);
+
+  return signed < 0 ? -cents : cents;
+}
 export function shiftMonth(month: string, delta: number): string {
   const [year, number] = month.split('-').map(Number);
   const index = year * 12 + (number - 1) + delta;
@@ -57,11 +62,6 @@ export function shiftMonth(month: string, delta: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-function convert(signed: number, rate: number): number {
-  const cents = Math.floor(Math.abs(signed) * rate + 0.5);
-
-  return signed < 0 ? -cents : cents;
-}
 function halfUp(value: number): number {
   return Math.floor(value + 0.5);
 }

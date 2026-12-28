@@ -42,6 +42,7 @@ import { RoutineTemplateService } from '@api/routine/v1/routine-template.service
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
+import { CountRoutineRowsUseCase } from '@finance/application/use-case/CountRoutineRowsUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
 import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
@@ -310,6 +311,7 @@ export class RoutineService {
     private readonly skipTaskMarksBatchUseCase: SkipTaskMarksBatchUseCase,
     private readonly stock: RoutineStockService,
     private readonly templateService: RoutineTemplateService,
+    private readonly countRoutineRowsUseCase: CountRoutineRowsUseCase,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -482,6 +484,8 @@ export class RoutineService {
     // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
     const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
     const snapshots = await this.stock.snapshots(detail.tasks, accessibleOwners);
+    // Spec 187: ONE grouped statement gives the routine count and the count of each task (the delete confirmations).
+    const linked = await this.countRoutineRowsUseCase.execute({ routineId: id });
 
     return {
       archivedTasks: detail.archivedTasks.map((task) => ({
@@ -490,11 +494,20 @@ export class RoutineService {
         id: task.id,
         name: task.name,
       })),
-      item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
+      item: {
+        ...toRoutineOutput(detail.item, familyNames),
+        linkedExpenseCount: linked.total,
+        markCount: detail.item.markCount,
+      },
       muted: mutes.has(muteKey(id, userId)),
       tasks: detail.tasks.map((task) => ({
         ...toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)),
         history: task.history,
+        linkedExpenseCount: linked.byTask[task.id] ?? 0,
+        markCount: task.markCount,
+      })),
+    };
+  }
         markCount: task.markCount,
       })),
     };

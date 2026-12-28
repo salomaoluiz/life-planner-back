@@ -5,6 +5,7 @@ import { ReadActivitySnapshotUseCase } from '@activity/application/use-case/Read
 import { RecordActivityUseCase } from '@activity/application/use-case/RecordActivityUseCase';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.service';
+import { RoutineLookupsService } from '@api/finance/v1/routine-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { TransactionService } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
@@ -41,6 +42,9 @@ const findTransactionFinancingUseCaseMock = { execute: jest.fn().mockResolvedVal
 const syncFinancingItemsUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const unlinkTransactionFromFinancingUseCaseMock = {
   execute: jest.fn().mockResolvedValue(undefined),
+};
+const routineLookupsServiceMock = {
+  attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
 };
 const tripLookupsServiceMock = {
   attach: jest.fn(async (_owners: unknown, _rows: unknown, lookups: unknown) => lookups),
@@ -165,6 +169,7 @@ beforeEach(async () => {
     providers: [
       TransactionService,
       { provide: TripLinkService, useValue: tripLinkServiceMock },
+      { provide: RoutineLookupsService, useValue: routineLookupsServiceMock },
       { provide: TripLookupsService, useValue: tripLookupsServiceMock },
       { provide: FinancingLookupsService, useValue: financingLookupsServiceMock },
       { provide: FindTransactionFinancingUseCase, useValue: findTransactionFinancingUseCaseMock },
@@ -229,6 +234,7 @@ const mocks = {
 };
 const spies = {
   findTransactionFinancing: findTransactionFinancingUseCaseMock,
+  routineLookupsService: routineLookupsServiceMock,
   splitLookupsService: splitLookupsServiceMock,
   syncFinancingItems: syncFinancingItemsUseCaseMock,
   transferLookupsService: transferLookupsServiceMock,

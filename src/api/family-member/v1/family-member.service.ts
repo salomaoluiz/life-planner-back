@@ -17,6 +17,7 @@ import { AddFamilyToTagScopesUseCase } from '@finance/application/use-case/AddFa
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
+import { UnlinkUserRowsFromFamilyRoutinesUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyRoutinesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
@@ -61,6 +62,7 @@ export class FamilyMemberService {
     private readonly removeFamilyAccountFavoritesUseCase: RemoveFamilyAccountFavoritesUseCase,
     private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly unlinkUserRowsFromFamilyTripsUseCase: UnlinkUserRowsFromFamilyTripsUseCase,
+    private readonly unlinkUserRowsFromFamilyRoutinesUseCase: UnlinkUserRowsFromFamilyRoutinesUseCase,
     private readonly removeRoutineAssigneesByMemberUseCase: RemoveRoutineAssigneesByMemberUseCase,
     private readonly removeFamilyNotificationsUseCase: RemoveFamilyNotificationsUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
@@ -119,6 +121,11 @@ export class FamilyMemberService {
       });
       // Spec 144 section 4 (P10): their personal rows linked to the family's trips leave the trips.
       await this.unlinkUserRowsFromFamilyTripsUseCase.execute({
+        familyId: removed.familyId,
+        userId: removed.userId,
+      });
+      // Spec 187 section 4: their personal rows linked to the family's routines leave the routines (the rows stay in Finances).
+      await this.unlinkUserRowsFromFamilyRoutinesUseCase.execute({
         familyId: removed.familyId,
         userId: removed.userId,
       });
