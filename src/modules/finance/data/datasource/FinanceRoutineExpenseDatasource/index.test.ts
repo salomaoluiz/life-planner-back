@@ -158,7 +158,7 @@ describe('findTotals (spec 187 FR 14-15)', () => {
 
     const { sql, values } = statement();
 
-    expect(sql).toContain('GROUP BY to_char(t."date", \'YYYY-MM\'), t."routine_task_id"');
+    expect(sql).toContain('GROUP BY 2, 4, 6');
     expect(sql).toContain('UNION ALL');
     expect(sql).toContain('t."currency" = \'BRL\'');
     expect(sql).toContain('t."currency" <> \'BRL\'');

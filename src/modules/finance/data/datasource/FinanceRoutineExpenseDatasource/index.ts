@@ -227,7 +227,7 @@ export class FinanceRoutineExpenseDatasource implements IFinanceRoutineExpenseDa
       FROM "financial_transactions" t
       WHERE t."routine_id" = ${params.routineId} AND t."currency" = 'BRL'
         AND t."date" BETWEEN ${params.from}::date AND ${params.to}::date
-      GROUP BY to_char(t."date", 'YYYY-MM'), t."routine_task_id", ${happened}
+      GROUP BY 2, 4, 6
       UNION ALL
       SELECT 'F', to_char(t."date", 'YYYY-MM'), t."date", t."routine_task_id", t."currency", ${happened},
              (${SIGNED})::bigint, 1::bigint
