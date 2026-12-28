@@ -46,6 +46,7 @@ it('SHOULD forward the month, the owners, the filter AND today', async () => {
     '2026-11-02',
     undefined,
     true,
+    undefined,
   );
   expect(result).toEqual({ month: '2026-11' });
 });
@@ -63,6 +64,7 @@ it('SHOULD forward the currency AND refuse an unknown one', async () => {
     undefined,
     'USD',
     true,
+    undefined,
   );
   await expect(setup.find(request, { currency: 'XYZ', month: '2026-11' })).rejects.toThrow();
 });
@@ -90,5 +92,26 @@ it('SHOULD forward includeInbox=false to the month (spec 166 FR 19)', async () =
     undefined,
     undefined,
     false,
+    undefined,
+  );
+});
+
+it('SHOULD forward the locale of the upcoming descriptions AND refuse an unknown one (spec 172)', async () => {
+  const setup = await build();
+
+  await setup.find(request, { locale: 'en-US', month: '2027-01' });
+
+  expect(serviceMock.find).toHaveBeenLastCalledWith(
+    'user-1',
+    '2027-01',
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+    'en-US',
+  );
+  await expect(setup.find(request, { locale: 'fr-FR', month: '2027-01' })).rejects.toThrow(
+    ValidationError,
   );
 });

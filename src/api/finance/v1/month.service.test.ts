@@ -2,7 +2,8 @@ import { ForbiddenException } from '@nestjs/common';
 
 import CreditCardEntityFixture from '@finance/domain/entity/mocks/CreditCardEntity.fixture';
 import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEntity.fixture';
-import { InvoiceStatus } from '@finance/domain/enum';
+import { FinanceInboxKind, InvoiceStatus } from '@finance/domain/enum';
+import { toUpcomingProjectionItem } from '@finance/domain/service/InboxProjection';
 
 import { mocks, setup, spies } from './month.service.mocks';
 
@@ -294,7 +295,9 @@ describe('open "To record" items (spec 166)', () => {
       today,
     );
 
-    expect(result.inbox?.map((entry) => entry.id)).toEqual(['in-month']);
+    expect(result.inbox?.map((entry) => ('id' in entry ? entry.id : entry.key))).toEqual([
+      'in-month',
+    ]);
     expect(result.inbox?.[0]).toMatchObject({ countsInBalance: true, tokenName: 'Wallet' });
     expect(result.rows.items.every((row) => row.id !== 'in-month')).toBe(true);
   });
@@ -332,7 +335,9 @@ describe('open "To record" items (spec 166)', () => {
       today,
     );
 
-    expect(result.inbox?.map((entry) => entry.id)).toEqual(['child-item']);
+    expect(result.inbox?.map((entry) => ('id' in entry ? entry.id : entry.key))).toEqual([
+      'child-item',
+    ]);
   });
 
   it('SHOULD report the summary inbox fields WHEN there are items', async () => {
@@ -353,5 +358,54 @@ describe('open "To record" items (spec 166)', () => {
     const result = await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
 
     expect(result.summary).toMatchObject({ inboxCount: 1, inboxExpense: 2000, inboxIncome: 0 });
+  });
+});
+
+describe('upcoming items (spec 172)', () => {
+  const upcoming = {
+    accountId: 'account-1',
+    amount: 393610,
+    assetId: null,
+    categoryId: 'category-1',
+    date: '2027-01-10',
+    description: 'Apartment · parcela 15 de 360',
+    estimated: false,
+    financing: { amortization: 125000, fees: 5000, interest: 263610 },
+    key: 'FINANCING:financing-1:2027-01',
+    kind: FinanceInboxKind.EXPENSE,
+    month: '2027-01',
+    originId: 'financing-1',
+    owner: 'USER' as never,
+    ownerId: 'user-1',
+    source: 'FINANCING' as const,
+    toAccountId: null,
+  };
+
+  it('SHOULD ask for the upcoming items up to the end of the month AND pass the language', async () => {
+    await setup.find(mocks.userId, '2027-01', undefined, undefined, today, 'BRL', true, 'en-US');
+
+    expect(mocks.getInboxProjectionUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        includeUpcoming: true,
+        locale: 'en-US',
+        until: '2027-01-31',
+      }),
+    );
+  });
+
+  it('SHOULD list an upcoming row without id, with its key AND count it in the summary', async () => {
+    mocks.getInboxProjectionUseCase.execute.mockResolvedValueOnce([
+      toUpcomingProjectionItem(upcoming, today),
+    ]);
+
+    const result = await setup.find(mocks.userId, '2027-01', undefined, undefined, today);
+
+    expect(result.inbox).toEqual([{ ...upcoming, countsInBalance: true, upcoming: true }]);
+    expect(result.inbox?.[0]).not.toHaveProperty('id');
+    expect(mocks.getMonthSummaryUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inbox: [expect.objectContaining({ amount: 393610, key: upcoming.key })],
+      }),
+    );
   });
 });

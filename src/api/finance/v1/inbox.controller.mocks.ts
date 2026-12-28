@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { InboxUpcomingService } from '@api/finance/v1/inbox-upcoming.service';
 import { InboxController } from '@api/finance/v1/inbox.controller';
 import { InboxService } from '@api/finance/v1/inbox.service';
 import { HttpResponse } from '@shared/infra/http/request-context';
@@ -30,7 +31,21 @@ const itemApiMock = {
   sourceText: null,
   tokenName: null,
 };
-const listApiMock = { count: 1, items: [itemApiMock] };
+const listApiMock = { count: 1, items: [itemApiMock], upcomingOrigins: [] };
+const upcomingApiMock = {
+  from: '2027-01',
+  fxMissingCount: 0,
+  items: [],
+  origins: [],
+  to: '2027-12',
+  totals: {
+    amount: 0,
+    byMonth: [],
+    bySource: { FINANCING: 0, GOAL: 0, REINVESTMENT: 0 },
+    count: 0,
+  },
+};
+const inboxUpcomingServiceMock = { findAll: jest.fn().mockResolvedValue(upcomingApiMock) };
 
 const inboxServiceMock = {
   count: jest.fn().mockResolvedValue({ count: 1 }),
@@ -67,11 +82,15 @@ beforeEach(async () => {
   inboxServiceMock.discard.mockResolvedValue(itemApiMock);
   inboxServiceMock.findAll.mockResolvedValue(listApiMock);
   inboxServiceMock.restore.mockResolvedValue(itemApiMock);
+  inboxUpcomingServiceMock.findAll.mockResolvedValue(upcomingApiMock);
   responseSetHeaderMock.mockReset();
 
   const module = await Test.createTestingModule({
     controllers: [InboxController],
-    providers: [{ provide: InboxService, useValue: inboxServiceMock }],
+    providers: [
+      { provide: InboxService, useValue: inboxServiceMock },
+      { provide: InboxUpcomingService, useValue: inboxUpcomingServiceMock },
+    ],
   }).compile();
 
   setup = module.get(InboxController);
@@ -81,12 +100,14 @@ const mocks = {
   apiToken,
   externalRequest: externalRequestMock,
   inboxService: inboxServiceMock,
+  inboxUpcomingService: inboxUpcomingServiceMock,
   itemApi: itemApiMock,
   itemId,
   listApi: listApiMock,
   request: requestMock,
   response: responseMock,
   responseSetHeader: responseSetHeaderMock,
+  upcomingApi: upcomingApiMock,
   userId,
 };
 const spies = {};

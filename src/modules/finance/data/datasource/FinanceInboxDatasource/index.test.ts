@@ -88,6 +88,26 @@ describe('reads', () => {
     });
   });
 
+  it('SHOULD read the REINVESTMENT items of the owners in one month with ONE query (spec 172)', async () => {
+    spies.findMany.mockResolvedValue([mocks.row]);
+
+    await expect(
+      setup.findReinvestmentMonthByOwners([{ owner: 'USER', owner_id: 'user-1' }], mocks.date),
+    ).resolves.toEqual([mocks.row]);
+    expect(spies.findMany).toHaveBeenCalledWith({
+      include: mocks.include,
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      where: {
+        month: mocks.date,
+        OR: [{ owner: 'USER', owner_id: 'user-1' }],
+        source: 'REINVESTMENT',
+      },
+    });
+    await expect(setup.findReinvestmentMonthByOwners([], mocks.date)).resolves.toEqual([]);
+    expect(spies.findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD lock the settings row AND read the month items with ONE statement (spec 165 FR 15)', async () => {
     const rows = [
       {

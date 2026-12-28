@@ -121,4 +121,27 @@ describe('GIVEN InboxEtagInterceptor', () => {
     ).toThrow('boom');
     expect(response.setHeader).not.toHaveBeenCalled();
   });
+
+  it('SHOULD change the ETag WHEN an upcoming amount changes AND answer 304 for the same upcoming payload (spec 172)', async () => {
+    function upcoming(amount: number) {
+      return { from: '2027-01', items: [{ amount, key: 'FINANCING:a:2027-01' }] };
+    }
+
+    newRequest({
+      originalUrl: '/api/v1/finance/inbox/upcoming',
+      path: '/api/v1/finance/inbox/upcoming',
+    });
+    await run(upcoming(1000));
+    const etag = response.setHeader.mock.calls.find(([name]) => name === 'ETag')?.[1] as string;
+
+    jest.clearAllMocks();
+    newRequest({
+      headers: { 'if-none-match': etag },
+      originalUrl: '/api/v1/finance/inbox/upcoming',
+      path: '/api/v1/finance/inbox/upcoming',
+    });
+
+    await expect(run(upcoming(1000))).rejects.toBeInstanceOf(NotModifiedException);
+    await expect(run(upcoming(1100))).resolves.toEqual(upcoming(1100));
+  });
 });

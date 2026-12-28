@@ -18,6 +18,20 @@ const recurrenceDatasourceMock = {
   create: jest.fn().mockResolvedValue('recurrence-1'),
   createOccurrence: jest.fn().mockResolvedValue({ id: 'transaction-1' }),
   exists: jest.fn().mockResolvedValue(false),
+  findActiveTransferSeriesInto: jest.fn().mockResolvedValue([
+    {
+      amount_in: null,
+      end_date: new Date('2027-06-05T00:00:00.000Z'),
+      first_number: 1,
+      frequency_interval: 1,
+      frequency_unit: 'MONTH',
+      last_generated_number: 2,
+      skipped_numbers: [3],
+      start_date: new Date('2026-08-05T00:00:00.000Z'),
+      to_account_id: 'account-2',
+      value: 50000,
+    },
+  ]),
   findById: jest.fn().mockResolvedValue({ id: 'recurrence-1' }),
   findByOwners: jest.fn().mockResolvedValue([{ id: 'recurrence-1' }]),
   findDue: jest.fn().mockResolvedValue([

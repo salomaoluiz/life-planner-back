@@ -89,6 +89,8 @@ export type IFinanceInboxRepository = {
   findGoalItems(goalIds: string[], month: string): Promise<FinanceInboxItemEntity[]>;
   findInboxItemById(id: string): Promise<FinanceInboxItemEntity | undefined>;
   findOpenInboxItems(owners: OwnerAccess[]): Promise<FinanceInboxItemEntity[]>;
+  // Spec 172: the REINVESTMENT items of the owners for one month `YYYY-MM-01`, every status, in ONE query (no lock).
+  findReinvestmentItems(owners: OwnerAccess[], month: string): Promise<FinanceInboxItemEntity[]>;
   // REINVESTMENT items of one owner and month, every status (the sync reads the recorded and discarded ones too).
   findReinvestmentMonthItems(
     params: FindReinvestmentMonthRepositoryParams,

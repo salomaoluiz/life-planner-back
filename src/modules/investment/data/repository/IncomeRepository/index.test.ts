@@ -33,6 +33,43 @@ it('SHOULD read the received income groups of the requested months with ONE quer
   expect(spies.findReceivedIncomeGroups).toHaveBeenCalledTimes(1);
 });
 
+it('SHOULD read the planned income groups AND the suggestion estimates of the months (spec 172 FR 6)', async () => {
+  spies.findPlannedIncomeGroups.mockResolvedValue([
+    { count: 1, currency: 'BRL', net_amount: 500, payment_date: '2027-01-10' },
+  ]);
+  spies.findPendingSuggestionEstimates.mockResolvedValue([
+    { amount_per_unit: '0.15', currency: 'BRL', payment_date: '2027-02-10', quantity: '10' },
+  ]);
+  const params = {
+    months: ['2027-02', '2027-01', '2027-02'],
+    owner: 'USER' as never,
+    ownerId: 'u',
+  };
+
+  expect(await setup.findPlannedIncomeGroups(params)).toEqual([
+    { count: 1, currency: 'BRL', netAmount: 500, paymentDate: '2027-01-10' },
+  ]);
+  expect(await setup.findPendingSuggestionEstimates(params)).toEqual([
+    { amountPerUnit: '0.15', currency: 'BRL', paymentDate: '2027-02-10', quantity: '10' },
+  ]);
+  expect(spies.findPlannedIncomeGroups).toHaveBeenCalledWith({
+    from: '2027-01-01',
+    owner: 'USER',
+    ownerId: 'u',
+    to: '2027-02-28',
+  });
+  expect(spies.findPendingSuggestionEstimates).toHaveBeenCalledWith({
+    from: '2027-01-01',
+    owner: 'USER',
+    ownerId: 'u',
+    to: '2027-02-28',
+  });
+
+  expect(await setup.findPlannedIncomeGroups({ ...params, months: [] })).toEqual([]);
+  expect(await setup.findPendingSuggestionEstimates({ ...params, months: [] })).toEqual([]);
+  expect(spies.findPlannedIncomeGroups).toHaveBeenCalledTimes(1);
+});
+
 it('SHOULD map the list AND pass the filter through', async () => {
   spies.findIncomes.mockResolvedValue([mocks.incomeRow]);
   const filter = { limit: 51, owners: [] };

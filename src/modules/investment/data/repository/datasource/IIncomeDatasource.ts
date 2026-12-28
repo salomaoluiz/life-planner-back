@@ -50,7 +50,19 @@ export type IIncomeDatasource = {
     to: Date,
   ): Promise<Pick<InvestmentIncome, 'currency' | 'net_amount' | 'payment_date' | 'received'>[]>;
   // Spec 165 FR 11: one grouped query over the received incomes of the owner's assets between two calendar days.
+  findPendingSuggestionEstimates(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<PendingSuggestionEstimateRow[]>;
   findPendingSuggestions(assetIds: string[], today: string): Promise<SuggestionRow[]>;
+  findPlannedIncomeGroups(params: {
+    from: string;
+    owner: OwnerType;
+    ownerId: string;
+    to: string;
+  }): Promise<ReceivedIncomeGroupRow[]>;
   findReceivedIncomeGroups(params: {
     from: string;
     owner: OwnerType;
@@ -78,6 +90,12 @@ export type IncomeRow = {
   asset: Pick<InvestmentAsset, 'asset_class'>;
   transaction: { account_id: null | string; category_id: string; paid: boolean | null } | null;
 } & InvestmentIncome;
+export interface PendingSuggestionEstimateRow {
+  amount_per_unit: string;
+  currency: string;
+  payment_date: string;
+  quantity: string;
+}
 export interface ReceivedIncomeGroupRow {
   count: number;
   currency: string;

@@ -149,6 +149,19 @@ export class FinanceInboxDatasource implements IFinanceInboxDatasource {
     });
   }
 
+  async findReinvestmentMonthByOwners(owners: InboxOwnerRow[], month: Date) {
+    if (owners.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financeInboxItem.findMany({
+      include: WITH_TOKEN,
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      where: { ...ownerWhere(owners), month, source: 'REINVESTMENT' },
+    });
+  }
+
   // Spec 165 FR 15: one statement locks the settings row (serializing concurrent syncs of the owner) and reads the
   // REINVESTMENT items of that month. No settings row = reinvestment off, no lock needed.
   async findReinvestmentForSync(

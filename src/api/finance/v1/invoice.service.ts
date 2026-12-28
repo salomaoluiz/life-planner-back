@@ -4,7 +4,10 @@ import { todayInSaoPaulo } from '@api/finance/v1/credit-card-today';
 import { toInvoiceOutput } from '@api/finance/v1/credit-card.service';
 import { InvoiceSplitApi, PayInvoiceApiInput } from '@api/finance/v1/dto/invoice.dto';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
-import { toProjectedInboxOutput } from '@api/finance/v1/inbox-projection-output';
+import {
+  isStoredProjection,
+  toProjectedInboxOutput,
+} from '@api/finance/v1/inbox-projection-output';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { GetInboxProjectionUseCase } from '@finance/application/use-case/GetInboxProjectionUseCase';
 import { GetInvoicesForListUseCase } from '@finance/application/use-case/GetInvoicesForListUseCase';
@@ -52,7 +55,9 @@ function toDetailOutput(
       refundedTransactionId: credit.refundedTransactionId,
       value: credit.value,
     })),
-    ...(inbox.length > 0 ? { inbox: inbox.map((item) => toProjectedInboxOutput(item)) } : {}),
+    ...(inbox.length > 0
+      ? { inbox: inbox.filter(isStoredProjection).map((item) => toProjectedInboxOutput(item)) }
+      : {}),
     invoice: toInvoiceOutput(invoice),
     purchaseCount,
     purchases: purchases.map((purchase) => ({

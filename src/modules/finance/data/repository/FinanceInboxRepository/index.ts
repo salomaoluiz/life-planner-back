@@ -151,6 +151,18 @@ export class FinanceInboxRepository implements IFinanceInboxRepository {
     };
   }
 
+  async findReinvestmentItems(
+    owners: OwnerAccess[],
+    month: string,
+  ): Promise<FinanceInboxItemEntity[]> {
+    const rows = await this.inboxDatasource.findReinvestmentMonthByOwners(
+      owners.map(toOwnerRow),
+      fromCalendarDate(month),
+    );
+
+    return rows.map((row) => FinanceInboxMapper.toDomain(row));
+  }
+
   async findReinvestmentMonthItems(
     params: FindReinvestmentMonthRepositoryParams,
   ): Promise<FinanceInboxItemEntity[]> {

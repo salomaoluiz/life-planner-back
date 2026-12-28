@@ -19,6 +19,7 @@ export interface DueRecurrence {
   // Set = a transfer series (spec 098), materialized by `MaterializeTransferSeries`.
   toAccountId: null | string;
 }
+// Spec 172 FR 7: the schedule and the amount of an ACTIVE transfer series into an account.
 export type IFinanceRecurrenceRepository = {
   // One database transaction (spec 034 FR 20-25): patches the series and its rows from `fromNumber`, optionally
   // moving them to a new series, deleting rows after an end date or replacing them. Returns the id of the
@@ -31,6 +32,11 @@ export type IFinanceRecurrenceRepository = {
   countBySource(source: { accountId?: string; creditCardId?: string }): Promise<number>;
   createOccurrence(params: CreateOccurrenceRepositoryParams): Promise<TransactionEntity>;
   existsByOwner(access: OwnerAccess): Promise<boolean>;
+  // Spec 172 FR 7: ONE query of the ACTIVE transfer series whose destination is one of the accounts.
+  findActiveTransferSeriesInto(
+    owners: OwnerAccess[],
+    accountIds: string[],
+  ): Promise<TransferSeriesInto[]>;
   findById(id: string): Promise<RecurrenceEntity | undefined>;
   // ACTIVE series whose `nextOccurrenceDate` is on or before `horizon`.
   findDue(owners: OwnerAccess[], horizon: string): Promise<DueRecurrence[]>;
@@ -49,6 +55,17 @@ export type IFinanceRecurrenceRepository = {
   // A projected occurrence deleted alone: it is never materialized nor projected again.
   skipNumber(id: string, occurrenceNumber: number): Promise<void>;
 };
+export interface TransferSeriesInto {
+  amount: number;
+  amountIn: null | number;
+  endDate: null | string;
+  firstNumber: number;
+  frequency: RecurrenceFrequency;
+  lastGeneratedNumber: number;
+  skippedNumbers: number[];
+  startDate: string;
+  toAccountId: null | string;
+}
 
 interface ApplyRecurrenceChangeRepositoryParams {
   // Rows dated after this day are deleted; refused when one is paid / in a paid invoice.

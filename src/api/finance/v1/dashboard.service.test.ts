@@ -106,8 +106,10 @@ describe('DashboardService', () => {
       accessibleOwners,
       currency: 'BRL',
       includeInbox: false,
+      includeUpcoming: true,
       ownerIds: ['user-1'],
       today: '2026-10-20',
+      until: request.to,
     });
   });
 });

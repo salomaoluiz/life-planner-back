@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
+import { Prisma } from '@db/client';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { mocks, setup, spies } from './index.mocks';
@@ -389,6 +390,62 @@ describe('reads', () => {
       { count: 2, currency: 'USD', net_amount: 1000, payment_date: '2026-12-10' },
     ]);
     expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD group the planned (not received) incomes with ONE query (spec 172 FR 6)', async () => {
+    spies.queryRaw.mockResolvedValue([
+      { count: 1, currency: 'BRL', net_amount: 500, payment_date: '2027-01-10' },
+    ]);
+
+    await expect(
+      setup.findPlannedIncomeGroups({
+        from: '2027-01-01',
+        owner: 'USER',
+        ownerId: 'owner-1',
+        to: '2027-12-31',
+      }),
+    ).resolves.toEqual([
+      { count: 1, currency: 'BRL', net_amount: 500, payment_date: '2027-01-10' },
+    ]);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+    expect(spies.queryRaw.mock.calls[0][0].sql).toContain('"received" = false');
+  });
+
+  it('SHOULD read the pending suggestion estimates of the owner in ONE query (spec 172 FR 6)', async () => {
+    spies.suggestionFindMany.mockResolvedValue([
+      {
+        event: {
+          amount_per_unit: new Prisma.Decimal('0.15'),
+          currency: 'BRL',
+          payment_date: new Date('2027-01-20T00:00:00.000Z'),
+        },
+        quantity: new Prisma.Decimal('10'),
+      },
+    ]);
+
+    await expect(
+      setup.findPendingSuggestionEstimates({
+        from: '2027-01-01',
+        owner: 'USER',
+        ownerId: 'owner-1',
+        to: '2027-12-31',
+      }),
+    ).resolves.toEqual([
+      {
+        amount_per_unit: '0.15000000',
+        currency: 'BRL',
+        payment_date: '2027-01-20',
+        quantity: '10.00000000',
+      },
+    ]);
+    expect(spies.suggestionFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.suggestionFindMany.mock.calls[0][0].where).toEqual({
+      asset: { owner: 'USER', owner_id: 'owner-1' },
+      event: {
+        payment_date: { gte: new Date('2027-01-01'), lte: new Date('2027-12-31') },
+      },
+      status: 'PENDING',
+    });
   });
 
   it('SHOULD list with keyset, status, type AND period filters', async () => {

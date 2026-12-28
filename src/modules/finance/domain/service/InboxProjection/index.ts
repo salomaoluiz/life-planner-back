@@ -3,6 +3,7 @@ import { FinanceInboxKind } from '@finance/domain/enum';
 import { CurrencyCode, DEFAULT_CURRENCY } from '@finance/domain/enum/Currency';
 import { firstUnpaidInvoiceMonth, invoiceMonthOf } from '@finance/domain/service/InvoiceCalculator';
 import { matchesText } from '@finance/domain/service/TextMatch';
+import { UpcomingItem } from '@finance/domain/service/UpcomingInbox';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // Spec 166: an OPEN "To record" item seen as a projected, unpaid value.
@@ -18,9 +19,11 @@ export interface InboxProjectionItem {
   description: string;
   effectiveDate: string;
   id: string;
-  // The stored item, for the payloads that list it (month `inbox`, invoice detail).
-  item: FinanceInboxItemEntity;
+  // The stored item, for the payloads that list it (month `inbox`, invoice detail). Spec 172: an upcoming item has none.
+  item?: FinanceInboxItemEntity;
   kind: FinanceInboxKind;
+  // Spec 172: `{SOURCE}:{originId}:{YYYY-MM}`, only on an upcoming item (its `id` is the same key).
+  key?: string;
   // Spec 168 FR 21: a TRANSFER and a CONTRIBUTION item move money between the owner's own accounts and investments:
   // they never change the income and expense totals (only the balances).
   outsideTotals: boolean;
@@ -32,6 +35,8 @@ export interface InboxProjectionItem {
   sourceText: null | string;
   // Spec 168: the account a TRANSFER item goes into (+amount on its day).
   toAccountId: null | string;
+  // Spec 172: the computed item of a month after the current one (no stored row, never in an invoice).
+  upcoming?: UpcomingItem;
 }
 
 // The list filters an item follows (spec 166 FR 16).
@@ -175,4 +180,36 @@ export function toProjectionItems(
     sourceText: item.sourceText,
     toAccountId: item.toAccountId,
   }));
+}
+// Spec 172 FR 16: an upcoming item as a projected value (`signed = -amount`, goal items outside the totals).
+export function isUpcomingProjection(
+  item: InboxProjectionItem,
+): item is { key: string; upcoming: UpcomingItem } & InboxProjectionItem {
+  return item.upcoming !== undefined;
+}
+export function toUpcomingProjectionItem(
+  upcoming: UpcomingItem,
+  today: string,
+): InboxProjectionItem {
+  return {
+    accountId: upcoming.accountId,
+    amount: upcoming.amount,
+    categoryId: upcoming.categoryId,
+    countsInBalance: upcoming.accountId !== null || upcoming.toAccountId !== null,
+    creditCardId: null,
+    date: upcoming.date,
+    description: upcoming.description,
+    effectiveDate: effectiveDateOf(upcoming.date, today),
+    id: upcoming.key,
+    key: upcoming.key,
+    kind: upcoming.kind,
+    outsideTotals: isOutsideTotals(upcoming.kind),
+    owner: upcoming.owner,
+    ownerId: upcoming.ownerId,
+    signed: -upcoming.amount,
+    source: upcoming.source,
+    sourceText: null,
+    toAccountId: upcoming.toAccountId,
+    upcoming,
+  };
 }

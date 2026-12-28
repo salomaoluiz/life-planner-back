@@ -44,6 +44,7 @@ import {
   OccurrenceRowDatasourceParams,
   RemoveRecurrenceDatasourceParams,
   RemoveRecurrenceDatasourceResult,
+  TransferSeriesRow,
 } from '@finance/data/repository/datasource/IFinanceRecurrenceDatasource';
 import { FinancialTransactionWithRelations } from '@finance/data/repository/datasource/IFinanceTransactionDatasource';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
@@ -627,6 +628,34 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
       include: RECURRENCE_RELATIONS,
       orderBy: [{ start_date: 'asc' }, { created_at: 'asc' }],
       where: { AND: conditions },
+    });
+  }
+
+  // Spec 172 FR 7: ONE query, scalars only, of the ACTIVE transfer series that put money into the accounts.
+  async findActiveTransferSeriesInto(
+    owners: OwnerAccess[],
+    accountIds: string[],
+  ): Promise<TransferSeriesRow[]> {
+    if (owners.length === 0 || accountIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financialRecurrence.findMany({
+      select: {
+        amount_in: true,
+        end_date: true,
+        first_number: true,
+        frequency_interval: true,
+        frequency_unit: true,
+        last_generated_number: true,
+        skipped_numbers: true,
+        start_date: true,
+        to_account_id: true,
+        value: true,
+      },
+      where: {
+        AND: [toOwnerWhere(owners), { status: 'ACTIVE', to_account_id: { in: accountIds } }],
+      },
     });
   }
 

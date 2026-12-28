@@ -439,7 +439,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 4,
+    "maxQueries": 7,
     "p50Ms": null,
     "scenario": ""
   },
@@ -447,7 +447,7 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": null,
-    "maxQueries": 3,
+    "maxQueries": 6,
     "p50Ms": null,
     "revalidate": true,
     "scenario": ""
@@ -467,6 +467,14 @@
     "maxQueries": 3,
     "p50Ms": null,
     "revalidate": true,
+    "scenario": ""
+  },
+  "GET /api/v1/finance/inbox/upcoming": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": null,
+    "maxQueries": 14,
+    "p50Ms": null,
     "scenario": ""
   },
   "GET /api/v1/finance/installment-plans/:id": {

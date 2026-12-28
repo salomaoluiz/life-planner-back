@@ -27,6 +27,7 @@ import {
   RemoveRecurrenceRepositoryParams,
   RemoveRecurrenceResult,
   SeriesPatchRepositoryParams,
+  TransferSeriesInto,
 } from '@finance/domain/repository';
 
 @Injectable()
@@ -115,6 +116,25 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
 
   async existsByOwner(access: OwnerAccess): Promise<boolean> {
     return this.recurrenceDatasource.exists({ owner: access.owner, owner_id: access.ownerId });
+  }
+
+  async findActiveTransferSeriesInto(
+    owners: OwnerAccess[],
+    accountIds: string[],
+  ): Promise<TransferSeriesInto[]> {
+    const rows = await this.recurrenceDatasource.findActiveTransferSeriesInto(owners, accountIds);
+
+    return rows.map((row) => ({
+      amount: row.value,
+      amountIn: row.amount_in,
+      endDate: row.end_date ? toCalendarDate(row.end_date) : null,
+      firstNumber: row.first_number,
+      frequency: toFrequency(row),
+      lastGeneratedNumber: row.last_generated_number,
+      skippedNumbers: row.skipped_numbers,
+      startDate: toCalendarDate(row.start_date),
+      toAccountId: row.to_account_id,
+    }));
   }
 
   async findById(id: string): Promise<RecurrenceEntity | undefined> {

@@ -88,8 +88,11 @@ export class DashboardService {
       accessibleOwners,
       currency: request.currency,
       includeInbox: request.includeInbox,
+      // Spec 172 FR 16: the projected side of the months after the current one counts the upcoming items.
+      includeUpcoming: true,
       ownerIds: request.ownerIds,
       today: request.today,
+      until: request.to,
     });
   }
 

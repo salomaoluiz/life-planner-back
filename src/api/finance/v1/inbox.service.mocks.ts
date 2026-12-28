@@ -9,6 +9,7 @@ import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/Get
 import { GetGoalItemPanelsUseCase } from '@finance/application/use-case/GetGoalItemPanelsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { GetUpcomingInboxItemsUseCase } from '@finance/application/use-case/GetUpcomingInboxItemsUseCase';
 import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import { SkipGoalMonthUseCase } from '@finance/application/use-case/SkipGoalMonthUseCase';
@@ -93,6 +94,24 @@ const skipGoalMonthUseCaseMock = { execute: jest.fn().mockResolvedValue(undefine
 const materializeFinancingItemsUseCaseMock = { execute: jest.fn().mockResolvedValue(0) };
 const getInboxCountUseCaseMock = { execute: jest.fn().mockResolvedValue(1) };
 const getInboxItemsUseCaseMock = { execute: jest.fn().mockResolvedValue([itemMock]) };
+const upcomingOriginMock = {
+  amount: 393610,
+  color: null,
+  count: 12,
+  current: { inboxItemId: null, month: '2026-12', state: 'NONE' },
+  estimated: false,
+  firstMonth: '2027-01',
+  icon: null,
+  lastMonth: '2027-12',
+  name: 'Apartment',
+  next: { amount: 393610, date: '2027-01-10', key: 'FINANCING:id:2027-01' },
+  originId: faker.string.uuid(),
+  ownerId: userId,
+  source: 'FINANCING',
+};
+const getUpcomingInboxItemsUseCaseMock = {
+  execute: jest.fn().mockResolvedValue({ origins: [upcomingOriginMock] }),
+};
 
 // endregion Mocks
 
@@ -121,6 +140,7 @@ beforeEach(async () => {
   skipGoalMonthUseCaseMock.execute.mockResolvedValue(undefined);
   materializeFinancingItemsUseCaseMock.execute.mockResolvedValue(0);
   getInboxItemsUseCaseMock.execute.mockResolvedValue([itemMock]);
+  getUpcomingInboxItemsUseCaseMock.execute.mockResolvedValue({ origins: [upcomingOriginMock] });
 
   const module = await Test.createTestingModule({
     providers: [
@@ -136,6 +156,7 @@ beforeEach(async () => {
         useValue: materializeFinancingItemsUseCaseMock,
       },
       { provide: GetInboxItemsUseCase, useValue: getInboxItemsUseCaseMock },
+      { provide: GetUpcomingInboxItemsUseCase, useValue: getUpcomingInboxItemsUseCaseMock },
       { provide: RestoreInboxItemUseCase, useValue: restoreInboxItemUseCaseMock },
       { provide: CreateExternalInboxItemUseCase, useValue: createExternalInboxItemUseCaseMock },
       {
@@ -158,12 +179,14 @@ const mocks = {
   getInboxCountUseCase: getInboxCountUseCaseMock,
   getInboxItemsUseCase: getInboxItemsUseCaseMock,
   getNotificationPreferencesUseCase: getNotificationPreferencesUseCaseMock,
+  getUpcomingInboxItemsUseCase: getUpcomingInboxItemsUseCaseMock,
   item: itemMock,
   itemApi: itemApiMock,
   materializeFinancingItemsUseCase: materializeFinancingItemsUseCaseMock,
   preferences,
   restoreInboxItemUseCase: restoreInboxItemUseCaseMock,
   skipGoalMonthUseCase: skipGoalMonthUseCaseMock,
+  upcomingOrigin: upcomingOriginMock,
   userId,
 };
 const spies = {};

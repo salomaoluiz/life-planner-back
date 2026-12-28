@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { InboxItemApi } from '@api/finance/v1/dto/inbox.dto';
+import { InboxItemApi, UpcomingOriginApi } from '@api/finance/v1/dto/inbox.dto';
 import { resolveExternalInboxDate } from '@api/finance/v1/external-inbox-date';
 import { FinanceAccessService } from '@api/finance/v1/finance-access.service';
 import { resolveFinancingContext } from '@api/finance/v1/financing.service';
@@ -10,6 +10,7 @@ import { GetFinancingItemPanelsUseCase } from '@finance/application/use-case/Get
 import { GetGoalItemPanelsUseCase } from '@finance/application/use-case/GetGoalItemPanelsUseCase';
 import { GetInboxCountUseCase } from '@finance/application/use-case/GetInboxCountUseCase';
 import { GetInboxItemsUseCase } from '@finance/application/use-case/GetInboxItemsUseCase';
+import { GetUpcomingInboxItemsUseCase } from '@finance/application/use-case/GetUpcomingInboxItemsUseCase';
 import { MaterializeFinancingItemsUseCase } from '@finance/application/use-case/MaterializeFinancingItemsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
 import { SkipGoalMonthUseCase } from '@finance/application/use-case/SkipGoalMonthUseCase';
@@ -67,6 +68,7 @@ export class InboxService {
     private readonly getInboxItemsUseCase: GetInboxItemsUseCase,
     private readonly materializeFinancingItemsUseCase: MaterializeFinancingItemsUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
+    private readonly getUpcomingInboxItemsUseCase: GetUpcomingInboxItemsUseCase,
     private readonly restoreInboxItemUseCase: RestoreInboxItemUseCase,
     private readonly skipGoalMonthUseCase: SkipGoalMonthUseCase,
   ) {}
@@ -135,7 +137,7 @@ export class InboxService {
   async findAll(
     userId: string,
     ownerIds?: string[],
-  ): Promise<{ count: number; items: InboxItemApi[] }> {
+  ): Promise<{ count: number; items: InboxItemApi[]; upcomingOrigins: UpcomingOriginApi[] }> {
     const accessibleOwners = await this.financeAccessService.resolve(userId);
     const today = resolveFinancingContext({}).today;
 
@@ -161,6 +163,13 @@ export class InboxService {
         ? []
         : await this.getGoalItemPanelsUseCase.execute({ accessibleOwners, goalIds, today });
 
+    // Spec 172 FR 8: the origins with upcoming items for the cards; `count` and `items` stay real-open-only.
+    const upcoming = await this.getUpcomingInboxItemsUseCase.execute({
+      accessibleOwners,
+      ownerIds,
+      today,
+    });
+
     return {
       count: items.length,
       items: items.map((item) => ({
@@ -172,6 +181,7 @@ export class InboxService {
           ? { goal: goalPanels.find((panel) => panel.id === item.goalId) }
           : {}),
       })),
+      upcomingOrigins: upcoming.origins,
     };
   }
 

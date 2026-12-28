@@ -21,6 +21,7 @@ import { MaterializeRecurrencesUseCase } from '@finance/application/use-case/Mat
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { AccountWithBalances } from '@finance/domain/service/AccountBalance';
+import { lastDayOfMonth } from '@finance/domain/service/RecurrenceSchedule';
 
 // `ledgerBalance` is internal and never copied to the output.
 function toAccountOutput(
@@ -164,8 +165,11 @@ export class AccountService {
       accessibleOwners,
       currency,
       includeInbox,
+      // Spec 172 FR 16: the days of a month after the current one count the upcoming items.
+      includeUpcoming: true,
       ownerIds,
       today,
+      until: lastDayOfMonth(`${month}-01`),
     });
     const result = await this.getDailyBalancesUseCase.execute({
       accessibleOwners,

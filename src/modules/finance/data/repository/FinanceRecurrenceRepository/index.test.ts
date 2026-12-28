@@ -126,6 +126,26 @@ describe('reads', () => {
     expect(spies.recurrenceMapper).not.toHaveBeenCalled();
   });
 
+  it('SHOULD map the transfer series into accounts to camelCase WITHOUT the entity mapper (spec 172)', async () => {
+    expect(await setup.findActiveTransferSeriesInto(owners, ['account-2'])).toEqual([
+      {
+        amount: 50000,
+        amountIn: null,
+        endDate: '2027-06-05',
+        firstNumber: 1,
+        frequency: { interval: 1, unit: RecurrenceUnit.MONTH },
+        lastGeneratedNumber: 2,
+        skippedNumbers: [3],
+        startDate: '2026-08-05',
+        toAccountId: 'account-2',
+      },
+    ]);
+    expect(mocks.datasource.findActiveTransferSeriesInto).toHaveBeenCalledWith(owners, [
+      'account-2',
+    ]);
+    expect(spies.recurrenceMapper).not.toHaveBeenCalled();
+  });
+
   it('SHOULD return camelCase future numbers AND send them by number', async () => {
     expect(await setup.findFutureNumbers([{ afterNumber: 5, recurrenceId: 'r-1' }])).toEqual([
       { occurrenceNumber: 7, recurrenceId: 'r-1' },

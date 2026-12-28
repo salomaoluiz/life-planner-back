@@ -5,8 +5,10 @@ import {
   effectiveDateOf,
   filterInbox,
   inboxShare,
+  isUpcomingProjection,
   signedAmountOf,
   toProjectionItems,
+  toUpcomingProjectionItem,
 } from './index';
 
 function build(overrides: Record<string, unknown> = {}) {
@@ -148,5 +150,59 @@ describe('inboxShare', () => {
       net: -5200,
       withoutDestination: { amount: -4200, count: 1 },
     });
+  });
+});
+
+describe('toUpcomingProjectionItem (spec 172)', () => {
+  const upcoming = {
+    accountId: 'account-1',
+    amount: 30000,
+    assetId: null,
+    categoryId: null,
+    date: '2027-01-01',
+    description: 'Guardar para Printer',
+    estimated: false,
+    key: 'GOAL:goal-1:2027-01',
+    kind: FinanceInboxKind.TRANSFER,
+    month: '2027-01',
+    originId: 'goal-1',
+    owner: 'USER' as never,
+    ownerId: 'user-1',
+    source: 'GOAL' as const,
+    toAccountId: 'account-2',
+  };
+
+  it('SHOULD map a goal TRANSFER outside the totals, keeping both accounts AND the key as id', () => {
+    const item = toUpcomingProjectionItem(upcoming, '2026-12-23');
+
+    expect(item).toMatchObject({
+      countsInBalance: true,
+      creditCardId: null,
+      effectiveDate: '2027-01-01',
+      id: 'GOAL:goal-1:2027-01',
+      key: 'GOAL:goal-1:2027-01',
+      outsideTotals: true,
+      signed: -30000,
+      sourceText: null,
+      toAccountId: 'account-2',
+    });
+    expect(item.item).toBeUndefined();
+    expect(isUpcomingProjection(item)).toBe(true);
+  });
+
+  it('SHOULD count an expense in the totals AND not in the balance without any account', () => {
+    const item = toUpcomingProjectionItem(
+      { ...upcoming, accountId: null, kind: FinanceInboxKind.EXPENSE, toAccountId: null },
+      '2026-12-23',
+    );
+
+    expect(item.outsideTotals).toBe(false);
+    expect(item.countsInBalance).toBe(false);
+  });
+
+  it('SHOULD tell a stored projection from an upcoming one', () => {
+    const [stored] = toProjectionItems([build({ amount: 100 })], '2026-12-23');
+
+    expect(isUpcomingProjection(stored)).toBe(false);
   });
 });

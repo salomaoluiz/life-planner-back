@@ -105,6 +105,10 @@ export interface IFinanceRecurrenceDatasource {
     params: CreateOccurrenceDatasourceParams,
   ): Promise<FinancialTransactionWithRelations>;
   exists(access: { owner: OwnerType; owner_id: string }): Promise<boolean>;
+  findActiveTransferSeriesInto(
+    owners: OwnerAccess[],
+    accountIds: string[],
+  ): Promise<TransferSeriesRow[]>;
   findById(id: string): Promise<FinancialRecurrenceWithRelations | null>;
   findByOwners(
     owners: OwnerAccess[],
@@ -191,3 +195,16 @@ export interface SeriesPatchDatasourceParams {
   status?: RecurrenceStatus;
   value?: number;
 }
+export type TransferSeriesRow = Pick<
+  FinancialRecurrence,
+  | 'amount_in'
+  | 'end_date'
+  | 'first_number'
+  | 'frequency_interval'
+  | 'frequency_unit'
+  | 'last_generated_number'
+  | 'skipped_numbers'
+  | 'start_date'
+  | 'to_account_id'
+  | 'value'
+>;
