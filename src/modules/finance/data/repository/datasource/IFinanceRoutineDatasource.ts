@@ -1,6 +1,7 @@
 import { OwnerType } from '@db/client';
 
 export interface IFinanceRoutineDatasource {
+  countRows(routineId: string): Promise<{ count: number; task_id: null | string }[]>;
   findGroups(refs: RoutineLinkRefs[]): Promise<RoutineGroupRecord[]>;
   findRowById(routineId: string, rowId: string): Promise<null | RoutineRowRecord>;
   linkGroups(
@@ -9,6 +10,7 @@ export interface IFinanceRoutineDatasource {
     refs: RoutineLinkRefs[],
   ): Promise<{ linked: number; moved: number }>;
   unlinkRow(routineId: string, rowId: string, scope: string): Promise<void>;
+  unlinkUserFromFamilyRoutines(userId: string, familyId: string): Promise<number>;
   updateRowTask(
     routineId: string,
     rowId: string,

@@ -206,8 +206,25 @@ export interface IStockDatasource {
     gestureId: string,
     planner: (context: RoutineRevertContext) => { id: string; quantity: number }[],
   ): Promise<RoutineRevertContext>;
+  // Spec 187: ONE grouped statement over the ROUTINE consumption movements of the tasks, by month and currency.
+  findRoutineConsumptionValues(
+    params: RoutineConsumptionValuesParams,
+  ): Promise<RoutineConsumptionValueGroup[]>;
   setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void>;
   update(params: UpdateStockDatasourceParams): Promise<StockItemWithLots>;
+}
+export interface RoutineConsumptionValueGroup {
+  currency: null | string;
+  month: string;
+  no_value_count: bigint | number;
+  value_cents: bigint | null | number;
+}
+export interface RoutineConsumptionValuesParams {
+  // Inclusive local calendar days (YYYY-MM-DD) in `timeZone`.
+  from: string;
+  taskIds: string[];
+  timeZone: string;
+  to: string;
 }
 export interface UpdateStockDatasourceParams {
   category_id?: null | string;

@@ -114,3 +114,59 @@ describe('findSuggestions', () => {
     expect(values[values.length - 1]).toBe(10);
   });
 });
+
+describe('findRowsPage (spec 187 FR 14)', () => {
+  it('SHOULD read the month ordered by date then id with 31 rows in ONE statement', async () => {
+    await expect(
+      setup.findRowsPage({ limit: 30, month: '2026-02', routineId: 'routine-1' }),
+    ).resolves.toEqual([{ group_id: 'g1' }]);
+
+    expect(client.$queryRaw).toHaveBeenCalledTimes(1);
+
+    const { sql, values } = statement();
+
+    expect(sql).toContain('ORDER BY t."date" ASC, t."id" ASC');
+    expect(sql).toContain('"routine_id" = ');
+    expect(values).toEqual(['routine-1', '2026-02-01', '2026-02-28', 31]);
+  });
+
+  it('SHOULD add the keyset condition WHEN a cursor comes', async () => {
+    await setup.findRowsPage({
+      cursor: '2026-12-10|row-9',
+      limit: 30,
+      month: '2026-12',
+      routineId: 'routine-1',
+    });
+
+    const { sql, values } = statement();
+
+    expect(sql).toContain('(t."date", t."id") > (');
+    expect(values).toEqual(['routine-1', '2026-12-01', '2026-12-31', '2026-12-10', 'row-9', 31]);
+  });
+});
+
+describe('findTotals (spec 187 FR 14-15)', () => {
+  it('SHOULD group the BRL rows and list the foreign ones in ONE statement', async () => {
+    await setup.findTotals({
+      from: '2024-02-01',
+      routineId: 'routine-1',
+      to: '2026-02-28',
+      today: '2026-02-10',
+    });
+
+    expect(client.$queryRaw).toHaveBeenCalledTimes(1);
+
+    const { sql, values } = statement();
+
+    expect(sql).toContain('GROUP BY to_char(t."date", \'YYYY-MM\'), t."routine_task_id"');
+    expect(sql).toContain('UNION ALL');
+    expect(sql).toContain('t."currency" = \'BRL\'');
+    expect(sql).toContain('t."currency" <> \'BRL\'');
+    expect(sql).toContain('t."credit_card_id" IS NOT NULL AND NOT t."projected"');
+    expect(sql).toContain('t."paid" IS TRUE');
+    expect(sql).toContain('CASE t."type" WHEN \'EXPENSE\' THEN t."value" ELSE -t."value" END');
+    expect(values).toContain('2024-02-01');
+    expect(values).toContain('2026-02-28');
+    expect(values).toContain('2026-02-10');
+  });
+});

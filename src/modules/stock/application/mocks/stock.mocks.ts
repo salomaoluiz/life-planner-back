@@ -200,6 +200,7 @@ export function stockRepositoryMock() {
     findFrequentItemIds: jest.fn().mockResolvedValue([]),
     findMovementDays: jest.fn().mockResolvedValue([]),
     findMovements: jest.fn().mockResolvedValue([]),
+    findRoutineConsumptionValues: jest.fn().mockResolvedValue([]),
     findSnapshots: jest.fn().mockResolvedValue([]),
     findStaleForecastItemIds: jest.fn().mockResolvedValue([]),
     findWasteGroups: jest.fn().mockResolvedValue([]),

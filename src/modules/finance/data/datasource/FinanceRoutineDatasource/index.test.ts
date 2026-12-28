@@ -10,10 +10,19 @@ const models = [
   'financialSplit',
   'financialTransaction',
 ] as const;
-const client: Record<string, unknown> = { $queryRaw: jest.fn(), $transaction: jest.fn() };
+const client: Record<string, unknown> = {
+  $queryRaw: jest.fn(),
+  $transaction: jest.fn(),
+  routine: { findMany: jest.fn() },
+};
 
 for (const model of models) {
-  client[model] = { findFirst: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() };
+  client[model] = {
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    groupBy: jest.fn(),
+    updateMany: jest.fn(),
+  };
 }
 
 const db = client as { $queryRaw: jest.Mock; $transaction: jest.Mock } & Record<
@@ -385,5 +394,58 @@ describe('updateRowTask', () => {
 
     expect(written('financialTransaction')[0].data).toEqual({ routine_task_id: null });
     expect(updated('financialInstallmentPlan')).not.toHaveBeenCalled();
+  });
+});
+
+describe('countRows (spec 187)', () => {
+  it('SHOULD group the rows by task in ONE statement', async () => {
+    db.financialTransaction.groupBy.mockResolvedValue([
+      { _count: { _all: 2 }, routine_task_id: 'task-1' },
+      { _count: { _all: 1 }, routine_task_id: null },
+    ]);
+
+    await expect(setup.countRows('routine-1')).resolves.toEqual([
+      { count: 2, task_id: 'task-1' },
+      { count: 1, task_id: null },
+    ]);
+    expect(db.financialTransaction.groupBy).toHaveBeenCalledTimes(1);
+    expect(db.financialTransaction.groupBy).toHaveBeenCalledWith({
+      _count: { _all: true },
+      by: ['routine_task_id'],
+      where: { routine_id: 'routine-1' },
+    });
+  });
+});
+
+describe('unlinkUserFromFamilyRoutines (spec 187 section 4)', () => {
+  const routines = client.routine as { findMany: jest.Mock };
+
+  it('SHOULD null both columns of the leaver personal rows in the family routines, in ONE transaction', async () => {
+    routines.findMany.mockResolvedValue([{ id: 'r1' }, { id: 'r2' }]);
+    db.financialTransaction.updateMany.mockResolvedValue({ count: 5 });
+
+    await expect(setup.unlinkUserFromFamilyRoutines('u1', 'f1')).resolves.toBe(5);
+
+    expect(routines.findMany).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { owner: 'FAMILY', owner_id: 'f1' },
+    });
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+
+    for (const model of models) {
+      expect(written(model)).toEqual([
+        {
+          data: { routine_id: null, routine_task_id: null },
+          where: { owner: 'USER', owner_id: 'u1', routine_id: { in: ['r1', 'r2'] } },
+        },
+      ]);
+    }
+  });
+
+  it('SHOULD write nothing WHEN the family has no routine', async () => {
+    routines.findMany.mockResolvedValue([]);
+
+    await expect(setup.unlinkUserFromFamilyRoutines('u1', 'f1')).resolves.toBe(0);
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 });

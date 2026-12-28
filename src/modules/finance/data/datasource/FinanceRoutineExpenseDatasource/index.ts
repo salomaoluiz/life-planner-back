@@ -4,11 +4,15 @@ import { Prisma } from '@db/client';
 import {
   IFinanceRoutineExpenseDatasource,
   RoutineCandidateRecord,
+  RoutineRowPageRecord,
+  RoutineTotalsRecord,
 } from '@finance/data/repository/datasource/IFinanceRoutineExpenseDatasource';
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
 import {
   FindRoutineCandidatesParams,
+  FindRoutineRowsPageParams,
   FindRoutineSuggestionsParams,
+  FindRoutineTotalsParams,
 } from '@finance/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
@@ -132,6 +136,20 @@ function currentRoutineName(readable: OwnerAccess[]): Prisma.Sql {
     : Prisma.sql`NULL::text`;
 }
 
+// FR 14: dated up to today and (card row not projected, or account row paid).
+function happenedSql(today: string): Prisma.Sql {
+  return Prisma.sql`(t."date" <= ${today}::date AND ((t."credit_card_id" IS NOT NULL AND NOT t."projected")
+    OR (t."credit_card_id" IS NULL AND t."paid" IS TRUE)))`;
+}
+const SIGNED = Prisma.sql`CASE t."type" WHEN 'EXPENSE' THEN t."value" ELSE -t."value" END`;
+
+function monthBounds(month: string): { first: string; last: string } {
+  const [year, number] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, number, 0)).getUTCDate();
+
+  return { first: `${month}-01`, last: `${month}-${String(lastDay).padStart(2, '0')}` };
+}
+
 @Injectable()
 export class FinanceRoutineExpenseDatasource implements IFinanceRoutineExpenseDatasource {
   constructor(private readonly db: Database) {}
@@ -172,5 +190,49 @@ export class FinanceRoutineExpenseDatasource implements IFinanceRoutineExpenseDa
       WHERE c."score" > 0
       ORDER BY c."score" DESC, c."d" DESC, c."group_id" DESC
       LIMIT ${params.limit}`);
+  }
+
+  // Spec 187 FR 14: ONE statement per page, date then id ascending, keyset on (date, id), the rows of the month.
+  async findRowsPage(params: FindRoutineRowsPageParams): Promise<RoutineRowPageRecord[]> {
+    const { first, last } = monthBounds(params.month);
+    const [cursorDate, cursorId] = params.cursor ? params.cursor.split('|') : [];
+    const after = params.cursor
+      ? Prisma.sql`AND (t."date", t."id") > (${cursorDate}::date, ${cursorId})`
+      : Prisma.empty;
+
+    return this.db.client.$queryRaw<RoutineRowPageRecord[]>(Prisma.sql`
+      SELECT t."id", t."date" AS "d", t."description", t."value", t."currency", t."type"::text AS "kind",
+             t."category_id", t."routine_task_id", t."owner", t."owner_id", t."split_id", t."installment_plan_id",
+             t."recurrence_id", t."installment_number", p."installment_count"::int AS "installment_count",
+             t."occurrence_number", t."paid", t."projected", (t."credit_card_id" IS NOT NULL) AS "is_card_row",
+             COALESCE(a."name", cc."title") AS "source_name"
+      FROM "financial_transactions" t
+      LEFT JOIN "financial_installment_plans" p ON p."id" = t."installment_plan_id"
+      LEFT JOIN "financial_accounts" a ON a."id" = t."account_id"
+      LEFT JOIN "financial_credit_cards" cc ON cc."id" = t."credit_card_id"
+      WHERE t."routine_id" = ${params.routineId}
+        AND t."date" BETWEEN ${first}::date AND ${last}::date ${after}
+      ORDER BY t."date" ASC, t."id" ASC
+      LIMIT ${params.limit + 1}`);
+  }
+
+  // Spec 187 FR 14-15: ONE statement. (a) BRL rows grouped by month, task and class; (b) foreign rows one by one.
+  async findTotals(params: FindRoutineTotalsParams): Promise<RoutineTotalsRecord[]> {
+    const happened = happenedSql(params.today);
+
+    return this.db.client.$queryRaw<RoutineTotalsRecord[]>(Prisma.sql`
+      SELECT 'B' AS "row_kind", to_char(t."date", 'YYYY-MM') AS "month", NULL::date AS "d",
+             t."routine_task_id" AS "task_id", NULL::text AS "currency", ${happened} AS "happened",
+             SUM(${SIGNED})::bigint AS "signed", COUNT(*)::bigint AS "cnt"
+      FROM "financial_transactions" t
+      WHERE t."routine_id" = ${params.routineId} AND t."currency" = 'BRL'
+        AND t."date" BETWEEN ${params.from}::date AND ${params.to}::date
+      GROUP BY to_char(t."date", 'YYYY-MM'), t."routine_task_id", ${happened}
+      UNION ALL
+      SELECT 'F', to_char(t."date", 'YYYY-MM'), t."date", t."routine_task_id", t."currency", ${happened},
+             (${SIGNED})::bigint, 1::bigint
+      FROM "financial_transactions" t
+      WHERE t."routine_id" = ${params.routineId} AND t."currency" <> 'BRL'
+        AND t."date" BETWEEN ${params.from}::date AND ${params.to}::date`);
   }
 }

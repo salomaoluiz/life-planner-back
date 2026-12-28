@@ -15,6 +15,8 @@ import {
   MovementPlannerDatasource,
   NewBrandDatasourceParams,
   RoutineConsumptionParams,
+  RoutineConsumptionValueGroup,
+  RoutineConsumptionValuesParams,
   RoutineRevertContext,
   StockFilterDatasourceParams,
   StockItemWithLots,
@@ -921,6 +923,25 @@ export class StockDatasource implements IStockDatasource {
       },
       where: { id: { in: ids }, ...(owners ? toOwnerWhere(owners) : {}) },
     });
+  }
+
+  // Spec 187 FR 16: the withdrawals of the routine tasks, ONE grouped statement. The month is the requester's local one;
+  // movements written before this spec (NULL source) and NONE count as "without value".
+  async findRoutineConsumptionValues(
+    params: RoutineConsumptionValuesParams,
+  ): Promise<RoutineConsumptionValueGroup[]> {
+    if (params.taskIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.$queryRaw<RoutineConsumptionValueGroup[]>(Prisma.sql`
+      SELECT to_char(m."created_at" AT TIME ZONE ${params.timeZone}, 'YYYY-MM') AS "month", m."currency",
+             SUM(m."value_cents") FILTER (WHERE m."value_source" IN ('LOT', 'ITEM_LAST'))::bigint AS "value_cents",
+             COUNT(*) FILTER (WHERE m."value_source" IS NULL OR m."value_source" = 'NONE')::bigint AS "no_value_count"
+      FROM "stock_movements" m
+      WHERE m."type" = 'CONSUME' AND m."reason" = 'ROUTINE' AND m."routine_task_id" = ANY(${params.taskIds})
+        AND (m."created_at" AT TIME ZONE ${params.timeZone})::date BETWEEN ${params.from}::date AND ${params.to}::date
+      GROUP BY 1, 2`);
   }
 
   async setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void> {

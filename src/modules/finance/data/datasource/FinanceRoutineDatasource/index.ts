@@ -325,4 +325,39 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
       return rows({ id: row.id });
     });
   }
+
+  // One grouped statement: how many rows each task (and the routine alone) has.
+  async countRows(routineId: string): Promise<{ count: number; task_id: null | string }[]> {
+    const groups = await this.db.client.financialTransaction.groupBy({
+      _count: { _all: true },
+      by: ['routine_task_id'],
+      where: { routine_id: routineId },
+    });
+
+    return groups.map((group) => ({ count: group._count._all, task_id: group.routine_task_id }));
+  }
+
+  // Section 4: the user's own rows, plans, series and splits in the family's routines lose the link.
+  async unlinkUserFromFamilyRoutines(userId: string, familyId: string): Promise<number> {
+    const routines = await this.db.client.routine.findMany({
+      select: { id: true },
+      where: { owner: OwnerType.FAMILY, owner_id: familyId },
+    });
+    const routineIds = routines.map((routine) => routine.id);
+
+    if (routineIds.length === 0) {
+      return 0;
+    }
+
+    const mine = { owner: OwnerType.USER, owner_id: userId, routine_id: { in: routineIds } };
+    const data = { routine_id: null, routine_task_id: null };
+
+    return this.db.client.$transaction(async (tx) => {
+      await tx.financialInstallmentPlan.updateMany({ data, where: mine });
+      await tx.financialRecurrence.updateMany({ data, where: mine });
+      await tx.financialSplit.updateMany({ data, where: mine });
+
+      return (await tx.financialTransaction.updateMany({ data, where: mine })).count;
+    });
+  }
 }

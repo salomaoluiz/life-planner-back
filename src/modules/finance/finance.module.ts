@@ -20,6 +20,7 @@ import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/Co
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CountExportTransactionsUseCase } from '@finance/application/use-case/CountExportTransactionsUseCase';
+import { CountRoutineRowsUseCase } from '@finance/application/use-case/CountRoutineRowsUseCase';
 import { CountTripRowsUseCase } from '@finance/application/use-case/CountTripRowsUseCase';
 import { CreateAccountUseCase } from '@finance/application/use-case/CreateAccountUseCase';
 import { CreateCardEarlyPaymentUseCase } from '@finance/application/use-case/CreateCardEarlyPaymentUseCase';
@@ -66,6 +67,7 @@ import { FindEstimatedInvoiceNoticesUseCase } from '@finance/application/use-cas
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
 import { FindReinvestmentSettingsUseCase } from '@finance/application/use-case/FindReinvestmentSettingsUseCase';
 import { FindRoutineLinkCandidatesUseCase } from '@finance/application/use-case/FindRoutineLinkCandidatesUseCase';
+import { FindRoutineRowsUseCase } from '@finance/application/use-case/FindRoutineRowsUseCase';
 import { FindSettlementLinkCandidatesUseCase } from '@finance/application/use-case/FindSettlementLinkCandidatesUseCase';
 import { FindSettlementRowsUseCase } from '@finance/application/use-case/FindSettlementRowsUseCase';
 import { FindTransactionFinancingUseCase } from '@finance/application/use-case/FindTransactionFinancingUseCase';
@@ -115,6 +117,7 @@ import { GetProjectionsUseCase } from '@finance/application/use-case/GetProjecti
 import { GetRecurrencesUseCase } from '@finance/application/use-case/GetRecurrencesUseCase';
 import { GetRecurrenceUseCase } from '@finance/application/use-case/GetRecurrenceUseCase';
 import { GetReinvestmentSettingsUseCase } from '@finance/application/use-case/GetReinvestmentSettingsUseCase';
+import { GetRoutineExpenseTotalsUseCase } from '@finance/application/use-case/GetRoutineExpenseTotalsUseCase';
 import { GetSplitLookupsUseCase } from '@finance/application/use-case/GetSplitLookupsUseCase';
 import { GetSplitUseCase } from '@finance/application/use-case/GetSplitUseCase';
 import { GetTagsUseCase } from '@finance/application/use-case/GetTagsUseCase';
@@ -168,6 +171,7 @@ import { UnlinkRowsFromBookingUseCase } from '@finance/application/use-case/Unli
 import { UnlinkRowsFromRoutineUseCase } from '@finance/application/use-case/UnlinkRowsFromRoutineUseCase';
 import { UnlinkRowsFromTripUseCase } from '@finance/application/use-case/UnlinkRowsFromTripUseCase';
 import { UnlinkTransactionFromFinancingUseCase } from '@finance/application/use-case/UnlinkTransactionFromFinancingUseCase';
+import { UnlinkUserRowsFromFamilyRoutinesUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyRoutinesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { UpdateAccountUseCase } from '@finance/application/use-case/UpdateAccountUseCase';
 import { UpdateCardEarlyPaymentUseCase } from '@finance/application/use-case/UpdateCardEarlyPaymentUseCase';
@@ -347,6 +351,10 @@ const useCases = [
   UnlinkRowsFromRoutineUseCase,
   UpdateRoutineRowsTaskUseCase,
   FindRoutineLinkCandidatesUseCase,
+  FindRoutineRowsUseCase,
+  GetRoutineExpenseTotalsUseCase,
+  CountRoutineRowsUseCase,
+  UnlinkUserRowsFromFamilyRoutinesUseCase,
   LinkRowsToBookingUseCase,
   UnlinkRowsFromBookingUseCase,
   FindBookingPaymentRowsUseCase,

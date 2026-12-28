@@ -21,6 +21,8 @@ import {
   MovementPlanner,
   NewBrandParams,
   RoutineConsumptionInput,
+  RoutineConsumptionValueGroup,
+  RoutineConsumptionValuesParams,
   RoutineRevertResult,
   StockFilter,
   StockSnapshot,
@@ -301,6 +303,20 @@ export class StockRepository implements IStockRepository {
     const rows = await this.stockDatasource.findMovements(itemId, limit, cursor);
 
     return rows.map((row) => StockMapper.toMovement(row));
+  }
+
+  async findRoutineConsumptionValues(
+    params: RoutineConsumptionValuesParams,
+  ): Promise<RoutineConsumptionValueGroup[]> {
+    const groups = await this.stockDatasource.findRoutineConsumptionValues(params);
+
+    return groups.map((group) => ({
+      // A group of movements with no value has no currency: it only carries the count.
+      currency: group.currency ?? 'BRL',
+      month: group.month,
+      noValueCount: Number(group.no_value_count),
+      valueCents: Number(group.value_cents ?? 0),
+    }));
   }
 
   async findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshot[]> {

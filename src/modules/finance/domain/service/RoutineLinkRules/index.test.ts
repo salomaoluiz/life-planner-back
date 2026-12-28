@@ -5,7 +5,7 @@ import {
 } from '@finance/domain/entity/RoutineLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { canOpenRow, canUnlinkRow, isOwnerLinkable, linkRefusal } from './index';
+import { canOpenRow, canUnlinkRow, hasHappened, isOwnerLinkable, linkRefusal } from './index';
 
 const me = { userId: 'u1' };
 const personalRoutine = { owner: OwnerType.USER, ownerId: 'u1' };
@@ -123,5 +123,25 @@ describe('canOpenRow', () => {
     [OwnerType.USER, 'u2', false],
   ])('SHOULD answer %s %s', (owner, ownerId, expected) => {
     expect(canOpenRow(me, readable, { owner, ownerId })).toBe(expected);
+  });
+});
+
+describe('hasHappened (spec 187 FR 14)', () => {
+  const base = {
+    date: '2026-12-03',
+    isCardRow: false,
+    paid: true,
+    projected: false,
+    today: '2026-12-25',
+  };
+
+  it.each([
+    ['paid account row in the past', base, true],
+    ['unpaid account row of yesterday', { ...base, date: '2026-12-24', paid: false }, false],
+    ['card row not projected', { ...base, isCardRow: true, paid: false }, true],
+    ['projected card row', { ...base, isCardRow: true, projected: true }, false],
+    ['row after today', { ...base, date: '2026-12-26' }, false],
+  ])('SHOULD answer for %s', (_name, row, expected) => {
+    expect(hasHappened(row)).toBe(expected);
   });
 });

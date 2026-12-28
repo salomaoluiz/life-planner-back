@@ -74,3 +74,18 @@ export function canOpenRow(
 
   return readable.some((access) => access.owner === row.owner && access.ownerId === row.ownerId);
 }
+
+// FR 14: a row "happened" when it is dated up to today and is paid (account row) or not projected (card row).
+export function hasHappened(row: {
+  date: string;
+  isCardRow: boolean;
+  paid: boolean;
+  projected: boolean;
+  today: string;
+}): boolean {
+  if (row.date > row.today) {
+    return false;
+  }
+
+  return row.isCardRow ? !row.projected : row.paid;
+}

@@ -1,5 +1,10 @@
 import { OwnerAccess } from '@finance/domain/entity/OwnerAccess';
-import { RoutineGroupInfo, RoutineGroupType, RoutineRow } from '@finance/domain/entity/RoutineLink';
+import {
+  RoutineExpenseRow,
+  RoutineGroupInfo,
+  RoutineGroupType,
+  RoutineRow,
+} from '@finance/domain/entity/RoutineLink';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export const routineAccessibleOwners: OwnerAccess[] = [
@@ -19,6 +24,27 @@ export const personalRoutine = {
   ownerType: OwnerType.USER,
 };
 
+export function routineExpenseRow(overrides: Partial<RoutineExpenseRow> = {}): RoutineExpenseRow {
+  return {
+    categoryId: 'cat-1',
+    currency: 'BRL',
+    date: '2026-12-03',
+    description: 'Vet',
+    groupId: 'row-1',
+    groupType: RoutineGroupType.SINGLE,
+    id: 'row-1',
+    isCardRow: false,
+    kind: 'EXPENSE',
+    owner: OwnerType.FAMILY,
+    ownerId: 'fam-1',
+    paid: true,
+    projected: false,
+    sourceName: 'Nubank',
+    taskId: null,
+    value: 1000,
+    ...overrides,
+  };
+}
 export function routineGroup(overrides: Partial<RoutineGroupInfo> = {}): RoutineGroupInfo {
   return {
     externallyLocked: false,
@@ -35,12 +61,16 @@ export function routineGroup(overrides: Partial<RoutineGroupInfo> = {}): Routine
 }
 export function routineRepositorySpies() {
   return {
+    countRows: jest.fn(),
     findCandidates: jest.fn(),
     findGroups: jest.fn(),
     findRowById: jest.fn(),
+    findRowsPage: jest.fn(),
     findSuggestions: jest.fn(),
+    findTotals: jest.fn(),
     linkGroups: jest.fn(),
     unlinkRow: jest.fn(),
+    unlinkUserFromFamilyRoutines: jest.fn(),
     updateRowTask: jest.fn(),
   };
 }

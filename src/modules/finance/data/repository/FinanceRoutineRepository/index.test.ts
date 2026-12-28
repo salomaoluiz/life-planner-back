@@ -4,13 +4,20 @@ import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { FinanceRoutineRepository } from './index';
 
 const link = {
+  countRows: jest.fn(),
   findGroups: jest.fn(),
   findRowById: jest.fn(),
   linkGroups: jest.fn(),
   unlinkRow: jest.fn(),
+  unlinkUserFromFamilyRoutines: jest.fn(),
   updateRowTask: jest.fn(),
 };
-const expense = { findCandidates: jest.fn(), findSuggestions: jest.fn() };
+const expense = {
+  findCandidates: jest.fn(),
+  findRowsPage: jest.fn(),
+  findSuggestions: jest.fn(),
+  findTotals: jest.fn(),
+};
 const record = {
   category_id: 'cat-1',
   currency: 'BRL',
@@ -156,5 +163,138 @@ describe('FinanceRoutineRepository', () => {
       setup.updateRowTask('r1', 'row', null, RoutineUnlinkScope.ONLY_THIS),
     ).resolves.toBe(3);
     expect(link.updateRowTask).toHaveBeenCalledWith('r1', 'row', null, 'ONLY_THIS');
+  });
+});
+
+describe('FinanceRoutineRepository spec 187 reads', () => {
+  const pageRecord = {
+    category_id: 'cat-1',
+    currency: 'BRL',
+    d: new Date('2026-12-03T00:00:00Z'),
+    description: 'Vet',
+    id: 'row-1',
+    installment_count: null,
+    installment_number: null,
+    installment_plan_id: null,
+    is_card_row: false,
+    kind: 'EXPENSE',
+    occurrence_number: null,
+    owner: 'FAMILY' as const,
+    owner_id: 'fam-1',
+    paid: null,
+    projected: false,
+    recurrence_id: null,
+    routine_task_id: null,
+    source_name: null,
+    split_id: null,
+    value: 1000,
+  };
+
+  it.each([
+    [
+      'split first',
+      { installment_plan_id: 'p1', recurrence_id: 'r1', split_id: 's1' },
+      'SPLIT',
+      's1',
+    ],
+    ['plan second', { installment_plan_id: 'p1', recurrence_id: 'r1' }, 'INSTALLMENT_PLAN', 'p1'],
+    ['series third', { recurrence_id: 'r1' }, 'RECURRENCE', 'r1'],
+    ['single otherwise', {}, 'SINGLE', 'row-1'],
+  ])('SHOULD give the group type priority: %s', async (_name, extra, groupType, groupId) => {
+    expense.findRowsPage.mockResolvedValue([{ ...pageRecord, ...extra }]);
+
+    const [row] = await setup.findRowsPage({ limit: 30, month: '2026-12', routineId: 'r' });
+
+    expect(row).toMatchObject({ date: '2026-12-03', groupId, groupType, paid: false });
+  });
+
+  it('SHOULD map the installment, the occurrence and the source', async () => {
+    expense.findRowsPage.mockResolvedValue([
+      {
+        ...pageRecord,
+        installment_count: 3,
+        installment_number: 2,
+        installment_plan_id: 'p1',
+        occurrence_number: 5,
+        paid: true,
+        recurrence_id: 'r1',
+        source_name: 'Visa',
+      },
+    ]);
+
+    const [row] = await setup.findRowsPage({ limit: 30, month: '2026-12', routineId: 'r' });
+
+    expect(row).toMatchObject({
+      installment: { count: 3, number: 2 },
+      occurrence: { number: 5 },
+      paid: true,
+      sourceName: 'Visa',
+    });
+  });
+
+  it('SHOULD split the total records into buckets and foreign rows with numbers', async () => {
+    expense.findTotals.mockResolvedValue([
+      {
+        cnt: BigInt(2),
+        currency: null,
+        d: null,
+        happened: true,
+        month: '2026-12',
+        row_kind: 'B',
+        signed: BigInt(900),
+        task_id: 't1',
+      },
+      {
+        cnt: BigInt(1),
+        currency: 'USD',
+        d: new Date('2026-12-04T00:00:00Z'),
+        happened: false,
+        month: '2026-12',
+        row_kind: 'F',
+        signed: BigInt(-500),
+        task_id: null,
+      },
+    ]);
+
+    await expect(
+      setup.findTotals({
+        from: '2026-01-01',
+        routineId: 'r',
+        to: '2026-12-31',
+        today: '2026-12-25',
+      }),
+    ).resolves.toEqual({
+      buckets: [{ count: 2, happened: true, month: '2026-12', signed: 900, taskId: 't1' }],
+      foreign: [
+        {
+          currency: 'USD',
+          date: '2026-12-04',
+          happened: false,
+          month: '2026-12',
+          planned: true,
+          signed: -500,
+          taskId: null,
+        },
+      ],
+    });
+  });
+
+  it('SHOULD count rows per task, leaving the routine-only ones out of the map', async () => {
+    link.countRows.mockResolvedValue([
+      { count: 2, task_id: 't1' },
+      { count: 1, task_id: null },
+    ]);
+
+    const result = await setup.countRows('r');
+
+    expect(result.total).toBe(3);
+    expect([...result.byTask]).toEqual([['t1', 2]]);
+  });
+
+  it('SHOULD pass the member removal to the datasource', async () => {
+    link.unlinkUserFromFamilyRoutines.mockResolvedValue(2);
+
+    await expect(setup.unlinkUserFromFamilyRoutines('u', 'f')).resolves.toBe(2);
+    expect(link.unlinkUserFromFamilyRoutines).toHaveBeenCalledWith('u', 'f');
   });
 });

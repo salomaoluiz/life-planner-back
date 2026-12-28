@@ -48,6 +48,7 @@ import { GetPendingPurchasesUseCase } from '@stock/application/use-case/GetPendi
 import { GetPurchaseEventsUseCase } from '@stock/application/use-case/GetPurchaseEventsUseCase';
 import { GetPurchaseUseCase } from '@stock/application/use-case/GetPurchaseUseCase';
 import { GetRestockSummaryUseCase } from '@stock/application/use-case/GetRestockSummaryUseCase';
+import { GetRoutineConsumptionValuesUseCase } from '@stock/application/use-case/GetRoutineConsumptionValuesUseCase';
 import { GetShoppingListByIdUseCase } from '@stock/application/use-case/GetShoppingListByIdUseCase';
 import { GetShoppingListsUseCase } from '@stock/application/use-case/GetShoppingListsUseCase';
 import { GetStockCategoriesUseCase } from '@stock/application/use-case/GetStockCategoriesUseCase';
@@ -170,6 +171,7 @@ const useCases = [
   UndoStockGestureUseCase,
   ConsumeForRoutineMarkUseCase,
   RevertRoutineConsumptionUseCase,
+  GetRoutineConsumptionValuesUseCase,
   GetItemsStockSnapshotUseCase,
   SetScheduledDemandsUseCase,
   FindItemsByNameKeysUseCase,

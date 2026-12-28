@@ -1019,3 +1019,41 @@ describe('Method findByNameKeys (spec 186)', () => {
     expect(spies.queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('Method findRoutineConsumptionValues (spec 187)', () => {
+  const range = { from: '2026-12-01', timeZone: 'America/Sao_Paulo', to: '2026-12-31' };
+
+  it('SHOULD group the routine consumption by month and currency in ONE statement', async () => {
+    spies.queryRaw.mockResolvedValue([
+      { currency: 'BRL', month: '2026-12', no_value_count: BigInt(1), value_cents: BigInt(724) },
+    ]);
+
+    const result = await setup.findRoutineConsumptionValues({ ...range, taskIds: ['t1'] });
+
+    expect(result).toHaveLength(1);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+    const statement = spies.queryRaw.mock.calls[0][0];
+    const sql = statement.strings.join('?');
+
+    expect(sql).toContain(`m."type" = 'CONSUME' AND m."reason" = 'ROUTINE'`);
+    expect(sql).toContain(`to_char(m."created_at" AT TIME ZONE`);
+    expect(sql).toContain(`FILTER (WHERE m."value_source" IN ('LOT', 'ITEM_LAST'))`);
+    expect(sql).toContain(`FILTER (WHERE m."value_source" IS NULL OR m."value_source" = 'NONE')`);
+    expect(sql).toContain('GROUP BY 1, 2');
+    expect(statement.values).toEqual([
+      'America/Sao_Paulo',
+      ['t1'],
+      'America/Sao_Paulo',
+      '2026-12-01',
+      '2026-12-31',
+    ]);
+  });
+
+  it('SHOULD not read WHEN there is no task id', async () => {
+    await expect(setup.findRoutineConsumptionValues({ ...range, taskIds: [] })).resolves.toEqual(
+      [],
+    );
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});

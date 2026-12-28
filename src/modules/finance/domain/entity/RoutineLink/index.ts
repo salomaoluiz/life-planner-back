@@ -55,6 +55,38 @@ export interface RoutineLinkCandidate {
   sourceName?: string;
   value: number;
 }
+// One row of the month list, as stored (the use case adds planned, canOpen and canRemove).
+export interface RoutineExpenseRow {
+  categoryId: null | string;
+  currency: string;
+  date: string;
+  description: string;
+  groupId: string;
+  groupType: RoutineGroupType;
+  id: string;
+  installment?: { count: number; number: number };
+  isCardRow: boolean;
+  kind: 'EXPENSE' | 'INCOME';
+  occurrence?: { number: number };
+  owner: OwnerType;
+  ownerId: string;
+  paid: boolean;
+  projected: boolean;
+  sourceName?: string;
+  taskId: null | string;
+  value: number;
+}
+// What the month list returns per row: the stored row plus the flags the caller shows.
+export interface RoutineExpenseItem extends Omit<RoutineExpenseRow, 'sourceName'> {
+  canOpen: boolean;
+  canRemove: boolean;
+  // The member who paid, only for a personal row (the API resolves the name; never the e-mail).
+  payerId?: string;
+  personal: boolean;
+  planned: boolean;
+  // Dropped when the requester cannot open the row.
+  sourceName?: string;
+}
 // One stored row linked to a routine, as unlink and task change read it.
 export interface RoutineRow {
   id: string;
