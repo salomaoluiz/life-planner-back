@@ -204,6 +204,62 @@ describe('RoutineSwapDatasource', () => {
     });
   });
 
+  describe('unit reads and deletes', () => {
+    it('SHOULD delete an override, find one, find a request AND read a mark by day', async () => {
+      const datasource = await setup();
+
+      spies.overrideDeleteMany.mockResolvedValue({ count: 1 });
+      spies.overrideFindUnique.mockResolvedValue({ task_id: 't1' });
+      spies.requestFindUnique.mockResolvedValue({ id: 'r1' });
+      spies.markFindUnique.mockResolvedValue({ id: 'm1' });
+
+      const found = await datasource.withTasksLock(['t1'], async (unit) => {
+        await unit.deleteOverride('t1', '2026-12-26');
+
+        return [
+          await unit.findOverride('t1', '2026-12-26'),
+          await unit.findRequest('r1'),
+          await unit.markState('t1', '2026-12-26'),
+        ];
+      });
+
+      expect(found).toEqual([{ task_id: 't1' }, { id: 'r1' }, { id: 'm1' }]);
+      expect(spies.overrideDeleteMany).toHaveBeenCalledWith({
+        where: { due_date: day('2026-12-26'), task_id: 't1' },
+      });
+      expect(spies.overrideFindUnique).toHaveBeenCalledWith({
+        where: { task_id_due_date: { due_date: day('2026-12-26'), task_id: 't1' } },
+      });
+      expect(spies.markFindUnique).toHaveBeenCalledWith({
+        where: { task_id_due_date: { due_date: day('2026-12-26'), task_id: 't1' } },
+      });
+    });
+
+    it('SHOULD rethrow an unknown insert error untouched', async () => {
+      const datasource = await setup();
+      const boom = new Error('boom');
+
+      spies.requestCreate.mockRejectedValue(boom);
+
+      await expect(
+        datasource.withTasksLock(['t1'], async (unit) =>
+          unit.insertRequest({
+            dueDate: '2026-12-26',
+            expiresAt: now,
+            familyId: 'f1',
+            kind: RoutineSwapKind.PASS,
+            message: null,
+            requesterId: 'u1',
+            swapDueDate: null,
+            swapTaskId: null,
+            targetUserId: null,
+            taskId: 't1',
+          }),
+        ),
+      ).rejects.toBe(boom);
+    });
+  });
+
   describe('reads', () => {
     it('SHOULD read the requests of the families with ONE joined findMany that carries the dismissals', async () => {
       const datasource = await setup();

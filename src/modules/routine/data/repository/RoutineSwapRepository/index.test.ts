@@ -217,4 +217,55 @@ describe('RoutineSwapRepository', () => {
       repository.findOverridesForTask('t1', '2026-12-21', '2026-12-28'),
     ).resolves.toHaveLength(1);
   });
+
+  it('SHOULD map the null branches of the unit AND a stored mark', async () => {
+    const repository = await setup();
+    const unit = {
+      addDismissal: jest.fn().mockResolvedValue(undefined),
+      deleteOverride: jest.fn().mockResolvedValue(undefined),
+      findOverride: jest.fn().mockResolvedValue(null),
+      markState: jest.fn().mockResolvedValue({
+        done_by_id: 'u1',
+        done_on: new Date('2026-12-25T00:00:00.000Z'),
+        due_date: new Date('2026-12-25T00:00:00.000Z'),
+        id: 'm1',
+        marked_at: at,
+        marked_by_id: 'u1',
+        skip_reason: null,
+        skip_reason_key: null,
+        status: 'DONE',
+        task_id: 't1',
+        turn_user_id: 'u1',
+        weight: 1,
+      }),
+    };
+
+    datasource.withTasksLock.mockImplementation(
+      async (_ids: string[], work: (u: unknown) => unknown) => work(unit),
+    );
+
+    const result = await repository.withTasksLock(['t1'], async (tx) => {
+      await tx.addDismissal('r1', 'u2');
+      await tx.deleteOverride('t1', '2026-12-25');
+
+      return {
+        mark: await tx.markState('t1', '2026-12-25'),
+        override: await tx.findOverride('t1', '2026-12-25'),
+      };
+    });
+
+    expect(result.override).toBeNull();
+    expect(result.mark?.id).toBe('m1');
+    expect(unit.addDismissal).toHaveBeenCalledWith('r1', 'u2');
+    expect(unit.deleteOverride).toHaveBeenCalledWith('t1', '2026-12-25');
+  });
+
+  it('SHOULD return null for a missing request AND the mapped one for a stored request', async () => {
+    const repository = await setup();
+
+    datasource.findRequest.mockResolvedValueOnce(null).mockResolvedValueOnce(requestRow);
+
+    await expect(repository.findRequest('x')).resolves.toBeNull();
+    await expect(repository.findRequest('r1')).resolves.toMatchObject({ id: 'r1' });
+  });
 });

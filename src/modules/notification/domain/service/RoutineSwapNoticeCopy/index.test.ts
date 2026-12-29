@@ -98,4 +98,25 @@ describe('whenLabel', () => {
   ] as const)('SHOULD render %s %j on %s as "%s"', (locale, time, dueDate, expected) => {
     expect(whenLabel({ dueDate, time, today }, locale)).toBe(expected);
   });
+
+  it('SHOULD fall back to the lowercased period for an unknown period', () => {
+    expect(
+      whenLabel(
+        { dueDate: '2026-12-25', time: { kind: 'PERIOD', period: 'DAWN' } as never, today },
+        'en-US',
+      ),
+    ).toBe('Fri 25 · dawn');
+  });
+});
+
+describe('RoutineSwapNoticeCopy.text with an empty snapshot', () => {
+  it('SHOULD fill the missing names with empty strings instead of "undefined"', () => {
+    const empty = { ...item({}), snapshot: {} } as NotificationItemInput;
+
+    expect(RoutineSwapNoticeCopy.text(empty, 'en-US').body).not.toContain('undefined');
+    expect(
+      RoutineSwapNoticeCopy.text({ ...empty, snapshot: { swapEvent: 'CHANGED' } as never }, 'pt-BR')
+        .body,
+    ).toContain('para');
+  });
 });

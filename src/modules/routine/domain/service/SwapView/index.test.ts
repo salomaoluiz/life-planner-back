@@ -59,6 +59,15 @@ describe('SwapView', () => {
       expect(nobodyLeft(open, { dismissedBy: ['user-2'], memberIds })).toBe(false);
     });
 
+    it('SHOULD treat a request without requester as having every member eligible', () => {
+      expect(
+        nobodyLeft(swapRequestFixture({ requesterId: null, targetUserId: null }), {
+          dismissedBy: ['user-1'],
+          memberIds: ['user-1'],
+        }),
+      ).toBe(true);
+    });
+
     it('SHOULD be false for a personal request AND for a request that is not OPEN', () => {
       expect(
         nobodyLeft(swapRequestFixture({ targetUserId: 'user-2' }), {

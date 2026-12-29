@@ -86,4 +86,19 @@ describe('CancelSwapRequestUseCase', () => {
       ),
     ).resolves.toMatchObject({ status: 422 });
   });
+
+  it('SHOULD answer 404 when the request vanishes between the read and the lock', async () => {
+    request();
+    tx.findRequest.mockResolvedValue(null);
+
+    await expect(failure(setup.execute(base))).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('SHOULD default the clock to the current time AND lock only the main task of a PASS', async () => {
+    const withoutNow = { ...base, now: undefined };
+
+    request({ expiresAt: new Date('2999-01-01T00:00:00.000Z') });
+    await expect(setup.execute(withoutNow)).resolves.toMatchObject({ status: 'CANCELLED' });
+    expect(locks).toEqual([['task-1']]);
+  });
 });

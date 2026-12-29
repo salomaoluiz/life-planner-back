@@ -231,4 +231,23 @@ describe('SetOccurrenceOwnerUseCase', () => {
       changed: true,
     });
   });
+
+  it('SHOULD answer SWAP_REQUEST_STALE when the task is gone inside the lock', async () => {
+    marks.findTaskForMark
+      .mockResolvedValueOnce({
+        routine: familyRoutineFixture(),
+        task: dailyTaskFixture('task-1', 'user-1'),
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(failure(setup.execute(base))).resolves.toMatchObject({
+      code: 'SWAP_REQUEST_STALE',
+    });
+  });
+
+  it('SHOULD default the clock to the current time when no now is given', async () => {
+    const withoutNow = { ...base, now: undefined };
+
+    await expect(setup.execute(withoutNow)).resolves.toBeDefined();
+  });
 });
