@@ -18,6 +18,7 @@ export function toMarkData(write: RoutineMarkWrite) {
     skip_reason: write.skipReason,
     skip_reason_key: write.skipReasonKey,
     status: write.status,
+    weight: write.weight,
   };
 }
 export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
@@ -33,5 +34,6 @@ export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
     status: row.status as RoutineMarkStatus,
     taskId: row.task_id,
     turnUserId: row.turn_user_id,
+    weight: row.weight,
   };
 }

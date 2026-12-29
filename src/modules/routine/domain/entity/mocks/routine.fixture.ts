@@ -74,6 +74,7 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
     startDate: '2026-12-21',
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),
+    weight: 2,
     ...overrides,
   };
 }

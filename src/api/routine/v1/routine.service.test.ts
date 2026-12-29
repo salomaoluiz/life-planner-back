@@ -10,6 +10,7 @@ import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutin
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
@@ -23,8 +24,10 @@ import {
 } from '@routine/domain/entity/mocks/routine.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 const spies = {
+  balance: jest.fn(),
   createRoutine: jest.fn(),
   createTask: jest.fn(),
   day: jest.fn(),
@@ -40,6 +43,7 @@ const spies = {
   setMark: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
+  users: jest.fn(),
 };
 const owners = [
   { archived: undefined, owner: 'USER', ownerId: 'user-1' },
@@ -68,6 +72,8 @@ async function setup(): Promise<RoutineService> {
       { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
+      { provide: GetRoutineBalanceUseCase, useValue: { execute: spies.balance } },
+      { provide: FindUsersByIdsUseCase, useValue: { execute: spies.users } },
     ],
   }).compile();
 
@@ -424,6 +430,90 @@ describe('RoutineService', () => {
         turnUserId: 'user-1',
       });
       expect(day.items[1]).toMatchObject({ mark: { turnUserId: null }, turnUserId: null });
+    });
+  });
+
+  describe('balance (spec 176)', () => {
+    it('SHOULD pass the viewer, the clock AND the joined members with names only (no e-mail)', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([
+        { email: 'one@example.com', status: 'JOINED', userId: 'user-1' },
+        { email: 'two@example.com', status: 'JOINED', userId: 'user-2' },
+        { email: 'three@example.com', status: 'PENDING', userId: 'user-3' },
+      ]);
+      spies.users.mockResolvedValue([
+        { email: 'one@example.com', id: 'user-1', name: 'One' },
+        { email: 'two@example.com', id: 'user-2', name: 'Two' },
+      ]);
+      spies.balance.mockResolvedValue({ members: [] });
+
+      await service.balance('user-1', { familyId: 'fam-1', week: '2026-12-21' });
+
+      expect(spies.users).toHaveBeenCalledWith({ ids: ['user-1', 'user-2'] });
+
+      const input = spies.balance.mock.calls[0][0];
+
+      expect(input).toMatchObject({
+        accessibleOwners: [
+          { owner: 'USER', ownerId: 'user-1' },
+          { archived: true, owner: 'FAMILY', ownerId: 'fam-1' },
+        ],
+        familyId: 'fam-1',
+        members: [
+          { name: 'One', userId: 'user-1' },
+          { name: 'Two', userId: 'user-2' },
+        ],
+        userId: 'user-1',
+        week: '2026-12-21',
+      });
+      expect(Object.keys(input.clock).sort()).toEqual(['minutes', 'today']);
+      expect(JSON.stringify(input)).not.toContain('@');
+    });
+
+    it('SHOULD send an empty name when the user record is missing AND no members for an unreadable family', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValueOnce([{ status: 'JOINED', userId: 'user-1' }]);
+      spies.users.mockResolvedValue([]);
+      spies.balance.mockResolvedValue({});
+      await service.balance('user-1', { familyId: 'fam-1' });
+      expect(spies.balance.mock.calls[0][0].members).toEqual([{ name: '', userId: 'user-1' }]);
+
+      spies.members.mockRejectedValue(new Error('404'));
+      await service.balance('user-1', { familyId: 'fam-9' });
+      expect(spies.balance.mock.calls[1][0].members).toEqual([]);
+    });
+
+    it('SHOULD let the 403 of the use case through', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([]);
+      spies.users.mockResolvedValue([]);
+      spies.balance.mockRejectedValue(new Error('403'));
+
+      await expect(service.balance('user-1', { familyId: 'fam-9' })).rejects.toThrow('403');
+    });
+
+    it('SHOULD map the weight of a task AND of a mark', async () => {
+      const service = await setup();
+
+      spies.createTask.mockResolvedValue(taskFixture({ weight: 4 }));
+      spies.setMark.mockResolvedValue({
+        dueDate: '2026-12-21',
+        mark: markFixture({ weight: 4 }),
+        rotationNext: null,
+        state: 'DONE',
+        task: dayTaskFixture(),
+        turnUserId: null,
+        week: null,
+      });
+
+      expect((await service.createTask('user-1', 'routine-1', {})).item.weight).toBe(4);
+      expect(
+        (await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' })).item.mark
+          ?.weight,
+      ).toBe(4);
     });
   });
 });

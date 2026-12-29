@@ -21,6 +21,7 @@ describe('RoutineTaskMarkMapper', () => {
         task_id: 't1',
         turn_user_id: 'u3',
         updated_at: at,
+        weight: 3,
       }),
     ).toEqual({
       doneById: 'u1',
@@ -34,6 +35,7 @@ describe('RoutineTaskMarkMapper', () => {
       status: 'DONE',
       taskId: 't1',
       turnUserId: 'u3',
+      weight: 3,
     });
   });
 
@@ -49,6 +51,7 @@ describe('RoutineTaskMarkMapper', () => {
       skipReasonKey: 'NO_TIME',
       status: 'SKIPPED',
       taskId: 't1',
+      weight: 4,
     } as RoutineMarkWrite;
 
     expect(toMarkData(write)).toEqual({
@@ -59,6 +62,28 @@ describe('RoutineTaskMarkMapper', () => {
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
+      weight: 4,
     });
+  });
+
+  it('SHOULD keep a null weight for a legacy or personal mark', () => {
+    expect(
+      toMarkEntity({
+        created_at: at,
+        done_by_id: null,
+        done_on: new Date('2026-12-21T00:00:00.000Z'),
+        due_date: new Date('2026-12-21T00:00:00.000Z'),
+        id: 'm1',
+        marked_at: at,
+        marked_by_id: null,
+        skip_reason: null,
+        skip_reason_key: null,
+        status: 'DONE',
+        task_id: 't1',
+        turn_user_id: null,
+        updated_at: at,
+        weight: null,
+      }).weight,
+    ).toBeNull();
   });
 });

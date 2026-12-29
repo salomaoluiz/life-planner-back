@@ -252,4 +252,37 @@ describe('CreateRoutineTaskUseCase', () => {
       ).rejects.toMatchObject(code('ROTATION_MEMBERS_COUNT'));
     });
   });
+
+  describe('weight (spec 176)', () => {
+    it('SHOULD store the weight of a family task AND leave it to the default when absent', async () => {
+      spies.findRoutineById.mockResolvedValue(family);
+
+      await setup.execute({ ...base, weight: 4 });
+      await setup.execute({ ...base });
+
+      expect(spies.createTask.mock.calls[0][1]).toMatchObject({ weight: 4 });
+      expect(spies.createTask.mock.calls[1][1]).not.toHaveProperty('weight');
+    });
+
+    it.each([0, 6, 2.5])(
+      'SHOULD refuse the weight %p with WEIGHT_INVALID (also personal)',
+      async (weight) => {
+        await expect(setup.execute({ ...base, weight })).rejects.toMatchObject(
+          code('WEIGHT_INVALID'),
+        );
+        spies.findRoutineById.mockResolvedValue(family);
+        await expect(setup.execute({ ...base, weight })).rejects.toMatchObject(
+          code('WEIGHT_INVALID'),
+        );
+      },
+    );
+
+    it('SHOULD refuse a personal weight 3 AND accept a personal weight 2', async () => {
+      await expect(setup.execute({ ...base, weight: 3 })).rejects.toMatchObject(
+        code('WEIGHT_NOT_ALLOWED'),
+      );
+      await expect(setup.execute({ ...base, weight: 2 })).resolves.toBeDefined();
+      expect(spies.createTask).toHaveBeenCalledTimes(1);
+    });
+  });
 });

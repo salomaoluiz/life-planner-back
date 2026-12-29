@@ -87,6 +87,7 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     startDate: fromDay(row.start_date),
     time: toTime(row),
     updatedAt: row.updated_at,
+    weight: row.weight,
   };
 }
 export function toTimeColumn(time: string): Date {

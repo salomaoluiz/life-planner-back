@@ -1,7 +1,7 @@
 import { Prisma } from '@db/client';
 import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineMarkWrite } from '@routine/domain/repository';
+import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 
 export const DAY_TASK_INCLUDE = {
   ...TASK_INCLUDE,
@@ -41,6 +41,7 @@ export interface IRoutineMarkDatasource {
     to: string;
   }): Promise<MarkRow[]>;
   findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow>;
+  sumDoneWeights(input: { familyId: string; from: string; to: string }): Promise<DoneWeightRow[]>;
   withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;
 }
 export type MarkRow = Prisma.RoutineTaskMarkGetPayload<object>;

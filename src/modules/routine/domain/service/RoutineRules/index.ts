@@ -2,6 +2,7 @@ import {
   ROUTINE_LIMITS,
   ROUTINE_MAX_DAY,
   ROUTINE_MIN_DAY,
+  ROUTINE_TASK_WEIGHT,
   RoutineErrorCode,
   RoutineFrequencyKind,
 } from '@routine/domain/enum';
@@ -76,4 +77,34 @@ export function assertAssigneesForOwner(params: {
   }
 
   return assigneeIds;
+}
+
+// Spec 176: a family weight is an integer 1-5; a personal task keeps the default (checked after the range).
+export function assertWeight(input: {
+  current?: number;
+  ownerType: OwnerType;
+  weight: number | undefined;
+}): number | undefined {
+  const { current, ownerType, weight } = input;
+
+  if (weight === undefined) {
+    return undefined;
+  }
+
+  if (
+    !Number.isInteger(weight) ||
+    weight < ROUTINE_TASK_WEIGHT.MIN ||
+    weight > ROUTINE_TASK_WEIGHT.MAX
+  ) {
+    throw new RoutineError(
+      RoutineErrorCode.WEIGHT_INVALID,
+      'The weight must be an integer from 1 to 5',
+    );
+  }
+
+  if (ownerType === OwnerType.USER && weight !== (current ?? ROUTINE_TASK_WEIGHT.DEFAULT)) {
+    throw new RoutineError(RoutineErrorCode.WEIGHT_NOT_ALLOWED, 'A personal task has no weight');
+  }
+
+  return weight;
 }

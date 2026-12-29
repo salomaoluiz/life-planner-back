@@ -27,7 +27,11 @@ import {
   currentStart,
   shouldReanchor,
 } from '@routine/domain/service/RotationRules';
-import { assertAssigneesForOwner, assertDates } from '@routine/domain/service/RoutineRules';
+import {
+  assertAssigneesForOwner,
+  assertDates,
+  assertWeight,
+} from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -73,6 +77,11 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
     routine: RoutineEntity,
     input: Input,
   ): Promise<RoutineTaskUpdate> {
+    const weight = assertWeight({
+      current: task.weight,
+      ownerType: routine.owner,
+      weight: input.weight,
+    });
     const frequency =
       input.frequency === undefined ? undefined : parseTaskFrequency(input.frequency);
     const time = input.time === undefined ? undefined : parseTaskTimeOfDay(input.time);
@@ -120,12 +129,14 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
     return {
       assigneeIds,
       endDate,
+      expectedAssigneeIds: input.expectedAssigneeIds,
       frequency,
       name: input.name,
       notes: input.notes,
       ...(rotationChange.rotation === undefined ? {} : { rotation: rotationChange.rotation }),
       startDate: input.startDate,
       time,
+      weight,
     };
   }
 

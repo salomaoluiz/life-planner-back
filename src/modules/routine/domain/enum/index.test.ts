@@ -5,6 +5,7 @@ import {
   ROUTINE_INTERVAL_LIMITS,
   ROUTINE_MARK_NAMESPACE,
   ROUTINE_MARK_WINDOW_DAYS,
+  ROUTINE_TASK_WEIGHT,
   RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineErrorCode,
@@ -50,11 +51,16 @@ describe('routine enums', () => {
         'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
         'SKIP_REASON_TOO_LONG',
         'TASK_ARCHIVED',
+        'TASK_ASSIGNEES_CHANGED',
         'TASK_DATES_INVALID',
         'TASK_LIMIT',
         'TASK_NAME_TAKEN',
         'TIME_INVALID',
+        'WEEK_NOT_MONDAY',
+        'WEEK_OUT_OF_RANGE',
         'WEEK_TARGET_REACHED',
+        'WEIGHT_INVALID',
+        'WEIGHT_NOT_ALLOWED',
       ].sort(),
     );
   });
@@ -69,6 +75,7 @@ describe('routine enums', () => {
     expect(Object.values(RoutineSkipReasonKey)).toEqual(['NO_TIME', 'NOT_NEEDED', 'TRAVELING']);
     expect(ROUTINE_MARK_WINDOW_DAYS).toBe(7);
     expect(ROUTINE_MARK_NAMESPACE).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ROUTINE_TASK_WEIGHT).toEqual({ DEFAULT: 2, MAX: 5, MIN: 1 });
     expect(PERIOD_END_MINUTES).toEqual({ AFTERNOON: 1080, EVENING: 1440, MORNING: 720 });
   });
 });

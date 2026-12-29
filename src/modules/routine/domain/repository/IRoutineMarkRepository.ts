@@ -5,12 +5,21 @@ import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
 
+// Spec 176: `weight` is the stored mark weight or, when null, the task weight; `marks` counts the DONE rows.
+export interface DoneWeightRow {
+  doneById: null | string;
+  marks: number;
+  taskId: string;
+  weight: number;
+}
 // What the rules run against inside the task lock.
 export interface IRoutineMarkRepository {
   countByRoutine(routineId: string): Promise<number>;
   countByTasks(routineId: string): Promise<Map<string, number>>;
   // ONE read: the active tasks of the active routines of the owners.
   findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]>;
+  // Spec 176: ONE read, the active tasks of the active routines of the family (same shape as `findDayTasks`).
+  findFamilyTasks(familyId: string): Promise<DayTask[]>;
   // ONE read: the marks of the window plus every mark of the open ONCE tasks.
   findMarks(input: {
     from: string;
@@ -18,6 +27,8 @@ export interface IRoutineMarkRepository {
     taskIds: string[];
     to: string;
   }): Promise<RoutineTaskMarkEntity[]>;
+  // Spec 176: ONE aggregate read of the DONE marks of the family tasks (archived included) due in the range.
+  sumDoneWeights(input: { familyId: string; from: string; to: string }): Promise<DoneWeightRow[]>;
   // Archived tasks and routines included, so the use case can answer TASK_ARCHIVED.
   findTaskForMark(
     taskId: string,
@@ -49,4 +60,6 @@ export interface RoutineMarkWrite {
   taskId: string;
   // Spec 175: null on ASSIGNEES tasks; on replace the stored value is passed again.
   turnUserId: null | string;
+  // Spec 176: the task weight at write time (family tasks; null on personal tasks).
+  weight: null | number;
 }

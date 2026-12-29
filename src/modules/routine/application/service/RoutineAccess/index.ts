@@ -1,4 +1,4 @@
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { hasOwnerAccess, OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
@@ -27,6 +27,11 @@ export async function withRoutineErrors<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (error) {
     if (error instanceof RoutineError) {
+      // Spec 176: a stale write is a 409, every other rule is a 422.
+      if (error.code === RoutineErrorCode.TASK_ASSIGNEES_CHANGED) {
+        throw new ConflictException({ code: error.code, message: error.message, statusCode: 409 });
+      }
+
       throw routineRefusal(error.code, error.message);
     }
 

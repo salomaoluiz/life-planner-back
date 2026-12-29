@@ -118,3 +118,29 @@ describe('spec 175 migration', () => {
     expect(rotation).toMatch(/members_user_id_fkey"\s+FOREIGN KEY \("user_id"\) REFERENCES "User"\("id"\) ON DELETE CASCADE/);
   });
 });
+
+// Spec 176: two additive columns with their CHECKs.
+const weight = readFileSync(join(root, '20261231100600_routine_task_weight', 'migration.sql'), 'utf8');
+
+describe('spec 176 migration', () => {
+  it('SHOULD NOT contain a destructive statement', () => {
+    const code = weight
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+
+    expect(code).not.toMatch(/\b(DROP|TRUNCATE|DELETE|UPDATE)\b/i);
+  });
+
+  it('SHOULD define both CHECKs between 1 and 5', () => {
+    expect(weight).toContain('"routine_tasks_weight_chk" CHECK ("weight" BETWEEN 1 AND 5)');
+    expect(weight).toContain(
+      '"routine_task_marks_weight_chk" CHECK ("weight" IS NULL OR "weight" BETWEEN 1 AND 5)',
+    );
+  });
+
+  it('SHOULD default the task weight to 2 and leave the mark weight nullable without default', () => {
+    expect(weight).toContain('ADD COLUMN "weight" SMALLINT NOT NULL DEFAULT 2');
+    expect(weight).toContain('ADD COLUMN "weight" SMALLINT NULL,');
+  });
+});

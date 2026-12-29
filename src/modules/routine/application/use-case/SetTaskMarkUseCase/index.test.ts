@@ -77,6 +77,39 @@ describe('SetTaskMarkUseCase', () => {
     expect(result.week).toBeNull();
   });
 
+  describe('weight (spec 176)', () => {
+    const familyRoutine = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
+
+    it('SHOULD write the task weight on a family DONE AND on a skip', async () => {
+      found(taskFixture({ ...daily, weight: 4 }), familyRoutine);
+
+      const result = await setup.execute({ ...base, status: 'DONE' });
+      await setup.execute({ ...base, status: 'SKIPPED' });
+
+      expect(tx.upsert.mock.calls.map(([write]) => write.weight)).toEqual([4, 4]);
+      expect(result.mark?.weight).toBe(4);
+    });
+
+    it('SHOULD write a null weight on a personal task', async () => {
+      found(taskFixture({ ...daily, weight: 2 }));
+
+      const result = await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ weight: null }));
+      expect(result.mark?.weight).toBeNull();
+    });
+
+    it('SHOULD rewrite the weight on a replace after the task weight changed', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      await setup.execute({ ...base, status: 'DONE' });
+
+      found(taskFixture({ ...daily, weight: 5 }), familyRoutine);
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.upsert.mock.calls.map(([write]) => write.weight)).toEqual([3, 5]);
+    });
+  });
+
   it('SHOULD replace a DONE with a SKIPPED, clearing the done-by AND keeping the trimmed reason', async () => {
     found();
 

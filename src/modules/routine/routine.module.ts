@@ -7,6 +7,7 @@ import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/Dele
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
@@ -27,6 +28,7 @@ const USE_CASES = [
   DeleteRoutineTaskUseCase,
   DeleteRoutineUseCase,
   DeleteTaskMarkUseCase,
+  GetRoutineBalanceUseCase,
   GetRoutineByIdUseCase,
   GetRoutineDayUseCase,
   ListRoutinesUseCase,

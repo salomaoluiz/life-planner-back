@@ -142,6 +142,8 @@ export const CreateTaskSchema = z.strictObject({
   routineId: IdSchema,
   startDate: DaySchema,
   time: RawObjectSchema,
+  // Spec 176: integer 1-5 is checked by the rules (WEIGHT_INVALID answers 422, not 400).
+  weight: z.number().optional(),
 });
 export type CreateTaskInput = z.input<typeof CreateTaskSchema>;
 
@@ -155,6 +157,7 @@ export const UpdateTaskSchema = z
       .optional(),
     clock: ClockSchema,
     endDate: DaySchema.nullable().optional(),
+    expectedAssigneeIds: z.array(IdSchema).max(ROUTINE_LIMITS.assignees).optional(),
     frequency: RawObjectSchema.optional(),
     loadMemberIds: MemberLoaderSchema,
     name: TaskNameSchema.optional(),
@@ -163,6 +166,7 @@ export const UpdateTaskSchema = z
     startDate: DaySchema.optional(),
     taskId: IdSchema,
     time: RawObjectSchema.optional(),
+    weight: z.number().optional(),
   })
   .superRefine((value, context) => {
     const others = [
@@ -174,6 +178,7 @@ export const UpdateTaskSchema = z
       'rotation',
       'startDate',
       'time',
+      'weight',
     ];
     const sent = others.filter((key) => (value as Record<string, unknown>)[key] !== undefined);
 

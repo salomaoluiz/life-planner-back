@@ -42,6 +42,31 @@ function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql
 function memberRows(memberIds: string[]): { position: number; user_id: string }[] {
   return memberIds.map((user_id, position) => ({ position, user_id }));
 }
+// Spec 176: the row is locked, then the stored assignees must equal what the client saw (and the task must not be a rotation).
+async function assertAssignees(
+  tx: Prisma.TransactionClient,
+  taskId: string,
+  expected: string[],
+): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "routine_tasks" WHERE "id" = ${taskId} FOR UPDATE`;
+
+  const current = await tx.routineTask.findUnique({
+    select: { assignees: { select: { user_id: true } }, assignment_mode: true },
+    where: { id: taskId },
+  });
+  const stored = (current?.assignees ?? []).map((assignee) => assignee.user_id);
+  const same =
+    current?.assignment_mode === RoutineAssignmentMode.ASSIGNEES &&
+    stored.length === new Set(expected).size &&
+    expected.every((userId) => stored.includes(userId));
+
+  if (!same) {
+    throw new RoutineError(
+      RoutineErrorCode.TASK_ASSIGNEES_CHANGED,
+      'The assignees of the task changed',
+    );
+  }
+}
 function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
     return new RoutineError(code, 'The name is already in use');
@@ -71,6 +96,7 @@ function taskData(
       ? {}
       : { end_date: write.endDate === null ? null : toDay(write.endDate) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
+    ...(write.weight === undefined ? {} : { weight: write.weight }),
     ...(write.rotation === undefined
       ? {}
       : {
@@ -372,9 +398,11 @@ export class RoutineDatasource implements IRoutineDatasource {
             break;
           case 'SINGLE':
             await tx.routineTaskRotation.deleteMany({ where: { task_id: row.id } });
+            // Prisma runs a nested `deleteMany` after the `create`, which would drop the new row: delete first.
+            await tx.routineTaskAssignee.deleteMany({ where: { task_id: row.id } });
             await tx.routineTask.update({
               data: {
-                assignees: { create: [{ user_id: outcome.userId }], deleteMany: {} },
+                assignees: { create: [{ user_id: outcome.userId }] },
                 assignment_mode: RoutineAssignmentMode.ASSIGNEES,
               },
               where: { id: row.id },
@@ -410,6 +438,10 @@ export class RoutineDatasource implements IRoutineDatasource {
   async updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskRow> {
     try {
       return await this.db.client.$transaction(async (tx) => {
+        if (update.expectedAssigneeIds !== undefined) {
+          await assertAssignees(tx, id, update.expectedAssigneeIds);
+        }
+
         const rotation = update.rotation;
 
         if (rotation === null) {
@@ -428,6 +460,11 @@ export class RoutineDatasource implements IRoutineDatasource {
           });
         }
 
+        if (update.assigneeIds !== undefined) {
+          // Prisma runs a nested `deleteMany` after the `create`, which would drop the new rows: delete first.
+          await tx.routineTaskAssignee.deleteMany({ where: { task_id: id } });
+        }
+
         return tx.routineTask.update({
           data: {
             ...taskData(update),
@@ -435,10 +472,7 @@ export class RoutineDatasource implements IRoutineDatasource {
             ...(update.assigneeIds === undefined
               ? {}
               : {
-                  assignees: {
-                    create: update.assigneeIds.map((user_id) => ({ user_id })),
-                    deleteMany: {},
-                  },
+                  assignees: { create: update.assigneeIds.map((user_id) => ({ user_id })) },
                 }),
           },
           include: TASK_INCLUDE,

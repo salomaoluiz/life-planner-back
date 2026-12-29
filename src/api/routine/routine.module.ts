@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ActivityModule } from '@activity/activity.module';
+import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineController } from '@api/routine/v1/routine.controller';
@@ -12,8 +13,14 @@ import { RoutineModule } from '@routine/routine.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
-  // The mark and task controllers first: `routines/day` and `routines/tasks/:taskId` are never read as `routines/:id`.
-  controllers: [RoutineMarkController, RoutineTaskController, RoutineController],
+  // The balance, mark and task controllers first: `routines/balance`, `routines/day` and `routines/tasks/:taskId` are
+  // never read as `routines/:id`.
+  controllers: [
+    RoutineBalanceController,
+    RoutineMarkController,
+    RoutineTaskController,
+    RoutineController,
+  ],
   imports: [
     ActivityModule,
     FamilyModule,

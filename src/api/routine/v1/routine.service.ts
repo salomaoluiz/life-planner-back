@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  BalanceApiType,
   DayApiType,
   MarkItemApiType,
   OccurrenceApiType,
@@ -21,6 +22,7 @@ import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutin
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
@@ -34,6 +36,7 @@ import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEnt
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 type Body = Record<string, unknown>;
 
@@ -49,6 +52,7 @@ function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['ma
         skipReasonKey: mark.skipReasonKey,
         status: mark.status,
         turnUserId: mark.turnUserId,
+        weight: mark.weight,
       }
     : null;
 }
@@ -117,6 +121,7 @@ function toTaskOutput(task: RoutineTaskEntity): TaskApiType {
     routineId: task.routineId,
     startDate: task.startDate,
     time: task.time,
+    weight: task.weight,
   };
 }
 
@@ -140,7 +145,30 @@ export class RoutineService {
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
+    private readonly getRoutineBalanceUseCase: GetRoutineBalanceUseCase,
+    private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
   ) {}
+
+  // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
+  async balance(
+    userId: string,
+    query: { familyId: string; week?: string },
+  ): Promise<BalanceApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const memberIds = await this.memberUserIds(userId, query.familyId);
+    const users = await this.findUsersByIdsUseCase.execute({ ids: memberIds });
+    const names = new Map(users.map((user) => [user.id, user.name]));
+
+    return this.getRoutineBalanceUseCase.execute({
+      accessibleOwners,
+      clock: { minutes, today },
+      familyId: query.familyId,
+      members: memberIds.map((id) => ({ name: names.get(id) ?? '', userId: id })),
+      userId,
+      week: query.week,
+    });
+  }
 
   async create(userId: string, body: Body): Promise<RoutineItemApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);

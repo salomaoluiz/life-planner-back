@@ -59,6 +59,7 @@ describe('routine snapshots', () => {
       time_of_day: new Date('1970-01-01T20:00:00.000Z'),
       times_per_week: null,
       weekdays: 21,
+      weight: 4,
     }).read(ActivityEntityType.ROUTINE_TASK, 't-1');
 
     expect(snapshot).toMatchObject({
@@ -69,6 +70,7 @@ describe('routine snapshots', () => {
         routine: 'House',
         time: '20:00',
         weekdays: 21,
+        weight: 4,
       },
       label: 'Trash',
       owners: [{ ownerId: 'u-1', ownerName: 'Ana', ownerType: 'USER' }],
@@ -151,6 +153,7 @@ describe('routine mark snapshots', () => {
     status: 'DONE',
     task: { name: 'Trash', routine: { name: 'House', owner: 'USER', owner_id: 'u-1' } },
     turn_user: { name: 'Pedro' },
+    weight: 3,
   };
 
   it('SHOULD describe a mark with names only', async () => {
@@ -171,6 +174,7 @@ describe('routine mark snapshots', () => {
         status: 'DONE',
         task: 'Trash',
         turn: 'Pedro',
+        weight: 3,
       },
       label: 'Trash',
       modules: [ActivityModule.ROUTINE],
@@ -187,6 +191,7 @@ describe('routine mark snapshots', () => {
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
       turn_user: null,
+      weight: null,
     }).read(ActivityEntityType.ROUTINE_TASK_MARK, 'm-1');
 
     expect(snapshot?.fields).toMatchObject({
@@ -195,6 +200,7 @@ describe('routine mark snapshots', () => {
       skipReason: 'No time',
       skipReasonKey: 'NO_TIME',
       turn: null,
+      weight: null,
     });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK_MARK, 'x')).resolves.toBeNull();
   });

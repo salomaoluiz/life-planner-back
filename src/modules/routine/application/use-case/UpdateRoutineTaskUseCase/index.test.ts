@@ -37,11 +37,13 @@ describe('UpdateRoutineTaskUseCase', () => {
     expect(spies.updateTask).toHaveBeenCalledWith('task-1', {
       assigneeIds: undefined,
       endDate: undefined,
+      expectedAssigneeIds: undefined,
       frequency: undefined,
       name: 'New name',
       notes: undefined,
       startDate: undefined,
       time: undefined,
+      weight: undefined,
     });
     expect(spies.existsTaskName).toHaveBeenCalledWith('routine-1', 'New name', 'task-1');
   });
@@ -386,6 +388,52 @@ describe('UpdateRoutineTaskUseCase', () => {
         anchorPosition: 1,
         memberIds: ['user-3', 'user-2', 'user-1'],
         unit: RoutineRotationUnit.OCCURRENCE,
+      });
+    });
+  });
+
+  describe('weight (spec 176)', () => {
+    const family = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
+
+    it('SHOULD update the weight alone on a family task AND leave it untouched when absent', async () => {
+      spies.findRoutineById.mockResolvedValue(family);
+
+      await setup.execute({ ...base, weight: 5 });
+      await setup.execute({ ...base, name: 'Other' });
+
+      expect(spies.updateTask.mock.calls[0][1]).toMatchObject({ weight: 5 });
+      expect(spies.updateTask.mock.calls[1][1].weight).toBeUndefined();
+    });
+
+    it.each([0, 6, 2.5])(
+      'SHOULD refuse the weight %p with WEIGHT_INVALID (also personal)',
+      async (weight) => {
+        await expect(setup.execute({ ...base, weight })).rejects.toMatchObject(
+          code('WEIGHT_INVALID'),
+        );
+        expect(spies.updateTask).not.toHaveBeenCalled();
+      },
+    );
+
+    it('SHOULD refuse a personal weight that differs from the stored one AND accept the stored one', async () => {
+      await expect(setup.execute({ ...base, weight: 4 })).rejects.toMatchObject(
+        code('WEIGHT_NOT_ALLOWED'),
+      );
+      await expect(setup.execute({ ...base, weight: 2 })).resolves.toBeDefined();
+    });
+
+    it('SHOULD forward expectedAssigneeIds to the repository', async () => {
+      spies.findRoutineById.mockResolvedValue(family);
+
+      await setup.execute({
+        ...base,
+        assigneeIds: ['user-2'],
+        expectedAssigneeIds: ['user-1'],
+      });
+
+      expect(spies.updateTask.mock.calls[0][1]).toMatchObject({
+        assigneeIds: ['user-2'],
+        expectedAssigneeIds: ['user-1'],
       });
     });
   });
