@@ -12,6 +12,7 @@ import { GoalExternalModule } from '@api/finance/goal-external.module';
 import { ReinvestmentModule } from '@api/finance/reinvestment.module';
 import { InvestmentAPIModule } from '@api/investment/investment.module';
 import { NotificationAPIModule } from '@api/notification/notification.module';
+import { RoutineAPIModule } from '@api/routine/routine.module';
 import { StockAPIModule } from '@api/stock/stock.module';
 import { TravelAPIModule } from '@api/travel/travel.module';
 import { UserAPIModule } from '@api/user/user.module';
@@ -33,6 +34,7 @@ import { HealthModule } from './health/health.module';
     FinanceAPIModule,
     InvestmentAPIModule,
     NotificationAPIModule,
+    RoutineAPIModule,
     StockAPIModule,
     TravelAPIModule,
     UserAPIModule,

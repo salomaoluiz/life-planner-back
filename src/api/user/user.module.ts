@@ -13,6 +13,8 @@ import { DeleteInvestmentsByOwnerUseCase } from '@investment/application/use-cas
 import { InvestmentModule } from '@investment/investment.module';
 import { DeleteNotificationsByUserUseCase } from '@notification/application/use-case/DeleteNotificationsByUserUseCase';
 import { NotificationModule } from '@notification/notification.module';
+import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
+import { RoutineModule } from '@routine/routine.module';
 import { DeleteStockItemsByOwnerUseCase } from '@stock/application/use-case/DeleteStockItemsByOwnerUseCase';
 import { StockModule } from '@stock/stock.module';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
@@ -30,6 +32,7 @@ import { UserModule } from '@user/user.module';
     FinanceModule,
     InvestmentModule,
     NotificationModule,
+    RoutineModule,
     StockModule,
     TravelModule,
     UserModule,
@@ -43,6 +46,7 @@ import { UserModule } from '@user/user.module';
         DeleteStockItemsByOwnerUseCase,
         DeleteInvestmentsByOwnerUseCase,
         DeleteTripsByOwnerUseCase,
+        DeleteRoutinesByOwnerUseCase,
         DeletePlaceCategoriesByOwnerUseCase,
         DeleteChecklistTemplatesByOwnerUseCase,
         DeletePackingTemplatesByOwnerUseCase,
@@ -55,6 +59,7 @@ import { UserModule } from '@user/user.module';
         deleteStockItems: DeleteStockItemsByOwnerUseCase,
         deleteInvestments: DeleteInvestmentsByOwnerUseCase,
         deleteTrips: DeleteTripsByOwnerUseCase,
+        deleteRoutines: DeleteRoutinesByOwnerUseCase,
         deletePlaceCategories: DeletePlaceCategoriesByOwnerUseCase,
         deleteChecklistTemplates: DeleteChecklistTemplatesByOwnerUseCase,
         deletePackingTemplates: DeletePackingTemplatesByOwnerUseCase,
@@ -65,6 +70,8 @@ import { UserModule } from '@user/user.module';
         { module: 'stock', purge: deleteStockItems },
         { module: 'investment', purge: deleteInvestments },
         { module: 'travel', purge: deleteTrips },
+        // Spec 173: personal routines (tasks and assignee rows cascade; assignee rows elsewhere cascade by user FK).
+        { module: 'routine', purge: deleteRoutines },
         // Spec 149: after the trips, so no place still uses a category (the FK restricts the delete).
         { module: 'travel-places', purge: deletePlaceCategories },
         { module: 'travel-checklist', purge: deleteChecklistTemplates },

@@ -1,0 +1,133 @@
+import { Prisma } from '@db/client';
+import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import {
+  RecurrenceUnit,
+  RoutineDayPeriod,
+  RoutineFrequencyKind,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
+import { maskToWeekdays, weekdaysToMask } from '@routine/domain/service/RoutineRules';
+import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
+import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
+
+export function fromDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+export function toDay(day: string): Date {
+  return new Date(`${day}T00:00:00.000Z`);
+}
+// `@db.Time(0)` travels as a Date on 1970-01-01 (UTC).
+export function frequencyColumns(
+  frequency: TaskFrequency,
+): Pick<
+  Prisma.RoutineTaskUncheckedCreateInput,
+  'frequency_interval' | 'frequency_kind' | 'frequency_unit' | 'times_per_week' | 'weekdays'
+> {
+  switch (frequency.kind) {
+    case RoutineFrequencyKind.INTERVAL:
+      return {
+        frequency_interval: frequency.interval,
+        frequency_kind: frequency.kind,
+        frequency_unit: frequency.unit,
+        times_per_week: null,
+        weekdays:
+          frequency.unit === RecurrenceUnit.WEEK ? weekdaysToMask(frequency.weekdays) : null,
+      };
+    case RoutineFrequencyKind.ONCE:
+      return {
+        frequency_interval: null,
+        frequency_kind: frequency.kind,
+        frequency_unit: null,
+        times_per_week: null,
+        weekdays: null,
+      };
+    case RoutineFrequencyKind.TIMES_PER_WEEK:
+      return {
+        frequency_interval: null,
+        frequency_kind: frequency.kind,
+        frequency_unit: null,
+        times_per_week: frequency.timesPerWeek,
+        weekdays: null,
+      };
+  }
+}
+export function fromTimeColumn(date: Date): string {
+  return date.toISOString().slice(11, 16);
+}
+export function timeColumns(
+  time: TaskTimeOfDay,
+): Pick<Prisma.RoutineTaskUncheckedCreateInput, 'day_period' | 'time_kind' | 'time_of_day'> {
+  switch (time.kind) {
+    case RoutineTimeKind.ANY:
+      return { day_period: null, time_kind: time.kind, time_of_day: null };
+    case RoutineTimeKind.EXACT:
+      return { day_period: null, time_kind: time.kind, time_of_day: toTimeColumn(time.time) };
+    case RoutineTimeKind.PERIOD:
+      return { day_period: time.period, time_kind: time.kind, time_of_day: null };
+  }
+}
+export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
+  return {
+    archivedAt: row.archived_at,
+    assigneeIds: row.assignees.map((assignee) => assignee.user_id).sort(),
+    createdAt: row.created_at,
+    creatorId: row.creator_id,
+    endDate: row.end_date ? fromDay(row.end_date) : null,
+    frequency: toFrequency(row),
+    id: row.id,
+    name: row.name,
+    notes: row.notes,
+    routineId: row.routine_id,
+    startDate: fromDay(row.start_date),
+    time: toTime(row),
+    updatedAt: row.updated_at,
+  };
+}
+export function toTimeColumn(time: string): Date {
+  return new Date(`1970-01-01T${time}:00.000Z`);
+}
+
+function toFrequency(row: RoutineTaskRow): TaskFrequency {
+  if (row.frequency_kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
+    return {
+      kind: RoutineFrequencyKind.TIMES_PER_WEEK,
+      timesPerWeek: row.times_per_week as number,
+    };
+  }
+
+  if (row.frequency_kind === RoutineFrequencyKind.ONCE) {
+    return { kind: RoutineFrequencyKind.ONCE };
+  }
+
+  const interval = row.frequency_interval as number;
+
+  if (row.frequency_unit === RecurrenceUnit.WEEK) {
+    return {
+      interval,
+      kind: RoutineFrequencyKind.INTERVAL,
+      unit: RecurrenceUnit.WEEK,
+      weekdays: maskToWeekdays(row.weekdays as number),
+    };
+  }
+
+  return {
+    interval,
+    kind: RoutineFrequencyKind.INTERVAL,
+    unit: row.frequency_unit as Exclude<RecurrenceUnit, RecurrenceUnit.WEEK>,
+  };
+}
+function toTime(row: RoutineTaskRow): TaskTimeOfDay {
+  if (row.time_kind === RoutineTimeKind.EXACT) {
+    return {
+      kind: RoutineTimeKind.EXACT,
+      time: fromTimeColumn(row.time_of_day as Date),
+    };
+  }
+
+  if (row.time_kind === RoutineTimeKind.PERIOD) {
+    return { kind: RoutineTimeKind.PERIOD, period: row.day_period as RoutineDayPeriod };
+  }
+
+  return { kind: RoutineTimeKind.ANY };
+}
