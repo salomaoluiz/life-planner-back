@@ -1,4 +1,5 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -130,5 +131,59 @@ describe('GetRoutineOverdueUseCase', () => {
       'task-d:user-2',
     ]);
     expect(result.counts.missed).toBeGreaterThan(0);
+  });
+
+  it('SHOULD mark the routine read-only for an archived family', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      dayTaskFixture({ ...tuesday, id: 'task-old', routine: family('fam-old', 'routine-old') }),
+    ]);
+
+    const result = await setup.execute({
+      ...base,
+      accessibleOwners: [{ archived: true, owner: OwnerType.FAMILY, ownerId: 'fam-old' }],
+    });
+
+    expect(result.routines.get('routine-old')).toMatchObject({ readOnly: true });
+  });
+
+  it('SHOULD index the overrides by task and date AND treat a family without members as empty', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      dayTaskFixture({
+        ...tuesday,
+        assigneeIds: ['user-2'],
+        id: 'task-f',
+        routine: family('fam-1', 'routine-f'),
+      }),
+    ]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-22', taskId: 'task-f', userId: 'user-3' }),
+    ]);
+
+    const result = await setup.execute({ ...base, memberIdsByFamily: new Map() });
+
+    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(['task-f'], '2026-10-17', '2026-12-23');
+    expect(
+      [...result.overdue, ...result.missed].find((item) => item.dueDate === '2026-12-22'),
+    ).toMatchObject({
+      turnUserId: 'user-3',
+    });
+    expect(result.alerts).toEqual([]);
+  });
+
+  it('SHOULD register the routine of an alert whose task has nothing overdue or missed in the lists', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      dayTaskFixture({
+        assigneeIds: ['user-2'],
+        frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 2 },
+        id: 'task-w',
+        routine: family('fam-1', 'routine-w'),
+        startDate: '2026-09-01',
+      }),
+    ]);
+
+    const result = await setup.execute({ ...base, now: new Date('2026-12-23T12:00:00.000Z') });
+
+    expect(result.alerts.map((alert) => alert.taskId)).toEqual(['task-w']);
+    expect(result.routines.get('routine-w')).toMatchObject({ readOnly: false });
   });
 });

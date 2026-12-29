@@ -1419,6 +1419,71 @@ describe('RoutineService', () => {
       expect(result.items[0]).toMatchObject({ missedOn: null, state: 'SKIPPED' });
     });
 
+    it('SHOULD map an override, an entry without a group AND the family name of each routine', async () => {
+      const service = await setup();
+      const task = dayTaskFixture({ id: taskId });
+      function routine(id: string, ownerId: string, ownerType: string) {
+        return [id, { ...task.routine, id, ownerId, ownerType, readOnly: true }] as const;
+      }
+
+      spies.members.mockResolvedValue([{ status: 'JOINED', userId: viewer }]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.overdue.mockResolvedValue(
+        overdueResult({
+          alerts: [],
+          missed: [],
+          overdue: [
+            {
+              ...entry(null),
+              override: {
+                changedById: other,
+                previousUserId: viewer,
+                reason: 'x',
+                source: 'DIRECT',
+                userId: other,
+              },
+            },
+          ],
+          routines: new Map([
+            routine('r-fam', 'fam-1', 'FAMILY'),
+            routine('r-gone', 'fam-gone', 'FAMILY'),
+            routine('r-own', viewer, 'USER'),
+          ]),
+        }),
+      );
+
+      const result = await service.overdue(viewer, {});
+
+      expect(result.overdue[0]).toMatchObject({
+        override: { changedById: other, previousUserId: viewer, source: 'DIRECT', userId: other },
+        ownerUserId: null,
+      });
+      expect(result.counts.unassigned).toBe(1);
+      expect(result.routines['r-fam'].owner).toEqual({
+        id: 'fam-1',
+        name: 'Family One',
+        type: 'FAMILY',
+      });
+      expect(result.routines['r-gone'].owner.name).toBe('');
+      expect(result.routines['r-own']).toMatchObject({
+        owner: { name: '', type: 'USER' },
+        readOnly: true,
+      });
+    });
+
+    it('SHOULD pass a free-text reason of the batch skip through', async () => {
+      const service = await setup();
+
+      spies.skipBatch.mockResolvedValue([]);
+
+      await service.skipBatch(viewer, taskId, { dueDates: ['2026-12-15'], reason: 'Sick' });
+
+      expect(spies.skipBatch.mock.calls[0][0]).toMatchObject({
+        skipReason: 'Sick',
+        skipReasonKey: undefined,
+      });
+    });
+
     it('SHOULD let the 403 of the use case through', async () => {
       const service = await setup();
 

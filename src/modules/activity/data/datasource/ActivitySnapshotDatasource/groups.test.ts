@@ -225,4 +225,21 @@ describe('readGroup of a packing list', () => {
       }),
     );
   });
+
+  it('SHOULD sign a skipped mark with its free-text reason AND an empty key (spec 179)', async () => {
+    client.routineTaskMark.findMany.mockResolvedValue([
+      {
+        due_date: date,
+        id: 'm-2',
+        skip_reason: 'Sick',
+        skip_reason_key: null,
+        status: 'SKIPPED',
+        task: { name: 'Trash' },
+      },
+    ]);
+
+    await expect(
+      setup.readGroup(ActivityGroupKind.ROUTINE_TASK_MARKS, 'task-1|2026-10-01|2026-10-03'),
+    ).resolves.toMatchObject([{ entityId: 'm-2', signature: 'SKIPPED::Sick' }]);
+  });
 });

@@ -126,6 +126,31 @@ describe('SkipTaskMarksBatchUseCase', () => {
     expect(tx.findOverrides).not.toHaveBeenCalled();
   });
 
+  it('SHOULD store the turn of an override even when the family task has no owner of its own', async () => {
+    found(taskFixture({ ...daily, assigneeIds: [] }), family);
+    tx.findOverrides.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-19', taskId: 'task-1', userId: 'user-3' }),
+    ]);
+    await setup.execute(base);
+
+    expect(
+      tx.createMany.mock.calls[0][0].map(
+        (write: { turnUserId: null | string }) => write.turnUserId,
+      ),
+    ).toEqual([null, 'user-3']);
+  });
+
+  it('SHOULD answer only the dates whose mark came back from the write', async () => {
+    found();
+    tx.createMany.mockImplementation(async (writes: { dueDate: string }[]) =>
+      writes.slice(0, 1).map((write) => markFixture({ ...write })),
+    );
+
+    const result = await setup.execute(base);
+
+    expect(result.map((item) => item.dueDate)).toEqual(['2026-12-18']);
+  });
+
   it('SHOULD write nothing when one date was marked meanwhile (MARKED)', async () => {
     found();
     tx.findMany.mockResolvedValue([markFixture({ dueDate: '2026-12-19' })]);

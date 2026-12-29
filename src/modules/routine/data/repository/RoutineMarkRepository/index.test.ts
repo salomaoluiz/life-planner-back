@@ -165,6 +165,46 @@ describe('RoutineMarkRepository', () => {
     expect(result.upserted).toMatchObject({ doneOn: '2026-12-21' });
   });
 
+  it('SHOULD map the batch calls of the transaction (spec 179)', async () => {
+    const repository = await setup();
+    const overrideRow = {
+      changed_at: at,
+      changed_by_id: 'u1',
+      due_date: new Date('2026-12-21T00:00:00.000Z'),
+      previous_user_id: 'u2',
+      reason: null,
+      request_id: null,
+      source: 'ADMIN',
+      task_id: 't-1',
+      user_id: 'u3',
+    };
+    const unit = {
+      createMany: jest.fn().mockResolvedValue([markRow]),
+      expireOpenRequestsOn: jest.fn().mockResolvedValue(2),
+      findMany: jest.fn().mockResolvedValue([markRow]),
+      findOverrides: jest.fn().mockResolvedValue([overrideRow]),
+    };
+
+    datasource.withTaskLock.mockImplementation(async (_id: string, work: (u: unknown) => unknown) =>
+      work(unit),
+    );
+
+    const result = await repository.withTaskLock('t-1', async (tx) => ({
+      created: await tx.createMany([{ id: 'm-1' } as never]),
+      expired: await tx.expireOpenRequestsOn('t-1', ['2026-12-21']),
+      marks: await tx.findMany('t-1', ['2026-12-21']),
+      overrides: await tx.findOverrides('t-1', ['2026-12-21']),
+    }));
+
+    expect(result.created).toMatchObject([{ doneOn: '2026-12-21', id: 'm-1' }]);
+    expect(result.marks).toMatchObject([{ dueDate: '2026-12-21', id: 'm-1' }]);
+    expect(result.expired).toBe(2);
+    expect(result.overrides).toMatchObject([
+      { dueDate: '2026-12-21', previousUserId: 'u2', taskId: 't-1', userId: 'u3' },
+    ]);
+    expect(unit.expireOpenRequestsOn).toHaveBeenCalledWith('t-1', ['2026-12-21']);
+  });
+
   it('SHOULD read the family tasks through the one joined day query', async () => {
     const repository = await setup();
 
