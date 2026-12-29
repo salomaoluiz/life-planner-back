@@ -360,8 +360,6 @@ export class RoutineService {
     };
   }
 
-  // Spec 178: the Monday-Sunday grid (person x day) in ONE read. Names come from the user records (id and name only, never the
-  // e-mail), a person whose account is gone has no row, and an item held by one falls to "No fixed owner".
   async get(userId: string, id: string): Promise<RoutineDetailApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
     const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });
@@ -391,6 +389,8 @@ export class RoutineService {
     };
   }
 
+  // Spec 178: the Monday-Sunday grid (person x day) in ONE read. Names come from the user records (id and name only, never the
+  // e-mail), a person whose account is gone has no row, and an item held by one falls to "No fixed owner".
   async week(userId: string, query: { ownerId?: string; week?: string }): Promise<WeekApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
     const { timeZone, ...clock } = await this.clock(userId);
