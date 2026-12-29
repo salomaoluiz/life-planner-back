@@ -561,6 +561,17 @@ describe('RoutineService', () => {
   });
 
   describe('swap requests (spec 177)', () => {
+    // The fixtures expire on 2026-12-25: pin the clock (Date only) so the requests stay open.
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'setInterval', 'setTimeout', 'queueMicrotask'],
+        now: new Date('2026-12-23T13:00:00.000Z'),
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     function ref(taskId: string, taskName: string) {
       return {
         routineId: 'routine-1',
