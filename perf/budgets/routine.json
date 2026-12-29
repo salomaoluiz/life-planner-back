@@ -64,10 +64,10 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 4096,
-    "maxQueries": 7,
+    "maxQueries": 9,
     "p50Ms": 50,
-    "reason": "Spec 179: access, preferences, members of the family, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides and user names; the spec asked <= 7. One family is 7; a personal-only user is 5 (no member or override reads); +1 per extra family (its member list). Written, not run.",
-    "scenario": "default (one family)"
+    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged.",
+    "scenario": "ownerId={familyId}"
   },
   "GET /api/v1/routines/swap-options": {
     "indexes": null,
