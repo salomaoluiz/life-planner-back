@@ -47,18 +47,17 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 2048,
-    "maxQueries": 11,
+    "maxQueries": 10,
     "p50Ms": 40,
-    "reason": "Spec 177 raise 10 -> 11: the week's loads follow the per-date overrides, one more read (overrides of the family tasks in the week).",
     "scenario": "familyId={familyId}"
   },
   "GET /api/v1/routines/day": {
     "indexes": null,
     "kind": "read",
     "maxBytes": 1024,
-    "maxQueries": 7,
+    "maxQueries": 6,
     "p50Ms": 40,
-    "reason": "Spec 177 raise 5 -> 7 (owner review): the day list reads the per-date overrides of the window and the viewer's swap requests (two new joined reads). A user without a family task skips the override read; the member list for 'nobody accepted yet' loads only when the viewer has an open request to the family.",
+    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests.",
     "scenario": ""
   },
   "GET /api/v1/routines/swap-options": {
