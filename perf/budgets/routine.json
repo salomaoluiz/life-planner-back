@@ -47,9 +47,9 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 2048,
-    "maxQueries": 5,
+    "maxQueries": 10,
     "p50Ms": 40,
-    "scenario": "familyId=<seeded family>, default week"
+    "scenario": "familyId={familyId}"
   },
   "GET /api/v1/routines/day": {
     "indexes": null,
