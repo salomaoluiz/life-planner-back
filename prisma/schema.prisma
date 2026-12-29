@@ -48,6 +48,8 @@ model User {
   routines_created                Routine[]
   routine_tasks_created           RoutineTask[]
   routine_task_assignees          RoutineTaskAssignee[]
+  routine_marks_done              RoutineTaskMark[]               @relation("RoutineMarkDoneBy")
+  routine_marks_made              RoutineTaskMark[]               @relation("RoutineMarkMarkedBy")
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
@@ -2209,6 +2211,7 @@ enum ActivityEntityType {
   TRIP_CURRENCY_PLAN
   ROUTINE
   ROUTINE_TASK
+  ROUTINE_TASK_MARK
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3585,6 +3588,7 @@ model RoutineTask {
   routine   Routine                @relation(fields: [routine_id], references: [id], onDelete: Cascade)
   creator   User?                  @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   assignees RoutineTaskAssignee[]
+  marks     RoutineTaskMark[]
 
   @@index([routine_id])
   @@map("routine_tasks")
@@ -3601,4 +3605,40 @@ model RoutineTaskAssignee {
   @@id([task_id, user_id])
   @@index([user_id])
   @@map("routine_task_assignees")
+}
+
+// Spec 174: one row per task and due date; pending and overdue occurrences are computed, never stored.
+enum RoutineMarkStatus {
+  DONE
+  SKIPPED
+}
+
+enum RoutineSkipReason {
+  NO_TIME
+  NOT_NEEDED
+  TRAVELING
+}
+
+model RoutineTaskMark {
+  id              String             @id @default(uuid())
+  task_id         String
+  due_date        DateTime           @db.Date
+  status          RoutineMarkStatus
+  done_by_id      String?
+  marked_by_id    String?
+  marked_at       DateTime           @db.Timestamptz(6)
+  done_on         DateTime           @db.Date
+  skip_reason_key RoutineSkipReason?
+  skip_reason     String?            @db.VarChar(200)
+  created_at      DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime           @updatedAt @db.Timestamptz(6)
+
+  task      RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  done_by   User?       @relation("RoutineMarkDoneBy", fields: [done_by_id], references: [id], onDelete: SetNull)
+  marked_by User?       @relation("RoutineMarkMarkedBy", fields: [marked_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([task_id, due_date])
+  @@index([done_by_id])
+  @@index([marked_by_id])
+  @@map("routine_task_marks")
 }

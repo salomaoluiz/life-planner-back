@@ -76,7 +76,48 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
   };
 }
 
+// Spec 174 FR 32: routine name, task name, due date, status, who did it and who marked it (names only), the day it
+// was done and the skip reason.
+async function routineTaskMark(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routineTaskMark.findUnique({
+    include: {
+      done_by: { select: { name: true } },
+      marked_by: { select: { name: true } },
+      task: {
+        select: { name: true, routine: { select: { name: true, owner: true, owner_id: true } } },
+      },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.due_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_TASK_MARK,
+    fields: {
+      doneBy: row.done_by?.name ?? null,
+      doneOn: day(row.done_on),
+      dueDate: day(row.due_date),
+      markedBy: row.marked_by?.name ?? null,
+      routine: row.task.routine.name,
+      skipReason: row.skip_reason,
+      skipReasonKey: row.skip_reason_key,
+      status: row.status,
+      task: row.task.name,
+    },
+    label: row.task.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.task.routine.owner, row.task.routine.owner_id)],
+  };
+}
+
 export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ROUTINE]: routine,
   [ActivityEntityType.ROUTINE_TASK]: routineTask,
+  [ActivityEntityType.ROUTINE_TASK_MARK]: routineTaskMark,
 };

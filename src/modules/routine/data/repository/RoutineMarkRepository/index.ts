@@ -1,0 +1,80 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
+import { toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import { toMarkEntity } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
+import { IRoutineMarkDatasource } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
+import { DayTask } from '@routine/domain/entity/DayTask';
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+@Injectable()
+export class RoutineMarkRepository implements IRoutineMarkRepository {
+  constructor(
+    @Inject('IRoutineMarkDatasource') private readonly datasource: IRoutineMarkDatasource,
+  ) {}
+
+  async countByRoutine(routineId: string): Promise<number> {
+    return this.datasource.countByRoutine(routineId);
+  }
+
+  async countByTasks(routineId: string): Promise<Map<string, number>> {
+    const rows = await this.datasource.countByTasks(routineId);
+
+    return new Map(rows.map((row) => [row.taskId, row.count]));
+  }
+
+  async findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]> {
+    const rows = await this.datasource.findDayTasks(owners);
+
+    return rows.map((row) => ({
+      ...toTaskEntity(row),
+      routine: {
+        archived: row.routine.archived_at !== null,
+        color: row.routine.color,
+        icon: row.routine.icon,
+        id: row.routine.id,
+        name: row.routine.name,
+        ownerId: row.routine.owner_id,
+        ownerType: row.routine.owner as OwnerType,
+      },
+    }));
+  }
+
+  async findMarks(input: {
+    from: string;
+    onceTaskIds: string[];
+    taskIds: string[];
+    to: string;
+  }): Promise<RoutineTaskMarkEntity[]> {
+    return (await this.datasource.findMarks(input)).map(toMarkEntity);
+  }
+
+  async findTaskForMark(
+    taskId: string,
+  ): Promise<{ routine: RoutineEntity; task: RoutineTaskEntity } | null> {
+    const row = await this.datasource.findTaskForMark(taskId);
+
+    return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
+  }
+
+  async withTaskLock<T>(taskId: string, work: (marks: MarkTx) => Promise<T>): Promise<T> {
+    return this.datasource.withTaskLock(taskId, async (unit) =>
+      work({
+        countDoneInRange: async (id, from, to, exceptDueDate) =>
+          unit.countDoneInRange(id, from, to, exceptDueDate),
+        delete: async (id, dueDate) => unit.delete(id, dueDate),
+        find: async (id, dueDate) => {
+          const row = await unit.find(id, dueDate);
+
+          return row ? toMarkEntity(row) : null;
+        },
+        upsert: async (write) => toMarkEntity(await unit.upsert(write)),
+      }),
+    );
+  }
+}

@@ -1,0 +1,210 @@
+import { RoutineMarkWrite } from '@routine/domain/repository';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+import { order, setup, spies } from './index.mocks';
+
+const owners = [
+  { owner: OwnerType.USER, ownerId: 'u1' },
+  { owner: OwnerType.FAMILY, ownerId: 'f1' },
+];
+const write = {
+  doneById: null,
+  doneOn: '2026-12-21',
+  dueDate: '2026-12-21',
+  id: 'm1',
+  markedAt: new Date('2026-12-21T12:00:00.000Z'),
+  markedById: 'u1',
+  skipReason: 'later',
+  skipReasonKey: 'NO_TIME',
+  status: 'SKIPPED',
+  taskId: 't1',
+} as RoutineMarkWrite;
+
+describe('RoutineMarkDatasource', () => {
+  it('SHOULD read the day tasks with ONE joined query over the owners', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockResolvedValue([]);
+    await datasource.findDayTasks(owners);
+
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.taskFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relationLoadStrategy: 'join',
+        where: {
+          archived_at: null,
+          routine: {
+            archived_at: null,
+            OR: [
+              { owner: 'USER', owner_id: 'u1' },
+              { owner: 'FAMILY', owner_id: 'f1' },
+            ],
+          },
+        },
+      }),
+    );
+    await expect(datasource.findDayTasks([])).resolves.toEqual([]);
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD read the marks of the window OR of the ONCE tasks in ONE query', async () => {
+    const datasource = await setup();
+
+    spies.markFindMany.mockResolvedValue([]);
+    await datasource.findMarks({
+      from: '2026-12-14',
+      onceTaskIds: ['t2'],
+      taskIds: ['t1', 't2'],
+      to: '2026-12-28',
+    });
+
+    expect(spies.markFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.markFindMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          {
+            due_date: {
+              gte: new Date('2026-12-14T00:00:00.000Z'),
+              lte: new Date('2026-12-28T00:00:00.000Z'),
+            },
+          },
+          { task_id: { in: ['t2'] } },
+        ],
+        task_id: { in: ['t1', 't2'] },
+      },
+    });
+    await expect(
+      datasource.findMarks({ from: '2026-12-14', onceTaskIds: [], taskIds: [], to: '2026-12-28' }),
+    ).resolves.toEqual([]);
+  });
+
+  it('SHOULD lock the task row before any other call inside the same transaction', async () => {
+    const datasource = await setup();
+
+    spies.markCount.mockResolvedValue(1);
+    spies.markUpsert.mockResolvedValue({ id: 'm1' });
+
+    await datasource.withTaskLock('t1', async (unit) => {
+      await unit.countDoneInRange('t1', '2026-12-21', '2026-12-27', '2026-12-21');
+
+      return unit.upsert(write);
+    });
+
+    expect(order).toEqual(['transaction', 'lock', 'count', 'upsert']);
+    expect(spies.queryRaw.mock.calls[0][0].join('?')).toContain('FOR UPDATE');
+  });
+
+  it('SHOULD count the other DONE marks of the week excluding the due date', async () => {
+    const datasource = await setup();
+
+    spies.markCount.mockResolvedValue(2);
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) =>
+        unit.countDoneInRange('t1', '2026-12-21', '2026-12-27', '2026-12-23'),
+      ),
+    ).resolves.toBe(2);
+    expect(spies.markCount).toHaveBeenCalledWith({
+      where: {
+        due_date: {
+          gte: new Date('2026-12-21T00:00:00.000Z'),
+          lte: new Date('2026-12-27T00:00:00.000Z'),
+          not: new Date('2026-12-23T00:00:00.000Z'),
+        },
+        status: 'DONE',
+        task_id: 't1',
+      },
+    });
+  });
+
+  it('SHOULD upsert by the unique key AND update every field on replace', async () => {
+    const datasource = await setup();
+
+    spies.markUpsert.mockResolvedValue({ id: 'm1' });
+    await datasource.withTaskLock('t1', async (unit) => unit.upsert(write));
+
+    const call = spies.markUpsert.mock.calls[0][0];
+
+    expect(call.where).toEqual({
+      task_id_due_date: { due_date: new Date('2026-12-21T00:00:00.000Z'), task_id: 't1' },
+    });
+    expect(call.update).toEqual({
+      done_by_id: null,
+      done_on: new Date('2026-12-21T00:00:00.000Z'),
+      marked_at: write.markedAt,
+      marked_by_id: 'u1',
+      skip_reason: 'later',
+      skip_reason_key: 'NO_TIME',
+      status: 'SKIPPED',
+    });
+    expect(call.create).toMatchObject({ id: 'm1', status: 'SKIPPED', task_id: 't1' });
+  });
+
+  it('SHOULD clear the skip fields when a skip becomes a DONE', async () => {
+    const datasource = await setup();
+
+    spies.markUpsert.mockResolvedValue({ id: 'm1' });
+    await datasource.withTaskLock('t1', async (unit) =>
+      unit.upsert({
+        ...write,
+        doneById: 'u1',
+        skipReason: null,
+        skipReasonKey: null,
+        status: 'DONE',
+      } as RoutineMarkWrite),
+    );
+
+    expect(spies.markUpsert.mock.calls[0][0].update).toMatchObject({
+      done_by_id: 'u1',
+      skip_reason: null,
+      skip_reason_key: null,
+    });
+  });
+
+  it('SHOULD report whether a delete removed a row AND find by the unique key', async () => {
+    const datasource = await setup();
+
+    spies.markDeleteMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    spies.markFindUnique.mockResolvedValue(null);
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.delete('t1', '2026-12-21')),
+    ).resolves.toBe(true);
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.delete('t1', '2026-12-21')),
+    ).resolves.toBe(false);
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.find('t1', '2026-12-21')),
+    ).resolves.toBeNull();
+    expect(spies.markDeleteMany).toHaveBeenCalledWith({
+      where: { due_date: new Date('2026-12-21T00:00:00.000Z'), task_id: 't1' },
+    });
+  });
+
+  it('SHOULD count the marks of a routine AND of each task with grouped queries', async () => {
+    const datasource = await setup();
+
+    spies.markCount.mockResolvedValue(5);
+    spies.markGroupBy.mockResolvedValue([
+      { _count: { _all: 3 }, task_id: 't1' },
+      { _count: { _all: 2 }, task_id: 't2' },
+    ]);
+
+    await expect(datasource.countByRoutine('r1')).resolves.toBe(5);
+    await expect(datasource.countByTasks('r1')).resolves.toEqual([
+      { count: 3, taskId: 't1' },
+      { count: 2, taskId: 't2' },
+    ]);
+    expect(spies.markGroupBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD read a task with its routine for a mark', async () => {
+    const datasource = await setup();
+
+    spies.taskFindUnique.mockResolvedValue({ id: 't1' });
+    await expect(datasource.findTaskForMark('t1')).resolves.toEqual({ id: 't1' });
+    expect(spies.taskFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 't1' } }),
+    );
+  });
+});

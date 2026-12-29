@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 
 import { GetRoutineInput, GetRoutineSchema } from '@routine/application/dto/Routine';
 import { loadReadableRoutine } from '@routine/application/service/RoutineAccess';
+import { CountMarksUseCase } from '@routine/application/use-case/CountMarksUseCase';
 import { RoutineSummaryView, toSummaryView } from '@routine/domain/entity/RoutineEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { ROUTINE_LIMITS } from '@routine/domain/enum';
@@ -12,8 +13,9 @@ import { validate } from '@shared/infra/validation';
 
 export interface RoutineDetail {
   archivedTasks: ArchivedTaskView[];
-  item: RoutineSummaryView;
-  tasks: RoutineTaskEntity[];
+  // Spec 174 FR 29: the marks a delete would take with it, on the routine and on each task.
+  item: { markCount: number } & RoutineSummaryView;
+  tasks: ({ markCount: number } & RoutineTaskEntity)[];
 }
 
 const ARCHIVED_TASKS_LIMIT = 50;
@@ -21,7 +23,10 @@ const PREVIEW_SIZE = 3;
 
 // FR 23: tasks by name (accent and case insensitive, then id); the summary is derived from them (no extra query).
 export class GetRoutineByIdUseCase implements UseCaseWithParams<GetRoutineInput, RoutineDetail> {
-  constructor(@Inject('IRoutineRepository') private readonly routines: IRoutineRepository) {}
+  constructor(
+    @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
+    private readonly countMarks: CountMarksUseCase,
+  ) {}
 
   async execute(params: GetRoutineInput): Promise<RoutineDetail> {
     const input = validate(GetRoutineSchema, params);
@@ -31,20 +36,24 @@ export class GetRoutineByIdUseCase implements UseCaseWithParams<GetRoutineInput,
       (a, b) => nameKey(a.name).localeCompare(nameKey(b.name)) || a.id.localeCompare(b.id),
     );
     const archivedTasks = await this.routines.findArchivedTasks(routine.id, ARCHIVED_TASKS_LIMIT);
+    const markCounts = await this.countMarks.execute({ routineId: routine.id });
     const assigneeIds = [...new Set(tasks.flatMap((task) => task.assigneeIds))].sort();
 
     return {
       archivedTasks,
-      item: toSummaryView(
-        routine,
-        {
-          assigneeIds,
-          taskCount: tasks.length,
-          taskPreview: tasks.slice(0, PREVIEW_SIZE).map((task) => task.name),
-        },
-        input.accessibleOwners,
-      ),
-      tasks,
+      item: {
+        ...toSummaryView(
+          routine,
+          {
+            assigneeIds,
+            taskCount: tasks.length,
+            taskPreview: tasks.slice(0, PREVIEW_SIZE).map((task) => task.name),
+          },
+          input.accessibleOwners,
+        ),
+        markCount: markCounts.routine,
+      },
+      tasks: tasks.map((task) => ({ ...task, markCount: markCounts.tasks.get(task.id) ?? 0 })),
     };
   }
 }

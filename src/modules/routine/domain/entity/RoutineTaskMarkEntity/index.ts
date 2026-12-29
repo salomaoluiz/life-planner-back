@@ -1,0 +1,15 @@
+import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
+
+// Spec 174: one row per task and due date; dates are `YYYY-MM-DD`.
+export interface RoutineTaskMarkEntity {
+  doneById: null | string;
+  doneOn: string;
+  dueDate: string;
+  id: string;
+  markedAt: Date;
+  markedById: null | string;
+  skipReason: null | string;
+  skipReasonKey: null | RoutineSkipReasonKey;
+  status: RoutineMarkStatus;
+  taskId: string;
+}

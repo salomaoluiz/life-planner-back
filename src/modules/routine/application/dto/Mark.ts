@@ -1,0 +1,59 @@
+import { z } from 'zod';
+
+import { RoutineSkipReasonKey } from '@routine/domain/enum';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+const IdSchema = z.string().min(1);
+const AccessibleOwnersSchema = z.array(
+  z.object({
+    archived: z.boolean().optional(),
+    owner: z.enum(OwnerType),
+    ownerId: IdSchema,
+  }),
+);
+// The user's clock is resolved by the API layer from their time zone; the client never sends "now".
+const ClockSchema = z.object({
+  minutes: z.number().int().min(0).max(1439),
+  today: z.iso.date(),
+});
+const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
+  (value) => typeof value === 'function',
+);
+
+// A real calendar date (`2026-02-30` is refused with a 400).
+export const DueDateParamSchema = z.iso.date();
+// The length of the reason is a business rule (422 SKIP_REASON_TOO_LONG), so it is not capped here.
+const SkipShape = {
+  skipReason: z.string().optional(),
+  skipReasonKey: z.enum(RoutineSkipReasonKey).optional(),
+};
+const WriteContext = {
+  accessibleOwners: AccessibleOwnersSchema,
+  clock: ClockSchema,
+  dueDate: DueDateParamSchema,
+  loadMemberIds: MemberLoaderSchema,
+  taskId: IdSchema,
+  userId: IdSchema,
+};
+
+export const DeleteMarkSchema = z.strictObject({
+  accessibleOwners: AccessibleOwnersSchema,
+  dueDate: DueDateParamSchema,
+  taskId: IdSchema,
+});
+export type DeleteMarkInput = z.input<typeof DeleteMarkSchema>;
+export const DayQuerySchema = z.strictObject({
+  accessibleOwners: AccessibleOwnersSchema,
+  clock: ClockSchema,
+  date: DueDateParamSchema.optional(),
+  ownerId: IdSchema.optional(),
+});
+export type DayQueryInput = z.input<typeof DayQuerySchema>;
+// `status` decides which fields exist: extra fields are refused.
+export const SetMarkSchema = z.discriminatedUnion('status', [
+  z.strictObject({ ...WriteContext, doneById: IdSchema.optional(), status: z.literal('DONE') }),
+  z.strictObject({ ...WriteContext, ...SkipShape, status: z.literal('SKIPPED') }),
+]);
+export type SetMarkInput = z.input<typeof SetMarkSchema>;
+export const CountMarksSchema = z.strictObject({ routineId: IdSchema });
+export type CountMarksInput = z.input<typeof CountMarksSchema>;

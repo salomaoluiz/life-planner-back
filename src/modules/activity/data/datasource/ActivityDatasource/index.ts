@@ -57,6 +57,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   RECURRENCE: tx('financialRecurrence'),
   ROUTINE: tx('routine'),
   ROUTINE_TASK: tx('routineTask'),
+  ROUTINE_TASK_MARK: tx('routineTaskMark'),
   SPLIT: tx('financialSplit'),
   STOCK_PURCHASE_POSTING: tx('stockPurchase'),
   TAG: tx('financialTag'),

@@ -1,0 +1,49 @@
+import { Prisma } from '@db/client';
+import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineMarkWrite } from '@routine/domain/repository';
+
+export const DAY_TASK_INCLUDE = {
+  ...TASK_INCLUDE,
+  routine: {
+    select: {
+      archived_at: true,
+      color: true,
+      icon: true,
+      id: true,
+      name: true,
+      owner: true,
+      owner_id: true,
+    },
+  },
+} satisfies Prisma.RoutineTaskInclude;
+
+export type DayTaskRow = Prisma.RoutineTaskGetPayload<{ include: typeof DAY_TASK_INCLUDE }>;
+export interface IMarkUnitDatasource {
+  countDoneInRange(
+    taskId: string,
+    from: string,
+    to: string,
+    exceptDueDate: string,
+  ): Promise<number>;
+  delete(taskId: string, dueDate: string): Promise<boolean>;
+  find(taskId: string, dueDate: string): Promise<MarkRow | null>;
+  upsert(write: RoutineMarkWrite): Promise<MarkRow>;
+}
+export interface IRoutineMarkDatasource {
+  countByRoutine(routineId: string): Promise<number>;
+  countByTasks(routineId: string): Promise<{ count: number; taskId: string }[]>;
+  findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTaskRow[]>;
+  findMarks(input: {
+    from: string;
+    onceTaskIds: string[];
+    taskIds: string[];
+    to: string;
+  }): Promise<MarkRow[]>;
+  findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow>;
+  withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;
+}
+export type MarkRow = Prisma.RoutineTaskMarkGetPayload<object>;
+export type TaskWithRoutineRow = Prisma.RoutineTaskGetPayload<{
+  include: { routine: true } & typeof TASK_INCLUDE;
+}>;

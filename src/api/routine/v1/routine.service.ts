@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  DayApiType,
+  MarkItemApiType,
+  OccurrenceApiType,
   RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
@@ -12,21 +15,60 @@ import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyM
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
+import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
+import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
+import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineSummaryView } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
+import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 type Body = Record<string, unknown>;
 
+function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['mark'] {
+  return mark
+    ? {
+        doneById: mark.doneById,
+        doneOn: mark.doneOn,
+        id: mark.id,
+        markedAt: mark.markedAt.toISOString(),
+        markedById: mark.markedById,
+        skipReason: mark.skipReason,
+        skipReasonKey: mark.skipReasonKey,
+        status: mark.status,
+      }
+    : null;
+}
+function toOccurrenceOutput(occurrence: OccurrenceData): OccurrenceApiType {
+  const { task } = occurrence;
+
+  return {
+    dueDate: occurrence.dueDate,
+    mark: toMarkOutput(occurrence.mark),
+    routineId: task.routineId,
+    state: occurrence.state,
+    task: {
+      assigneeIds: task.assigneeIds,
+      frequencyKind: task.frequency.kind,
+      name: task.name,
+      time: task.time,
+    },
+    taskId: task.id,
+    week: occurrence.week,
+  };
+}
 function toRoutineOutput(
   routine: RoutineSummaryView,
   familyNames: Map<string, string>,
@@ -80,6 +122,10 @@ export class RoutineService {
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
+    private readonly getRoutineDayUseCase: GetRoutineDayUseCase,
+    private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
+    private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
+    private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
   ) {}
 
   async create(userId: string, body: Body): Promise<RoutineItemApiType> {
@@ -114,11 +160,54 @@ export class RoutineService {
     });
   }
 
+  async deleteMark(userId: string, taskId: string, dueDate: string): Promise<void> {
+    await this.deleteTaskMarkUseCase.execute({
+      accessibleOwners: (await this.access(userId)).accessibleOwners,
+      dueDate,
+      taskId,
+    });
+  }
+
   async deleteTask(userId: string, taskId: string): Promise<void> {
     await this.deleteRoutineTaskUseCase.execute({
       accessibleOwners: (await this.access(userId)).accessibleOwners,
       taskId,
     });
+  }
+
+  // Spec 174 FR 6-8: the day of the user (today by default) in their time zone.
+  async day(userId: string, query: { date?: string; ownerId?: string }): Promise<DayApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const day = await this.getRoutineDayUseCase.execute({ ...query, accessibleOwners, clock });
+    const routines: DayApiType['routines'] = {};
+
+    for (const [id, routine] of day.routines) {
+      routines[id] = {
+        color: routine.color,
+        icon: routine.icon,
+        name: routine.name,
+        owner: {
+          id: routine.ownerId,
+          name:
+            routine.ownerType === OwnerType.FAMILY ? (familyNames.get(routine.ownerId) ?? '') : '',
+          type: routine.ownerType,
+        },
+        readOnly: routine.readOnly,
+      };
+    }
+
+    return {
+      date: day.date,
+      items: day.items.map(toOccurrenceOutput),
+      previous: day.previous.map(toOccurrenceOutput),
+      routines,
+      summary: day.summary,
+      timeZone,
+      today: clock.today,
+      upcoming: day.upcoming.map(toOccurrenceOutput),
+      weekGoals: day.weekGoals.map(toOccurrenceOutput),
+    };
   }
 
   async get(userId: string, id: string): Promise<RoutineDetailApiType> {
@@ -131,8 +220,8 @@ export class RoutineService {
         id: task.id,
         name: task.name,
       })),
-      item: toRoutineOutput(detail.item, familyNames),
-      tasks: detail.tasks.map(toTaskOutput),
+      item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
+      tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
     };
   }
 
@@ -148,6 +237,27 @@ export class RoutineService {
       items: page.items.map((routine) => toRoutineOutput(routine, familyNames)),
       nextCursor: page.nextCursor,
     };
+  }
+
+  async setMark(
+    userId: string,
+    taskId: string,
+    dueDate: string,
+    body: Body,
+  ): Promise<MarkItemApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
+    const occurrence = await this.setTaskMarkUseCase.execute({
+      ...body,
+      accessibleOwners,
+      clock: { minutes, today },
+      dueDate,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      taskId,
+      userId,
+    } as never);
+
+    return { item: toOccurrenceOutput(occurrence) };
   }
 
   async update(userId: string, id: string, body: Body): Promise<RoutineItemApiType> {
@@ -193,6 +303,14 @@ export class RoutineService {
       ],
       familyNames: new Map(families.map(({ familyId, name }) => [familyId, name])),
     };
+  }
+
+  // Spec 174 FR 6: "today" and the minute of the day follow the time zone of the user's preferences.
+  private async clock(userId: string): Promise<{ timeZone: string } & LocalClock> {
+    const { preferences } = await this.getNotificationPreferencesUseCase.execute({ userId });
+    const timeZone = resolveTimeZone(preferences.timeZone);
+
+    return { ...clockIn(timeZone, new Date()), timeZone };
   }
 
   // FR 1: an icon is checked against the shared catalog only when the request sends one.

@@ -4,19 +4,26 @@ import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
+import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
+import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
+import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 
 const spies = {
   createRoutine: jest.fn(),
   createTask: jest.fn(),
+  day: jest.fn(),
+  deleteMark: jest.fn(),
   deleteRoutine: jest.fn(),
   deleteTask: jest.fn(),
   families: jest.fn(),
@@ -24,6 +31,8 @@ const spies = {
   icons: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
+  preferences: jest.fn(),
+  setMark: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
 };
@@ -34,6 +43,7 @@ const owners = [
 async function setup(): Promise<RoutineService> {
   jest.resetAllMocks();
   spies.families.mockResolvedValue([{ archived: true, familyId: 'fam-1', name: 'Family One' }]);
+  spies.preferences.mockResolvedValue({ preferences: { timeZone: 'Asia/Tokyo' } });
 
   const module = await Test.createTestingModule({
     providers: [
@@ -49,6 +59,10 @@ async function setup(): Promise<RoutineService> {
       { provide: GetUserFamilyAccessUseCase, useValue: { execute: spies.families } },
       { provide: GetFamilyMembersUseCase, useValue: { execute: spies.members } },
       { provide: GetCategoryIconsUseCase, useValue: { execute: spies.icons } },
+      { provide: GetRoutineDayUseCase, useValue: { execute: spies.day } },
+      { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
+      { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
+      { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
     ],
   }).compile();
 
@@ -94,8 +108,8 @@ describe('RoutineService', () => {
 
     spies.getRoutine.mockResolvedValue({
       archivedTasks: [{ archivedAt, id: 't-9', name: 'Old' }],
-      item: summary(),
-      tasks: [taskFixture({ archivedAt })],
+      item: { ...summary(), markCount: 6 },
+      tasks: [{ ...taskFixture({ archivedAt }), markCount: 6 }],
     });
 
     const detail = await service.get('user-1', 'routine-1');
@@ -108,7 +122,8 @@ describe('RoutineService', () => {
       frequency: { kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
       time: { kind: 'EXACT', time: '20:00' },
     });
-    expect(detail.item.archivedAt).toBeNull();
+    expect(detail.item).toMatchObject({ archivedAt: null, markCount: 6 });
+    expect(detail.tasks[0].markCount).toBe(6);
   });
 
   it('SHOULD read the icon catalog only when an icon is sent', async () => {
@@ -190,5 +205,115 @@ describe('RoutineService', () => {
 
     expect(spies.deleteRoutine).toHaveBeenCalledWith({ accessibleOwners: owners, id: 'r-1' });
     expect(spies.deleteTask).toHaveBeenCalledWith({ accessibleOwners: owners, taskId: 't-1' });
+  });
+
+  it('SHOULD build the day with the clock of the preference zone AND map the occurrences', async () => {
+    const service = await setup();
+    const task = dayTaskFixture({ assigneeIds: ['user-2'], id: 'task-1' });
+    const mark = markFixture({ doneById: null, markedById: null, taskId: 'task-1' });
+
+    spies.day.mockResolvedValue({
+      date: '2026-12-21',
+      items: [{ dueDate: '2026-12-21', mark, state: 'DONE', task, week: null }],
+      previous: [
+        { dueDate: '2026-12-20', mark: null, state: 'OVERDUE', task, week: { done: 1, target: 2 } },
+      ],
+      routines: new Map([['routine-1', { ...task.routine, readOnly: true }]]),
+      summary: { done: 1, due: 1, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    });
+
+    const day = await service.day('user-1', { ownerId: 'user-1' });
+    const input = spies.day.mock.calls[0][0];
+
+    expect(input).toEqual(expect.objectContaining({ accessibleOwners: owners, ownerId: 'user-1' }));
+    expect(input.clock.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Object.keys(input.clock).sort()).toEqual(['minutes', 'today']);
+    expect(day.timeZone).toBe('Asia/Tokyo');
+    expect(day.today).toBe(input.clock.today);
+    expect(day.routines['routine-1']).toEqual({
+      color: '#4F5BD5',
+      icon: 'clock-outline',
+      name: 'House',
+      owner: { id: 'user-1', name: '', type: 'USER' },
+      readOnly: true,
+    });
+    expect(day.items[0]).toMatchObject({
+      mark: {
+        doneById: null,
+        markedAt: '2026-12-21T12:00:00.000Z',
+        markedById: null,
+        status: 'DONE',
+      },
+      routineId: 'routine-1',
+      task: { assigneeIds: ['user-2'], frequencyKind: 'INTERVAL', name: 'Take out the trash' },
+      taskId: 'task-1',
+    });
+    expect(day.previous[0]).toMatchObject({
+      mark: null,
+      state: 'OVERDUE',
+      week: { done: 1, target: 2 },
+    });
+  });
+
+  it('SHOULD fall back to the default zone for an invalid preference', async () => {
+    const service = await setup();
+
+    spies.preferences.mockResolvedValue({ preferences: { timeZone: 'Mars/Base' } });
+    spies.day.mockResolvedValue({
+      date: '2026-12-21',
+      items: [],
+      previous: [],
+      routines: new Map(),
+      summary: { done: 0, due: 0, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    });
+
+    await expect(service.day('user-1', {})).resolves.toMatchObject({
+      timeZone: 'America/Sao_Paulo',
+    });
+  });
+
+  it('SHOULD write a mark with the clock, the members loader AND the caller', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue({
+      dueDate: '2026-12-21',
+      mark: markFixture(),
+      state: 'DONE',
+      task: dayTaskFixture(),
+      week: null,
+    });
+    spies.members.mockResolvedValue([{ status: 'JOINED', userId: 'user-2' }]);
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+    const input = spies.setMark.mock.calls[0][0];
+
+    expect(input).toEqual(
+      expect.objectContaining({
+        accessibleOwners: owners,
+        dueDate: '2026-12-21',
+        status: 'DONE',
+        taskId: 'task-1',
+        userId: 'user-1',
+      }),
+    );
+    expect(Object.keys(input.clock).sort()).toEqual(['minutes', 'today']);
+    await expect(input.loadMemberIds('fam-1')).resolves.toEqual(['user-2']);
+    expect(result.item).toMatchObject({ state: 'DONE', taskId: 'task-1' });
+  });
+
+  it('SHOULD undo a mark with the readable owners', async () => {
+    const service = await setup();
+
+    await service.deleteMark('user-1', 'task-1', '2026-12-21');
+
+    expect(spies.deleteMark).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      dueDate: '2026-12-21',
+      taskId: 'task-1',
+    });
   });
 });

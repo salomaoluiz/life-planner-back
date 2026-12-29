@@ -1,0 +1,134 @@
+import { Injectable } from '@nestjs/common';
+
+import { Prisma } from '@db/client';
+import { toDay } from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import { toMarkData } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
+import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
+import {
+  DAY_TASK_INCLUDE,
+  DayTaskRow,
+  IMarkUnitDatasource,
+  IRoutineMarkDatasource,
+  MarkRow,
+  TaskWithRoutineRow,
+} from '@routine/data/repository/datasource/IRoutineMarkDatasource';
+import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineMarkStatus } from '@routine/domain/enum';
+import { RoutineMarkWrite } from '@routine/domain/repository';
+import { Database } from '@shared/infra/db/Database';
+
+type Tx = Prisma.TransactionClient;
+
+function unitOf(tx: Tx): IMarkUnitDatasource {
+  return {
+    countDoneInRange: async (taskId, from, to, exceptDueDate) =>
+      tx.routineTaskMark.count({
+        where: {
+          due_date: { gte: toDay(from), lte: toDay(to), not: toDay(exceptDueDate) },
+          status: RoutineMarkStatus.DONE,
+          task_id: taskId,
+        },
+      }),
+    delete: async (taskId, dueDate) => {
+      const result = await tx.routineTaskMark.deleteMany({
+        where: { due_date: toDay(dueDate), task_id: taskId },
+      });
+
+      return result.count > 0;
+    },
+    find: async (taskId, dueDate) =>
+      tx.routineTaskMark.findUnique({
+        where: { task_id_due_date: { due_date: toDay(dueDate), task_id: taskId } },
+      }),
+    upsert: async (write: RoutineMarkWrite) =>
+      tx.routineTaskMark.upsert({
+        create: {
+          ...toMarkData(write),
+          due_date: toDay(write.dueDate),
+          id: write.id,
+          task_id: write.taskId,
+        },
+        update: toMarkData(write),
+        where: { task_id_due_date: { due_date: toDay(write.dueDate), task_id: write.taskId } },
+      }),
+  };
+}
+
+@Injectable()
+export class RoutineMarkDatasource implements IRoutineMarkDatasource {
+  constructor(private readonly db: Database) {}
+
+  async countByRoutine(routineId: string): Promise<number> {
+    return this.db.client.routineTaskMark.count({ where: { task: { routine_id: routineId } } });
+  }
+
+  async countByTasks(routineId: string): Promise<{ count: number; taskId: string }[]> {
+    const rows = await this.db.client.routineTaskMark.groupBy({
+      _count: { _all: true },
+      by: ['task_id'],
+      where: { task: { routine_id: routineId } },
+    });
+
+    return rows.map((row) => ({ count: row._count._all, taskId: row.task_id }));
+  }
+
+  async findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTaskRow[]> {
+    if (owners.length === 0) {
+      return [];
+    }
+
+    return this.db.client.routineTask.findMany({
+      include: DAY_TASK_INCLUDE,
+      orderBy: [{ routine: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+      where: {
+        archived_at: null,
+        routine: {
+          archived_at: null,
+          OR: owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })),
+        },
+      },
+    });
+  }
+
+  async findMarks(input: {
+    from: string;
+    onceTaskIds: string[];
+    taskIds: string[];
+    to: string;
+  }): Promise<MarkRow[]> {
+    if (input.taskIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.routineTaskMark.findMany({
+      where: {
+        OR: [
+          { due_date: { gte: toDay(input.from), lte: toDay(input.to) } },
+          { task_id: { in: input.onceTaskIds } },
+        ],
+        task_id: { in: input.taskIds },
+      },
+    });
+  }
+
+  async findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow> {
+    return this.db.client.routineTask.findUnique({
+      include: { ...TASK_INCLUDE, routine: true },
+      where: { id: taskId },
+    });
+  }
+
+  // The task row is locked FOR UPDATE first: two writers of the same task run one after the other, so the week
+  // target count and the upsert are never interleaved.
+  async withTaskLock<T>(
+    taskId: string,
+    work: (unit: IMarkUnitDatasource) => Promise<T>,
+  ): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "routine_tasks" WHERE "id" = ${taskId} FOR UPDATE`;
+
+      return work(unitOf(tx));
+    });
+  }
+}

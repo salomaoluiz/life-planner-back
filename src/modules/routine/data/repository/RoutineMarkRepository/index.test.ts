@@ -1,0 +1,145 @@
+import { Test } from '@nestjs/testing';
+
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+import { RoutineMarkRepository } from './index';
+
+const datasource = {
+  countByRoutine: jest.fn(),
+  countByTasks: jest.fn(),
+  findDayTasks: jest.fn(),
+  findMarks: jest.fn(),
+  findTaskForMark: jest.fn(),
+  withTaskLock: jest.fn(),
+};
+const at = new Date('2026-12-21T10:00:00.000Z');
+const routineRow = {
+  archived_at: null,
+  color: '#4F5BD5',
+  created_at: at,
+  creator_id: 'u1',
+  description: null,
+  icon: 'clock-outline',
+  id: 'r-1',
+  name: 'House',
+  owner: 'USER',
+  owner_id: 'u1',
+  updated_at: at,
+};
+const taskRow = {
+  archived_at: null,
+  assignees: [{ user_id: 'u2' }],
+  created_at: at,
+  creator_id: 'u1',
+  day_period: null,
+  end_date: null,
+  frequency_interval: null,
+  frequency_kind: 'ONCE',
+  frequency_unit: null,
+  id: 't-1',
+  name: 'Trash',
+  notes: null,
+  routine_id: 'r-1',
+  start_date: new Date('2026-12-21T00:00:00.000Z'),
+  time_kind: 'ANY',
+  time_of_day: null,
+  times_per_week: null,
+  updated_at: at,
+  weekdays: null,
+};
+const markRow = {
+  created_at: at,
+  done_by_id: null,
+  done_on: new Date('2026-12-21T00:00:00.000Z'),
+  due_date: new Date('2026-12-21T00:00:00.000Z'),
+  id: 'm-1',
+  marked_at: at,
+  marked_by_id: 'u1',
+  skip_reason: null,
+  skip_reason_key: null,
+  status: 'DONE',
+  task_id: 't-1',
+  updated_at: at,
+};
+
+async function setup(): Promise<RoutineMarkRepository> {
+  jest.resetAllMocks();
+
+  const module = await Test.createTestingModule({
+    providers: [RoutineMarkRepository, { provide: 'IRoutineMarkDatasource', useValue: datasource }],
+  }).compile();
+
+  return module.get(RoutineMarkRepository);
+}
+
+describe('RoutineMarkRepository', () => {
+  it('SHOULD map the day tasks with the routine fields', async () => {
+    const repository = await setup();
+
+    datasource.findDayTasks.mockResolvedValue([
+      { ...taskRow, routine: { ...routineRow, owner: 'FAMILY', owner_id: 'f1' } },
+    ]);
+
+    const [task] = await repository.findDayTasks([{ owner: OwnerType.FAMILY, ownerId: 'f1' }]);
+
+    expect(task).toMatchObject({
+      assigneeIds: ['u2'],
+      id: 't-1',
+      routine: {
+        archived: false,
+        color: '#4F5BD5',
+        id: 'r-1',
+        name: 'House',
+        ownerId: 'f1',
+        ownerType: 'FAMILY',
+      },
+    });
+  });
+
+  it('SHOULD map marks, counts AND the task with its routine', async () => {
+    const repository = await setup();
+
+    datasource.findMarks.mockResolvedValue([markRow]);
+    datasource.countByTasks.mockResolvedValue([{ count: 3, taskId: 't-1' }]);
+    datasource.countByRoutine.mockResolvedValue(3);
+    datasource.findTaskForMark.mockResolvedValueOnce({ ...taskRow, routine: routineRow });
+    datasource.findTaskForMark.mockResolvedValueOnce(null);
+
+    await expect(
+      repository.findMarks({ from: 'a', onceTaskIds: [], taskIds: ['t-1'], to: 'b' }),
+    ).resolves.toMatchObject([{ dueDate: '2026-12-21', id: 'm-1', status: 'DONE', taskId: 't-1' }]);
+    await expect(repository.countByTasks('r-1')).resolves.toEqual(new Map([['t-1', 3]]));
+    await expect(repository.countByRoutine('r-1')).resolves.toBe(3);
+    await expect(repository.findTaskForMark('t-1')).resolves.toMatchObject({
+      routine: { id: 'r-1' },
+      task: { id: 't-1' },
+    });
+    await expect(repository.findTaskForMark('x')).resolves.toBeNull();
+  });
+
+  it('SHOULD hand the work a transaction that maps rows to entities', async () => {
+    const repository = await setup();
+    const unit = {
+      countDoneInRange: jest.fn().mockResolvedValue(1),
+      delete: jest.fn().mockResolvedValue(true),
+      find: jest.fn().mockResolvedValueOnce(markRow).mockResolvedValueOnce(null),
+      upsert: jest.fn().mockResolvedValue(markRow),
+    };
+
+    datasource.withTaskLock.mockImplementation(async (_id: string, work: (u: unknown) => unknown) =>
+      work(unit),
+    );
+
+    const result = await repository.withTaskLock('t-1', async (tx) => ({
+      count: await tx.countDoneInRange('t-1', 'a', 'b', 'c'),
+      deleted: await tx.delete('t-1', 'c'),
+      found: await tx.find('t-1', 'c'),
+      missing: await tx.find('t-1', 'd'),
+      upserted: await tx.upsert({} as never),
+    }));
+
+    expect(result).toMatchObject({ count: 1, deleted: true, missing: null });
+    expect(result.found).toMatchObject({ id: 'm-1' });
+    expect(result.upserted).toMatchObject({ doneOn: '2026-12-21' });
+  });
+});

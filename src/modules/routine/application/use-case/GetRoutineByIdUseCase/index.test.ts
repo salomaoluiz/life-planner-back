@@ -1,7 +1,7 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { countMarks, setup, spies } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -42,6 +42,21 @@ describe('GetRoutineByIdUseCase', () => {
     const detail = await setup.execute({ accessibleOwners, id: 'routine-1' });
 
     expect(detail.item).toMatchObject({ assigneeIds: ['u1', 'u2'], readOnly: true });
+  });
+
+  it('SHOULD return the mark count of the routine AND of each task (0 when none)', async () => {
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({ id: 't-1', name: 'A' }),
+      taskFixture({ id: 't-2', name: 'B' }),
+    ]);
+    countMarks.execute.mockResolvedValue({ routine: 4, tasks: new Map([['t-1', 4]]) });
+
+    const detail = await setup.execute({ accessibleOwners, id: 'routine-1' });
+
+    expect(countMarks.execute).toHaveBeenCalledWith({ routineId: 'routine-1' });
+    expect(detail.item.markCount).toBe(4);
+    expect(detail.tasks.map((task) => task.markCount)).toEqual([4, 0]);
   });
 
   it('SHOULD answer 404 for a missing or unreadable routine', async () => {

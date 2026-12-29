@@ -1,4 +1,10 @@
 // Spec 173: the 114 recurrence units (own copy: modules do not import each other).
+export enum OccurrenceStateValue {
+  DONE = 'DONE',
+  OVERDUE = 'OVERDUE',
+  PENDING = 'PENDING',
+  SKIPPED = 'SKIPPED',
+}
 export enum RecurrenceUnit {
   DAY = 'DAY',
   MONTH = 'MONTH',
@@ -10,27 +16,42 @@ export enum RoutineDayPeriod {
   EVENING = 'EVENING',
   MORNING = 'MORNING',
 }
-// The 422 codes of the routines API (spec 173 section 7).
+// The 422 codes of the routines API (spec 173 section 7, spec 174 section 7).
 export enum RoutineErrorCode {
   ASSIGNEE_DUPLICATED = 'ASSIGNEE_DUPLICATED',
   ASSIGNEE_NOT_ALLOWED = 'ASSIGNEE_NOT_ALLOWED',
   ASSIGNEE_NOT_MEMBER = 'ASSIGNEE_NOT_MEMBER',
+  DATE_OUT_OF_RANGE = 'DATE_OUT_OF_RANGE',
   FREQUENCY_INVALID = 'FREQUENCY_INVALID',
   ICON_NOT_FOUND = 'ICON_NOT_FOUND',
+  MARK_DATE_NOT_DUE = 'MARK_DATE_NOT_DUE',
+  MARK_DATE_OUT_OF_RANGE = 'MARK_DATE_OUT_OF_RANGE',
+  MARK_DONE_BY_INVALID = 'MARK_DONE_BY_INVALID',
   ROUTINE_ARCHIVED = 'ROUTINE_ARCHIVED',
   ROUTINE_LIMIT = 'ROUTINE_LIMIT',
   ROUTINE_NAME_TAKEN = 'ROUTINE_NAME_TAKEN',
   ROUTINE_OWNER_CHANGE_NOT_ALLOWED = 'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
+  SKIP_REASON_TOO_LONG = 'SKIP_REASON_TOO_LONG',
   TASK_ARCHIVED = 'TASK_ARCHIVED',
   TASK_DATES_INVALID = 'TASK_DATES_INVALID',
   TASK_LIMIT = 'TASK_LIMIT',
   TASK_NAME_TAKEN = 'TASK_NAME_TAKEN',
   TIME_INVALID = 'TIME_INVALID',
+  WEEK_TARGET_REACHED = 'WEEK_TARGET_REACHED',
 }
 export enum RoutineFrequencyKind {
   INTERVAL = 'INTERVAL',
   ONCE = 'ONCE',
   TIMES_PER_WEEK = 'TIMES_PER_WEEK',
+}
+export enum RoutineMarkStatus {
+  DONE = 'DONE',
+  SKIPPED = 'SKIPPED',
+}
+export enum RoutineSkipReasonKey {
+  NO_TIME = 'NO_TIME',
+  NOT_NEEDED = 'NOT_NEEDED',
+  TRAVELING = 'TRAVELING',
 }
 export enum RoutineTimeKind {
   ANY = 'ANY',
@@ -60,3 +81,16 @@ export const ROUTINE_INTERVAL_LIMITS: Record<RecurrenceUnit, number> = {
 export const ROUTINE_MIN_DAY = '2000-01-01';
 export const ROUTINE_MAX_DAY = '2100-12-31';
 export const ROUTINE_TIMES_PER_WEEK_MAX = 6;
+
+// Spec 174: marks may be written from today - 7 to today + 7 (a ONCE occurrence may be older).
+export const ROUTINE_MARK_WINDOW_DAYS = 7;
+// Namespace of the deterministic mark id (uuid v5 of `taskId:dueDate`); a fixed random uuid, not a secret.
+export const ROUTINE_MARK_NAMESPACE = '6f1d3a52-8c0e-4b7a-9d21-5e4c7a9b1f30';
+export const ROUTINE_SKIP_REASON_MAX = 200;
+export const ROUTINE_UPCOMING_LIMIT = 20;
+// Minute of the day when a period ends; evening ends with the day (never late on its own day).
+export const PERIOD_END_MINUTES: Record<RoutineDayPeriod, number> = {
+  [RoutineDayPeriod.AFTERNOON]: 1080,
+  [RoutineDayPeriod.EVENING]: 1440,
+  [RoutineDayPeriod.MORNING]: 720,
+};
