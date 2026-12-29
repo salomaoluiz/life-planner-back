@@ -9,6 +9,8 @@ module.exports = {
   rootDir: '..',
   setupFiles: ['<rootDir>/perf/setup-env.ts'],
   testEnvironment: 'node',
+  // Other checkouts under .claude/worktrees hold copies of the perf tests: never run them from here.
+  testPathIgnorePatterns: ['/node_modules/', '/\\.claude/worktrees/'],
   testRegex: 'perf/.*\\.perf\\.test\\.ts$',
   testTimeout: 600_000,
   transform: base.transform,
