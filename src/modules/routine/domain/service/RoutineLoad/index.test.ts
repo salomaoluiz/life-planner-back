@@ -3,6 +3,7 @@ import {
   RoutineFrequencyKind,
   RoutineRotationUnit,
 } from '@routine/domain/enum';
+import { addDays } from '@routine/domain/service/LocalDay';
 import * as schedule from '@routine/domain/service/RoutineSchedule';
 
 import { ROUTINE_LOAD_FIXTURES } from './fixtures';
@@ -83,6 +84,28 @@ describe('RoutineLoad', () => {
       expect(next.get('user-b')?.planned).toBe(6);
     });
 
+    it('SHOULD count a TIMES_PER_WEEK task only when its window overlaps the week (rotation AND assignees)', () => {
+      const { input } = fixture('TIMES_PER_WEEK_ROTATION');
+      const [task] = input.tasks;
+      function planned(patch: Partial<LoadTask>, mode = task.assignmentMode): number {
+        return (
+          loadsForWeek({
+            ...input,
+            tasks: [{ ...task, assignmentMode: mode, ...patch }],
+          }).members.get('user-a')?.planned ?? 0
+        );
+      }
+      const midWeek = addDays(input.week.from, 2);
+
+      expect(planned({ endDate: midWeek, startDate: midWeek })).toBe(planned({}));
+      expect(planned({ startDate: addDays(input.week.to, 1) })).toBe(0);
+      expect(planned({ endDate: addDays(input.week.from, -1) })).toBe(0);
+      expect(planned({ endDate: addDays(input.week.to, 3) })).toBe(planned({ endDate: null }));
+      expect(
+        planned({ startDate: addDays(input.week.to, 1) }, RoutineAssignmentMode.ASSIGNEES),
+      ).toBe(0);
+    });
+
     it('SHOULD treat a task whose assignee left the family AND a two-assignee task as unassigned', () => {
       const { input } = fixture('EMPTY_MEMBER');
       const tasks: LoadTask[] = [
@@ -158,6 +181,19 @@ describe('RoutineLoad', () => {
 
       expect(ids).not.toContain('walk');
       expect(ids.some((id) => ['a', 'b', 'c'].includes(id))).toBe(false);
+    });
+
+    it('SHOULD treat a member without a load row as zero', () => {
+      const { input } = fixture('ARTIFACT_WEEK');
+      const loads = loadsForWeek(input).members;
+      const [first] = input.memberIds;
+
+      loads.delete(first);
+
+      expect(() => suggestMoves({ ...input, loads })).not.toThrow();
+      expect(suggestMoves({ ...input, loads, memberIds: ['ghost', ...input.memberIds] })).toEqual(
+        expect.any(Array),
+      );
     });
 
     it('SHOULD honour the limit', () => {

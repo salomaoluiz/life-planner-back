@@ -86,6 +86,20 @@ describe('GetRoutineBalanceUseCase', () => {
     ]);
   });
 
+  it('SHOULD order the members by the viewer, then the name, then the id', async () => {
+    const result = await setup.execute({
+      ...base,
+      members: [
+        { name: 'Zed', userId: 'u-3' },
+        { name: 'Ana', userId: 'u-2' },
+        { name: 'Ana', userId: 'u-1' },
+      ],
+      userId: 'someone-else',
+    });
+
+    expect(result.members.map((item) => item.userId)).toEqual(['u-1', 'u-2', 'u-3']);
+  });
+
   it('SHOULD list a member with no tasks with zero', async () => {
     spies.findFamilyTasks.mockResolvedValue([]);
 

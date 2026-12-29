@@ -11,6 +11,7 @@ import {
   doneLoads,
   loadsForWeek,
   LoadTask,
+  MemberLoad,
   MemberTaskLoad,
   MoveSuggestion,
   suggestMoves,
@@ -106,7 +107,11 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
       }));
       const { members, unassigned } = loadsForWeek({ memberIds, tasks, week });
       const done = doneLoads(doneRows, memberIds);
-      const status = balance(memberIds.map((id) => members.get(id)?.planned ?? 0));
+      // loadsForWeek lists every member id (zero when empty), so the lookup never misses.
+      function loadOf(id: string): MemberLoad {
+        return members.get(id) as MemberLoad;
+      }
+      const status = balance(memberIds.map((id) => loadOf(id).planned));
       const withStatus = phase !== 'PAST';
       const suggestions =
         withStatus && !readOnly && !status.balanced
@@ -124,14 +129,14 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
           : null,
         familyId,
         members: ordered.map((item) => {
-          const load = members.get(item.userId);
+          const load = loadOf(item.userId);
 
           return {
-            done: done.get(item.userId) ?? 0,
+            done: done.get(item.userId) as number,
             name: item.name,
-            planned: load?.planned ?? 0,
-            taskCount: load?.tasks.length ?? 0,
-            tasks: load?.tasks ?? [],
+            planned: load.planned,
+            taskCount: load.tasks.length,
+            tasks: load.tasks,
             userId: item.userId,
           };
         }),
