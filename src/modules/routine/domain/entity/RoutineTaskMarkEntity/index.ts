@@ -12,4 +12,5 @@ export interface RoutineTaskMarkEntity {
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;
   taskId: string;
+  turnUserId: null | string;
 }

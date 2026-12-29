@@ -18,6 +18,7 @@ const write = {
   skipReasonKey: 'NO_TIME',
   status: 'SKIPPED',
   taskId: 't1',
+  turnUserId: null,
 } as RoutineMarkWrite;
 
 describe('RoutineMarkDatasource', () => {
@@ -137,7 +138,25 @@ describe('RoutineMarkDatasource', () => {
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
     });
-    expect(call.create).toMatchObject({ id: 'm1', status: 'SKIPPED', task_id: 't1' });
+    expect(call.create).toMatchObject({
+      id: 'm1',
+      status: 'SKIPPED',
+      task_id: 't1',
+      turn_user_id: null,
+    });
+  });
+
+  it('SHOULD write the turn on create AND rewrite it on replace only when the write carries one', async () => {
+    const datasource = await setup();
+
+    spies.markUpsert.mockResolvedValue({ id: 'm1' });
+    await datasource.withTaskLock('t1', async (unit) =>
+      unit.upsert({ ...write, turnUserId: 'u9' }),
+    );
+
+    expect(spies.markUpsert.mock.calls[0][0].create).toMatchObject({ turn_user_id: 'u9' });
+    expect(spies.markUpsert.mock.calls[0][0].update).toMatchObject({ turn_user_id: 'u9' });
+    expect(Object.keys(spies.markUpsert.mock.calls[0][0].update)).toContain('turn_user_id');
   });
 
   it('SHOULD clear the skip fields when a skip becomes a DONE', async () => {

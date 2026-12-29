@@ -13,6 +13,7 @@ import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
@@ -75,6 +76,7 @@ const findUsersByIdsUseCaseMock = { execute: jest.fn() };
 const getFamilyInvitePreviewUseCaseMock = { execute: jest.fn() };
 const getFamilyMembersUseCaseMock = { execute: jest.fn() };
 const inviteFamilyMemberUseCaseMock = { execute: jest.fn() };
+const getNotificationPreferencesMock = { execute: jest.fn() };
 const loggerMock = { log: jest.fn() };
 
 // endregion Mocks
@@ -98,6 +100,9 @@ beforeEach(async () => {
       photoUrl: 'https://example.com/m.png',
     },
   ]);
+  getNotificationPreferencesMock.execute.mockResolvedValue({
+    preferences: { timeZone: 'America/Sao_Paulo' },
+  });
   getFamilyMembersUseCaseMock.execute.mockResolvedValue([ownerRow, joinedRow, pendingRow]);
 
   const module = await Test.createTestingModule({
@@ -124,6 +129,7 @@ beforeEach(async () => {
       { provide: FindUsersByIdsUseCase, useValue: findUsersByIdsUseCaseMock },
       { provide: GetFamilyInvitePreviewUseCase, useValue: getFamilyInvitePreviewUseCaseMock },
       { provide: GetFamilyMembersUseCase, useValue: getFamilyMembersUseCaseMock },
+      { provide: GetNotificationPreferencesUseCase, useValue: getNotificationPreferencesMock },
       { provide: InviteFamilyMemberUseCase, useValue: inviteFamilyMemberUseCaseMock },
       { provide: 'ILogger', useValue: loggerMock },
     ],
@@ -146,6 +152,7 @@ const mocks = {
   findUsersByIdsUseCase: findUsersByIdsUseCaseMock,
   getFamilyInvitePreviewUseCase: getFamilyInvitePreviewUseCaseMock,
   getFamilyMembersUseCase: getFamilyMembersUseCaseMock,
+  getNotificationPreferences: getNotificationPreferencesMock,
   inviteFamilyMemberUseCase: inviteFamilyMemberUseCaseMock,
   logger: loggerMock,
   otherUserId,

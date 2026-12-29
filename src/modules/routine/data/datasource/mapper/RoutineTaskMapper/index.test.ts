@@ -16,6 +16,7 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
   return {
     archived_at: null,
     assignees: [{ user_id: 'u2' }, { user_id: 'u1' }],
+    assignment_mode: 'ASSIGNEES',
     created_at: at,
     creator_id: 'u1',
     day_period: null,
@@ -26,6 +27,7 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     id: 't-1',
     name: 'Trash',
     notes: null,
+    rotation: null,
     routine_id: 'r-1',
     start_date: new Date('2026-12-21T00:00:00.000Z'),
     time_kind: 'EXACT',
@@ -38,6 +40,43 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
 }
 
 describe('RoutineTaskMapper', () => {
+  it('SHOULD map a rotation with the members ordered by position, tolerant to gaps', () => {
+    expect(
+      toTaskEntity(
+        row({
+          assignees: [],
+          assignment_mode: 'ROTATION',
+          rotation: {
+            anchor_date: new Date('2026-12-21T00:00:00.000Z'),
+            anchor_position: 1,
+            created_at: at,
+            members: [
+              { position: 5, task_id: 't-1', user_id: 'u3' },
+              { position: 0, task_id: 't-1', user_id: 'u1' },
+              { position: 2, task_id: 't-1', user_id: 'u2' },
+            ],
+            task_id: 't-1',
+            unit: 'WEEK',
+            updated_at: at,
+          },
+        }),
+      ),
+    ).toMatchObject({
+      assigneeIds: [],
+      assignmentMode: 'ROTATION',
+      rotation: {
+        anchorDate: '2026-12-21',
+        anchorPosition: 1,
+        memberIds: ['u1', 'u2', 'u3'],
+        unit: 'WEEK',
+      },
+    });
+  });
+
+  it('SHOULD map a task without a rotation to null AND the ASSIGNEES mode', () => {
+    expect(toTaskEntity(row())).toMatchObject({ assignmentMode: 'ASSIGNEES', rotation: null });
+  });
+
   it('SHOULD convert days and times', () => {
     expect(fromDay(toDay('2026-12-21'))).toBe('2026-12-21');
     expect(fromTimeColumn(toTimeColumn('08:05'))).toBe('08:05');

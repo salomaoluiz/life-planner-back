@@ -166,3 +166,30 @@ it('SHOULD NOT purge anything WHEN the detach step fails (retry finishes the job
   expect(mocks.purges.finance.execute).not.toHaveBeenCalled();
   expect(mocks.deleteUser.execute).not.toHaveBeenCalled();
 });
+
+it('SHOULD re-anchor their rotations in EVERY family before the purge AND before the user row (spec 175)', async () => {
+  await setup.deleteAccount(mocks.userId, input);
+
+  expect(mocks.removeRoutineAssignees.execute).toHaveBeenCalledTimes(2);
+  expect(mocks.removeRoutineAssignees.execute).toHaveBeenCalledWith({
+    familyId: 'family-1',
+    today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    userId: mocks.userId,
+  });
+  expect(mocks.removeRoutineAssignees.execute).toHaveBeenCalledWith(
+    expect.objectContaining({ familyId: 'family-3' }),
+  );
+
+  const lastRoutine = Math.max(...mocks.removeRoutineAssignees.execute.mock.invocationCallOrder);
+
+  expect(lastRoutine).toBeLessThan(mocks.purges.finance.execute.mock.invocationCallOrder[0]);
+  expect(lastRoutine).toBeLessThan(mocks.deleteUser.execute.mock.invocationCallOrder[0]);
+});
+
+it('SHOULD leave the user row when the rotation step fails (retry finishes the job)', async () => {
+  mocks.removeRoutineAssignees.execute.mockRejectedValueOnce(new Error('db down'));
+
+  await expect(setup.deleteAccount(mocks.userId, input)).rejects.toThrow('db down');
+  expect(mocks.purges.finance.execute).not.toHaveBeenCalled();
+  expect(mocks.deleteUser.execute).not.toHaveBeenCalled();
+});

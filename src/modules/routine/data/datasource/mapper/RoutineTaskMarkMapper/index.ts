@@ -32,5 +32,6 @@ export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
     skipReasonKey: row.skip_reason_key as null | RoutineSkipReasonKey,
     status: row.status as RoutineMarkStatus,
     taskId: row.task_id,
+    turnUserId: row.turn_user_id,
   };
 }

@@ -29,6 +29,7 @@ const routineRow = {
 const taskRow = {
   archived_at: null,
   assignees: [{ user_id: 'u2' }],
+  assignment_mode: 'ASSIGNEES',
   created_at: at,
   creator_id: 'u1',
   day_period: null,
@@ -39,6 +40,7 @@ const taskRow = {
   id: 't-1',
   name: 'Trash',
   notes: null,
+  rotation: null,
   routine_id: 'r-1',
   start_date: new Date('2026-12-21T00:00:00.000Z'),
   time_kind: 'ANY',

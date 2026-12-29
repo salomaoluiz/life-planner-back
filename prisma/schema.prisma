@@ -48,8 +48,10 @@ model User {
   routines_created                Routine[]
   routine_tasks_created           RoutineTask[]
   routine_task_assignees          RoutineTaskAssignee[]
-  routine_marks_done              RoutineTaskMark[]               @relation("RoutineMarkDoneBy")
-  routine_marks_made              RoutineTaskMark[]               @relation("RoutineMarkMarkedBy")
+  routine_marks_done              RoutineTaskMark[]              @relation("RoutineMarkDoneBy")
+  routine_marks_made              RoutineTaskMark[]              @relation("RoutineMarkMarkedBy")
+  routine_marks_turn              RoutineTaskMark[]              @relation("RoutineMarkTurn")
+  routine_rotation_memberships    RoutineTaskRotationMember[]
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
@@ -181,7 +183,7 @@ model FinancialAccount {
   investment_operations InvestmentOperation[]
   savingsGoalSources    TripSavingsGoalSource[]
   tripWallets           TripWallet[]
-  inbox_items           FinanceInboxItem[]            @relation("InboxAccount")
+  inbox_items           FinanceInboxItem[]               @relation("InboxAccount")
   default_for_tokens    ApiToken[]
   reinvestment_settings InvestmentReinvestmentSettings[]
 
@@ -1329,26 +1331,26 @@ enum InvestmentSuggestionStatus {
 }
 
 model InvestmentAsset {
-  id                String                @id @default(uuid())
+  id                String                  @id @default(uuid())
   asset_class       InvestmentAssetClass
-  ticker            String?               @db.VarChar(20)
-  name              String                @db.VarChar(100)
-  currency          String                @db.VarChar(3)
-  status            InvestmentAssetStatus @default(ACTIVE)
-  archived_at       DateTime?             @db.Timestamptz(6)
+  ticker            String?                 @db.VarChar(20)
+  name              String                  @db.VarChar(100)
+  currency          String                  @db.VarChar(3)
+  status            InvestmentAssetStatus   @default(ACTIVE)
+  archived_at       DateTime?               @db.Timestamptz(6)
   // Spec 139: 0..100, null counts as 50 in the allocation.
-  score             Int?                  @db.SmallInt
+  score             Int?                    @db.SmallInt
   owner             OwnerType
   owner_id          String
-  created_at        DateTime              @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime              @updatedAt @db.Timestamptz(6)
+  created_at        DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime                @updatedAt @db.Timestamptz(6)
   // Spec 141: the review agenda. null `next_review_on` = not in the agenda.
-  next_review_on    DateTime?             @db.Date
-  entered_agenda_on DateTime?             @db.Date
-  postponed_from_on DateTime?             @db.Date
-  postponed_at      DateTime?             @db.Timestamptz(6)
+  next_review_on    DateTime?               @db.Date
+  entered_agenda_on DateTime?               @db.Date
+  postponed_from_on DateTime?               @db.Date
+  postponed_at      DateTime?               @db.Timestamptz(6)
   // Spec 170: sector (pt-BR label), AUTO from the market data or MANUAL; both null or both set.
-  sector            String?               @db.VarChar(60)
+  sector            String?                 @db.VarChar(60)
   sector_source     InvestmentSectorSource?
 
   reviews                  InvestmentAssetReview[]
@@ -2303,15 +2305,15 @@ model MarketDataCloseOutcome {
 
 // Spec 139: target percentage per asset class of one owner (the sum is checked by the use case).
 model InvestmentAllocationTarget {
-  id          String               @id @default(uuid())
-  owner       OwnerType
-  owner_id    String
-  asset_class InvestmentAssetClass
-  target_bp   Int
+  id                    String               @id @default(uuid())
+  owner                 OwnerType
+  owner_id              String
+  asset_class           InvestmentAssetClass
+  target_bp             Int
   // Spec 170: optional limit of one asset in this class, 1..10000 basis points.
-  max_asset_in_class_bp Int?       @db.SmallInt
-  created_at  DateTime             @default(now()) @db.Timestamptz(6)
-  updated_at  DateTime             @updatedAt @db.Timestamptz(6)
+  max_asset_in_class_bp Int?                 @db.SmallInt
+  created_at            DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime             @updatedAt @db.Timestamptz(6)
 
   @@unique([owner, owner_id, asset_class])
   @@map("investment_allocation_targets")
@@ -2319,13 +2321,13 @@ model InvestmentAllocationTarget {
 
 // Spec 139: simulator settings remembered per owner.
 model InvestmentContributionSettings {
-  owner           OwnerType
-  owner_id        String
-  max_assets      Int       @default(2) @db.SmallInt
+  owner                  OwnerType
+  owner_id               String
+  max_assets             Int       @default(2) @db.SmallInt
   // Spec 170: optional limit of one asset in the portfolio, 1..10000 basis points.
-  max_asset_portfolio_bp Int?     @db.SmallInt
-  min_block_cents BigInt    @default(50000)
-  updated_at      DateTime  @updatedAt @db.Timestamptz(6)
+  max_asset_portfolio_bp Int?      @db.SmallInt
+  min_block_cents        BigInt    @default(50000)
+  updated_at             DateTime  @updatedAt @db.Timestamptz(6)
 
   @@id([owner, owner_id])
   @@map("investment_contribution_settings")
@@ -3479,7 +3481,7 @@ model FinanceGoal {
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   updated_at        DateTime  @updatedAt @db.Timestamptz(6)
 
-  origin_account FinancialAccount?  @relation(fields: [origin_account_id], references: [id], onDelete: SetNull)
+  origin_account FinancialAccount?   @relation(fields: [origin_account_id], references: [id], onDelete: SetNull)
   sources        FinanceGoalSource[]
   months         FinanceGoalMonth[]
   inbox_items    FinanceInboxItem[]
@@ -3565,30 +3567,32 @@ model Routine {
 }
 
 model RoutineTask {
-  id                 String               @id @default(uuid())
+  id                 String                @id @default(uuid())
+  assignment_mode    RoutineAssignmentMode @default(ASSIGNEES)
   routine_id         String
   creator_id         String?
-  name               String               @db.VarChar(80)
-  notes              String?              @db.VarChar(1000)
+  name               String                @db.VarChar(80)
+  notes              String?               @db.VarChar(1000)
   frequency_kind     RoutineFrequencyKind
   frequency_unit     RecurrenceUnit?
   frequency_interval Int?
   // Bit mask, bit 0 = Monday ... bit 6 = Sunday; only for a WEEK interval.
-  weekdays           Int?                 @db.SmallInt
-  times_per_week     Int?                 @db.SmallInt
-  start_date         DateTime             @db.Date
-  end_date           DateTime?            @db.Date
+  weekdays           Int?                  @db.SmallInt
+  times_per_week     Int?                  @db.SmallInt
+  start_date         DateTime              @db.Date
+  end_date           DateTime?             @db.Date
   time_kind          RoutineTimeKind
-  time_of_day        DateTime?            @db.Time(0)
+  time_of_day        DateTime?             @db.Time(0)
   day_period         RoutineDayPeriod?
-  archived_at        DateTime?            @db.Timestamptz(6)
-  created_at         DateTime             @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime             @updatedAt @db.Timestamptz(6)
+  archived_at        DateTime?             @db.Timestamptz(6)
+  created_at         DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime              @updatedAt @db.Timestamptz(6)
 
-  routine   Routine                @relation(fields: [routine_id], references: [id], onDelete: Cascade)
-  creator   User?                  @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  routine   Routine               @relation(fields: [routine_id], references: [id], onDelete: Cascade)
+  creator   User?                 @relation(fields: [creator_id], references: [id], onDelete: SetNull)
   assignees RoutineTaskAssignee[]
   marks     RoutineTaskMark[]
+  rotation  RoutineTaskRotation?
 
   @@index([routine_id])
   @@map("routine_tasks")
@@ -3626,6 +3630,7 @@ model RoutineTaskMark {
   status          RoutineMarkStatus
   done_by_id      String?
   marked_by_id    String?
+  turn_user_id    String?
   marked_at       DateTime           @db.Timestamptz(6)
   done_on         DateTime           @db.Date
   skip_reason_key RoutineSkipReason?
@@ -3636,9 +3641,51 @@ model RoutineTaskMark {
   task      RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
   done_by   User?       @relation("RoutineMarkDoneBy", fields: [done_by_id], references: [id], onDelete: SetNull)
   marked_by User?       @relation("RoutineMarkMarkedBy", fields: [marked_by_id], references: [id], onDelete: SetNull)
+  turn_user User?       @relation("RoutineMarkTurn", fields: [turn_user_id], references: [id], onDelete: SetNull)
 
   @@unique([task_id, due_date])
   @@index([done_by_id])
   @@index([marked_by_id])
+  @@index([turn_user_id])
   @@map("routine_task_marks")
+}
+
+// Spec 175: a rotation between family members (2 to 20, ordered); only the anchor is stored, the turn of a date is computed.
+enum RoutineAssignmentMode {
+  ASSIGNEES
+  ROTATION
+}
+
+enum RoutineRotationUnit {
+  OCCURRENCE
+  WEEK
+  MONTH
+}
+
+model RoutineTaskRotation {
+  task_id         String              @id
+  unit            RoutineRotationUnit
+  anchor_date     DateTime            @db.Date
+  anchor_position Int                 @db.SmallInt
+  created_at      DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime            @updatedAt @db.Timestamptz(6)
+
+  task    RoutineTask                 @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  members RoutineTaskRotationMember[]
+
+  @@map("routine_task_rotations")
+}
+
+model RoutineTaskRotationMember {
+  task_id  String
+  user_id  String
+  position Int    @db.SmallInt
+
+  rotation RoutineTaskRotation @relation(fields: [task_id], references: [task_id], onDelete: Cascade)
+  user     User                @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, user_id])
+  @@unique([task_id, position])
+  @@index([user_id])
+  @@map("routine_task_rotation_members")
 }

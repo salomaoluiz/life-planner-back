@@ -34,11 +34,17 @@ async function routine(client: PrismaClient, id: string): Promise<ActivitySnapsh
 }
 
 // Spec 173 FR 32: routine name, task name, note, the frequency fields, the time, assignee names (read from the
-// users), start / end and whether it is archived. Names only.
+// users), start / end and whether it is archived. Names only. Spec 175 adds the mode, the rotation unit, the ordered
+// member names and the start member name.
 async function routineTask(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.routineTask.findUnique({
     include: {
       assignees: { include: { user: { select: { name: true } } } },
+      rotation: {
+        include: {
+          members: { include: { user: { select: { name: true } } }, orderBy: { position: 'asc' } },
+        },
+      },
       routine: { select: { name: true, owner: true, owner_id: true } },
     },
     relationLoadStrategy: 'join',
@@ -49,6 +55,9 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
     return null;
   }
 
+  // Spec 175 FR 28: the order of the rotation and who starts it, as names.
+  const memberNames = (row.rotation?.members ?? []).map((member) => member.user.name);
+
   return {
     bookingDate: day(row.start_date),
     entityId: row.id,
@@ -56,6 +65,7 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
     fields: {
       archived: row.archived_at !== null,
       assignees: row.assignees.map((assignee) => assignee.user.name).sort(),
+      assignmentMode: row.assignment_mode,
       endDate: day(row.end_date),
       frequencyInterval: row.frequency_interval,
       frequencyKind: row.frequency_kind,
@@ -63,6 +73,9 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       name: row.name,
       notes: row.notes,
       period: row.day_period,
+      rotationMembers: memberNames,
+      rotationStart: row.rotation ? (memberNames[row.rotation.anchor_position] ?? null) : null,
+      rotationUnit: row.rotation?.unit ?? null,
       routine: row.routine.name,
       startDate: day(row.start_date),
       time: row.time_of_day ? row.time_of_day.toISOString().slice(11, 16) : null,
@@ -77,7 +90,7 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
 }
 
 // Spec 174 FR 32: routine name, task name, due date, status, who did it and who marked it (names only), the day it
-// was done and the skip reason.
+// was done and the skip reason. Spec 175 adds the name of the person whose turn it was.
 async function routineTaskMark(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
   const row = await client.routineTaskMark.findUnique({
     include: {
@@ -86,6 +99,7 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
       task: {
         select: { name: true, routine: { select: { name: true, owner: true, owner_id: true } } },
       },
+      turn_user: { select: { name: true } },
     },
     relationLoadStrategy: 'join',
     where: { id },
@@ -109,6 +123,7 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
       skipReasonKey: row.skip_reason_key,
       status: row.status,
       task: row.task.name,
+      turn: row.turn_user?.name ?? null,
     },
     label: row.task.name,
     modules: ROUTINE,

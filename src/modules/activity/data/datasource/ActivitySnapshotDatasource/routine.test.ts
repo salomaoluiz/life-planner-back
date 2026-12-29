@@ -75,6 +75,53 @@ describe('routine snapshots', () => {
     });
   });
 
+  it('SHOULD describe a rotation task with the ordered names, the start name AND the unit', async () => {
+    const snapshot = await reader(null, {
+      archived_at: null,
+      assignees: [],
+      assignment_mode: 'ROTATION',
+      id: 't-3',
+      name: 'Dishes',
+      rotation: {
+        anchor_position: 1,
+        members: [{ user: { name: 'Ana' } }, { user: { name: 'Bia' } }, { user: { name: 'Caio' } }],
+        unit: 'WEEK',
+      },
+      routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
+      start_date: new Date('2026-12-21T00:00:00.000Z'),
+      time_of_day: null,
+    }).read(ActivityEntityType.ROUTINE_TASK, 't-3');
+
+    expect(snapshot?.fields).toMatchObject({
+      assignees: [],
+      assignmentMode: 'ROTATION',
+      rotationMembers: ['Ana', 'Bia', 'Caio'],
+      rotationStart: 'Bia',
+      rotationUnit: 'WEEK',
+    });
+  });
+
+  it('SHOULD describe an ASSIGNEES task with the mode only', async () => {
+    const snapshot = await reader(null, {
+      archived_at: null,
+      assignees: [],
+      assignment_mode: 'ASSIGNEES',
+      id: 't-4',
+      name: 'Trash',
+      rotation: null,
+      routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
+      start_date: new Date('2026-12-21T00:00:00.000Z'),
+      time_of_day: null,
+    }).read(ActivityEntityType.ROUTINE_TASK, 't-4');
+
+    expect(snapshot?.fields).toMatchObject({
+      assignmentMode: 'ASSIGNEES',
+      rotationMembers: [],
+      rotationStart: null,
+      rotationUnit: null,
+    });
+  });
+
   it('SHOULD describe a task without a time AND answer null when it is gone', async () => {
     const snapshot = await reader(null, {
       archived_at: null,
@@ -103,6 +150,7 @@ describe('routine mark snapshots', () => {
     skip_reason_key: null,
     status: 'DONE',
     task: { name: 'Trash', routine: { name: 'House', owner: 'USER', owner_id: 'u-1' } },
+    turn_user: { name: 'Pedro' },
   };
 
   it('SHOULD describe a mark with names only', async () => {
@@ -122,6 +170,7 @@ describe('routine mark snapshots', () => {
         routine: 'House',
         status: 'DONE',
         task: 'Trash',
+        turn: 'Pedro',
       },
       label: 'Trash',
       modules: [ActivityModule.ROUTINE],
@@ -137,6 +186,7 @@ describe('routine mark snapshots', () => {
       skip_reason: 'No time',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
+      turn_user: null,
     }).read(ActivityEntityType.ROUTINE_TASK_MARK, 'm-1');
 
     expect(snapshot?.fields).toMatchObject({
@@ -144,6 +194,7 @@ describe('routine mark snapshots', () => {
       markedBy: null,
       skipReason: 'No time',
       skipReasonKey: 'NO_TIME',
+      turn: null,
     });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK_MARK, 'x')).resolves.toBeNull();
   });

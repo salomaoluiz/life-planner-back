@@ -18,8 +18,10 @@ import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-case/RemoveFamilyAccountFavoritesUseCase';
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
+import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
@@ -63,6 +65,7 @@ export class FamilyMemberService {
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
     private readonly getFamilyInvitePreviewUseCase: GetFamilyInvitePreviewUseCase,
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
+    private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
     private readonly inviteFamilyMemberUseCase: InviteFamilyMemberUseCase,
     @Inject('ILogger') private readonly logger: ILogger,
   ) {}
@@ -118,8 +121,12 @@ export class FamilyMemberService {
         userId: removed.userId,
       });
       // Spec 173 section 4: their assignee rows on the family's tasks go (a task with none means any member).
+      // Spec 175 FR 14: their rotations are re-anchored from the day of the acting user (their time zone).
+      const { preferences } = await this.getNotificationPreferencesUseCase.execute({ userId });
+
       await this.removeRoutineAssigneesByMemberUseCase.execute({
         familyId: removed.familyId,
+        today: clockIn(resolveTimeZone(preferences.timeZone), new Date()).today,
         userId: removed.userId,
       });
     }

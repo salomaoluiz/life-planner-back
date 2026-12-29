@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
-import { ROUTINE_LIMITS } from '@routine/domain/enum';
+import { ROUTINE_LIMITS, RoutineRotationUnit } from '@routine/domain/enum';
 import { decodeRoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+const ROTATION_INPUT_MAX = 21;
 const IdSchema = z.string().min(1);
 const AccessibleOwnersSchema = z.array(
   z.object({
@@ -35,6 +36,18 @@ const NotesSchema = z
 // The shape of frequency and time is checked by the value objects (a logical error is a 422 with its code).
 const RawObjectSchema = z.record(z.string(), z.unknown());
 const IconSchema = z.string().min(1).max(64);
+// The user's clock is resolved by the API layer from their time zone; the client never sends "now".
+const ClockSchema = z.object({
+  minutes: z.number().int().min(0).max(1439),
+  today: z.iso.date(),
+});
+// Spec 175: the client never sends the anchor (strict); 21 members pass here so the rules answer ROTATION_MEMBERS_COUNT.
+export const RotationInputSchema = z.strictObject({
+  memberIds: z.array(IdSchema).max(ROTATION_INPUT_MAX),
+  startMemberId: IdSchema.optional(),
+  unit: z.enum(RoutineRotationUnit),
+});
+export type RotationInput = z.input<typeof RotationInputSchema>;
 // Resolves the accepted member ids of a family; the API layer owns the family lookup.
 const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
   (value) => typeof value === 'function',
@@ -119,11 +132,13 @@ export const CreateTaskSchema = z.strictObject({
     .array(IdSchema)
     .max(ROUTINE_LIMITS.assignees + 1)
     .default([]),
+  clock: ClockSchema,
   endDate: DaySchema.nullable().optional(),
   frequency: RawObjectSchema,
   loadMemberIds: MemberLoaderSchema,
   name: TaskNameSchema,
   notes: NotesSchema.optional(),
+  rotation: RotationInputSchema.optional(),
   routineId: IdSchema,
   startDate: DaySchema,
   time: RawObjectSchema,
@@ -138,17 +153,28 @@ export const UpdateTaskSchema = z
       .array(IdSchema)
       .max(ROUTINE_LIMITS.assignees + 1)
       .optional(),
+    clock: ClockSchema,
     endDate: DaySchema.nullable().optional(),
     frequency: RawObjectSchema.optional(),
     loadMemberIds: MemberLoaderSchema,
     name: TaskNameSchema.optional(),
     notes: NotesSchema.optional(),
+    rotation: RotationInputSchema.nullable().optional(),
     startDate: DaySchema.optional(),
     taskId: IdSchema,
     time: RawObjectSchema.optional(),
   })
   .superRefine((value, context) => {
-    const others = ['assigneeIds', 'endDate', 'frequency', 'name', 'notes', 'startDate', 'time'];
+    const others = [
+      'assigneeIds',
+      'endDate',
+      'frequency',
+      'name',
+      'notes',
+      'rotation',
+      'startDate',
+      'time',
+    ];
     const sent = others.filter((key) => (value as Record<string, unknown>)[key] !== undefined);
 
     if (value.archived !== undefined && sent.length > 0) {
@@ -170,5 +196,9 @@ export type DeleteTaskInput = z.input<typeof DeleteTaskSchema>;
 export const OwnerPurgeSchema = z.object({ owner: z.enum(OwnerType), ownerId: IdSchema });
 export type OwnerPurgeInput = z.input<typeof OwnerPurgeSchema>;
 
-export const RemoveAssigneesSchema = z.object({ familyId: IdSchema, userId: IdSchema });
+export const RemoveAssigneesSchema = z.object({
+  familyId: IdSchema,
+  today: DaySchema,
+  userId: IdSchema,
+});
 export type RemoveAssigneesInput = z.input<typeof RemoveAssigneesSchema>;

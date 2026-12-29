@@ -1,4 +1,6 @@
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
+import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
@@ -10,6 +12,7 @@ export interface ArchivedTaskView {
 export interface RoutineTaskEntity {
   archivedAt: Date | null;
   assigneeIds: string[];
+  assignmentMode: RoutineAssignmentMode;
   createdAt: Date;
   creatorId: null | string;
   endDate: null | string;
@@ -17,6 +20,7 @@ export interface RoutineTaskEntity {
   id: string;
   name: string;
   notes: null | string;
+  rotation: null | RoutineRotation;
   routineId: string;
   startDate: string;
   time: TaskTimeOfDay;

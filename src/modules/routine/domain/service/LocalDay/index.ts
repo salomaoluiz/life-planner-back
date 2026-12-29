@@ -68,3 +68,22 @@ export function weekBounds(date: string): { from: string; to: string } {
 
   return { from, to: addDays(from, 6) };
 }
+
+function monthIndex(date: string): number {
+  const [year, month] = date.split('-').map(Number);
+
+  return year * 12 + (month - 1);
+}
+
+// Spec 175: the first day of the Monday-to-Sunday week or of the calendar month of a day.
+export function periodStart(date: string, unit: 'MONTH' | 'WEEK'): string {
+  return unit === 'WEEK' ? weekBounds(date).from : `${date.slice(0, 7)}-01`;
+}
+// Spec 175: whole periods from the period of `from` to the period of `to` (negative when `to` is earlier).
+export function periodsBetween(from: string, to: string, unit: 'MONTH' | 'WEEK'): number {
+  if (unit === 'WEEK') {
+    return daysBetween(periodStart(from, 'WEEK'), periodStart(to, 'WEEK')) / 7;
+  }
+
+  return monthIndex(to) - monthIndex(from);
+}

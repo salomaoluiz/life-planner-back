@@ -19,6 +19,7 @@ import {
   RoutineUpdate,
   RoutineWrite,
 } from '@routine/domain/repository';
+import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 @Injectable()
@@ -141,6 +142,16 @@ export class RoutineRepository implements IRoutineRepository {
     assigneeUserId: string,
   ): Promise<RoutineEntity> {
     return toRoutineEntity(await this.datasource.moveRoutine(id, owner, ownerId, assigneeUserId));
+  }
+
+  async reanchorRotationsOfMember(
+    familyId: string,
+    userId: string,
+    decide: (task: RoutineTaskEntity) => RotationOutcome,
+  ): Promise<number> {
+    return this.datasource.reanchorRotationsOfMember(familyId, userId, (row) =>
+      decide(toTaskEntity(row)),
+    );
   }
 
   async updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineEntity> {

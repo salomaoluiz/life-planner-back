@@ -19,6 +19,7 @@ describe('RoutineTaskMarkMapper', () => {
         skip_reason_key: null,
         status: 'DONE',
         task_id: 't1',
+        turn_user_id: 'u3',
         updated_at: at,
       }),
     ).toEqual({
@@ -32,6 +33,7 @@ describe('RoutineTaskMarkMapper', () => {
       skipReasonKey: null,
       status: 'DONE',
       taskId: 't1',
+      turnUserId: 'u3',
     });
   });
 

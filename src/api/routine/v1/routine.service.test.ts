@@ -16,8 +16,13 @@ import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesU
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
-import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  rotationOf,
+  routineFixture,
+  taskFixture,
+} from '@routine/domain/entity/mocks/routine.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import { RoutineAssignmentMode } from '@routine/domain/enum';
 
 const spies = {
   createRoutine: jest.fn(),
@@ -314,6 +319,111 @@ describe('RoutineService', () => {
       accessibleOwners: owners,
       dueDate: '2026-12-21',
       taskId: 'task-1',
+    });
+  });
+
+  describe('rotation (spec 175)', () => {
+    const rotating = taskFixture({
+      assigneeIds: [],
+      assignmentMode: RoutineAssignmentMode.ROTATION,
+      rotation: rotationOf(['user-1', 'user-2']),
+    });
+
+    it('SHOULD map the rotation view AND assigneeIds [] on a task', async () => {
+      const service = await setup();
+
+      spies.createTask.mockResolvedValue(rotating);
+
+      const result = await service.createTask('user-1', 'routine-1', { name: 'Trash' });
+
+      expect(result.item).toMatchObject({
+        assigneeIds: [],
+        assignmentMode: 'ROTATION',
+        rotation: {
+          anchorDate: '2026-12-21',
+          anchorPosition: 0,
+          memberIds: ['user-1', 'user-2'],
+          unit: 'OCCURRENCE',
+        },
+      });
+    });
+
+    it('SHOULD map an ASSIGNEES task without rotation', async () => {
+      const service = await setup();
+
+      spies.createTask.mockResolvedValue(taskFixture());
+
+      const result = await service.createTask('user-1', 'routine-1', { name: 'Trash' });
+
+      expect(result.item).toMatchObject({ assignmentMode: 'ASSIGNEES', rotation: null });
+    });
+
+    it('SHOULD pass the clock of the preference zone to the task writes AND ignore a client clock', async () => {
+      const service = await setup();
+
+      spies.createTask.mockResolvedValue(taskFixture());
+      spies.updateTask.mockResolvedValue(taskFixture());
+
+      await service.createTask('user-1', 'routine-1', {
+        clock: { minutes: 1, today: '2000-01-01' },
+      });
+      await service.updateTask('user-1', 'task-1', { rotation: null });
+
+      for (const spy of [spies.createTask, spies.updateTask]) {
+        const { clock } = spy.mock.calls[0][0];
+
+        expect(Object.keys(clock).sort()).toEqual(['minutes', 'today']);
+        expect(clock.today).not.toBe('2000-01-01');
+      }
+
+      expect(spies.updateTask.mock.calls[0][0].rotation).toBeNull();
+    });
+
+    it('SHOULD map the turn, the next turn AND the former member (null) on the day', async () => {
+      const service = await setup();
+      const task = dayTaskFixture({ ...rotating, id: 'task-1' });
+      const mark = markFixture({ taskId: 'task-1', turnUserId: null });
+
+      spies.day.mockResolvedValue({
+        date: '2026-12-21',
+        items: [
+          {
+            dueDate: '2026-12-21',
+            mark: null,
+            rotationNext: { date: '2026-12-23', userId: 'user-2' },
+            state: 'PENDING',
+            task,
+            turnUserId: 'user-1',
+            week: null,
+          },
+          {
+            dueDate: '2026-12-21',
+            mark,
+            rotationNext: null,
+            state: 'DONE',
+            task,
+            turnUserId: null,
+            week: null,
+          },
+        ],
+        previous: [],
+        routines: new Map([['routine-1', { ...task.routine, readOnly: false }]]),
+        summary: { done: 1, due: 2, skipped: 0 },
+        upcoming: [],
+        weekGoals: [],
+      });
+
+      const day = await service.day('user-1', {});
+
+      expect(day.items[0]).toMatchObject({
+        task: {
+          assignmentMode: 'ROTATION',
+          rotationNext: { date: '2026-12-23', userId: 'user-2' },
+          rotationUnit: 'OCCURRENCE',
+        },
+        turnUserId: 'user-1',
+      });
+      expect(day.items[1]).toMatchObject({ mark: { turnUserId: null }, turnUserId: null });
     });
   });
 });

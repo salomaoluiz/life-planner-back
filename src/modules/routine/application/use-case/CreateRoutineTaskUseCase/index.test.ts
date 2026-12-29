@@ -1,4 +1,5 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { RoutineRotationUnit } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies } from './index.mocks';
@@ -10,7 +11,8 @@ const accessibleOwners = [
 ];
 const base = {
   accessibleOwners,
-  frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [5, 1, 3] },
+  clock: { minutes: 600, today: '2026-12-23' },
+  frequency: { interval: 1, kind: 'INTERVAL', unit: RoutineRotationUnit.WEEK, weekdays: [5, 1, 3] },
   loadMemberIds: async () => ['user-1', 'user-2'],
   name: ' Trash ',
   routineId: 'routine-1',
@@ -38,7 +40,12 @@ describe('CreateRoutineTaskUseCase', () => {
       {
         assigneeIds: [],
         endDate: null,
-        frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
+        frequency: {
+          interval: 1,
+          kind: 'INTERVAL',
+          unit: RoutineRotationUnit.WEEK,
+          weekdays: [1, 3, 5],
+        },
         name: 'Trash',
         notes: null,
         startDate: '2026-12-21',
@@ -116,6 +123,133 @@ describe('CreateRoutineTaskUseCase', () => {
   it('SHOULD answer 400 for a body without frequency', async () => {
     await expect(setup.execute({ ...base, frequency: undefined } as never)).rejects.toMatchObject({
       status: 400,
+    });
+  });
+
+  describe('rotation (spec 175)', () => {
+    async function members(): Promise<string[]> {
+      return ['user-1', 'user-2', 'user-3'];
+    }
+    const rotation = {
+      memberIds: ['user-2', 'user-1'],
+      startMemberId: 'user-1',
+      unit: RoutineRotationUnit.WEEK,
+    };
+
+    beforeEach(() => {
+      spies.findRoutineById.mockResolvedValue(family);
+    });
+
+    it('SHOULD create with a rotation anchored on today when due AND no assignees', async () => {
+      await setup.execute({ ...base, loadMemberIds: members, rotation });
+
+      expect(spies.createTask).toHaveBeenCalledWith(
+        'routine-1',
+        expect.objectContaining({
+          assigneeIds: [],
+          rotation: {
+            anchorDate: '2026-12-23',
+            anchorPosition: 1,
+            memberIds: ['user-2', 'user-1'],
+            unit: RoutineRotationUnit.WEEK,
+          },
+        }),
+        'user-1',
+      );
+    });
+
+    it('SHOULD anchor on the next due day when created on a Thursday', async () => {
+      await setup.execute({
+        ...base,
+        clock: { minutes: 600, today: '2026-12-24' },
+        loadMemberIds: members,
+        rotation,
+      });
+
+      expect(spies.createTask.mock.calls[0][1].rotation.anchorDate).toBe('2026-12-25');
+    });
+
+    it('SHOULD start with the first member when startMemberId is absent', async () => {
+      await setup.execute({
+        ...base,
+        loadMemberIds: members,
+        rotation: { memberIds: ['user-2', 'user-3'], unit: RoutineRotationUnit.OCCURRENCE },
+      });
+
+      expect(spies.createTask.mock.calls[0][1].rotation.anchorPosition).toBe(0);
+    });
+
+    it('SHOULD not add a rotation key without a rotation', async () => {
+      await setup.execute(base);
+
+      expect(spies.createTask.mock.calls[0][1]).not.toHaveProperty('rotation');
+    });
+
+    it.each([
+      ['ROTATION_NOT_ALLOWED', { frequency: { kind: 'ONCE' } }],
+      ['ROTATION_WITH_ASSIGNEES', { assigneeIds: ['user-1'] }],
+      [
+        'ROTATION_MEMBERS_COUNT',
+        { rotation: { memberIds: ['user-1'], unit: RoutineRotationUnit.WEEK } },
+      ],
+      [
+        'ROTATION_MEMBER_DUPLICATED',
+        { rotation: { memberIds: ['user-1', 'user-1'], unit: RoutineRotationUnit.WEEK } },
+      ],
+      [
+        'ROTATION_MEMBER_NOT_MEMBER',
+        { rotation: { memberIds: ['user-1', 'user-9'], unit: RoutineRotationUnit.WEEK } },
+      ],
+      [
+        'ROTATION_START_INVALID',
+        {
+          rotation: {
+            memberIds: ['user-1', 'user-2'],
+            startMemberId: 'user-3',
+            unit: RoutineRotationUnit.WEEK,
+          },
+        },
+      ],
+      [
+        'ROTATION_UNIT_INVALID',
+        {
+          frequency: { kind: 'TIMES_PER_WEEK', timesPerWeek: 2 },
+          rotation: { memberIds: ['user-1', 'user-2'], unit: RoutineRotationUnit.MONTH },
+        },
+      ],
+    ])('SHOULD answer %s', async (expected, body) => {
+      await expect(
+        setup.execute({ ...base, loadMemberIds: members, rotation, ...body } as never),
+      ).rejects.toMatchObject(code(expected));
+    });
+
+    it('SHOULD answer ROTATION_NOT_ALLOWED on a personal routine', async () => {
+      spies.findRoutineById.mockResolvedValue(routineFixture());
+
+      await expect(setup.execute({ ...base, rotation })).rejects.toMatchObject(
+        code('ROTATION_NOT_ALLOWED'),
+      );
+    });
+
+    it('SHOULD refuse the anchor fields of the client with 400', async () => {
+      await expect(
+        setup.execute({
+          ...base,
+          rotation: { ...rotation, anchorDate: '2026-12-21' },
+        } as never),
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('SHOULD answer ROTATION_MEMBERS_COUNT (not 400) for 21 members', async () => {
+      const many = Array.from({ length: 21 }, (_, index) => `m${index}`);
+
+      await expect(
+        setup.execute({
+          ...base,
+          loadMemberIds: async () => many,
+          rotation: { memberIds: many, unit: RoutineRotationUnit.WEEK },
+        }),
+      ).rejects.toMatchObject(code('ROTATION_MEMBERS_COUNT'));
     });
   });
 });

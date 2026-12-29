@@ -23,6 +23,7 @@ const datasource = {
   findTasksByRoutine: jest.fn(),
   listPage: jest.fn(),
   moveRoutine: jest.fn(),
+  reanchorRotationsOfMember: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
 };
@@ -43,6 +44,7 @@ const routineRow = {
 const taskRow = {
   archived_at: null,
   assignees: [],
+  assignment_mode: 'ASSIGNEES',
   created_at: at,
   creator_id: 'u1',
   day_period: null,
@@ -53,6 +55,7 @@ const taskRow = {
   id: 't-1',
   name: 'Trash',
   notes: null,
+  rotation: null,
   routine_id: 'r-1',
   start_date: at,
   time_kind: 'ANY',
@@ -206,5 +209,21 @@ describe('RoutineRepository', () => {
     await repository.deleteTask('t-1');
 
     expect(datasource.deleteTask).toHaveBeenCalledWith('t-1');
+  });
+
+  it('SHOULD hand the entity of each locked row to the decision of a leaving member', async () => {
+    const repository = await setup();
+    const decide = jest.fn().mockReturnValue({ kind: 'UNCHANGED' });
+
+    datasource.reanchorRotationsOfMember.mockImplementation(
+      async (_family: string, _user: string, fn: (row: unknown) => unknown) => {
+        fn(taskRow);
+
+        return 2;
+      },
+    );
+
+    await expect(repository.reanchorRotationsOfMember('fam-1', 'u2', decide)).resolves.toBe(2);
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: 't-1', rotation: null }));
   });
 });

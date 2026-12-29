@@ -5,6 +5,8 @@ import {
   RoutineSummaryData,
 } from '@routine/domain/entity/RoutineEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineRotationUnit } from '@routine/domain/enum';
+import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { RoutineCursor } from '@routine/domain/service/RoutineCursor';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -45,6 +47,12 @@ export interface IRoutineRepository {
     ownerId: string,
     assigneeUserId: string,
   ): Promise<RoutineEntity>;
+  // Spec 175 FR 14: one transaction; the rotation rows of the family that hold the user are locked, decided and rewritten.
+  reanchorRotationsOfMember(
+    familyId: string,
+    userId: string,
+    decide: (task: RoutineTaskEntity) => RotationOutcome,
+  ): Promise<number>;
   updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineEntity>;
   updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskEntity>;
 }
@@ -60,6 +68,12 @@ export interface RoutineListRow extends RoutineSummaryData {
   routine: RoutineEntity;
   sortKey: string;
 }
+export interface RoutineRotationWrite {
+  anchorDate: string;
+  anchorPosition: number;
+  memberIds: string[];
+  unit: RoutineRotationUnit;
+}
 export interface RoutineTaskUpdate extends Partial<RoutineTaskWrite> {
   archivedAt?: Date | null;
 }
@@ -69,6 +83,8 @@ export interface RoutineTaskWrite {
   frequency: TaskFrequency;
   name: string;
   notes: null | string;
+  // Spec 175: undefined leaves it alone on update, null switches to ASSIGNEES, an object replaces it in full.
+  rotation?: null | RoutineRotationWrite;
   startDate: string;
   time: TaskTimeOfDay;
 }

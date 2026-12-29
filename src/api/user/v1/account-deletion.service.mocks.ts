@@ -6,6 +6,8 @@ import { GetUserFamilyIdsUseCase } from '@family/application/use-case/GetUserFam
 import { RemoveUserFromFamiliesUseCase } from '@family/application/use-case/RemoveUserFromFamiliesUseCase';
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
+import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
+import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
 import { ConfirmUserEmailUseCase } from '@user/application/use-case/ConfirmUserEmailUseCase';
@@ -21,6 +23,8 @@ const deleteUserMock = { execute: jest.fn() };
 const convertTravelersMock = { execute: jest.fn() };
 const detachCategoryCreatorMock = { execute: jest.fn() };
 const detachTagCreatorMock = { execute: jest.fn() };
+const getNotificationPreferencesMock = { execute: jest.fn() };
+const removeRoutineAssigneesMock = { execute: jest.fn() };
 const getOwnedFamilyIdsMock = { execute: jest.fn() };
 const getUserFamilyIdsMock = { execute: jest.fn() };
 const removeUserFromFamiliesMock = { execute: jest.fn() };
@@ -41,6 +45,10 @@ beforeEach(async () => {
   convertTravelersMock.execute.mockResolvedValue(0);
   detachCategoryCreatorMock.execute.mockResolvedValue(0);
   detachTagCreatorMock.execute.mockResolvedValue(0);
+  getNotificationPreferencesMock.execute.mockResolvedValue({
+    preferences: { timeZone: 'America/Sao_Paulo' },
+  });
+  removeRoutineAssigneesMock.execute.mockResolvedValue(0);
   getUserFamilyIdsMock.execute.mockResolvedValue(['family-1', 'family-3']);
   getOwnedFamilyIdsMock.execute.mockResolvedValue(['family-1', 'family-2']);
   removeUserFromFamiliesMock.execute.mockResolvedValue({ families: 2, memberships: 1 });
@@ -55,6 +63,8 @@ beforeEach(async () => {
       { provide: ConvertMemberTravelersToGuestsUseCase, useValue: convertTravelersMock },
       { provide: DetachCategoryCreatorFromFamilyUseCase, useValue: detachCategoryCreatorMock },
       { provide: DetachTagCreatorFromFamilyUseCase, useValue: detachTagCreatorMock },
+      { provide: GetNotificationPreferencesUseCase, useValue: getNotificationPreferencesMock },
+      { provide: RemoveRoutineAssigneesByMemberUseCase, useValue: removeRoutineAssigneesMock },
       { provide: GetOwnedFamilyIdsUseCase, useValue: getOwnedFamilyIdsMock },
       { provide: GetUserFamilyIdsUseCase, useValue: getUserFamilyIdsMock },
       { provide: RemoveUserFromFamiliesUseCase, useValue: removeUserFromFamiliesMock },
@@ -79,10 +89,12 @@ const mocks = {
   deleteUser: deleteUserMock,
   detachCategoryCreator: detachCategoryCreatorMock,
   detachTagCreator: detachTagCreatorMock,
+  getNotificationPreferences: getNotificationPreferencesMock,
   getOwnedFamilyIds: getOwnedFamilyIdsMock,
   getUserFamilyIds: getUserFamilyIdsMock,
   logger: loggerMock,
   purges: purgesMock,
+  removeRoutineAssignees: removeRoutineAssigneesMock,
   removeUserFromFamilies: removeUserFromFamiliesMock,
   userId: userIdMock,
 };

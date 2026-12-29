@@ -11,6 +11,10 @@ export enum RecurrenceUnit {
   WEEK = 'WEEK',
   YEAR = 'YEAR',
 }
+export enum RoutineAssignmentMode {
+  ASSIGNEES = 'ASSIGNEES',
+  ROTATION = 'ROTATION',
+}
 export enum RoutineDayPeriod {
   AFTERNOON = 'AFTERNOON',
   EVENING = 'EVENING',
@@ -27,6 +31,13 @@ export enum RoutineErrorCode {
   MARK_DATE_NOT_DUE = 'MARK_DATE_NOT_DUE',
   MARK_DATE_OUT_OF_RANGE = 'MARK_DATE_OUT_OF_RANGE',
   MARK_DONE_BY_INVALID = 'MARK_DONE_BY_INVALID',
+  ROTATION_MEMBER_DUPLICATED = 'ROTATION_MEMBER_DUPLICATED',
+  ROTATION_MEMBER_NOT_MEMBER = 'ROTATION_MEMBER_NOT_MEMBER',
+  ROTATION_MEMBERS_COUNT = 'ROTATION_MEMBERS_COUNT',
+  ROTATION_NOT_ALLOWED = 'ROTATION_NOT_ALLOWED',
+  ROTATION_START_INVALID = 'ROTATION_START_INVALID',
+  ROTATION_UNIT_INVALID = 'ROTATION_UNIT_INVALID',
+  ROTATION_WITH_ASSIGNEES = 'ROTATION_WITH_ASSIGNEES',
   ROUTINE_ARCHIVED = 'ROUTINE_ARCHIVED',
   ROUTINE_LIMIT = 'ROUTINE_LIMIT',
   ROUTINE_NAME_TAKEN = 'ROUTINE_NAME_TAKEN',
@@ -47,6 +58,11 @@ export enum RoutineFrequencyKind {
 export enum RoutineMarkStatus {
   DONE = 'DONE',
   SKIPPED = 'SKIPPED',
+}
+export enum RoutineRotationUnit {
+  MONTH = 'MONTH',
+  OCCURRENCE = 'OCCURRENCE',
+  WEEK = 'WEEK',
 }
 export enum RoutineSkipReasonKey {
   NO_TIME = 'NO_TIME',
@@ -86,6 +102,9 @@ export const ROUTINE_TIMES_PER_WEEK_MAX = 6;
 export const ROUTINE_MARK_WINDOW_DAYS = 7;
 // Namespace of the deterministic mark id (uuid v5 of `taskId:dueDate`); a fixed random uuid, not a secret.
 export const ROUTINE_MARK_NAMESPACE = '6f1d3a52-8c0e-4b7a-9d21-5e4c7a9b1f30';
+// Spec 175: a rotation has 2 to 20 ordered members.
+export const ROTATION_MIN_MEMBERS = 2;
+export const ROTATION_MAX_MEMBERS = 20;
 export const ROUTINE_SKIP_REASON_MAX = 200;
 export const ROUTINE_UPCOMING_LIMIT = 20;
 // Minute of the day when a period ends; evening ends with the day (never late on its own day).

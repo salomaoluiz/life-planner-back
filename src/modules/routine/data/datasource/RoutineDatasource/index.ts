@@ -17,14 +17,16 @@ import {
   TASK_INCLUDE,
 } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineAssignmentMode, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import {
+  RoutineRotationWrite,
   RoutineTaskUpdate,
   RoutineTaskWrite,
   RoutineUpdate,
   RoutineWrite,
 } from '@routine/domain/repository';
+import { RotationOutcome } from '@routine/domain/service/RotationRules';
 import { Database } from '@shared/infra/db/Database';
 
 function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql {
@@ -37,6 +39,9 @@ function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql
   );
 }
 // A concurrent write that slips past the name check hits the partial unique index.
+function memberRows(memberIds: string[]): { position: number; user_id: string }[] {
+  return memberIds.map((user_id, position) => ({ position, user_id }));
+}
 function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
     return new RoutineError(code, 'The name is already in use');
@@ -44,9 +49,19 @@ function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
 
   return error;
 }
+function rotationCreate(
+  rotation: RoutineRotationWrite,
+): Prisma.RoutineTaskRotationCreateWithoutTaskInput {
+  return {
+    anchor_date: toDay(rotation.anchorDate),
+    anchor_position: rotation.anchorPosition,
+    members: { create: memberRows(rotation.memberIds) },
+    unit: rotation.unit,
+  };
+}
 function taskData(
   write: Partial<RoutineTaskWrite>,
-): Omit<Prisma.RoutineTaskUncheckedUpdateInput, 'assignees'> {
+): Omit<Prisma.RoutineTaskUncheckedUpdateInput, 'assignees' | 'rotation'> {
   return {
     ...(write.name === undefined ? {} : { name: write.name }),
     ...(write.notes === undefined ? {} : { notes: write.notes }),
@@ -56,6 +71,14 @@ function taskData(
       ? {}
       : { end_date: write.endDate === null ? null : toDay(write.endDate) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
+    ...(write.rotation === undefined
+      ? {}
+      : {
+          assignment_mode:
+            write.rotation === null
+              ? RoutineAssignmentMode.ASSIGNEES
+              : RoutineAssignmentMode.ROTATION,
+        }),
   };
 }
 
@@ -114,6 +137,7 @@ export class RoutineDatasource implements IRoutineDatasource {
           ...(taskData(write) as Prisma.RoutineTaskUncheckedCreateInput),
           assignees: { create: write.assigneeIds.map((user_id) => ({ user_id })) },
           creator_id: creatorId,
+          ...(write.rotation ? { rotation: { create: rotationCreate(write.rotation) } } : {}),
           routine_id: routineId,
         },
         include: TASK_INCLUDE,
@@ -214,9 +238,15 @@ export class RoutineDatasource implements IRoutineDatasource {
             FROM "routine_tasks" t
             WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL
             ORDER BY sort_key, t."id" LIMIT 3) n) AS task_preview,
-        (SELECT coalesce(array_agg(DISTINCT a."user_id"), '{}'::text[])
-          FROM "routine_task_assignees" a JOIN "routine_tasks" t ON t."id" = a."task_id"
-          WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL) AS assignee_ids
+        (SELECT coalesce(array_agg(DISTINCT u."user_id"), '{}'::text[])
+          FROM (
+            SELECT a."user_id" FROM "routine_task_assignees" a
+              JOIN "routine_tasks" t ON t."id" = a."task_id"
+              WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL
+            UNION
+            SELECT m."user_id" FROM "routine_task_rotation_members" m
+              JOIN "routine_tasks" t ON t."id" = m."task_id"
+              WHERE t."routine_id" = r."id" AND t."archived_at" IS NULL) u) AS assignee_ids
       FROM "routines" r
       WHERE r."id" = ANY(${routineIds}::text[])`;
   }
@@ -271,6 +301,12 @@ export class RoutineDatasource implements IRoutineDatasource {
         });
         const taskIds = tasks.map((task) => task.id);
 
+        // A rotation only exists on family tasks: moving the routine ends it (the mover becomes the assignee).
+        await tx.routineTaskRotation.deleteMany({ where: { task_id: { in: taskIds } } });
+        await tx.routineTask.updateMany({
+          data: { assignment_mode: RoutineAssignmentMode.ASSIGNEES },
+          where: { id: { in: taskIds } },
+        });
         await tx.routineTaskAssignee.deleteMany({ where: { task_id: { in: taskIds } } });
         await tx.routineTaskAssignee.createMany({
           data: taskIds.map((task_id) => ({ task_id, user_id: assigneeUserId })),
@@ -281,6 +317,77 @@ export class RoutineDatasource implements IRoutineDatasource {
     } catch (error) {
       throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
     }
+  }
+
+  // FR 14: the rotation tasks of the family that hold the user are locked, decided in memory and rewritten in ONE transaction.
+  async reanchorRotationsOfMember(
+    familyId: string,
+    userId: string,
+    decide: (row: RoutineTaskRow) => RotationOutcome,
+  ): Promise<number> {
+    return this.db.client.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT t."id" FROM "routine_tasks" t
+          JOIN "routine_task_rotation_members" m ON m."task_id" = t."id"
+          JOIN "routines" r ON r."id" = t."routine_id"
+        WHERE r."owner" = 'FAMILY'::"OwnerType" AND r."owner_id" = ${familyId} AND m."user_id" = ${userId}
+        ORDER BY t."id"
+        FOR UPDATE OF t`;
+
+      if (locked.length === 0) {
+        return 0;
+      }
+
+      const rows = await tx.routineTask.findMany({
+        include: TASK_INCLUDE,
+        orderBy: { id: 'asc' },
+        where: { id: { in: locked.map((row) => row.id) } },
+      });
+      let changed = 0;
+
+      for (const row of rows) {
+        const outcome = decide(row);
+
+        switch (outcome.kind) {
+          case 'NONE':
+            await tx.routineTaskRotation.deleteMany({ where: { task_id: row.id } });
+            await tx.routineTask.update({
+              data: { assignment_mode: RoutineAssignmentMode.ASSIGNEES },
+              where: { id: row.id },
+            });
+            changed += 1;
+            break;
+          case 'ROTATION':
+            await tx.routineTaskRotationMember.deleteMany({ where: { task_id: row.id } });
+            await tx.routineTaskRotation.update({
+              data: {
+                anchor_date: toDay(outcome.anchorDate),
+                anchor_position: outcome.anchorPosition,
+                members: { create: memberRows(outcome.memberIds) },
+                unit: outcome.unit,
+              },
+              where: { task_id: row.id },
+            });
+            changed += 1;
+            break;
+          case 'SINGLE':
+            await tx.routineTaskRotation.deleteMany({ where: { task_id: row.id } });
+            await tx.routineTask.update({
+              data: {
+                assignees: { create: [{ user_id: outcome.userId }], deleteMany: {} },
+                assignment_mode: RoutineAssignmentMode.ASSIGNEES,
+              },
+              where: { id: row.id },
+            });
+            changed += 1;
+            break;
+          case 'UNCHANGED':
+            break;
+        }
+      }
+
+      return changed;
+    });
   }
 
   async updateRoutine(id: string, update: RoutineUpdate): Promise<RoutineRow> {
@@ -302,21 +409,41 @@ export class RoutineDatasource implements IRoutineDatasource {
 
   async updateTask(id: string, update: RoutineTaskUpdate): Promise<RoutineTaskRow> {
     try {
-      return await this.db.client.routineTask.update({
-        data: {
-          ...taskData(update),
-          ...(update.archivedAt === undefined ? {} : { archived_at: update.archivedAt }),
-          ...(update.assigneeIds === undefined
-            ? {}
-            : {
-                assignees: {
-                  create: update.assigneeIds.map((user_id) => ({ user_id })),
-                  deleteMany: {},
-                },
-              }),
-        },
-        include: TASK_INCLUDE,
-        where: { id },
+      return await this.db.client.$transaction(async (tx) => {
+        const rotation = update.rotation;
+
+        if (rotation === null) {
+          await tx.routineTaskRotation.deleteMany({ where: { task_id: id } });
+        } else if (rotation !== undefined) {
+          await tx.routineTaskRotationMember.deleteMany({ where: { task_id: id } });
+          await tx.routineTaskRotation.upsert({
+            create: { ...rotationCreate(rotation), task_id: id },
+            update: {
+              anchor_date: toDay(rotation.anchorDate),
+              anchor_position: rotation.anchorPosition,
+              members: { create: memberRows(rotation.memberIds) },
+              unit: rotation.unit,
+            },
+            where: { task_id: id },
+          });
+        }
+
+        return tx.routineTask.update({
+          data: {
+            ...taskData(update),
+            ...(update.archivedAt === undefined ? {} : { archived_at: update.archivedAt }),
+            ...(update.assigneeIds === undefined
+              ? {}
+              : {
+                  assignees: {
+                    create: update.assigneeIds.map((user_id) => ({ user_id })),
+                    deleteMany: {},
+                  },
+                }),
+          },
+          include: TASK_INCLUDE,
+          where: { id },
+        });
       });
     } catch (error) {
       throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);

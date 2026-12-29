@@ -1,4 +1,12 @@
-import { addDays, clockIn, daysBetween, resolveTimeZone, weekBounds } from './index';
+import {
+  addDays,
+  clockIn,
+  daysBetween,
+  periodsBetween,
+  periodStart,
+  resolveTimeZone,
+  weekBounds,
+} from './index';
 
 describe('LocalDay', () => {
   it('SHOULD read the clock of Tokyo, one day ahead of UTC at 16:30Z', () => {
@@ -41,5 +49,19 @@ describe('LocalDay', () => {
     expect(weekBounds('2026-12-23')).toEqual({ from: '2026-12-21', to: '2026-12-27' });
     expect(weekBounds('2026-12-21')).toEqual({ from: '2026-12-21', to: '2026-12-27' });
     expect(weekBounds('2026-12-27')).toEqual({ from: '2026-12-21', to: '2026-12-27' });
+  });
+
+  it('SHOULD start a period on the Monday or on the first of the month', () => {
+    expect(periodStart('2026-12-27', 'WEEK')).toBe('2026-12-21');
+    expect(periodStart('2027-01-03', 'WEEK')).toBe('2026-12-28');
+    expect(periodStart('2026-12-27', 'MONTH')).toBe('2026-12-01');
+  });
+
+  it('SHOULD count whole periods across a year boundary, negative backwards', () => {
+    expect(periodsBetween('2026-12-21', '2027-01-04', 'WEEK')).toBe(2);
+    expect(periodsBetween('2026-12-27', '2026-12-28', 'WEEK')).toBe(1);
+    expect(periodsBetween('2027-01-04', '2026-12-21', 'WEEK')).toBe(-2);
+    expect(periodsBetween('2026-12-31', '2027-01-01', 'MONTH')).toBe(1);
+    expect(periodsBetween('2027-02-01', '2026-11-30', 'MONTH')).toBe(-3);
   });
 });
