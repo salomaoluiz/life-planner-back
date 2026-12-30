@@ -98,12 +98,12 @@
   },
   "GET /api/v1/routines/maintenance": {
     "indexes": null,
-    "kind": "unmeasured",
+    "kind": "read",
     "maxBytes": 65536,
-    "maxQueries": 6,
+    "maxQueries": 5,
     "p50Ms": 80,
-    "reason": "Spec 185 (the spec budget is 6): access (1) + the viewer's time zone preferences (1) + the maintenance tasks with routine, room and assignees in ONE joined read (1) + the marks in ONE raw statement (67 day window for calendar tasks, the latest mark and the latest DONE per task) (1) + FindUsersByIdsUseCase for the done-by names (1) = 5; the sixth is headroom for the family names. The perf seed holds no routine or maintenance task; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Payload: about 350 bytes per item, under 64 KB below 150 maintenance tasks; not paginated.",
-    "scenario": "default (every readable owner)"
+    "reason": "Spec 185 (the spec budget is 6): access (1) + the viewer's time zone preferences (1) + the maintenance tasks with routine, room and assignees in ONE joined read (1) + the marks in ONE raw statement (67 day window for calendar tasks, the latest mark and the latest DONE per task) (1) + FindUsersByIdsUseCase for the done-by names (1) = 5; the sixth is headroom for the family names. The perf seed holds no routine or maintenance task; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Payload: about 350 bytes per item, under 64 KB below 150 maintenance tasks; not paginated. Spec 185 phase 2: measured with the perf account: 5 queries, 540 B (wire 303 B), p50 13 ms (no routine in the seed); queries budget lowered from 6 to 5 (the 6 is the spec limit).",
+    "scenario": ""
   },
   "GET /api/v1/routines/notices/today": {
     "indexes": null,
@@ -146,12 +146,12 @@
   },
   "GET /api/v1/routines/rooms": {
     "indexes": null,
-    "kind": "unmeasured",
-    "maxBytes": 8192,
-    "maxQueries": 3,
+    "kind": "read",
+    "maxBytes": 1406,
+    "maxQueries": 4,
     "p50Ms": 40,
-    "reason": "Spec 185: access (1) + rooms with the grouped count of active tasks (1) + the seed record (1) = 3; the first read of an owner also seeds the 7 suggested rooms (one transaction, not measured); the perf seed holds no routine or room; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18).",
-    "scenario": "ownerId=<seeded user>"
+    "reason": "Spec 185: access (1) + rooms with the grouped count of active tasks (1) + the seed record (1) = 3; the first read of an owner also seeds the 7 suggested rooms (one transaction, not measured); the perf seed holds no routine or room; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Spec 185 phase 2: measured with the perf account (ownerId = the viewer, first read, 7 suggested rooms seeded): 4 queries, 1406 B (wire 505 B), p50 7 ms; queries RAISED 3 -> 4 to the measured value (the seed on first use costs one more statement; flagged for owner review, rule 18); bytes lowered 8192 -> 1406.",
+    "scenario": "ownerId={userId}"
   },
   "GET /api/v1/routines/swap-options": {
     "indexes": null,
@@ -192,10 +192,10 @@
   "GET /api/v1/routines/templates": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 8905,
+    "maxBytes": 13439,
     "maxQueries": 3,
     "p50Ms": 60,
-    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here).",
+    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here). Spec 185 phase 2 raise 8905 -> 13439 B (measured 13439 B, wire 1918 B; flagged for owner review): the new Home maintenance preset (12 presets) and the room, mode and maintenance fields of every preset task.",
     "scenario": "locale=en-US"
   },
   "GET /api/v1/routines/templates/:id": {
