@@ -9,6 +9,7 @@ import {
   NotificationLocale,
 } from '@notification/domain/enum';
 import { financeInboxLine } from '@notification/domain/service/FinanceInboxNoticeCopy';
+import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
 import {
   reminderText,
   travelLine,
@@ -152,6 +153,20 @@ export function composeReminder(
   };
 }
 
+// Spec 177 FR 19: a write-time event notice (one item, text from the swap catalog, never a line of a summary).
+export function composeEvent(
+  input: NotificationItemInput,
+  locale: NotificationLocale,
+): ComposedNotice {
+  const text = RoutineSwapNoticeCopy.text(input, locale);
+
+  return {
+    body: text.body,
+    items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+    title: text.title,
+  };
+}
+
 // FR 17: no amounts in the push (lock screens).
 export function composeUrgent(
   input: NotificationItemInput,
@@ -161,6 +176,10 @@ export function composeUrgent(
 
   if (input.type === 'MARKET_DATA_SOURCE') {
     return composeMarketData(input, locale);
+  }
+
+  if (input.type === 'ROUTINE_SWAP') {
+    return composeEvent(input, locale);
   }
 
   if (input.type === 'FINANCE_INBOX') {
@@ -203,6 +222,7 @@ export function composeUrgent(
       NotificationItemInput['type'],
       | 'FINANCE_INBOX'
       | 'MARKET_DATA_SOURCE'
+      | 'ROUTINE_SWAP'
       | 'TRAVEL_BUDGET'
       | 'TRAVEL_DAY_EXPENSES'
       | 'TRAVEL_FX_ALERT'

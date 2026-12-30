@@ -1,8 +1,9 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { ROUTINE_LOAD_FIXTURES } from '@routine/domain/service/RoutineLoad/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { setup, spies, swaps } from './index.mocks';
 
 const artifact = ROUTINE_LOAD_FIXTURES[0];
 const [ME, MARINA, PEDRO] = artifact.input.memberIds;
@@ -173,5 +174,28 @@ describe('GetRoutineBalanceUseCase', () => {
     expect(await failure(setup.execute({ ...base, week: '2026-12-22' }))).toBe('WEEK_NOT_MONDAY');
     expect(await failure(setup.execute({ ...base, familyId: 'fam-other' }))).toBe(403);
     expect(spies.findFamilyTasks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD read the overrides of the week ONCE AND move an accepted swap to the new owners (spec 177)', async () => {
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-21', taskId: 'bathroom', userId: MARINA }),
+      overrideFixture({ dueDate: '2026-12-21', taskId: 'groceries', userId: ME }),
+    ]);
+
+    const result = await setup.execute(base);
+
+    expect(swaps.findOverridesBetween).toHaveBeenCalledTimes(1);
+    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(
+      expect.arrayContaining(['bathroom', 'groceries']),
+      '2026-12-21',
+      '2026-12-27',
+    );
+    // The internal `overridden` marker never reaches the response (its schema is strict).
+    expect(JSON.stringify(result)).not.toContain('overridden');
+    expect(result.members.map((item) => [item.userId, item.planned])).toEqual([
+      [ME, 20],
+      [MARINA, 9],
+      [PEDRO, 5],
+    ]);
   });
 });

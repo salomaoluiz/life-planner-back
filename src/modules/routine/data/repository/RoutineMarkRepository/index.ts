@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
+import { toOverrideEntity } from '@routine/data/datasource/mapper/RoutineSwapMapper';
 import { toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import { toMarkEntity } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
 import { IRoutineMarkDatasource } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
@@ -87,10 +88,16 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
         countDoneInRange: async (id, from, to, exceptDueDate) =>
           unit.countDoneInRange(id, from, to, exceptDueDate),
         delete: async (id, dueDate) => unit.delete(id, dueDate),
+        expireOpenRequests: async (id, dueDate) => unit.expireOpenRequests(id, dueDate),
         find: async (id, dueDate) => {
           const row = await unit.find(id, dueDate);
 
           return row ? toMarkEntity(row) : null;
+        },
+        findOverride: async (id, dueDate) => {
+          const row = await unit.findOverride(id, dueDate);
+
+          return row ? toOverrideEntity(row) : null;
         },
         upsert: async (write) => toMarkEntity(await unit.upsert(write)),
       }),

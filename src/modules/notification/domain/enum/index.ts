@@ -14,10 +14,12 @@ export const NOTIFICATION_TYPES = [
   'TRAVEL_BUDGET',
   'TRAVEL_FX_ALERT',
   'TRAVEL_CLOSING',
+  'ROUTINE_SWAP',
 ] as const;
 
-// Spec 157 FR 24: the settings screen groups the travel types.
+// Spec 157 FR 24: the settings screen groups the travel types. Spec 177: the routine type has its own group.
 export const NOTIFICATION_TYPE_GROUPS = {
+  ROUTINE: ['ROUTINE_SWAP'],
   TRAVEL: [
     'TRAVEL_BOOKING',
     'TRAVEL_PREPARATION',
@@ -30,7 +32,13 @@ export const NOTIFICATION_TYPE_GROUPS = {
 } as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const NOTIFICATION_MODULES = ['STOCK', 'FINANCE', 'INVESTMENT', 'TRAVEL'] as const;
+export const NOTIFICATION_MODULES = [
+  'STOCK',
+  'FINANCE',
+  'INVESTMENT',
+  'TRAVEL',
+  'ROUTINE',
+] as const;
 export type NotificationModule = (typeof NOTIFICATION_MODULES)[number];
 
 export const NOTIFICATION_KINDS = ['SUMMARY', 'URGENT', 'REMINDER'] as const;

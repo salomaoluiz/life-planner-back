@@ -124,6 +124,23 @@ function toFrequency(row: RoutineTaskRow): TaskFrequency {
   };
 }
 // Members come ordered by position; a gap in the positions keeps the order.
+export function toTime(
+  row: Pick<RoutineTaskRow, 'day_period' | 'time_kind' | 'time_of_day'>,
+): TaskTimeOfDay {
+  if (row.time_kind === RoutineTimeKind.EXACT) {
+    return {
+      kind: RoutineTimeKind.EXACT,
+      time: fromTimeColumn(row.time_of_day as Date),
+    };
+  }
+
+  if (row.time_kind === RoutineTimeKind.PERIOD) {
+    return { kind: RoutineTimeKind.PERIOD, period: row.day_period as RoutineDayPeriod };
+  }
+
+  return { kind: RoutineTimeKind.ANY };
+}
+
 function toRotation(row: RoutineTaskRow): null | RoutineRotation {
   if (row.rotation === null) {
     return null;
@@ -137,18 +154,4 @@ function toRotation(row: RoutineTaskRow): null | RoutineRotation {
       .map((member) => member.user_id),
     unit: row.rotation.unit as RoutineRotationUnit,
   };
-}
-function toTime(row: RoutineTaskRow): TaskTimeOfDay {
-  if (row.time_kind === RoutineTimeKind.EXACT) {
-    return {
-      kind: RoutineTimeKind.EXACT,
-      time: fromTimeColumn(row.time_of_day as Date),
-    };
-  }
-
-  if (row.time_kind === RoutineTimeKind.PERIOD) {
-    return { kind: RoutineTimeKind.PERIOD, period: row.day_period as RoutineDayPeriod };
-  }
-
-  return { kind: RoutineTimeKind.ANY };
 }

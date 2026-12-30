@@ -1,6 +1,11 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { rotationOf } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  overrideFixture,
+  swapRequestFixture,
+} from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   OccurrenceStateValue,
   RecurrenceUnit,
@@ -9,8 +14,12 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineSwapKind,
+  RoutineSwapStatus,
   RoutineTimeKind,
 } from '@routine/domain/enum';
+import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { build } from './index';
 
@@ -303,6 +312,193 @@ describe('DayOccurrences.build', () => {
 
       expect(open.items[0].turnUserId).toBe('a');
       expect(met.weekGoals[0].turnUserId).toBe('a');
+    });
+  });
+
+  describe('owner, overrides and requests (spec 177)', () => {
+    const now = new Date('2026-12-21T13:00:00.000Z');
+    function family(id: string, overrides: Partial<DayTask> = {}): DayTask {
+      return dayTask(id, {
+        routine: {
+          archived: false,
+          color: '#4F5BD5',
+          icon: 'clock-outline',
+          id: 'routine-f',
+          name: 'House',
+          ownerId: 'fam-1',
+          ownerType: OwnerType.FAMILY,
+        },
+        ...overrides,
+      });
+    }
+    function rotatingFamily(): DayTask {
+      return family('task-r', {
+        assignmentMode: RoutineAssignmentMode.ROTATION,
+        rotation: rotationOf(['a', 'b', 'c']),
+        startDate: '2026-12-14',
+      });
+    }
+    function overrides(...rows: RoutineTurnOverride[]): Map<string, RoutineTurnOverride> {
+      return new Map(rows.map((row) => [ownerKey(row.taskId, row.dueDate), row]));
+    }
+    function runWith(
+      tasks: DayTask[],
+      extra: Partial<Parameters<typeof build>[0]> = {},
+      marks = [] as ReturnType<typeof markFixture>[],
+    ) {
+      return build({ clock, date: clock.today, marks, now, tasks, viewerId: 'a', ...extra });
+    }
+
+    it('SHOULD change ownerUserId AND turnUserId of a rotation row with an override', () => {
+      const day = runWith([rotatingFamily()], {
+        overrides: overrides(
+          overrideFixture({ dueDate: '2026-12-21', taskId: 'task-r', userId: 'c' }),
+        ),
+      });
+
+      expect(day.items[0]).toMatchObject({
+        override: expect.objectContaining({ userId: 'c' }),
+        ownerUserId: 'c',
+        turnUserId: 'c',
+      });
+    });
+
+    it('SHOULD follow the override of the next date in rotationNext', () => {
+      const day = runWith([rotatingFamily()], {
+        overrides: overrides(
+          overrideFixture({ dueDate: '2026-12-22', taskId: 'task-r', userId: 'c' }),
+        ),
+      });
+
+      expect(day.items[0].rotationNext).toEqual({ date: '2026-12-22', userId: 'c' });
+    });
+
+    it('SHOULD give a single assignee with an override ownerUserId = override AND turnUserId = override, none without', () => {
+      const single = family('task-s', { assigneeIds: ['a'] });
+      const plain = runWith([single]);
+      const changed = runWith([single], {
+        overrides: overrides(
+          overrideFixture({ dueDate: '2026-12-21', taskId: 'task-s', userId: 'b' }),
+        ),
+      });
+
+      expect(plain.items[0]).toMatchObject({ override: null, ownerUserId: 'a', turnUserId: null });
+      expect(changed.items[0]).toMatchObject({ ownerUserId: 'b', turnUserId: 'b' });
+    });
+
+    it('SHOULD keep the stored turn of a marked row though a later override exists', () => {
+      const day = runWith(
+        [rotatingFamily()],
+        {
+          overrides: overrides(
+            overrideFixture({ dueDate: '2026-12-21', taskId: 'task-r', userId: 'c' }),
+          ),
+        },
+        [markFixture({ taskId: 'task-r', turnUserId: 'b' })],
+      );
+
+      expect(day.items[0]).toMatchObject({ ownerUserId: 'b', turnUserId: 'b' });
+      expect(day.items[0].canRequest).toBe(false);
+    });
+
+    it('SHOULD allow a request only on the viewer own pending unmarked family occurrence in range', () => {
+      const mine = runWith([rotatingFamily()]);
+      const notMine = runWith([rotatingFamily()], { viewerId: 'b' });
+      const personal = runWith([dayTask('task-p', { assigneeIds: ['a'] })]);
+      const several = runWith([family('task-m', { assigneeIds: ['a', 'b'] })]);
+      const weeklyTask = runWith([
+        { ...weekly(2), assigneeIds: ['a'], routine: family('x').routine },
+      ]);
+
+      expect(mine.items[0].canRequest).toBe(true);
+      expect(mine.upcoming.length).toBeGreaterThan(0);
+      expect(mine.upcoming.find((item) => item.dueDate === '2026-12-24')?.canRequest).toBe(true);
+      expect(notMine.items[0].canRequest).toBe(false);
+      expect(personal.items[0].canRequest).toBe(false);
+      expect(several.items[0].canRequest).toBe(false);
+      expect(weeklyTask.items[0].canRequest).toBe(false);
+      expect(runWith([rotatingFamily()], { viewerId: undefined }).items[0].canRequest).toBe(false);
+    });
+
+    it('SHOULD refuse a request on an overdue occurrence AND on past days', () => {
+      const late = build({
+        clock: { minutes: 1300, today: '2026-12-21' },
+        date: '2026-12-21',
+        marks: [],
+        now,
+        tasks: [
+          family('task-r', {
+            assigneeIds: ['a'],
+            time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
+          }),
+        ],
+        viewerId: 'a',
+      });
+
+      expect(late.items[0].state).toBe(OccurrenceStateValue.OVERDUE);
+      expect(late.items[0].canRequest).toBe(false);
+      expect(late.previous.every((item) => !item.canRequest)).toBe(true);
+    });
+
+    it('SHOULD refuse a second request while the occurrence is in an OPEN request, as the main or the swap side', () => {
+      const task = rotatingFamily();
+      const main = swapRequestFixture({
+        dueDate: '2026-12-21',
+        requesterId: 'a',
+        targetUserId: 'b',
+        taskId: 'task-r',
+      });
+      const side = swapRequestFixture({
+        dueDate: '2026-12-25',
+        id: 'request-2',
+        kind: RoutineSwapKind.SWAP,
+        requesterId: 'b',
+        swapDueDate: '2026-12-21',
+        swapTaskId: 'task-r',
+        targetUserId: 'a',
+        taskId: 'task-other',
+      });
+
+      expect(runWith([task], { requests: [main] }).items[0].canRequest).toBe(false);
+      expect(runWith([task], { requests: [side] }).items[0].canRequest).toBe(false);
+      expect(
+        runWith([task], {
+          requests: [{ ...main, status: RoutineSwapStatus.REFUSED }],
+        }).items[0].canRequest,
+      ).toBe(true);
+    });
+
+    it('SHOULD carry the viewer outgoing request as main side: OPEN, plus ACCEPTED or REFUSED of the last 24 h', () => {
+      const task = rotatingFamily();
+      const open = swapRequestFixture({
+        dueDate: '2026-12-21',
+        requesterId: 'a',
+        targetUserId: 'b',
+        taskId: 'task-r',
+      });
+      const recent = {
+        ...open,
+        resolvedAt: new Date('2026-12-21T01:00:00.000Z'),
+        status: RoutineSwapStatus.REFUSED,
+      };
+      const old = { ...recent, resolvedAt: new Date('2026-12-19T01:00:00.000Z') };
+      const expired = { ...open, expiresAt: new Date('2026-12-21T12:00:00.000Z') };
+      const sideOnly = swapRequestFixture({
+        dueDate: '2026-12-25',
+        kind: RoutineSwapKind.SWAP,
+        requesterId: 'b',
+        swapDueDate: '2026-12-21',
+        swapTaskId: 'task-r',
+        targetUserId: 'a',
+        taskId: 'task-other',
+      });
+
+      expect(runWith([task], { requests: [open] }).items[0].request?.id).toBe('request-1');
+      expect(runWith([task], { requests: [recent] }).items[0].request?.status).toBe('REFUSED');
+      expect(runWith([task], { requests: [old] }).items[0].request).toBeNull();
+      expect(runWith([task], { requests: [expired] }).items[0].request).toBeNull();
+      expect(runWith([task], { requests: [sideOnly] }).items[0].request).toBeNull();
+      expect(runWith([task], { requests: [open], viewerId: 'b' }).items[0].request).toBeNull();
     });
   });
 });

@@ -3,6 +3,7 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
 
 // Spec 176: `weight` is the stored mark weight or, when null, the task weight; `marks` counts the DONE rows.
@@ -44,7 +45,11 @@ export interface MarkTx {
     exceptDueDate: string,
   ): Promise<number>;
   delete(taskId: string, dueDate: string): Promise<boolean>;
+  // Spec 177: the OPEN requests with the occurrence on either side become EXPIRED / MARKED; returns how many.
+  expireOpenRequests(taskId: string, dueDate: string): Promise<number>;
   find(taskId: string, dueDate: string): Promise<null | RoutineTaskMarkEntity>;
+  // Spec 177 FR 5: the per-date override of the occurrence (its owner is the stored turn of the mark).
+  findOverride(taskId: string, dueDate: string): Promise<null | RoutineTurnOverride>;
   upsert(write: RoutineMarkWrite): Promise<RoutineTaskMarkEntity>;
 }
 export interface RoutineMarkWrite {

@@ -11,6 +11,7 @@ import { GetNotificationPreferencesUseCase } from '@notification/application/use
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { Database } from '@shared/infra/db/Database';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
 import { TriggerTripAttachmentSweepUseCase } from '@travel/application/use-case/TriggerTripAttachmentSweepUseCase';
@@ -21,6 +22,7 @@ import { DeleteUserUseCase } from '@user/application/use-case/DeleteUserUseCase'
 export class AccountDeletionService {
   constructor(
     private readonly confirmUserEmailUseCase: ConfirmUserEmailUseCase,
+    private readonly db: Database,
     private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
     private readonly detachCategoryCreatorFromFamilyUseCase: DetachCategoryCreatorFromFamilyUseCase,
@@ -58,7 +60,11 @@ export class AccountDeletionService {
       // Spec 143 section 4: their traveler rows in the family trips become guests (same ids, their name).
       await this.convertMemberTravelersToGuestsUseCase.execute({ familyId, userId });
       // Spec 175 FR 15: their rotations are re-anchored (and assignee rows removed) BEFORE the purge and the user row.
-      await this.removeRoutineAssigneesByMemberUseCase.execute({ familyId, today, userId });
+      // Spec 177 FR 18: the assignee rows, the rotation anchors, the swap requests, the dismissals and the overrides of the
+      // leaver go in ONE transaction (the call is a set of statements that must not stop half way).
+      await this.db.runInTransaction(async () =>
+        this.removeRoutineAssigneesByMemberUseCase.execute({ familyId, today, userId }),
+      );
     }
 
     const purged: Record<string, number> = {};

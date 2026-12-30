@@ -48,6 +48,15 @@ export interface NotificationSnapshot {
   // Spec 165 FR 36: on the last day of the month the open reinvestment item of that month, in cents.
   reinvestmentCents?: number;
   reinvestmentMonth?: string;
+  // Spec 177 FR 19: what a routine swap notice shows (the text is composed when it is created, in the recipient's locale).
+  actorName?: string;
+  requestId?: string;
+  swapEvent?: 'ACCEPTED' | 'CHANGED' | 'REFUSED' | 'REQUEST' | 'TAKEN';
+  swapKind?: 'PASS' | 'SWAP';
+  taskName?: string;
+  theirsName?: string;
+  when?: string;
+  yoursName?: string;
 }
 
 // What a collector hands to the service (FR 30): the service knows nothing about stock or finance.

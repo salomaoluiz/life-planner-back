@@ -27,7 +27,12 @@ export interface IMarkUnitDatasource {
     exceptDueDate: string,
   ): Promise<number>;
   delete(taskId: string, dueDate: string): Promise<boolean>;
+  expireOpenRequests(taskId: string, dueDate: string): Promise<number>;
   find(taskId: string, dueDate: string): Promise<MarkRow | null>;
+  findOverride(
+    taskId: string,
+    dueDate: string,
+  ): Promise<null | Prisma.RoutineTaskTurnOverrideGetPayload<object>>;
   upsert(write: RoutineMarkWrite): Promise<MarkRow>;
 }
 export interface IRoutineMarkDatasource {

@@ -52,6 +52,13 @@ model User {
   routine_marks_made              RoutineTaskMark[]              @relation("RoutineMarkMarkedBy")
   routine_marks_turn              RoutineTaskMark[]              @relation("RoutineMarkTurn")
   routine_rotation_memberships    RoutineTaskRotationMember[]
+  routine_swaps_requested         RoutineSwapRequest[]           @relation("RoutineSwapRequester")
+  routine_swaps_targeted          RoutineSwapRequest[]           @relation("RoutineSwapTarget")
+  routine_swaps_resolved          RoutineSwapRequest[]           @relation("RoutineSwapResolver")
+  routine_swap_dismissals         RoutineSwapRequestDismissal[]
+  routine_overrides_owned         RoutineTaskTurnOverride[]      @relation("RoutineOverrideUser")
+  routine_overrides_previous      RoutineTaskTurnOverride[]      @relation("RoutineOverridePrevious")
+  routine_overrides_changed       RoutineTaskTurnOverride[]      @relation("RoutineOverrideChangedBy")
   trip_travelers                  TripTraveler[]
   tripPlaces                      TripPlace[]
   tripItineraryItems              TripItineraryItem[]
@@ -89,6 +96,7 @@ model Family {
   owner                    User                           @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   members                  FamilyMember[]
   notification_preferences NotificationFamilyPreference[]
+  routine_swap_requests    RoutineSwapRequest[]
 
   @@index([owner_id])
   @@map("families")
@@ -1993,6 +2001,7 @@ enum NotificationType {
   TRAVEL_FX_ALERT
   TRAVEL_CLOSING
   TRAVEL_BUDGET
+  ROUTINE_SWAP
 }
 
 enum NotificationKind {
@@ -2006,6 +2015,7 @@ enum NotificationModule {
   FINANCE
   INVESTMENT
   TRAVEL
+  ROUTINE
 }
 
 enum NotificationItemState {
@@ -2214,6 +2224,8 @@ enum ActivityEntityType {
   ROUTINE
   ROUTINE_TASK
   ROUTINE_TASK_MARK
+  ROUTINE_SWAP_REQUEST
+  ROUTINE_TURN_OVERRIDE
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3595,6 +3607,9 @@ model RoutineTask {
   assignees RoutineTaskAssignee[]
   marks     RoutineTaskMark[]
   rotation  RoutineTaskRotation?
+  swap_requests      RoutineSwapRequest[] @relation("RoutineSwapMain")
+  swap_side_requests RoutineSwapRequest[] @relation("RoutineSwapSide")
+  turn_overrides     RoutineTaskTurnOverride[]
 
   @@index([routine_id])
   @@map("routine_tasks")
@@ -3692,4 +3707,101 @@ model RoutineTaskRotationMember {
   @@unique([task_id, position])
   @@index([user_id])
   @@map("routine_task_rotation_members")
+}
+
+// Spec 177: requests to take (PASS) or swap (SWAP) one occurrence and the per-date turn overrides they write.
+// The partial unique `(task_id, due_date) WHERE status = 'OPEN'` and the partial index on the swap side live only in the SQL migration.
+enum RoutineSwapKind {
+  PASS
+  SWAP
+}
+
+enum RoutineSwapStatus {
+  OPEN
+  ACCEPTED
+  REFUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum RoutineSwapResolution {
+  BY_REQUESTER
+  TASK_EDITED
+  MEMBER_LEFT
+  MARKED
+  SUPERSEDED
+  TIME
+}
+
+enum RoutineTurnOverrideSource {
+  REQUEST
+  DIRECT
+}
+
+model RoutineSwapRequest {
+  id             String                 @id @default(uuid())
+  family_id      String
+  task_id        String
+  due_date       DateTime               @db.Date
+  kind           RoutineSwapKind
+  requester_id   String?
+  target_user_id String?
+  swap_task_id   String?
+  swap_due_date  DateTime?              @db.Date
+  message        String?                @db.VarChar(200)
+  status         RoutineSwapStatus
+  resolution     RoutineSwapResolution?
+  expires_at     DateTime               @db.Timestamptz(6)
+  resolved_by_id String?
+  resolved_at    DateTime?              @db.Timestamptz(6)
+  created_at     DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime               @updatedAt @db.Timestamptz(6)
+
+  family      Family                        @relation(fields: [family_id], references: [id], onDelete: Cascade)
+  task        RoutineTask                   @relation("RoutineSwapMain", fields: [task_id], references: [id], onDelete: Cascade)
+  swap_task   RoutineTask?                  @relation("RoutineSwapSide", fields: [swap_task_id], references: [id], onDelete: Cascade)
+  requester   User?                         @relation("RoutineSwapRequester", fields: [requester_id], references: [id], onDelete: SetNull)
+  target      User?                         @relation("RoutineSwapTarget", fields: [target_user_id], references: [id], onDelete: SetNull)
+  resolved_by User?                         @relation("RoutineSwapResolver", fields: [resolved_by_id], references: [id], onDelete: SetNull)
+  dismissals  RoutineSwapRequestDismissal[]
+  overrides   RoutineTaskTurnOverride[]
+
+  @@index([family_id, status])
+  @@index([target_user_id, status])
+  @@map("routine_swap_requests")
+}
+
+model RoutineSwapRequestDismissal {
+  request_id String
+  user_id    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  request RoutineSwapRequest @relation(fields: [request_id], references: [id], onDelete: Cascade)
+  user    User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([request_id, user_id])
+  @@index([user_id])
+  @@map("routine_swap_request_dismissals")
+}
+
+model RoutineTaskTurnOverride {
+  task_id          String
+  due_date         DateTime                  @db.Date
+  user_id          String
+  previous_user_id String?
+  source           RoutineTurnOverrideSource
+  request_id       String?
+  changed_by_id    String?
+  reason           String?                   @db.VarChar(200)
+  changed_at       DateTime                  @db.Timestamptz(6)
+
+  task          RoutineTask         @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user          User                @relation("RoutineOverrideUser", fields: [user_id], references: [id], onDelete: Cascade)
+  previous_user User?               @relation("RoutineOverridePrevious", fields: [previous_user_id], references: [id], onDelete: SetNull)
+  request       RoutineSwapRequest? @relation(fields: [request_id], references: [id], onDelete: SetNull)
+  changed_by    User?               @relation("RoutineOverrideChangedBy", fields: [changed_by_id], references: [id], onDelete: SetNull)
+
+  @@id([task_id, due_date])
+  @@index([user_id])
+  @@map("routine_task_turn_overrides")
 }

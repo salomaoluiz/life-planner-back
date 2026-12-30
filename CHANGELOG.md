@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.39.0] - 2026-12-30
+
+### Added
+
+- Routine requests (spec 177): on an occurrence that is theirs a member asks one person or the whole family to take it (`PASS`) or proposes a swap with one occurrence of another member in the next 14 days (`SWAP`); `POST /routines/swap-requests`, `.../:id/accept|refuse|cancel`, `GET /routines/swap-requests` and `GET /routines/swap-options`, with the `SWAP_*`, `MESSAGE_TOO_LONG` and `OWNER_NOT_MEMBER` 422 codes and `409 SWAP_REQUEST_NOT_OPEN|STALE`.
+- `PUT /routines/tasks/:taskId/occurrences/:dueDate/owner`: any member changes the owner of one occurrence at once (a per-date override, never the rotation), and `GET /routines/tasks/:taskId/turns` lists the owner, override and request of each due date of a task.
+- The owner of an occurrence follows the per-date overrides everywhere: `GET /routines/day` carries `ownerUserId`, `override`, `request`, `canRequest`, `task.weight` and `summary.incomingRequests`, marks store the overridden turn and `GET /routines/balance` moves the weight to the new owner.
+- `ROUTINE_SWAP` notices (request, answer, direct change) created with the write and pushed by the existing delivery path; request pushes whose request is no longer open are dropped.
+- Migrations `20261231100700_routine_swap_enums` and `20261231100800_routine_swap_requests` (additive: three tables, four enums, enum values); resolved requests are deleted after 90 days by the daily cleanup.
+
 ## [9.38.1] - 2026-12-29
 
 ### Fixed

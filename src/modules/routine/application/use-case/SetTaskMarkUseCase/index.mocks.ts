@@ -12,7 +12,9 @@ export const spies = routineMarkRepositorySpies();
 export const tx = {
   countDoneInRange: jest.fn(),
   delete: jest.fn(),
+  expireOpenRequests: jest.fn(),
   find: jest.fn(),
+  findOverride: jest.fn(),
   upsert: jest.fn(),
 };
 // The order in which the lock and the transaction calls happen.
@@ -29,6 +31,8 @@ beforeEach(async () => {
 
     return 0;
   });
+  tx.findOverride.mockResolvedValue(null);
+  tx.expireOpenRequests.mockResolvedValue(0);
   tx.upsert.mockImplementation(async (write: RoutineMarkWrite) => {
     calls.push('upsert');
 

@@ -15,9 +15,11 @@ import {
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineRotationUnit,
+  RoutineSwapResolution,
 } from '@routine/domain/enum';
 import {
   IRoutineRepository,
+  IRoutineSwapRepository,
   RoutineRotationWrite,
   RoutineTaskUpdate,
 } from '@routine/domain/repository';
@@ -32,6 +34,7 @@ import {
   assertDates,
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
+import { overrideStillValid, ownershipChanged } from '@routine/domain/service/SwapCascade';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -45,7 +48,10 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
   UpdateTaskInput,
   RoutineTaskEntity
 > {
-  constructor(@Inject('IRoutineRepository') private readonly routines: IRoutineRepository) {}
+  constructor(
+    @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
+    @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
+  ) {}
 
   private async archive(task: RoutineTaskEntity, archived: boolean): Promise<RoutineTaskEntity> {
     if (archived === (task.archivedAt !== null)) {
@@ -53,7 +59,12 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
     }
 
     if (archived) {
-      return this.routines.updateTask(task.id, { archivedAt: new Date() });
+      const archivedTask = await this.routines.updateTask(task.id, { archivedAt: new Date() });
+
+      // Spec 177 FR 17: archiving cancels the OPEN requests; the overrides stay (they come back with the reactivation).
+      await this.swaps.cancelOpenForTask(task.id, RoutineSwapResolution.TASK_EDITED);
+
+      return archivedTask;
     }
 
     // Reactivating checks the name rule and the limit again.
@@ -161,8 +172,41 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.TASK_ARCHIVED, 'The task is archived');
       }
 
-      return this.routines.updateTask(task.id, await this.changes(task, routine, input));
+      const updated = await this.routines.updateTask(
+        task.id,
+        await this.changes(task, routine, input),
+      );
+
+      if (routine.owner === OwnerType.FAMILY) {
+        await this.afterEdit(task, updated, routine, input);
+      }
+
+      return updated;
     });
+  }
+
+  // Spec 177 FR 16: a change of who owns what cancels the task's OPEN requests; overrides that no longer hold are deleted
+  // (an end date before an override date included). Name, note, time and weight keep both. It runs in the transaction of the
+  // route, after the task row was updated (that update holds the row lock a concurrent accept waits on, then finds it stale).
+  private async afterEdit(
+    before: RoutineTaskEntity,
+    after: RoutineTaskEntity,
+    routine: RoutineEntity,
+    input: Input,
+  ): Promise<void> {
+    const changed = ownershipChanged(before, after, input.clock.today);
+
+    if (changed) {
+      await this.swaps.cancelOpenForTask(after.id, RoutineSwapResolution.TASK_EDITED);
+    }
+
+    if (changed || before.endDate !== after.endDate) {
+      const memberIds = await input.loadMemberIds(routine.ownerId);
+
+      await this.swaps.deleteOverridesOutsideSchedule(after.id, (override) =>
+        overrideStillValid(after, override, memberIds),
+      );
+    }
   }
 
   private async rotationChange(params: {

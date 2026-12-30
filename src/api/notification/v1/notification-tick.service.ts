@@ -16,6 +16,7 @@ import { CleanupNotificationsUseCase } from '@notification/application/use-case/
 import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
 import { CreateSummaryNoticeUseCase } from '@notification/application/use-case/CreateSummaryNoticeUseCase';
 import { CreateUrgentNoticesUseCase } from '@notification/application/use-case/CreateUrgentNoticesUseCase';
+import { DropStaleSwapDeliveriesUseCase } from '@notification/application/use-case/DropStaleSwapDeliveriesUseCase';
 import {
   DueNotificationUser,
   FindDueNotificationUsersUseCase,
@@ -27,6 +28,8 @@ import { NotificationItemInput } from '@notification/domain/entity/NotificationI
 import { NotificationPreferences } from '@notification/domain/entity/NotificationPreferences';
 import { filterItemsForUser, ownerKey } from '@notification/domain/service/NoticeFilter';
 import { isInsideQuietHours, localMoment } from '@notification/domain/service/NotificationClock';
+import { CleanupSwapRequestsUseCase } from '@routine/application/use-case/CleanupSwapRequestsUseCase';
+import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/FilterOpenSwapRequestsUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { ILogger, LogLevel } from '@shared/infra/logger/types';
 
@@ -38,6 +41,7 @@ const REMINDER_WINDOW_MS = 60 * 60_000;
 
 const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
   'MARKET_DATA_SOURCE',
+  'ROUTINE_SWAP',
   'TRAVEL_BUDGET',
   'TRAVEL_DAY_EXPENSES',
   'TRAVEL_FX_ALERT',
@@ -45,6 +49,7 @@ const SUMMARY_EXCLUDED = new Set<NotificationItemInput['type']>([
 const URGENT_EXCLUDED = new Set<NotificationItemInput['type']>([
   'FINANCE_INBOX',
   'INVESTMENT_REVIEW_DUE',
+  'ROUTINE_SWAP',
   'TRAVEL_BOOKING',
   'TRAVEL_CLOSING',
   'TRAVEL_PREPARATION',
@@ -64,7 +69,7 @@ interface Target {
   user: DueNotificationUser;
 }
 
-// Spec 124 FR 26, 29: the six steps (spec 157 adds `reminders` before `deliveries`) of one tick (spec 131 adds `resends` between `deliveries` and `receipts`). It lives in `src/api` because it combines modules (family access, stock
+// Spec 124 FR 26, 29: the six steps (spec 157 adds `reminders` before `deliveries`, spec 177 `staleSwap` right before them) of one tick (spec 131 adds `resends` between `deliveries` and `receipts`). It lives in `src/api` because it combines modules (family access, stock
 // and finance collectors, the notification use cases). Every step is isolated: one failure never stops the others, and the
 // first error is rethrown at the end so the scheduler reports it (job tag `notification-tick`). Logs carry counts only.
 @Injectable()
@@ -77,6 +82,9 @@ export class NotificationTickService {
     private readonly createReminderNoticesUseCase: CreateReminderNoticesUseCase,
     private readonly createSummaryNoticeUseCase: CreateSummaryNoticeUseCase,
     private readonly createUrgentNoticesUseCase: CreateUrgentNoticesUseCase,
+    private readonly cleanupSwapRequestsUseCase: CleanupSwapRequestsUseCase,
+    private readonly dropStaleSwapDeliveriesUseCase: DropStaleSwapDeliveriesUseCase,
+    private readonly filterOpenSwapRequestsUseCase: FilterOpenSwapRequestsUseCase,
     private readonly financeInboxNoticeCollector: FinanceInboxNoticeCollector,
     private readonly financeNoticeCollector: FinanceNoticeCollector,
     private readonly findDueNotificationUsersUseCase: FindDueNotificationUsersUseCase,
@@ -99,6 +107,7 @@ export class NotificationTickService {
       ['summaries', async () => this.runSummaries(now)],
       ['urgent', async () => this.runUrgent(now)],
       ['reminders', async () => this.runReminders(now)],
+      ['staleSwap', async () => this.dropStaleSwap(now)],
       ['deliveries', async () => this.sendPendingDeliveriesUseCase.execute({ now })],
       ['resends', async () => this.resendUnconfirmedDeliveriesUseCase.execute({ now })],
       ['receipts', async () => this.checkExpoReceiptsUseCase.execute({ now })],
@@ -140,10 +149,20 @@ export class NotificationTickService {
     }
 
     const result = await this.cleanupNotificationsUseCase.execute({ now });
+    // Spec 177 section 13: resolved swap requests older than 90 days go with the daily cleanup.
+    const swapRequests = await this.cleanupSwapRequestsUseCase.execute({ now });
 
     this.cleanedOn = day;
 
-    return result;
+    return { ...result, swapRequests };
+  }
+
+  // Spec 177 FR 19: the pushes that announce a swap request that is not OPEN any more are dropped before the deliveries go out.
+  private async dropStaleSwap(now: Date): Promise<number> {
+    return this.dropStaleSwapDeliveriesUseCase.execute({
+      now,
+      openIds: async (ids) => this.filterOpenSwapRequestsUseCase.execute({ ids, now }),
+    });
   }
 
   async preview(

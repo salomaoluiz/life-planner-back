@@ -1,6 +1,6 @@
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
 
-import { composeSummary, composeUrgent, testPushTitle } from './index';
+import { composeEvent, composeSummary, composeUrgent, testPushTitle } from './index';
 
 function item(
   overrides: { description?: string } & Partial<NotificationItemInput> = {},
@@ -222,5 +222,40 @@ describe('composeUrgent for MARKET_DATA_SOURCE (spec 132 FR 21)', () => {
     expect(composeUrgent(market({ reason: 'BRAPI_RESERVED' }), 'pt-BR').items[0].dedupeKey).toBe(
       'MARKET_DATA_SOURCE:BRAPI_RESERVED:2026-11:2026-11-23',
     );
+  });
+});
+
+describe('routine swap notices (spec 177)', () => {
+  const swap = item({
+    module: 'ROUTINE',
+    route: '/routines/today?date=2026-11-23&request=r1',
+    sourceId: 'r1:REQUEST',
+    type: 'ROUTINE_SWAP',
+  });
+  const swapItem = {
+    ...swap,
+    snapshot: {
+      actorName: 'Marina',
+      description: 'Lixo',
+      swapEvent: 'REQUEST' as const,
+      swapKind: 'PASS' as const,
+      taskName: 'Lixo',
+      when: 'hoje 20:00',
+    },
+  };
+
+  it('SHOULD compose an event notice from the swap catalog with one item AND no task text in a summary', () => {
+    const notice = composeEvent(swapItem, 'pt-BR');
+
+    expect(notice.title).toContain('Marina pede para você pegar uma tarefa');
+    expect(notice.items).toHaveLength(1);
+    expect(notice.items[0]).toMatchObject({
+      dedupeKey: 'ROUTINE_SWAP:r1:REQUEST:2026-11-23',
+      position: 0,
+    });
+  });
+
+  it('SHOULD route composeUrgent of a ROUTINE_SWAP item to the same text', () => {
+    expect(composeUrgent(swapItem, 'en-US')).toEqual(composeEvent(swapItem, 'en-US'));
   });
 });

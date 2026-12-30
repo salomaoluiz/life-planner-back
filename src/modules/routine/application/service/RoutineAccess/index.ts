@@ -8,8 +8,24 @@ import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineRepository } from '@routine/domain/repository';
 import { ARCHIVED_FAMILY_MESSAGE } from '@shared/domain/error/FamilyArchived';
 
-export function routineRefusal(code: string, message: string): UnprocessableEntityException {
-  return new UnprocessableEntityException({ code, message, statusCode: 422 });
+// Spec 176-177: a stale write (the assignees, a swap request that changed) is a 409, every other rule is a 422.
+const CONFLICT_CODES: RoutineErrorCode[] = [
+  RoutineErrorCode.SWAP_REQUEST_NOT_OPEN,
+  RoutineErrorCode.SWAP_REQUEST_STALE,
+  RoutineErrorCode.TASK_ASSIGNEES_CHANGED,
+];
+
+export function routineRefusal(
+  code: string,
+  message: string,
+  details?: Record<string, string>,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code,
+    ...(details ? { details } : {}),
+    message,
+    statusCode: 422,
+  });
 }
 
 // The domain throws `RoutineError`; the HTTP answer is a 422 with its code.
@@ -28,11 +44,16 @@ export async function withRoutineErrors<T>(work: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof RoutineError) {
       // Spec 176: a stale write is a 409, every other rule is a 422.
-      if (error.code === RoutineErrorCode.TASK_ASSIGNEES_CHANGED) {
-        throw new ConflictException({ code: error.code, message: error.message, statusCode: 409 });
+      if (CONFLICT_CODES.includes(error.code)) {
+        throw new ConflictException({
+          code: error.code,
+          ...(error.details ? { details: error.details } : {}),
+          message: error.message,
+          statusCode: 409,
+        });
       }
 
-      throw routineRefusal(error.code, error.message);
+      throw routineRefusal(error.code, error.message, error.details);
     }
 
     throw error;

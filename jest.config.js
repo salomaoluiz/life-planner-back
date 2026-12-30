@@ -46,7 +46,12 @@ module.exports = {
   preset: 'ts-jest',
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
   testEnvironment: 'node',
-  testPathIgnorePatterns: ['/node_modules/', '/tests/', '\\.perf\\.test\\.ts$'],
+  testPathIgnorePatterns: [
+    '/node_modules/',
+    '/tests/',
+    '\\.perf\\.test\\.ts$',
+    '/\\.claude/worktrees/',
+  ],
   testRegex: '.*\\.test\\.ts$',
   workerIdleMemoryLimit: '1GB',
   transform: {

@@ -10,7 +10,10 @@ import {
   RoutineMarkStatus,
   RoutineRotationUnit,
   RoutineSkipReasonKey,
+  RoutineSwapKind,
+  RoutineSwapStatus,
   RoutineTimeKind,
+  RoutineTurnOverrideSource,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -32,6 +35,28 @@ export const ListQuerySchema = z.object({
 export const DayQueryApiSchema = z.object({
   date: DaySchema.optional(),
   ownerId: z.uuid().optional(),
+});
+
+// Spec 177: the query strings and the strict bodies of the swap routes (the rules live in the use cases).
+export const SwapRequestsQueryApiSchema = z.object({ familyId: z.uuid().optional() });
+export const SwapOptionsQueryApiSchema = z.object({ familyId: z.uuid(), userId: z.uuid() });
+export const TaskTurnsQueryApiSchema = z.object({
+  from: DaySchema.optional(),
+  to: DaySchema.optional(),
+});
+export const OccurrenceDateParamApiSchema = DaySchema;
+export const CreateSwapRequestBodyApiSchema = z.strictObject({
+  dueDate: DaySchema,
+  kind: z.enum(RoutineSwapKind),
+  message: z.string().max(2000).nullable().optional(),
+  swapDueDate: DaySchema.nullable().optional(),
+  swapTaskId: z.uuid().nullable().optional(),
+  targetUserId: z.uuid().nullable().optional(),
+  taskId: z.uuid(),
+});
+export const SetOwnerBodyApiSchema = z.strictObject({
+  reason: z.string().max(2000).nullable().optional(),
+  userId: z.uuid(),
 });
 
 // Spec 176: `GET /routines/balance`.
@@ -118,9 +143,30 @@ const MarkApiSchema = z.strictObject({
   // Spec 176: the task weight stored with the mark (null: personal or older mark).
   weight: z.number().int().nullable(),
 });
+// Spec 177: the per-date override of the owner and the viewer's outgoing request on the occurrence (main side).
+const OccurrenceOverrideApiSchema = z.strictObject({
+  changedById: z.string().nullable(),
+  previousUserId: z.string().nullable(),
+  source: z.enum(RoutineTurnOverrideSource),
+  userId: z.string(),
+});
+const OccurrenceRequestApiSchema = z.strictObject({
+  expiresAt: z.string(),
+  id: z.uuid(),
+  kind: z.enum(RoutineSwapKind),
+  nobodyLeft: z.boolean().optional(),
+  refusedById: z.string().nullable().optional(),
+  status: z.enum(RoutineSwapStatus),
+  targetUserId: z.string().nullable(),
+});
 const OccurrenceApiSchema = z.strictObject({
+  canRequest: z.boolean(),
   dueDate: DaySchema,
   mark: MarkApiSchema.nullable(),
+  override: OccurrenceOverrideApiSchema.nullable(),
+  // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
+  ownerUserId: z.string().nullable(),
+  request: OccurrenceRequestApiSchema.nullable(),
   routineId: z.uuid(),
   state: z.enum(OccurrenceStateValue),
   task: z.strictObject({
@@ -132,6 +178,8 @@ const OccurrenceApiSchema = z.strictObject({
     rotationNext: z.strictObject({ date: DaySchema, userId: z.string() }).nullable(),
     rotationUnit: z.enum(RoutineRotationUnit).nullable(),
     time: TimeApiSchema,
+    // Spec 177 (additive): the effort, so the change-owner modal can show the planned load before and after.
+    weight: z.number().int(),
   }),
   taskId: z.uuid(),
   turnUserId: z.string().nullable(),
@@ -152,6 +200,8 @@ const DayApiSchema = z.strictObject({
   summary: z.strictObject({
     done: z.number().int(),
     due: z.number().int(),
+    // Spec 177: OPEN, not expired requests the viewer can accept or refuse.
+    incomingRequests: z.number().int(),
     skipped: z.number().int(),
   }),
   // Additive to the spec contract: the user's time zone, so the client can recompute OVERDUE every minute.
@@ -227,6 +277,77 @@ const BalanceApiSchema = z.strictObject({
   }),
 });
 const MarkItemApiSchema = z.strictObject({ item: OccurrenceApiSchema });
+
+// Spec 177: requests to take or swap one occurrence, their answers and the per-date overrides they write.
+const SwapPersonApiSchema = z.strictObject({ id: z.string(), name: z.string() });
+const SwapOccurrenceApiSchema = z.strictObject({
+  dueDate: DaySchema,
+  routineId: z.string(),
+  routineName: z.string(),
+  taskId: z.string(),
+  taskName: z.string(),
+  time: TimeApiSchema,
+  weight: z.number().int(),
+});
+const SwapRequestApiSchema = z.strictObject({
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  familyId: z.string(),
+  id: z.uuid(),
+  kind: z.enum(RoutineSwapKind),
+  message: z.string().nullable(),
+  nobodyLeft: z.boolean(),
+  occurrence: SwapOccurrenceApiSchema,
+  // Null when the user left.
+  requester: SwapPersonApiSchema.nullable(),
+  resolvedAt: z.string().nullable(),
+  resolvedBy: SwapPersonApiSchema.nullable(),
+  status: z.enum(RoutineSwapStatus),
+  swapOccurrence: SwapOccurrenceApiSchema.nullable(),
+  // Null = open to the family (PASS) or the user left.
+  target: SwapPersonApiSchema.nullable(),
+});
+const OverrideApiSchema = z.strictObject({
+  changedAt: z.string(),
+  changedById: z.string().nullable(),
+  dueDate: DaySchema,
+  previousUserId: z.string().nullable(),
+  reason: z.string().nullable(),
+  source: z.enum(RoutineTurnOverrideSource),
+  taskId: z.string(),
+  userId: z.string(),
+});
+const SwapRequestsApiSchema = z.strictObject({
+  incoming: z.array(SwapRequestApiSchema),
+  outgoing: z.array(SwapRequestApiSchema),
+});
+const SwapRequestItemApiSchema = z.strictObject({ item: SwapRequestApiSchema });
+const SwapAcceptApiSchema = z.strictObject({
+  item: SwapRequestApiSchema,
+  overrides: z.array(OverrideApiSchema),
+});
+const SwapOptionsApiSchema = z.strictObject({ items: z.array(SwapOccurrenceApiSchema) });
+const OwnerChangeApiSchema = z.strictObject({ override: OverrideApiSchema.nullable() });
+const TaskTurnsApiSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      canRequest: z.boolean(),
+      dueDate: DaySchema,
+      override: OverrideApiSchema.nullable(),
+      ownerUserId: z.string().nullable(),
+      request: SwapRequestApiSchema.nullable(),
+    }),
+  ),
+  task: z.strictObject({
+    familyId: z.string().nullable(),
+    id: z.string(),
+    name: z.string(),
+    routineId: z.string(),
+    routineName: z.string(),
+    time: TimeApiSchema,
+    weight: z.number().int(),
+  }),
+});
 const RoutinesApiSchema = z.strictObject({
   counts: z.strictObject({ active: z.number().int(), archived: z.number().int() }),
   items: z.array(RoutineApiSchema),
@@ -246,17 +367,27 @@ export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
 export type DayApiType = z.infer<typeof DayApiSchema>;
 export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
+export type OverrideApiType = z.infer<typeof OverrideApiSchema>;
 export type RoutineApiType = z.infer<typeof RoutineApiSchema>;
 export type RoutineDetailApiType = z.infer<typeof RoutineDetailApiSchema>;
 export type RoutineItemApiType = z.infer<typeof RoutineItemApiSchema>;
 export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
+export type SwapOccurrenceApiType = z.infer<typeof SwapOccurrenceApiSchema>;
+export type SwapRequestApiType = z.infer<typeof SwapRequestApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
 export type TaskItemApiType = z.infer<typeof TaskItemApiSchema>;
+export type TaskTurnsApiType = z.infer<typeof TaskTurnsApiSchema>;
 
 export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
 export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
+export class OwnerChangeOutput extends createZodDto(OwnerChangeApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}
 export class RoutineItemOutput extends createZodDto(RoutineItemApiSchema) {}
 export class RoutinesOutput extends createZodDto(RoutinesApiSchema) {}
+export class SwapAcceptOutput extends createZodDto(SwapAcceptApiSchema) {}
+export class SwapOptionsOutput extends createZodDto(SwapOptionsApiSchema) {}
+export class SwapRequestItemOutput extends createZodDto(SwapRequestItemApiSchema) {}
+export class SwapRequestsOutput extends createZodDto(SwapRequestsApiSchema) {}
 export class TaskItemOutput extends createZodDto(TaskItemApiSchema) {}
+export class TaskTurnsOutput extends createZodDto(TaskTurnsApiSchema) {}

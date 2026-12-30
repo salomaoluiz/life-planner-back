@@ -133,8 +133,107 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
   };
 }
 
+// Spec 177 FR 25: kind, status, the two occurrences, who asked, who was asked and the note; names only.
+async function routineSwapRequest(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.routineSwapRequest.findUnique({
+    include: {
+      requester: { select: { name: true } },
+      swap_task: { select: { name: true } },
+      target: { select: { name: true } },
+      task: { select: { name: true, routine: { select: { name: true } } } },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    bookingDate: day(row.due_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_SWAP_REQUEST,
+    fields: {
+      dueDate: day(row.due_date),
+      kind: row.kind,
+      message: row.message,
+      requester: row.requester?.name ?? null,
+      routine: row.task.routine.name,
+      status: row.status,
+      swapDueDate: day(row.swap_due_date) ?? null,
+      swapTask: row.swap_task?.name ?? null,
+      target: row.target?.name ?? null,
+      task: row.task.name,
+    },
+    label: row.task.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, 'FAMILY', row.family_id)],
+  };
+}
+// Spec 177 FR 25 and decision 8: the entity id is `<taskId>:<dueDate>`. The snapshot carries the task, the date, who had it
+// (the override's previous owner) and who has it now (the override, else the single assignee; a rotation turn without an
+// override shows no name, the history of the change itself says it went back).
+async function routineTurnOverride(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const split = id.lastIndexOf(':');
+  const taskId = id.slice(0, Math.max(split, 0));
+  const dueDate = id.slice(split + 1);
+
+  if (split <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return null;
+  }
+
+  const row = await client.routineTask.findUnique({
+    include: {
+      assignees: { include: { user: { select: { name: true } } } },
+      routine: { select: { name: true, owner: true, owner_id: true } },
+      turn_overrides: {
+        include: {
+          previous_user: { select: { name: true } },
+          user: { select: { name: true } },
+        },
+        where: { due_date: new Date(`${dueDate}T00:00:00.000Z`) },
+      },
+    },
+    relationLoadStrategy: 'join',
+    where: { id: taskId },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  const [override] = row.turn_overrides;
+  const single = row.assignees.length === 1 ? row.assignees[0].user.name : null;
+
+  return {
+    bookingDate: dueDate,
+    entityId: id,
+    entityType: ActivityEntityType.ROUTINE_TURN_OVERRIDE,
+    fields: {
+      dueDate,
+      from: override?.previous_user?.name ?? null,
+      reason: override?.reason ?? null,
+      routine: row.routine.name,
+      task: row.name,
+      to: override ? override.user.name : single,
+    },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.routine.owner, row.routine.owner_id)],
+  };
+}
+
 export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ROUTINE]: routine,
+  [ActivityEntityType.ROUTINE_SWAP_REQUEST]: routineSwapRequest,
   [ActivityEntityType.ROUTINE_TASK]: routineTask,
   [ActivityEntityType.ROUTINE_TASK_MARK]: routineTaskMark,
+  [ActivityEntityType.ROUTINE_TURN_OVERRIDE]: routineTurnOverride,
 };

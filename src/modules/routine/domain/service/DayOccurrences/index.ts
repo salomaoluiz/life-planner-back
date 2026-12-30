@@ -1,6 +1,8 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
+import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   OccurrenceStateValue,
   ROUTINE_MARK_WINDOW_DAYS,
@@ -10,13 +12,21 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineSwapKind,
+  RoutineSwapStatus,
   RoutineTimeKind,
+  SWAP_FEEDBACK_HOURS,
 } from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
+import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
-import { nextAfter, turnOn } from '@routine/domain/service/RotationTurn';
+import { nextAfter } from '@routine/domain/service/RotationTurn';
 import { nameKey } from '@routine/domain/service/RoutineRules';
 import { dueDatesBetween, isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
+import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
+import { assertRequestable } from '@routine/domain/service/SwapRules';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface DayResult {
   items: OccurrenceData[];
@@ -26,13 +36,22 @@ export interface DayResult {
   weekGoals: OccurrenceData[];
 }
 export interface OccurrenceData {
+  // Spec 177: the viewer can ask someone to take it (FR 2), without a time zone check beyond the user's clock.
+  canRequest: boolean;
   dueDate: string;
   mark: null | RoutineTaskMarkEntity;
+  // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
+  ownerUserId: null | string;
+  // Spec 177 FR 4: the per-date override, when there is one.
+  override: null | RoutineTurnOverride;
+  // Spec 177: the viewer's outgoing request on this occurrence (main side), OPEN or resolved in the last 24 h.
+  request: null | RoutineSwapRequestEntity;
   // Spec 175: the next due day and its person, only for a rotation by occurrence.
   rotationNext: { date: string; userId: string } | null;
   state: OccurrenceStateValue;
   task: DayTask;
-  // Spec 175: the person whose turn it is (the stored one when marked); null without a rotation.
+  // Spec 175: the person whose turn it is (the stored one when marked); null without a rotation. Spec 177: after overrides,
+  // and filled for a single assignee only when the occurrence has an override.
   turnUserId: null | string;
   week: { done: number; target: number } | null;
 }
@@ -71,23 +90,137 @@ function sortKey(task: DayTask): string {
   return time.kind === RoutineTimeKind.PERIOD ? `1-${PERIOD_RANK[time.period]}` : '2';
 }
 
-// Spec 175 FR 11-12: a marked occurrence keeps the stored turn, an unmarked one gets the computed turn of its date.
-export function rotationFields(
+// Spec 175 FR 11-12 and spec 177 FR 1, 5: a marked occurrence keeps the stored turn, an unmarked one gets the owner of its date
+// (override, rotation turn, single assignee).
+export function ownerFields(
   task: DayTask | RoutineTaskEntity,
   dueDate: string,
   mark: null | RoutineTaskMarkEntity,
-): Pick<OccurrenceData, 'rotationNext' | 'turnUserId'> {
+  overrides: ReadonlyMap<string, RoutineTurnOverride> = new Map(),
+): Pick<OccurrenceData, 'override' | 'ownerUserId' | 'rotationNext' | 'turnUserId'> {
   const rotation = task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
+  const weekly = task.frequency.kind === RoutineFrequencyKind.TIMES_PER_WEEK;
+  const override = weekly ? null : (overrides.get(ownerKey(task.id, dueDate)) ?? null);
+  const owner = ownerOn(task, rotation, overrides, dueDate);
+  const turn = rotation !== null || override !== null ? owner : null;
 
-  if (rotation === null) {
-    return { rotationNext: null, turnUserId: mark?.turnUserId ?? null };
+  return {
+    override,
+    ownerUserId: mark?.turnUserId ?? owner,
+    rotationNext:
+      rotation !== null && rotation.unit === RoutineRotationUnit.OCCURRENCE
+        ? nextWithOverride(task, rotation, dueDate, overrides)
+        : null,
+    turnUserId: mark ? mark.turnUserId : turn,
+  };
+}
+
+function nextWithOverride(
+  task: DayTask | RoutineTaskEntity,
+  rotation: NonNullable<RoutineTaskEntity['rotation']>,
+  dueDate: string,
+  overrides: ReadonlyMap<string, RoutineTurnOverride>,
+): OccurrenceData['rotationNext'] {
+  const next = nextAfter(task, rotation, dueDate);
+
+  if (next === null) {
+    return null;
   }
 
   return {
-    rotationNext:
-      rotation.unit === RoutineRotationUnit.OCCURRENCE ? nextAfter(task, rotation, dueDate) : null,
-    turnUserId: mark ? mark.turnUserId : turnOn(task, rotation, dueDate),
+    date: next.date,
+    userId: overrides.get(ownerKey(task.id, next.date))?.userId ?? next.userId,
   };
+}
+// The request the viewer sent on this occurrence: the OPEN one, else the latest resolved in the last 24 h (ACCEPTED or REFUSED).
+export function viewerRequest(
+  requests: RoutineSwapRequestEntity[],
+  input: { dueDate: string; now: Date; taskId: string; viewerId: null | string },
+): null | RoutineSwapRequestEntity {
+  const { dueDate, now, taskId, viewerId } = input;
+  const since = now.getTime() - SWAP_FEEDBACK_HOURS * 3_600_000;
+  const mine = requests.filter(
+    (request) =>
+      viewerId !== null &&
+      request.requesterId === viewerId &&
+      request.taskId === taskId &&
+      request.dueDate === dueDate,
+  );
+  const open = mine.find((request) => effectiveStatus(request, now) === RoutineSwapStatus.OPEN);
+
+  if (open) {
+    return open;
+  }
+
+  return (
+    mine
+      .filter(
+        (request) =>
+          (request.status === RoutineSwapStatus.ACCEPTED ||
+            request.status === RoutineSwapStatus.REFUSED) &&
+          request.resolvedAt !== null &&
+          request.resolvedAt.getTime() >= since,
+      )
+      .sort((a, b) => (b.resolvedAt as Date).getTime() - (a.resolvedAt as Date).getTime())[0] ??
+    null
+  );
+}
+// True when an OPEN request already holds the occurrence, as the main or the swap side.
+export function inOpenRequest(
+  requests: RoutineSwapRequestEntity[],
+  taskId: string,
+  dueDate: string,
+  now: Date,
+): boolean {
+  return requests.some(
+    (request) =>
+      effectiveStatus(request, now) === RoutineSwapStatus.OPEN &&
+      ((request.taskId === taskId && request.dueDate === dueDate) ||
+        (request.kind === RoutineSwapKind.SWAP &&
+          request.swapTaskId === taskId &&
+          request.swapDueDate === dueDate)),
+  );
+}
+// Spec 177 FR 2 as a boolean for the viewer (the same rules that `assertRequestable` throws for).
+export function requestable(input: {
+  dueDate: string;
+  mark: null | RoutineTaskMarkEntity;
+  open: boolean;
+  owner: null | string;
+  routineIsFamily: boolean;
+  state: OccurrenceStateValue;
+  task: RoutineTaskEntity;
+  today: string;
+  viewerId: null | string;
+}): boolean {
+  const { dueDate, mark, open, owner, routineIsFamily, state, task, today, viewerId } = input;
+
+  if (viewerId === null) {
+    return false;
+  }
+
+  try {
+    assertRequestable({
+      dueDate,
+      marked: mark !== null,
+      openRequestOnOccurrence: open,
+      owner,
+      requesterId: viewerId,
+      rotation: task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null,
+      routineIsFamily,
+      state,
+      task,
+      today,
+    });
+
+    return true;
+  } catch (error) {
+    if (error instanceof RoutineError) {
+      return false;
+    }
+
+    throw error;
+  }
 }
 
 // Spec 174 FR 8-12, 20-25 (data part): the occurrences of a day from the active tasks, the marks and the user's clock.
@@ -95,9 +228,18 @@ export function build(input: {
   clock: LocalClock;
   date: string;
   marks: RoutineTaskMarkEntity[];
+  // Spec 177: the per-date overrides of the window (key `ownerKey`) and the requests the viewer can see.
+  now?: Date;
+  overrides?: ReadonlyMap<string, RoutineTurnOverride>;
+  requests?: RoutineSwapRequestEntity[];
   tasks: DayTask[];
+  viewerId?: null | string;
 }): DayResult {
   const { clock, date, marks, tasks } = input;
+  const now = input.now ?? new Date();
+  const overrides = input.overrides ?? new Map<string, RoutineTurnOverride>();
+  const requests = input.requests ?? [];
+  const viewerId = input.viewerId ?? null;
   const today = clock.today;
   const isToday = date === today;
   const markByKey = new Map(marks.map((mark) => [keyOf(mark.taskId, mark.dueDate), mark]));
@@ -118,7 +260,28 @@ export function build(input: {
       ? OccurrenceStateValue.PENDING
       : occurrenceState({ clock, dueDate, mark, time: task.time });
 
-    return { dueDate, mark, state, task, week, ...rotationFields(task, dueDate, mark) };
+    const fields = ownerFields(task, dueDate, mark, overrides);
+
+    return {
+      canRequest: requestable({
+        dueDate,
+        mark,
+        open: inOpenRequest(requests, task.id, dueDate, now),
+        owner: fields.ownerUserId,
+        routineIsFamily: task.routine.ownerType === OwnerType.FAMILY,
+        state,
+        task,
+        today,
+        viewerId,
+      }),
+      dueDate,
+      mark,
+      request: viewerRequest(requests, { dueDate, now, taskId: task.id, viewerId }),
+      state,
+      task,
+      week,
+      ...fields,
+    };
   }
 
   for (const task of tasks) {
@@ -187,12 +350,14 @@ export function build(input: {
     }
 
     weekGoals.push({
+      canRequest: false,
       dueDate: done[0].dueDate,
       mark: done[0],
+      request: null,
       state: OccurrenceStateValue.DONE,
       task,
       week: counters,
-      ...rotationFields(task, done[0].dueDate, done[0]),
+      ...ownerFields(task, done[0].dueDate, done[0], overrides),
     });
   }
 

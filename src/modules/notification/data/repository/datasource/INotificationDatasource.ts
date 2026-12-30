@@ -47,6 +47,7 @@ export interface INotificationDatasource {
     userId: string;
   }): Promise<NoticePageRow[]>;
   findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]>;
+  findPendingSwapRequestDeliveries(limit: number): Promise<SwapRequestDeliveryRow[]>;
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<NotificationDelivery[]>;
   getUnreadStats(
     userId: string,
@@ -92,4 +93,10 @@ export interface ResendRow {
   resend_count: number;
   stop: boolean;
   time_zone: null | string;
+}
+
+// Spec 177: the id of a PENDING delivery with the snapshot of the item that announces a swap request.
+export interface SwapRequestDeliveryRow {
+  id: string;
+  notification: { items: { snapshot: unknown }[] };
 }

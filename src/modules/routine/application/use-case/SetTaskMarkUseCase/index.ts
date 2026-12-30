@@ -8,6 +8,7 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   RoutineAssignmentMode,
   RoutineErrorCode,
@@ -15,11 +16,11 @@ import {
   RoutineMarkStatus,
 } from '@routine/domain/enum';
 import { IRoutineMarkRepository, RoutineMarkWrite } from '@routine/domain/repository';
-import { OccurrenceData, rotationFields } from '@routine/domain/service/DayOccurrences';
+import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { weekBounds } from '@routine/domain/service/LocalDay';
 import { assertDate, assertDoneBy, markId, normalizeSkip } from '@routine/domain/service/MarkRules';
+import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
-import { turnOn } from '@routine/domain/service/RotationTurn';
 import { isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -102,14 +103,26 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
           throw routineRefusal(RoutineErrorCode.WEEK_TARGET_REACHED, 'The weekly target is met');
         }
 
-        // Spec 175 FR 12: a rotation task stores the turn; a replace keeps the one stored at the first write.
+        // Spec 175 FR 12 and spec 177 FR 5: a rotation task, or any occurrence with an override, stores its owner; a replace
+        // keeps the one stored at the first write.
         const existing = await tx.find(task.id, input.dueDate);
+        const override = await tx.findOverride(task.id, input.dueDate);
+        const rotation =
+          task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
+        const overrides = new Map<string, RoutineTurnOverride>(
+          override ? [[ownerKey(task.id, input.dueDate), override]] : [],
+        );
         const turnUserId =
-          task.assignmentMode === RoutineAssignmentMode.ROTATION && task.rotation !== null
-            ? (existing?.turnUserId ?? turnOn(task, task.rotation, input.dueDate))
-            : null;
+          existing?.turnUserId ??
+          (rotation !== null || override !== null
+            ? ownerOn(task, rotation, overrides, input.dueDate)
+            : null);
+        const mark = await tx.upsert({ ...write, turnUserId });
 
-        return { mark: await tx.upsert({ ...write, turnUserId }), others };
+        // Spec 177 FR 10: marking (or skipping) closes the OPEN requests that hold this occurrence.
+        await tx.expireOpenRequests(task.id, input.dueDate);
+
+        return { mark, others, overrides };
       });
       const dayTask: DayTask = {
         ...task,
@@ -125,8 +138,10 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
       };
 
       return {
+        canRequest: false,
         dueDate: input.dueDate,
         mark: result.mark,
+        request: null,
         state: occurrenceState({
           clock: input.clock,
           dueDate: input.dueDate,
@@ -134,7 +149,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
           time: task.time,
         }),
         task: dayTask,
-        ...rotationFields(task, input.dueDate, result.mark),
+        ...ownerFields(task, input.dueDate, result.mark, result.overrides),
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });

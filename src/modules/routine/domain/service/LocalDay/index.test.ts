@@ -2,6 +2,7 @@ import {
   addDays,
   clockIn,
   daysBetween,
+  localInstant,
   periodsBetween,
   periodStart,
   resolveTimeZone,
@@ -63,5 +64,30 @@ describe('LocalDay', () => {
     expect(periodsBetween('2027-01-04', '2026-12-21', 'WEEK')).toBe(-2);
     expect(periodsBetween('2026-12-31', '2027-01-01', 'MONTH')).toBe(1);
     expect(periodsBetween('2027-02-01', '2026-11-30', 'MONTH')).toBe(-3);
+  });
+
+  it('SHOULD invert clockIn with localInstant (UTC-3, UTC+9, 1440 = next day 00:00)', () => {
+    const saoPaulo = localInstant('2026-12-25', 20 * 60, 'America/Sao_Paulo');
+
+    expect(saoPaulo.toISOString()).toBe('2026-12-25T23:00:00.000Z');
+    expect(clockIn('America/Sao_Paulo', saoPaulo)).toEqual({ minutes: 1200, today: '2026-12-25' });
+    expect(localInstant('2026-12-25', 1440, 'Asia/Tokyo').toISOString()).toBe(
+      '2026-12-25T15:00:00.000Z',
+    );
+    expect(localInstant('2026-12-25', 0, 'UTC').toISOString()).toBe('2026-12-25T00:00:00.000Z');
+  });
+
+  it('SHOULD settle the offset on both sides of a daylight saving change', () => {
+    // America/New_York 2027-03-14: UTC-5 until 02:00, UTC-4 after.
+    expect(localInstant('2027-03-14', 60, 'America/New_York').toISOString()).toBe(
+      '2027-03-14T06:00:00.000Z',
+    );
+    expect(localInstant('2027-03-14', 180, 'America/New_York').toISOString()).toBe(
+      '2027-03-14T07:00:00.000Z',
+    );
+    // 2027-11-07: UTC-4 until 02:00, UTC-5 after (01:30 is ambiguous: the first one wins or the later; both are valid instants).
+    expect(localInstant('2027-11-07', 12 * 60, 'America/New_York').toISOString()).toBe(
+      '2027-11-07T17:00:00.000Z',
+    );
   });
 });

@@ -248,4 +248,40 @@ describe('RoutineMarkDatasource', () => {
     expect(text).toContain(`m."status" = 'DONE'`);
     expect(values).toEqual(['f1', '2026-12-21', '2026-12-27']);
   });
+
+  it('SHOULD close the OPEN requests that hold the occurrence on either side as EXPIRED / MARKED', async () => {
+    const datasource = await setup();
+
+    spies.requestUpdateMany.mockResolvedValue({ count: 2 });
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.expireOpenRequests('t1', '2026-12-24')),
+    ).resolves.toBe(2);
+
+    const call = spies.requestUpdateMany.mock.calls[0][0];
+
+    expect(call.data).toMatchObject({ resolution: 'MARKED', status: 'EXPIRED' });
+    expect(call.where).toEqual({
+      OR: [
+        { due_date: new Date('2026-12-24T00:00:00.000Z'), task_id: 't1' },
+        { swap_due_date: new Date('2026-12-24T00:00:00.000Z'), swap_task_id: 't1' },
+      ],
+      status: 'OPEN',
+    });
+  });
+
+  it('SHOULD read the override of the occurrence by its composite key', async () => {
+    const datasource = await setup();
+
+    spies.overrideFindUnique.mockResolvedValue({ user_id: 'u2' });
+
+    await expect(
+      datasource.withTaskLock('t1', async (unit) => unit.findOverride('t1', '2026-12-24')),
+    ).resolves.toEqual({ user_id: 'u2' });
+    expect(spies.overrideFindUnique).toHaveBeenCalledWith({
+      where: {
+        task_id_due_date: { due_date: new Date('2026-12-24T00:00:00.000Z'), task_id: 't1' },
+      },
+    });
+  });
 });

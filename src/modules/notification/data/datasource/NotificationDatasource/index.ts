@@ -9,6 +9,7 @@ import {
   NoticeWrite,
   NotificationWithItems,
   ResendRow,
+  SwapRequestDeliveryRow,
 } from '@notification/data/repository/datasource/INotificationDatasource';
 import { NOTICE_ITEMS_LIMIT } from '@notification/domain/service/NoticeCursor';
 import { Database } from '@shared/infra/db/Database';
@@ -239,6 +240,24 @@ export class NotificationDatasource implements INotificationDatasource {
       orderBy: [{ next_attempt_at: 'asc' }, { id: 'asc' }],
       take: limit,
       where: { device: { enabled: true }, next_attempt_at: { lte: now }, status: 'PENDING' },
+    });
+  }
+
+  // Spec 177 FR 19: the PENDING deliveries whose notice has an item `swapEvent = REQUEST` (the snapshot is JSON).
+  async findPendingSwapRequestDeliveries(limit: number): Promise<SwapRequestDeliveryRow[]> {
+    const isRequest = {
+      snapshot: { equals: 'REQUEST', path: ['swapEvent'] },
+      type: 'ROUTINE_SWAP' as const,
+    };
+
+    return this.db.client.notificationDelivery.findMany({
+      orderBy: [{ next_attempt_at: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        notification: { select: { items: { select: { snapshot: true }, where: isRequest } } },
+      },
+      take: limit,
+      where: { notification: { items: { some: isRequest } }, status: 'PENDING' },
     });
   }
 

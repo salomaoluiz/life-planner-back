@@ -4,7 +4,10 @@ import { join } from 'node:path';
 // Spec 173: the two migrations are additive (new types, tables and indexes only) and keep the CHECKs the rules need.
 const root = join(__dirname, '..', 'prisma', 'migrations');
 const base = readFileSync(join(root, '20261231100200_routines_base', 'migration.sql'), 'utf8');
-const types = readFileSync(join(root, '20261231100100_activity_routine_types', 'migration.sql'), 'utf8');
+const types = readFileSync(
+  join(root, '20261231100100_activity_routine_types', 'migration.sql'),
+  'utf8',
+);
 
 describe('spec 173 migrations', () => {
   it.each([
@@ -45,7 +48,10 @@ describe('spec 173 migrations', () => {
 });
 
 // Spec 174: the marks table and its own enum-value migration are additive too.
-const marks = readFileSync(join(root, '20261231100400_routine_task_marks', 'migration.sql'), 'utf8');
+const marks = readFileSync(
+  join(root, '20261231100400_routine_task_marks', 'migration.sql'),
+  'utf8',
+);
 const markType = readFileSync(
   join(root, '20261231100300_activity_routine_mark_type', 'migration.sql'),
   'utf8',
@@ -114,13 +120,20 @@ describe('spec 175 migration', () => {
   });
 
   it('SHOULD keep the mark when the turn user is deleted and cascade the member', () => {
-    expect(rotation).toMatch(/turn_user_id_fkey"\s+FOREIGN KEY \("turn_user_id"\) REFERENCES "User"\("id"\) ON DELETE SET NULL/);
-    expect(rotation).toMatch(/members_user_id_fkey"\s+FOREIGN KEY \("user_id"\) REFERENCES "User"\("id"\) ON DELETE CASCADE/);
+    expect(rotation).toMatch(
+      /turn_user_id_fkey"\s+FOREIGN KEY \("turn_user_id"\) REFERENCES "User"\("id"\) ON DELETE SET NULL/,
+    );
+    expect(rotation).toMatch(
+      /members_user_id_fkey"\s+FOREIGN KEY \("user_id"\) REFERENCES "User"\("id"\) ON DELETE CASCADE/,
+    );
   });
 });
 
 // Spec 176: two additive columns with their CHECKs.
-const weight = readFileSync(join(root, '20261231100600_routine_task_weight', 'migration.sql'), 'utf8');
+const weight = readFileSync(
+  join(root, '20261231100600_routine_task_weight', 'migration.sql'),
+  'utf8',
+);
 
 describe('spec 176 migration', () => {
   it('SHOULD NOT contain a destructive statement', () => {
@@ -142,5 +155,109 @@ describe('spec 176 migration', () => {
   it('SHOULD default the task weight to 2 and leave the mark weight nullable without default', () => {
     expect(weight).toContain('ADD COLUMN "weight" SMALLINT NOT NULL DEFAULT 2');
     expect(weight).toContain('ADD COLUMN "weight" SMALLINT NULL,');
+  });
+});
+
+// Spec 177: the swap requests, their dismissals and the turn overrides; the enum values live in their own migration.
+const swapEnums = readFileSync(
+  join(root, '20261231100700_routine_swap_enums', 'migration.sql'),
+  'utf8',
+);
+const swapTables = readFileSync(
+  join(root, '20261231100800_routine_swap_requests', 'migration.sql'),
+  'utf8',
+);
+
+function sqlCode(sql: string): string {
+  return sql
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+}
+
+describe('spec 177 migrations', () => {
+  it('SHOULD only add enum values in the enum migration', () => {
+    const lines = sqlCode(swapEnums)
+      .split('\n')
+      .filter((line) => line.trim() !== '');
+
+    expect(lines).toHaveLength(4);
+    expect(lines.every((line) => line.startsWith('ALTER TYPE') && line.includes('ADD VALUE'))).toBe(
+      true,
+    );
+    expect(swapEnums).toContain(`"NotificationType" ADD VALUE 'ROUTINE_SWAP'`);
+    expect(swapEnums).toContain(`"NotificationModule" ADD VALUE 'ROUTINE'`);
+    expect(swapEnums).toContain(`"ActivityEntityType" ADD VALUE 'ROUTINE_SWAP_REQUEST'`);
+    expect(swapEnums).toContain(`"ActivityEntityType" ADD VALUE 'ROUTINE_TURN_OVERRIDE'`);
+  });
+
+  it('SHOULD NOT contain a destructive statement in the tables migration', () => {
+    expect(sqlCode(swapTables).replace(/ON (DELETE|UPDATE) (CASCADE|SET NULL)/g, '')).not.toMatch(
+      /\b(DROP|TRUNCATE|DELETE|UPDATE)\b/i,
+    );
+  });
+
+  it('SHOULD create the four enums and the three tables', () => {
+    for (const name of [
+      'RoutineSwapKind',
+      'RoutineSwapStatus',
+      'RoutineSwapResolution',
+      'RoutineTurnOverrideSource',
+    ]) {
+      expect(swapTables).toContain(`CREATE TYPE "${name}"`);
+    }
+
+    for (const name of [
+      'routine_swap_requests',
+      'routine_swap_request_dismissals',
+      'routine_task_turn_overrides',
+    ]) {
+      expect(swapTables).toContain(`CREATE TABLE "${name}"`);
+    }
+  });
+
+  it('SHOULD tie a SWAP to its counterpart and target with a CHECK', () => {
+    expect(swapTables).toContain('"routine_swap_requests_kind_chk"');
+    expect(swapTables).toContain(
+      `"kind" = 'SWAP' AND "swap_task_id" IS NOT NULL AND "swap_due_date" IS NOT NULL AND "target_user_id" IS NOT NULL`,
+    );
+    expect(swapTables).toContain(
+      `"kind" = 'PASS' AND "swap_task_id" IS NULL AND "swap_due_date" IS NULL`,
+    );
+  });
+
+  it.each([
+    `CREATE UNIQUE INDEX "routine_swap_requests_open_task_due_key"`,
+    `ON "routine_swap_requests"("task_id", "due_date") WHERE "status" = 'OPEN'`,
+    `ON "routine_swap_requests"("swap_task_id", "swap_due_date") WHERE "status" = 'OPEN'`,
+    `ON "routine_swap_requests"("family_id", "status")`,
+    `ON "routine_swap_requests"("target_user_id", "status")`,
+  ])('SHOULD define %s', (text) => {
+    expect(swapTables).toContain(text);
+  });
+
+  it('SHOULD null the user columns of requests and overrides and cascade the owner columns', () => {
+    const fk = (table: string, column: string) =>
+      new RegExp(
+        `"${table}_${column}_fkey"\\s+FOREIGN KEY \\("${column}"\\) REFERENCES "[A-Za-z_]+"\\("id"\\) ON DELETE (CASCADE|SET NULL)`,
+      );
+    const action = (table: string, column: string) => swapTables.match(fk(table, column))?.[1];
+
+    for (const column of ['requester_id', 'target_user_id', 'resolved_by_id']) {
+      expect(action('routine_swap_requests', column)).toBe('SET NULL');
+    }
+
+    for (const column of ['family_id', 'task_id', 'swap_task_id']) {
+      expect(action('routine_swap_requests', column)).toBe('CASCADE');
+    }
+
+    for (const column of ['previous_user_id', 'request_id', 'changed_by_id']) {
+      expect(action('routine_task_turn_overrides', column)).toBe('SET NULL');
+    }
+
+    expect(action('routine_task_turn_overrides', 'user_id')).toBe('CASCADE');
+    expect(action('routine_task_turn_overrides', 'task_id')).toBe('CASCADE');
+    expect(action('routine_swap_request_dismissals', 'request_id')).toBe('CASCADE');
+    expect(action('routine_swap_request_dismissals', 'user_id')).toBe('CASCADE');
   });
 });

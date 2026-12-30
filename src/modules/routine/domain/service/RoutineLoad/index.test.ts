@@ -1,9 +1,12 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   RoutineAssignmentMode,
   RoutineFrequencyKind,
   RoutineRotationUnit,
 } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import * as schedule from '@routine/domain/service/RoutineSchedule';
 
 import { ROUTINE_LOAD_FIXTURES } from './fixtures';
@@ -257,5 +260,126 @@ describe('RoutineLoad', () => {
 
   it('SHOULD keep the rotation unit constants importable for the fixtures', () => {
     expect(RoutineRotationUnit.WEEK).toBe('WEEK');
+  });
+
+  describe('overrides (spec 177)', () => {
+    function byKey(...rows: RoutineTurnOverride[]): Map<string, RoutineTurnOverride> {
+      return new Map(rows.map((row) => [ownerKey(row.taskId, row.dueDate), row]));
+    }
+    const ME = 'user-me';
+    const MARINA = 'user-marina';
+    const PEDRO = 'user-pedro';
+
+    it('SHOULD move the weight of an accepted swap AND a direct change to the new owners (artifact week + a swap + a change)', () => {
+      const { input } = fixture('ARTIFACT_WEEK');
+      const overrides = byKey(
+        // Swap: the bathroom (4, Monday) goes to Marina, her groceries (3, Monday) come to the viewer.
+        overrideFixture({ dueDate: '2026-12-21', taskId: 'bathroom', userId: MARINA }),
+        overrideFixture({ dueDate: '2026-12-21', taskId: 'groceries', userId: ME }),
+        // Direct change: Marina's turn of the daily rotation on Tuesday goes to Pedro (weight 1).
+        overrideFixture({ dueDate: '2026-12-22', taskId: 'a', userId: PEDRO }),
+      );
+      const { members, unassigned } = loadsForWeek({ ...input, overrides });
+
+      expect(members.get(ME)?.planned).toBe(20);
+      expect(members.get(MARINA)?.planned).toBe(8);
+      expect(members.get(PEDRO)?.planned).toBe(6);
+      expect(unassigned.planned).toBe(14);
+      expect(members.get(ME)?.tasks.find((entry) => entry.taskId === 'bathroom')).toBeUndefined();
+      expect(members.get(ME)?.tasks.find((entry) => entry.taskId === 'groceries')).toMatchObject({
+        occurrences: 1,
+        overridden: true,
+        points: 3,
+      });
+    });
+
+    it('SHOULD count the overridden dates for the new owner AND the rest for the assignee, still suggesting with the rest', () => {
+      const daily: LoadTask = {
+        assigneeIds: ['user-a'],
+        assignmentMode: RoutineAssignmentMode.ASSIGNEES,
+        endDate: null,
+        frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: 'DAY' as never },
+        id: 'daily',
+        name: 'Daily',
+        rotation: null,
+        routineId: 'routine-1',
+        routineName: 'House',
+        startDate: '2026-12-01',
+        weight: 2,
+      };
+      const other: LoadTask = {
+        ...daily,
+        frequency: {
+          interval: 1,
+          kind: RoutineFrequencyKind.INTERVAL,
+          unit: 'WEEK' as never,
+          weekdays: [1],
+        } as never,
+        id: 'other',
+        name: 'Other',
+        weight: 3,
+      };
+      const tasks = [daily, other];
+      const week = { from: '2026-12-21', to: '2026-12-27' };
+      const overrides = byKey(
+        overrideFixture({ dueDate: '2026-12-23', taskId: 'daily', userId: 'user-b' }),
+      );
+      const memberIds = ['user-a', 'user-b'];
+      const { members } = loadsForWeek({ memberIds, overrides, tasks, week });
+
+      expect(members.get('user-a')?.planned).toBe(15);
+      expect(members.get('user-b')?.planned).toBe(2);
+      expect(members.get('user-b')?.tasks[0]).toMatchObject({ occurrences: 1, overridden: true });
+
+      const suggestions = suggestMoves({ loads: members, memberIds, tasks, week });
+
+      expect(suggestions.every((move) => move.fromUserId === 'user-a')).toBe(true);
+      expect(suggestions.find((move) => move.taskId === 'daily')).toMatchObject({
+        occurrences: 6,
+        points: 12,
+        toUserId: 'user-b',
+      });
+    });
+
+    it('SHOULD drop an override to somebody who is not a member AND keep the date for an override equal to the assignee', () => {
+      const { input } = fixture('EMPTY_MEMBER');
+      const first = input.tasks[0];
+      const overrides = byKey(
+        overrideFixture({ dueDate: '2026-12-21', taskId: first.id, userId: 'user-gone' }),
+      );
+      const { members } = loadsForWeek({ ...input, overrides });
+      const same = loadsForWeek({
+        ...input,
+        overrides: byKey(
+          overrideFixture({ dueDate: '2026-12-21', taskId: first.id, userId: 'user-a' }),
+        ),
+      });
+
+      // `first` is due on Mondays (one date): 3 points leave user-a and nobody receives them.
+      expect(members.get('user-a')?.planned).toBe(3);
+      expect(members.get('user-b')?.planned).toBe(0);
+      expect(same.members.get('user-a')?.planned).toBe(6);
+    });
+
+    it('SHOULD follow an override on a rotation by week (the date, not the period)', () => {
+      const { input } = fixture('ROTATION_OCCURRENCE');
+      const overrides = byKey(
+        overrideFixture({ dueDate: '2026-12-21', taskId: 'daily', userId: 'user-c' }),
+      );
+      const { members } = loadsForWeek({ ...input, overrides });
+
+      expect(members.get('user-a')?.planned).toBe(2);
+      expect(members.get('user-c')?.planned).toBe(3);
+    });
+
+    it('SHOULD ignore overrides on a TIMES_PER_WEEK rotation (no fixed date)', () => {
+      const { input } = fixture('TIMES_PER_WEEK_ROTATION');
+      const task = input.tasks[0];
+      const overrides = byKey(
+        overrideFixture({ dueDate: '2026-12-21', taskId: task.id, userId: 'user-b' }),
+      );
+
+      expect(loadsForWeek({ ...input, overrides }).members.get('user-a')?.planned).toBe(6);
+    });
   });
 });

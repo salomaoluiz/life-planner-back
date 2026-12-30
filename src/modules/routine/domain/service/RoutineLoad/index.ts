@@ -1,5 +1,7 @@
+import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { ROUTINE_BALANCE_SUGGESTIONS, RoutineAssignmentMode } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { turnOn } from '@routine/domain/service/RotationTurn';
 import { dueDatesBetween, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
@@ -25,7 +27,9 @@ export interface MemberLoad {
 }
 export interface MemberTaskLoad {
   name: string;
+  // Spec 177: these occurrences came from a per-date override (a swap or a direct change); never a move suggestion.
   occurrences: number;
+  overridden?: boolean;
   points: number;
   routineId: string;
   routineName: string;
@@ -69,9 +73,15 @@ const TOLERANCE_RATIO = 0.2;
 
 function credit(
   members: Map<string, MemberLoad>,
-  entry: { occurrences: number; task: LoadTask; userId: string; via: 'ASSIGNEE' | 'ROTATION' },
+  entry: {
+    occurrences: number;
+    overridden?: boolean;
+    task: LoadTask;
+    userId: string;
+    via: 'ASSIGNEE' | 'ROTATION';
+  },
 ): void {
-  const { occurrences, task, userId, via } = entry;
+  const { occurrences, overridden, task, userId, via } = entry;
   const load = members.get(userId);
 
   if (load === undefined || occurrences <= 0) {
@@ -83,6 +93,7 @@ function credit(
   load.planned += points;
   load.tasks.push({
     name: task.name,
+    ...(overridden ? { overridden } : {}),
     occurrences,
     points,
     routineId: task.routineId,
@@ -139,6 +150,7 @@ function rotationShares(
   task: LoadTask,
   rotation: RoutineRotation,
   week: WeekRange,
+  overrides: ReadonlyMap<string, RoutineTurnOverride>,
 ): Map<string, number> {
   const shares = new Map<string, number>();
   const target = weekTarget(task);
@@ -157,7 +169,7 @@ function rotationShares(
   }
 
   for (const date of dueDatesBetween(task, week.from, week.to)) {
-    const user = turnOn(task, rotation, date);
+    const user = ownerOn(task, rotation, overrides, date);
 
     if (user !== null) {
       shares.set(user, (shares.get(user) ?? 0) + 1);
@@ -166,23 +178,53 @@ function rotationShares(
 
   return shares;
 }
-// How many times the task is due in the week (a TIMES_PER_WEEK task counts its target once).
-function weekOccurrences(task: LoadTask, week: WeekRange): number {
-  const target = weekTarget(task);
+// Spec 177: the due dates of a single-assignee task in the week split between the assignee and the override owners.
+function assigneeShares(
+  task: LoadTask,
+  dates: string[],
+  overrides: ReadonlyMap<string, RoutineTurnOverride>,
+): { assignee: number; moved: Map<string, number> } {
+  const moved = new Map<string, number>();
+  let assignee = 0;
 
-  if (target !== null) {
-    return overlapsWeek(task, week) ? target : 0;
+  for (const date of dates) {
+    const override = overrides.get(ownerKey(task.id, date));
+
+    if (override === undefined || override.userId === task.assigneeIds[0]) {
+      assignee += 1;
+    } else {
+      moved.set(override.userId, (moved.get(override.userId) ?? 0) + 1);
+    }
   }
 
-  return dueDatesBetween(task, week.from, week.to).length;
+  return { assignee, moved };
+}
+// The due dates of the task in the week; null for a TIMES_PER_WEEK task (no fixed date, its target counts once).
+function weekDates(task: LoadTask, week: WeekRange): null | string[] {
+  return weekTarget(task) === null ? dueDatesBetween(task, week.from, week.to) : null;
+}
+// How many times the task is due in the week.
+function weekOccurrences(task: LoadTask, week: WeekRange, dates: null | string[]): number {
+  if (dates !== null) {
+    return dates.length;
+  }
+
+  return overlapsWeek(task, week) ? (weekTarget(task) as number) : 0;
 }
 
 // The planned load of every member (all present, zero when empty) plus the tasks nobody owns alone.
-export function loadsForWeek(input: { memberIds: string[]; tasks: LoadTask[]; week: WeekRange }): {
+export function loadsForWeek(input: {
+  memberIds: string[];
+  // Spec 177 FR 24: the per-date overrides of the week (key `ownerKey`); an occurrence follows its override.
+  overrides?: ReadonlyMap<string, RoutineTurnOverride>;
+  tasks: LoadTask[];
+  week: WeekRange;
+}): {
   members: Map<string, MemberLoad>;
   unassigned: UnassignedLoad;
 } {
   const { memberIds, tasks, week } = input;
+  const overrides = input.overrides ?? new Map<string, RoutineTurnOverride>();
   const members = new Map<string, MemberLoad>(
     memberIds.map((id) => [id, { planned: 0, tasks: [] }]),
   );
@@ -190,14 +232,15 @@ export function loadsForWeek(input: { memberIds: string[]; tasks: LoadTask[]; we
 
   for (const task of tasks) {
     if (task.assignmentMode === RoutineAssignmentMode.ROTATION && task.rotation !== null) {
-      for (const [userId, occurrences] of rotationShares(task, task.rotation, week)) {
+      for (const [userId, occurrences] of rotationShares(task, task.rotation, week, overrides)) {
         credit(members, { occurrences, task, userId, via: 'ROTATION' });
       }
 
       continue;
     }
 
-    const occurrences = weekOccurrences(task, week);
+    const dates = weekDates(task, week);
+    const occurrences = weekOccurrences(task, week, dates);
 
     if (occurrences === 0) {
       continue;
@@ -206,7 +249,18 @@ export function loadsForWeek(input: { memberIds: string[]; tasks: LoadTask[]; we
     const [owner] = task.assigneeIds;
 
     if (task.assigneeIds.length === 1 && members.has(owner)) {
-      credit(members, { occurrences, task, userId: owner, via: 'ASSIGNEE' });
+      const shares =
+        dates === null
+          ? { assignee: occurrences, moved: new Map<string, number>() }
+          : assigneeShares(task, dates, overrides);
+
+      credit(members, { occurrences: shares.assignee, task, userId: owner, via: 'ASSIGNEE' });
+
+      // An override to somebody who is not a member of the family is dropped.
+      for (const [userId, moved] of shares.moved) {
+        credit(members, { occurrences: moved, overridden: true, task, userId, via: 'ASSIGNEE' });
+      }
+
       continue;
     }
 
@@ -279,7 +333,7 @@ export function suggestMoves(input: {
 
   memberIds.forEach((fromUserId, fromIndex) => {
     for (const entry of loads.get(fromUserId)?.tasks ?? []) {
-      if (entry.via !== 'ASSIGNEE') {
+      if (entry.via !== 'ASSIGNEE' || entry.overridden) {
         continue;
       }
 

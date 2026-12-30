@@ -4,16 +4,27 @@ import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
+import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
+import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
+import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
+import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSwapRequestUseCase';
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
+import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
+import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
+import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
+import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
@@ -22,13 +33,22 @@ import {
   routineFixture,
   taskFixture,
 } from '@routine/domain/entity/mocks/routine.fixture';
+import {
+  overrideFixture,
+  swapRequestFixture,
+} from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { dayTaskFixture, markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 const spies = {
+  accept: jest.fn(),
   balance: jest.fn(),
+  cancel: jest.fn(),
+  createEvents: jest.fn(),
   createRoutine: jest.fn(),
+  createSwap: jest.fn(),
   createTask: jest.fn(),
   day: jest.fn(),
   deleteMark: jest.fn(),
@@ -39,8 +59,16 @@ const spies = {
   icons: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
+  notificationUsers: jest.fn(),
+  options: jest.fn(),
   preferences: jest.fn(),
+  refs: jest.fn(),
+  refuse: jest.fn(),
+  runInTransaction: jest.fn(),
   setMark: jest.fn(),
+  setOwner: jest.fn(),
+  swapRequests: jest.fn(),
+  turns: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
   users: jest.fn(),
@@ -53,6 +81,9 @@ async function setup(): Promise<RoutineService> {
   jest.resetAllMocks();
   spies.families.mockResolvedValue([{ archived: true, familyId: 'fam-1', name: 'Family One' }]);
   spies.preferences.mockResolvedValue({ preferences: { timeZone: 'Asia/Tokyo' } });
+  spies.runInTransaction.mockImplementation(async (work: () => Promise<unknown>) => work());
+  spies.refs.mockResolvedValue(new Map());
+  spies.notificationUsers.mockResolvedValue([]);
 
   const module = await Test.createTestingModule({
     providers: [
@@ -74,6 +105,18 @@ async function setup(): Promise<RoutineService> {
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
       { provide: GetRoutineBalanceUseCase, useValue: { execute: spies.balance } },
       { provide: FindUsersByIdsUseCase, useValue: { execute: spies.users } },
+      { provide: AcceptSwapRequestUseCase, useValue: { execute: spies.accept } },
+      { provide: CancelSwapRequestUseCase, useValue: { execute: spies.cancel } },
+      { provide: CreateEventNoticesUseCase, useValue: { execute: spies.createEvents } },
+      { provide: CreateSwapRequestUseCase, useValue: { execute: spies.createSwap } },
+      { provide: Database, useValue: { runInTransaction: spies.runInTransaction } },
+      { provide: FindNotificationUsersUseCase, useValue: { execute: spies.notificationUsers } },
+      { provide: GetSwapOptionsUseCase, useValue: { execute: spies.options } },
+      { provide: GetSwapRequestsUseCase, useValue: { execute: spies.swapRequests } },
+      { provide: GetSwapTaskRefsUseCase, useValue: { execute: spies.refs } },
+      { provide: GetTaskTurnsUseCase, useValue: { execute: spies.turns } },
+      { provide: RefuseSwapRequestUseCase, useValue: { execute: spies.refuse } },
+      { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
     ],
   }).compile();
 
@@ -514,6 +557,590 @@ describe('RoutineService', () => {
         (await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' })).item.mark
           ?.weight,
       ).toBe(4);
+    });
+  });
+
+  describe('swap requests (spec 177)', () => {
+    // The fixtures expire on 2026-12-25: pin the clock (Date only) so the requests stay open.
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'setInterval', 'setTimeout', 'queueMicrotask'],
+        now: new Date('2026-12-23T13:00:00.000Z'),
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    function ref(taskId: string, taskName: string) {
+      return {
+        routineId: 'routine-1',
+        routineName: 'House',
+        taskId,
+        taskName,
+        time: { kind: 'EXACT', time: '20:00' },
+        weight: 3,
+      };
+    }
+    function preferences(userId: string, overrides: Record<string, unknown> = {}) {
+      return {
+        disabledFamilyIds: new Set<string>(),
+        preferences: {
+          disabledTypes: [],
+          locale: 'en-US',
+          quietEndMinute: 420,
+          quietStartMinute: 1320,
+          timeZone: 'America/Sao_Paulo',
+          userId,
+        },
+        ...overrides,
+      };
+    }
+
+    // `setup` resets every spy, so the shared answers are set after it.
+    async function prepare(): Promise<RoutineService> {
+      const service = await setup();
+
+      spies.families.mockResolvedValue([
+        { archived: false, familyId: 'fam-1', name: 'Family One' },
+      ]);
+      spies.members.mockResolvedValue([
+        { status: 'JOINED', userId: 'user-1' },
+        { status: 'JOINED', userId: 'user-2' },
+        { status: 'JOINED', userId: 'user-3' },
+        { status: 'PENDING', userId: null },
+      ]);
+      spies.refs.mockResolvedValue(
+        new Map([
+          ['task-1', ref('task-1', 'Take out the trash')],
+          ['task-2', ref('task-2', 'Water the plants')],
+        ]),
+      );
+      spies.users.mockResolvedValue([
+        { email: 'a@example.com', id: 'user-1', name: 'Marina' },
+        { email: 'b@example.com', id: 'user-2', name: 'Pedro' },
+        { email: 'c@example.com', id: 'user-3', name: 'Ana' },
+      ]);
+
+      return service;
+    }
+
+    it('SHOULD create a request: the shape of the contract with names only, one notice for the target', async () => {
+      const service = await prepare();
+
+      spies.createSwap.mockResolvedValue(swapRequestFixture({ targetUserId: 'user-2' }));
+      spies.notificationUsers.mockResolvedValue([preferences('user-2')]);
+
+      const { item } = await service.createSwapRequest('user-1', {
+        dueDate: '2026-12-25',
+        kind: 'PASS' as never,
+        targetUserId: 'user-2',
+        taskId: 'task-1',
+      });
+
+      expect(item).toMatchObject({
+        familyId: 'fam-1',
+        id: 'request-1',
+        kind: 'PASS',
+        nobodyLeft: false,
+        occurrence: {
+          dueDate: '2026-12-25',
+          routineName: 'House',
+          taskName: 'Take out the trash',
+          weight: 3,
+        },
+        requester: { id: 'user-1', name: 'Marina' },
+        resolvedBy: null,
+        status: 'OPEN',
+        swapOccurrence: null,
+        target: { id: 'user-2', name: 'Pedro' },
+      });
+      expect(JSON.stringify(item)).not.toContain('@');
+      expect(spies.runInTransaction).toHaveBeenCalled();
+
+      const sent = spies.createEvents.mock.calls[0][0].events;
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0].item).toMatchObject({
+        module: 'ROUTINE',
+        route: '/routines/today?date=2026-12-25&request=request-1',
+        snapshot: {
+          actorName: 'Marina',
+          requestId: 'request-1',
+          swapEvent: 'REQUEST',
+          swapKind: 'PASS',
+          taskName: 'Take out the trash',
+        },
+        sourceId: 'request-1:REQUEST',
+        state: 'DUE_TODAY',
+        type: 'ROUTINE_SWAP',
+        userIds: ['user-2'],
+      });
+      expect(sent[0].item.snapshot.when).toMatch(/20:00$/);
+      expect(sent[0].preferences.userId).toBe('user-2');
+    });
+
+    it('SHOULD notify every eligible member of an open request but the requester', async () => {
+      const service = await prepare();
+
+      spies.createSwap.mockResolvedValue(swapRequestFixture({ targetUserId: null }));
+      spies.notificationUsers.mockResolvedValue([preferences('user-2'), preferences('user-3')]);
+
+      await service.createSwapRequest('user-1', {
+        dueDate: '2026-12-25',
+        kind: 'PASS' as never,
+        taskId: 'task-1',
+      });
+
+      expect(
+        spies.createEvents.mock.calls[0][0].events.map(
+          (event: { item: { userIds: string[] } }) => event.item.userIds[0],
+        ),
+      ).toEqual(['user-2', 'user-3']);
+    });
+
+    it('SHOULD word a SWAP notice with both tasks AND skip the recipients who left the type or the family off', async () => {
+      const service = await prepare();
+
+      spies.createSwap.mockResolvedValue(
+        swapRequestFixture({
+          kind: 'SWAP' as never,
+          swapDueDate: '2026-12-26',
+          swapTaskId: 'task-2',
+          targetUserId: null,
+        }),
+      );
+      spies.notificationUsers.mockResolvedValue([
+        preferences('user-2'),
+        preferences('user-3', { disabledFamilyIds: new Set(['fam-1']) }),
+        preferences('user-4', {}),
+      ]);
+      spies.members.mockResolvedValue([
+        { status: 'JOINED', userId: 'user-1' },
+        { status: 'JOINED', userId: 'user-2' },
+        { status: 'JOINED', userId: 'user-3' },
+        { status: 'JOINED', userId: 'user-4' },
+      ]);
+      spies.notificationUsers.mockResolvedValue([
+        preferences('user-2'),
+        preferences('user-3', { disabledFamilyIds: new Set(['fam-1']) }),
+        {
+          ...preferences('user-4'),
+          preferences: { ...preferences('user-4').preferences, disabledTypes: ['ROUTINE_SWAP'] },
+        },
+      ]);
+
+      const { item } = await service.createSwapRequest('user-1', {
+        dueDate: '2026-12-25',
+        kind: 'SWAP' as never,
+        swapDueDate: '2026-12-26',
+        swapTaskId: 'task-2',
+        targetUserId: 'user-2',
+        taskId: 'task-1',
+      });
+      const sent = spies.createEvents.mock.calls[0][0].events;
+
+      expect(item.swapOccurrence).toMatchObject({
+        dueDate: '2026-12-26',
+        taskName: 'Water the plants',
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].item.snapshot).toMatchObject({
+        swapKind: 'SWAP',
+        theirsName: 'Take out the trash',
+        yoursName: 'Water the plants',
+      });
+    });
+
+    it('SHOULD accept: tell the requester ACCEPTED and, for an open request, the other members TAKEN', async () => {
+      const service = await prepare();
+      const accepted = swapRequestFixture({
+        resolvedAt: new Date('2026-12-23T13:00:00.000Z'),
+        resolvedById: 'user-2',
+        status: 'ACCEPTED' as never,
+        targetUserId: null,
+      });
+
+      spies.accept.mockResolvedValue({
+        item: accepted,
+        memberIds: ['user-1', 'user-2', 'user-3'],
+        overrides: [overrideFixture({ requestId: 'request-1', source: 'REQUEST' as never })],
+      });
+      spies.notificationUsers.mockResolvedValue([preferences('user-1'), preferences('user-3')]);
+
+      const result = await service.acceptSwapRequest('user-2', 'request-1');
+      const events = spies.createEvents.mock.calls[0][0].events;
+
+      expect(result.item).toMatchObject({
+        resolvedBy: { id: 'user-2', name: 'Pedro' },
+        status: 'ACCEPTED',
+      });
+      expect(result.overrides[0]).toMatchObject({
+        changedAt: '2026-12-23T12:00:00.000Z',
+        source: 'REQUEST',
+        taskId: 'task-1',
+        userId: 'user-2',
+      });
+      expect(
+        events.map((event: { item: { snapshot: { swapEvent: string }; userIds: string[] } }) => [
+          event.item.userIds[0],
+          event.item.snapshot.swapEvent,
+        ]),
+      ).toEqual([
+        ['user-1', 'ACCEPTED'],
+        ['user-3', 'TAKEN'],
+      ]);
+      expect(events[0].item.snapshot.actorName).toBe('Pedro');
+    });
+
+    it('SHOULD tell only the requester when a personal request is accepted', async () => {
+      const service = await prepare();
+
+      spies.accept.mockResolvedValue({
+        item: swapRequestFixture({ resolvedById: 'user-2', status: 'ACCEPTED' as never }),
+        memberIds: ['user-1', 'user-2', 'user-3'],
+        overrides: [],
+      });
+      spies.notificationUsers.mockResolvedValue([preferences('user-1')]);
+
+      await service.acceptSwapRequest('user-2', 'request-1');
+
+      expect(spies.createEvents.mock.calls[0][0].events).toHaveLength(1);
+    });
+
+    it('SHOULD notify a refused personal request to the requester AND nobody for an open request that was only hidden', async () => {
+      const service = await prepare();
+
+      spies.refuse.mockResolvedValue({
+        dismissedOnly: false,
+        item: swapRequestFixture({ resolvedById: 'user-2', status: 'REFUSED' as never }),
+        nobodyLeft: false,
+      });
+      spies.notificationUsers.mockResolvedValue([preferences('user-1')]);
+
+      const refused = await service.refuseSwapRequest('user-2', 'request-1');
+
+      expect(refused.item.status).toBe('REFUSED');
+      expect(spies.createEvents.mock.calls[0][0].events[0].item.snapshot).toMatchObject({
+        actorName: 'Pedro',
+        swapEvent: 'REFUSED',
+      });
+
+      spies.createEvents.mockClear();
+      spies.notificationUsers.mockClear();
+      spies.refuse.mockResolvedValue({
+        dismissedOnly: true,
+        item: swapRequestFixture({ targetUserId: null }),
+        nobodyLeft: true,
+      });
+
+      const dismissed = await service.refuseSwapRequest('user-2', 'request-1');
+
+      expect(dismissed.item).toMatchObject({ nobodyLeft: true, status: 'OPEN' });
+      expect(spies.notificationUsers).not.toHaveBeenCalled();
+      expect(spies.createEvents).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD cancel without a notice AND map the status of an expired open request as EXPIRED', async () => {
+      const service = await prepare();
+
+      spies.cancel.mockResolvedValue(
+        swapRequestFixture({ resolvedById: 'user-1', status: 'CANCELLED' as never }),
+      );
+
+      expect((await service.cancelSwapRequest('user-1', 'request-1')).item.status).toBe(
+        'CANCELLED',
+      );
+      expect(spies.createEvents).not.toHaveBeenCalled();
+
+      spies.cancel.mockResolvedValue(
+        swapRequestFixture({ expiresAt: new Date('2020-01-01T00:00:00.000Z') }),
+      );
+
+      expect((await service.cancelSwapRequest('user-1', 'request-1')).item.status).toBe('EXPIRED');
+    });
+
+    it('SHOULD tell the previous and the new owner of a direct change, never the author, and not twice', async () => {
+      const service = await prepare();
+
+      spies.setOwner.mockResolvedValue({
+        changed: true,
+        familyId: 'fam-1',
+        override: overrideFixture({ userId: 'user-2' }),
+        previousUserId: 'user-1',
+        superseded: [],
+      });
+      spies.notificationUsers.mockResolvedValue([preferences('user-1'), preferences('user-2')]);
+
+      const result = await service.setOwner('user-3', 'task-1', '2026-12-25', {
+        reason: 'agreed',
+        userId: 'user-2',
+      });
+      const events = spies.createEvents.mock.calls[0][0].events;
+
+      expect(result.override).toMatchObject({ dueDate: '2026-12-25', userId: 'user-2' });
+      expect(
+        events.map((event: { item: { userIds: string[] } }) => event.item.userIds[0]).sort(),
+      ).toEqual(['user-1', 'user-2']);
+      expect(events[0].item).toMatchObject({
+        route: '/routines/today?date=2026-12-25',
+        snapshot: {
+          actorName: 'Ana',
+          ownerName: 'Pedro',
+          swapEvent: 'CHANGED',
+          taskName: 'Take out the trash',
+        },
+      });
+      expect(events[0].item.sourceId).toMatch(/^task-1:\d+$/);
+
+      spies.createEvents.mockClear();
+      spies.setOwner.mockResolvedValue({
+        changed: true,
+        familyId: 'fam-1',
+        override: null,
+        previousUserId: 'user-2',
+        superseded: [],
+      });
+
+      // The author is the previous owner: only the new owner hears about it.
+      expect(
+        (await service.setOwner('user-2', 'task-1', '2026-12-25', { userId: 'user-1' })).override,
+      ).toBeNull();
+      expect(spies.createEvents.mock.calls[0][0].events).toHaveLength(1);
+    });
+
+    it('SHOULD NOT notify when the owner did not change', async () => {
+      const service = await prepare();
+
+      spies.setOwner.mockResolvedValue({
+        changed: false,
+        familyId: 'fam-1',
+        override: null,
+        previousUserId: 'user-1',
+        superseded: [],
+      });
+
+      await service.setOwner('user-3', 'task-1', '2026-12-25', { userId: 'user-1' });
+
+      expect(spies.createEvents).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD roll the write back when the notice fails (same transaction)', async () => {
+      const service = await prepare();
+
+      spies.createSwap.mockResolvedValue(swapRequestFixture());
+      spies.notificationUsers.mockResolvedValue([preferences('user-2')]);
+      spies.createEvents.mockRejectedValue(new Error('db'));
+
+      await expect(
+        service.createSwapRequest('user-1', {
+          dueDate: '2026-12-25',
+          kind: 'PASS' as never,
+          taskId: 'task-1',
+        }),
+      ).rejects.toThrow('db');
+      expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD list the requests with names only AND flag nobodyLeft on the outgoing open one', async () => {
+      const service = await prepare();
+      const incoming = swapRequestFixture({
+        id: 'in',
+        requesterId: 'user-2',
+        targetUserId: 'user-1',
+      });
+      const outgoing = swapRequestFixture({ id: 'out', requesterId: 'user-1', targetUserId: null });
+
+      spies.swapRequests.mockResolvedValue({
+        incoming: [incoming],
+        nobodyLeft: new Set(['out']),
+        outgoing: [outgoing],
+      });
+
+      const result = await service.swapRequests('user-1', { familyId: 'fam-1' });
+
+      expect(spies.swapRequests.mock.calls[0][0]).toMatchObject({
+        familyId: 'fam-1',
+        userId: 'user-1',
+      });
+      expect(result.incoming[0]).toMatchObject({
+        id: 'in',
+        nobodyLeft: false,
+        requester: { name: 'Pedro' },
+      });
+      expect(result.outgoing[0]).toMatchObject({ id: 'out', nobodyLeft: true, target: null });
+      expect(JSON.stringify(result)).not.toContain('@');
+      expect(spies.users).toHaveBeenCalledTimes(1);
+      expect(spies.refs).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD show a user who left as null AND an empty name for a missing record', async () => {
+      const service = await prepare();
+
+      spies.swapRequests.mockResolvedValue({
+        incoming: [],
+        nobodyLeft: new Set(),
+        outgoing: [swapRequestFixture({ requesterId: null, targetUserId: 'user-9' })],
+      });
+
+      const result = await service.swapRequests('user-1', {});
+
+      expect(result.outgoing[0].requester).toBeNull();
+      expect(result.outgoing[0].target).toEqual({ id: 'user-9', name: '' });
+    });
+
+    it('SHOULD pass the options of a member with the viewer, the clock AND the members loader', async () => {
+      const service = await prepare();
+      const rows = [
+        {
+          dueDate: '2026-12-26',
+          routineId: 'r',
+          routineName: 'House',
+          taskId: 't',
+          taskName: 'Litter',
+          time: { kind: 'ANY' },
+          weight: 2,
+        },
+      ];
+
+      spies.options.mockResolvedValue(rows);
+
+      expect(await service.swapOptions('user-1', { familyId: 'fam-1', userId: 'user-2' })).toEqual({
+        items: rows,
+      });
+      expect(spies.options.mock.calls[0][0]).toMatchObject({
+        familyId: 'fam-1',
+        targetUserId: 'user-2',
+        userId: 'user-1',
+      });
+      expect(await spies.options.mock.calls[0][0].loadMemberIds('fam-1')).toEqual([
+        'user-1',
+        'user-2',
+        'user-3',
+      ]);
+    });
+
+    it('SHOULD map the turns of a task with the request as a full shape', async () => {
+      const service = await prepare();
+
+      spies.turns.mockResolvedValue({
+        items: [
+          {
+            canRequest: false,
+            dueDate: '2026-12-25',
+            override: overrideFixture({ userId: 'user-2' }),
+            ownerUserId: 'user-2',
+            request: swapRequestFixture(),
+          },
+          {
+            canRequest: true,
+            dueDate: '2026-12-26',
+            override: null,
+            ownerUserId: 'user-1',
+            request: null,
+          },
+        ],
+        task: {
+          familyId: 'fam-1',
+          id: 'task-1',
+          name: 'Trash',
+          routineId: 'routine-1',
+          routineName: 'House',
+          time: { kind: 'ANY' },
+          weight: 2,
+        },
+      });
+
+      const turns = await service.taskTurns('user-1', 'task-1', { from: '2026-12-25' });
+
+      expect(spies.turns.mock.calls[0][0]).toMatchObject({
+        from: '2026-12-25',
+        taskId: 'task-1',
+        userId: 'user-1',
+      });
+      expect(turns.items[0].request).toMatchObject({
+        id: 'request-1',
+        occurrence: { taskName: 'Take out the trash' },
+      });
+      expect(turns.items[0].override?.userId).toBe('user-2');
+      expect(turns.items[1]).toMatchObject({ canRequest: true, override: null, request: null });
+      expect(turns.task.familyId).toBe('fam-1');
+    });
+
+    it('SHOULD map the new fields of the day: owner, override, request, canRequest, weight AND the incoming count', async () => {
+      const service = await prepare();
+      const task = dayTaskFixture({ assigneeIds: ['user-1'], id: 'task-1' });
+
+      spies.day.mockResolvedValue({
+        date: '2026-12-21',
+        incomingRequests: 2,
+        items: [
+          {
+            canRequest: true,
+            dueDate: '2026-12-21',
+            mark: null,
+            nobodyLeft: undefined,
+            override: overrideFixture({
+              changedById: 'user-3',
+              previousUserId: 'user-1',
+              source: 'REQUEST' as never,
+              userId: 'user-2',
+            }),
+            ownerUserId: 'user-2',
+            request: swapRequestFixture({
+              expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+              id: 'out',
+              targetUserId: null,
+            }),
+            rotationNext: null,
+            state: 'PENDING',
+            task,
+            turnUserId: 'user-2',
+            week: null,
+          },
+          {
+            canRequest: false,
+            dueDate: '2026-12-21',
+            mark: null,
+            override: null,
+            ownerUserId: null,
+            request: swapRequestFixture({
+              expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+              resolvedById: 'user-2',
+              status: 'REFUSED' as never,
+            }),
+            rotationNext: null,
+            state: 'PENDING',
+            task,
+            turnUserId: null,
+            week: null,
+          },
+        ],
+        nobodyLeft: new Set(['out']),
+        previous: [],
+        routines: new Map(),
+        summary: { done: 0, due: 2, skipped: 0 },
+        upcoming: [],
+        weekGoals: [],
+      });
+
+      const day = await service.day('user-1', {});
+
+      expect(spies.day.mock.calls[0][0]).toMatchObject({ userId: 'user-1' });
+      expect(day.summary).toEqual({ done: 0, due: 2, incomingRequests: 2, skipped: 0 });
+      expect(day.items[0]).toMatchObject({
+        canRequest: true,
+        override: {
+          changedById: 'user-3',
+          previousUserId: 'user-1',
+          source: 'REQUEST',
+          userId: 'user-2',
+        },
+        ownerUserId: 'user-2',
+        request: { id: 'out', kind: 'PASS', nobodyLeft: true, status: 'OPEN', targetUserId: null },
+        task: { weight: 2 },
+      });
+      expect(day.items[1].request).toMatchObject({ refusedById: 'user-2', status: 'REFUSED' });
     });
   });
 });

@@ -31,6 +31,8 @@ export enum RoutineErrorCode {
   MARK_DATE_NOT_DUE = 'MARK_DATE_NOT_DUE',
   MARK_DATE_OUT_OF_RANGE = 'MARK_DATE_OUT_OF_RANGE',
   MARK_DONE_BY_INVALID = 'MARK_DONE_BY_INVALID',
+  MESSAGE_TOO_LONG = 'MESSAGE_TOO_LONG',
+  OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
   ROTATION_MEMBER_DUPLICATED = 'ROTATION_MEMBER_DUPLICATED',
   ROTATION_MEMBER_NOT_MEMBER = 'ROTATION_MEMBER_NOT_MEMBER',
   ROTATION_MEMBERS_COUNT = 'ROTATION_MEMBERS_COUNT',
@@ -43,6 +45,12 @@ export enum RoutineErrorCode {
   ROUTINE_NAME_TAKEN = 'ROUTINE_NAME_TAKEN',
   ROUTINE_OWNER_CHANGE_NOT_ALLOWED = 'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
   SKIP_REASON_TOO_LONG = 'SKIP_REASON_TOO_LONG',
+  SWAP_COUNTERPART_INVALID = 'SWAP_COUNTERPART_INVALID',
+  SWAP_NOT_ALLOWED = 'SWAP_NOT_ALLOWED',
+  SWAP_REQUEST_NOT_OPEN = 'SWAP_REQUEST_NOT_OPEN',
+  SWAP_REQUEST_STALE = 'SWAP_REQUEST_STALE',
+  SWAP_TARGET_INVALID = 'SWAP_TARGET_INVALID',
+  SWAP_TARGET_REQUIRED = 'SWAP_TARGET_REQUIRED',
   TASK_ARCHIVED = 'TASK_ARCHIVED',
   TASK_ASSIGNEES_CHANGED = 'TASK_ASSIGNEES_CHANGED',
   TASK_DATES_INVALID = 'TASK_DATES_INVALID',
@@ -74,10 +82,45 @@ export enum RoutineSkipReasonKey {
   NOT_NEEDED = 'NOT_NEEDED',
   TRAVELING = 'TRAVELING',
 }
+// Spec 177: requests to take or swap one occurrence and the per-date overrides they write.
+export enum RoutineSwapKind {
+  PASS = 'PASS',
+  SWAP = 'SWAP',
+}
+export enum RoutineSwapResolution {
+  BY_REQUESTER = 'BY_REQUESTER',
+  MARKED = 'MARKED',
+  MEMBER_LEFT = 'MEMBER_LEFT',
+  SUPERSEDED = 'SUPERSEDED',
+  TASK_EDITED = 'TASK_EDITED',
+  TIME = 'TIME',
+}
+export enum RoutineSwapStatus {
+  ACCEPTED = 'ACCEPTED',
+  CANCELLED = 'CANCELLED',
+  EXPIRED = 'EXPIRED',
+  OPEN = 'OPEN',
+  REFUSED = 'REFUSED',
+}
 export enum RoutineTimeKind {
   ANY = 'ANY',
   EXACT = 'EXACT',
   PERIOD = 'PERIOD',
+}
+export enum RoutineTurnOverrideSource {
+  DIRECT = 'DIRECT',
+  REQUEST = 'REQUEST',
+}
+// The reasons of a 422 SWAP_NOT_ALLOWED (spec 177 FR 2).
+export enum SwapNotAllowedReason {
+  ALREADY_REQUESTED = 'ALREADY_REQUESTED',
+  ASSIGNMENT_MODE = 'ASSIGNMENT_MODE',
+  MARKED = 'MARKED',
+  NOT_FAMILY = 'NOT_FAMILY',
+  NOT_OWNER = 'NOT_OWNER',
+  OUT_OF_RANGE = 'OUT_OF_RANGE',
+  OVERDUE = 'OVERDUE',
+  TIMES_PER_WEEK = 'TIMES_PER_WEEK',
 }
 
 export const ROUTINE_DEFAULT_COLOR = '#4F5BD5';
@@ -122,3 +165,10 @@ export const PERIOD_END_MINUTES: Record<RoutineDayPeriod, number> = {
 export const ROUTINE_TASK_WEIGHT = { DEFAULT: 2, MAX: 5, MIN: 1 } as const;
 export const ROUTINE_BALANCE_WEEKS = 26;
 export const ROUTINE_BALANCE_SUGGESTIONS = 3;
+// Spec 177: requests reach 14 days ahead, the note is 1-200 characters, the options list holds 60 rows and resolved requests live 90 days.
+export const SWAP_REQUEST_DAYS_AHEAD = 14;
+export const SWAP_MESSAGE_MAX = 200;
+export const SWAP_OPTIONS_MAX = 60;
+export const SWAP_RETENTION_DAYS = 90;
+// The outgoing row keeps a resolved request for a day.
+export const SWAP_FEEDBACK_HOURS = 24;
