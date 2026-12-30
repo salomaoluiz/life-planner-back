@@ -1952,5 +1952,15 @@ describe('RoutineService notices (spec 180)', () => {
 
       expect((await service.home('user-1', {})).routines).toEqual({});
     });
+
+    it('SHOULD answer a week goal without progress as zero of zero', async () => {
+      const service = await setup();
+
+      spies.home.mockResolvedValue(data({ pending: [], weekGoals: [occurrence({ week: null })] }));
+
+      const result = await service.home('user-1', {});
+
+      expect(result.weekGoals[0]).toEqual(expect.objectContaining({ done: 0, target: 0 }));
+    });
   });
 });
