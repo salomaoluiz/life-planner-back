@@ -86,6 +86,14 @@ describe('RoutineTemplateController', () => {
     expect(save.idFrom(context({ response: created }))).toBe('new');
   });
 
+  it('SHOULD give no template id WHEN the deferred answer has no template or the body is missing', () => {
+    const save = descriptor('saveAsTemplate');
+
+    expect(save.idFrom(context({ response: new DeferredJson(201, {}) }))).toBeUndefined();
+    expect(save.idFrom(context({ body: undefined }))).toBeUndefined();
+    expect(save.entryAction(context({ body: undefined }))).toBe(ActivityAction.CREATE);
+  });
+
   it('SHOULD record the batch as a group of the routine tasks keyed by the routine id', () => {
     const batch = descriptor('batchTasks');
 

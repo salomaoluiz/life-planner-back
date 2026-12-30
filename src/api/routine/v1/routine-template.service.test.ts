@@ -106,6 +106,21 @@ describe('RoutineTemplateService', () => {
     expect(JSON.stringify(result)).not.toMatch(/creator|email/i);
   });
 
+  it('SHOULD name a family owner with an empty string WHEN the family name is unknown', async () => {
+    const service = await setup();
+
+    spies.access.mockResolvedValue({ accessibleOwners: owners, familyNames: new Map() });
+    spies.list.mockResolvedValue({
+      groups: [],
+      items: [view({ owner: 'FAMILY', ownerId: 'fam-1' })],
+      presets: [],
+    });
+
+    const result = await service.list('user-1', { locale: 'en-US' });
+
+    expect(result.items[0].owner).toEqual({ id: 'fam-1', name: '', type: 'FAMILY' });
+  });
+
   it('SHOULD hand an unknown locale to the use case (it falls back) and refuse an unknown query key', async () => {
     const service = await setup();
 

@@ -56,6 +56,17 @@ describe('CreateRoutineWithTasksUseCase', () => {
     expect(writes[0]).toMatchObject({ assigneeIds: [], endDate: null, weight: 3 });
   });
 
+  it('SHOULD order the preview of tasks with the same name by id', async () => {
+    spies.createRoutineWithTasks.mockResolvedValue({
+      routine: routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      tasks: [taskFixture({ id: 'b', name: 'Walk' }), taskFixture({ id: 'a', name: 'Walk' })],
+    });
+
+    const result = await setup.execute(base);
+
+    expect(result.routine.taskPreview).toEqual(['Walk', 'Walk']);
+  });
+
   it('SHOULD write no weight on a personal routine', async () => {
     spies.createRoutineWithTasks.mockResolvedValue({ routine: routineFixture(), tasks: [] });
 

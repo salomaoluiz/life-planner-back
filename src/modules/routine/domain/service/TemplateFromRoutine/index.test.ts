@@ -38,4 +38,16 @@ describe('templateTasksFromRoutine', () => {
     });
     expect(result[0]).not.toHaveProperty('startDate');
   });
+
+  it('SHOULD order tasks with the same name by id', () => {
+    const result = templateTasksFromRoutine({
+      ownerType: OwnerType.USER,
+      tasks: [
+        taskFixture({ id: 'b', name: 'Same', notes: 'second' }),
+        taskFixture({ id: 'a', name: 'Same', notes: 'first' }),
+      ],
+    });
+
+    expect(result.map((task) => task.notes)).toEqual(['first', 'second']);
+  });
 });
