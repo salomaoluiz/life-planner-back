@@ -15,6 +15,7 @@ import {
   TaskApiType,
   TaskItemApiType,
   TaskTurnsApiType,
+  WeekApiType,
 } from '@api/routine/v1/dto/routine.dto';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -37,6 +38,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
@@ -53,12 +55,18 @@ import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequ
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { RoutineSwapKind, RoutineSwapStatus, RoutineTimeKind } from '@routine/domain/enum';
+import {
+  RoutineFrequencyKind,
+  RoutineSwapKind,
+  RoutineSwapStatus,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import { SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { eligibleRecipients } from '@routine/domain/service/SwapRules';
+import { orderPeople } from '@routine/domain/service/WeekOccurrences';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
@@ -221,6 +229,7 @@ export class RoutineService {
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
     private readonly getRoutineDayUseCase: GetRoutineDayUseCase,
+    private readonly getRoutineWeekUseCase: GetRoutineWeekUseCase,
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -377,6 +386,84 @@ export class RoutineService {
       counts: page.counts,
       items: page.items.map((routine) => toRoutineOutput(routine, familyNames)),
       nextCursor: page.nextCursor,
+    };
+  }
+
+  // Spec 178: the Monday-Sunday grid (person x day) in ONE read. Names come from the user records (id and name only, never the
+  // e-mail), a person whose account is gone has no row, and an item held by one falls to "No fixed owner".
+  async week(userId: string, query: { ownerId?: string; week?: string }): Promise<WeekApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const selected =
+      query.ownerId === undefined
+        ? accessibleOwners
+        : accessibleOwners.filter((access) => access.ownerId === query.ownerId);
+    const familyIds = [
+      ...new Set(
+        selected.filter((access) => access.owner === OwnerType.FAMILY).map((a) => a.ownerId),
+      ),
+    ];
+    const memberIdsByFamily = new Map(
+      await Promise.all(
+        familyIds.map(
+          async (familyId) => [familyId, await this.memberUserIds(userId, familyId)] as const,
+        ),
+      ),
+    );
+    const week = await this.getRoutineWeekUseCase.execute({
+      ...query,
+      accessibleOwners,
+      clock,
+      memberIdsByFamily,
+      userId,
+    });
+    const names = await this.userNames([userId, ...week.people.map((person) => person.userId)]);
+    const people = orderPeople(
+      week.people.filter((person) => person.userId === userId || names.has(person.userId)),
+      names,
+    );
+    const known = new Set(people.map((person) => person.userId));
+    const routines: WeekApiType['routines'] = {};
+
+    for (const [id, routine] of week.routines) {
+      routines[id] = {
+        color: routine.color,
+        icon: routine.icon,
+        name: routine.name,
+        owner: {
+          id: routine.ownerId,
+          name:
+            routine.ownerType === OwnerType.FAMILY ? (familyNames.get(routine.ownerId) ?? '') : '',
+          type: routine.ownerType,
+        },
+        readOnly: routine.readOnly,
+      };
+    }
+
+    return {
+      days: week.days,
+      items: week.items.map((item) => ({
+        ...toOccurrenceOutput(item),
+        rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
+      })),
+      people: people.map((person) => ({
+        kind: person.kind,
+        name: names.get(person.userId) ?? '',
+        userId: person.userId,
+      })),
+      routines,
+      showUnassigned: week.showUnassigned,
+      timeZone,
+      today: week.today,
+      week: week.week,
+      weekGoals: week.goals.map((goal) => ({
+        done: goal.done,
+        routineId: goal.task.routineId,
+        rowUserId: goal.rowUserId !== null && known.has(goal.rowUserId) ? goal.rowUserId : null,
+        target: goal.target,
+        task: { frequencyKind: RoutineFrequencyKind.TIMES_PER_WEEK, name: goal.task.name },
+        taskId: goal.task.id,
+      })),
     };
   }
 

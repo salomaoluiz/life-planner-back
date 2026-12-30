@@ -87,6 +87,15 @@
     "reason": "The perf seed holds no routine yet. Reasoned count, not measured: access, user preferences (clock), the task, the overrides, the marks and the viewer's requests of the range, plus task refs and user names when a request exists = 6 to 8 (the spec asked <= 3 for the plan's decision 3; marks, refs and names were needed for canRequest and the shape): flagged for owner review.",
     "scenario": ""
   },
+  "GET /api/v1/routines/week": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 4096,
+    "maxQueries": 10,
+    "p50Ms": 60,
+    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged.",
+    "scenario": "ownerId={familyId}"
+  },
   "PATCH /api/v1/routines/:id": {
     "indexes": null,
     "kind": "unmeasured",

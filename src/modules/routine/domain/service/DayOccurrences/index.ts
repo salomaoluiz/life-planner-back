@@ -62,10 +62,10 @@ const PERIOD_RANK: Record<RoutineDayPeriod, number> = {
   [RoutineDayPeriod.MORNING]: 0,
 };
 
-function byDueDate(a: OccurrenceData, b: OccurrenceData): number {
+export function byDueDate(a: OccurrenceData, b: OccurrenceData): number {
   return a.dueDate.localeCompare(b.dueDate) || byOrder(a, b);
 }
-function byOrder(a: OccurrenceData, b: OccurrenceData): number {
+export function byOrder(a: OccurrenceData, b: OccurrenceData): number {
   return (
     sortKey(a.task).localeCompare(sortKey(b.task)) ||
     nameKey(a.task.routine.name).localeCompare(nameKey(b.task.routine.name)) ||
@@ -73,9 +73,10 @@ function byOrder(a: OccurrenceData, b: OccurrenceData): number {
     a.task.id.localeCompare(b.task.id)
   );
 }
-function isActiveOn(task: DayTask, date: string): boolean {
+export function isActiveOn(task: DayTask, date: string): boolean {
   return date >= task.startDate && (task.endDate === null || date <= task.endDate);
 }
+
 function keyOf(taskId: string, dueDate: string): string {
   return `${taskId}|${dueDate}`;
 }
@@ -223,6 +224,50 @@ export function requestable(input: {
   }
 }
 
+// Spec 178: one occurrence (state, owner, request data) for a task on a date, shared by the day and the week reads.
+export function buildOccurrence(input: {
+  clock: LocalClock;
+  dueDate: string;
+  mark: null | RoutineTaskMarkEntity;
+  now: Date;
+  overrides: ReadonlyMap<string, RoutineTurnOverride>;
+  requests: RoutineSwapRequestEntity[];
+  task: DayTask;
+  viewerId: null | string;
+  week?: OccurrenceData['week'];
+}): OccurrenceData {
+  const { clock, dueDate, mark, now, overrides, requests, task, viewerId } = input;
+  const week = input.week ?? null;
+  const today = clock.today;
+  // TIMES_PER_WEEK has no fixed day: unmarked, it is only late on its own day.
+  const floating = week !== null && !mark && dueDate !== today;
+  const state = floating
+    ? OccurrenceStateValue.PENDING
+    : occurrenceState({ clock, dueDate, mark, time: task.time });
+  const fields = ownerFields(task, dueDate, mark, overrides);
+
+  return {
+    canRequest: requestable({
+      dueDate,
+      mark,
+      open: inOpenRequest(requests, task.id, dueDate, now),
+      owner: fields.ownerUserId,
+      routineIsFamily: task.routine.ownerType === OwnerType.FAMILY,
+      state,
+      task,
+      today,
+      viewerId,
+    }),
+    dueDate,
+    mark,
+    request: viewerRequest(requests, { dueDate, now, taskId: task.id, viewerId }),
+    state,
+    task,
+    week,
+    ...fields,
+  };
+}
+
 // Spec 174 FR 8-12, 20-25 (data part): the occurrences of a day from the active tasks, the marks and the user's clock.
 export function build(input: {
   clock: LocalClock;
@@ -253,35 +298,17 @@ export function build(input: {
     dueDate: string,
     week: OccurrenceData['week'] = null,
   ): OccurrenceData {
-    const mark = markByKey.get(keyOf(task.id, dueDate)) ?? null;
-    // TIMES_PER_WEEK has no fixed day: unmarked, it is only late on its own day.
-    const floating = week !== null && !mark && dueDate !== today;
-    const state = floating
-      ? OccurrenceStateValue.PENDING
-      : occurrenceState({ clock, dueDate, mark, time: task.time });
-
-    const fields = ownerFields(task, dueDate, mark, overrides);
-
-    return {
-      canRequest: requestable({
-        dueDate,
-        mark,
-        open: inOpenRequest(requests, task.id, dueDate, now),
-        owner: fields.ownerUserId,
-        routineIsFamily: task.routine.ownerType === OwnerType.FAMILY,
-        state,
-        task,
-        today,
-        viewerId,
-      }),
+    return buildOccurrence({
+      clock,
       dueDate,
-      mark,
-      request: viewerRequest(requests, { dueDate, now, taskId: task.id, viewerId }),
-      state,
+      mark: markByKey.get(keyOf(task.id, dueDate)) ?? null,
+      now,
+      overrides,
+      requests,
       task,
+      viewerId,
       week,
-      ...fields,
-    };
+    });
   }
 
   for (const task of tasks) {

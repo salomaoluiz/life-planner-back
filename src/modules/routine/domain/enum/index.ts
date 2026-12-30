@@ -164,6 +164,12 @@ export const PERIOD_END_MINUTES: Record<RoutineDayPeriod, number> = {
 // Spec 176: the weight of a task (effort 1-5, default 2) and the balance window in weeks.
 export const ROUTINE_TASK_WEIGHT = { DEFAULT: 2, MAX: 5, MIN: 1 } as const;
 export const ROUTINE_BALANCE_WEEKS = 26;
+// Spec 178: the people of the week grid (the viewer, the accepted members, who left the family but still holds marks).
+export enum RoutineWeekPersonKind {
+  FORMER_MEMBER = 'FORMER_MEMBER',
+  MEMBER = 'MEMBER',
+  VIEWER = 'VIEWER',
+}
 export const ROUTINE_BALANCE_SUGGESTIONS = 3;
 // Spec 177: requests reach 14 days ahead, the note is 1-200 characters, the options list holds 60 rows and resolved requests live 90 days.
 export const SWAP_REQUEST_DAYS_AHEAD = 14;

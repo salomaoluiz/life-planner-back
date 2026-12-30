@@ -4,7 +4,10 @@ import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
 import { toOverrideEntity } from '@routine/data/datasource/mapper/RoutineSwapMapper';
 import { toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import { toMarkEntity } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
-import { IRoutineMarkDatasource } from '@routine/data/repository/datasource/IRoutineMarkDatasource';
+import {
+  DayTaskRow,
+  IRoutineMarkDatasource,
+} from '@routine/data/repository/datasource/IRoutineMarkDatasource';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
@@ -12,6 +15,21 @@ import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { DoneWeightRow, IRoutineMarkRepository, MarkTx } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+
+function toDayTask(row: DayTaskRow): DayTask {
+  return {
+    ...toTaskEntity(row),
+    routine: {
+      archived: row.routine.archived_at !== null,
+      color: row.routine.color,
+      icon: row.routine.icon,
+      id: row.routine.id,
+      name: row.routine.name,
+      ownerId: row.routine.owner_id,
+      ownerType: row.routine.owner as OwnerType,
+    },
+  };
+}
 
 @Injectable()
 export class RoutineMarkRepository implements IRoutineMarkRepository {
@@ -30,20 +48,7 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
   }
 
   async findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]> {
-    const rows = await this.datasource.findDayTasks(owners);
-
-    return rows.map((row) => ({
-      ...toTaskEntity(row),
-      routine: {
-        archived: row.routine.archived_at !== null,
-        color: row.routine.color,
-        icon: row.routine.icon,
-        id: row.routine.id,
-        name: row.routine.name,
-        ownerId: row.routine.owner_id,
-        ownerType: row.routine.owner as OwnerType,
-      },
-    }));
+    return (await this.datasource.findDayTasks(owners)).map(toDayTask);
   }
 
   async findFamilyTasks(familyId: string): Promise<DayTask[]> {
@@ -65,6 +70,10 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
     const row = await this.datasource.findTaskForMark(taskId);
 
     return row ? { routine: toRoutineEntity(row.routine), task: toTaskEntity(row) } : null;
+  }
+
+  async findWeekTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]> {
+    return (await this.datasource.findWeekTasks(owners)).map(toDayTask);
   }
 
   async sumDoneWeights(input: {
