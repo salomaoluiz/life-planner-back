@@ -22,6 +22,7 @@ export interface IFamilyMemberDatasource {
   findByFamilyId(familyId: string): Promise<FamilyMember[]>;
   findById(id: string): Promise<FamilyMember | null>;
   findByTokenHash(tokenHash: string): Promise<FamilyMember | null>;
+  findJoinedUserIds(familyIds: string[]): Promise<{ family_id: string; user_id: null | string }[]>;
   findMembership(params: FindMembershipDatasourceParams): Promise<FamilyMember | null>;
   // null = the row was no longer pending (single conditional UPDATE).
   join(params: JoinMemberDatasourceParams): Promise<FamilyMember | null>;

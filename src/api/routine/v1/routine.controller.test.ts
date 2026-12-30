@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
+import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineController } from '@api/routine/v1/routine.controller';
@@ -91,6 +92,7 @@ describe('RoutineTaskController', () => {
     ) as unknown[];
 
     expect(controllers).toEqual([
+      RoutineNoticeController,
       RoutineSwapController,
       RoutineBalanceController,
       RoutineMarkController,

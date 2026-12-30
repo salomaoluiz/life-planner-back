@@ -12,7 +12,9 @@ export type INotificationDeviceRepository = {
   // Spec 131 FR 8: ONE grouped query; a device with no delivery has no entry.
   findById(id: string): Promise<NotificationDevice | undefined>;
   findByUser(userId: string): Promise<NotificationDevice[]>;
+  // Spec 180: the users (among `userIds`) with at least one enabled device, ONE read.
   findDeliveryStatus(deviceIds: string[]): Promise<Map<string, DeviceDeliveryStatus>>;
+  findUserIdsWithDevice(userIds: string[]): Promise<string[]>;
   // Sets `lastSeenAt` to `now`.
   markSeen(id: string, now: Date): Promise<void>;
   // Upsert by token: the row moves to the caller when it belonged to someone else (FR 22).

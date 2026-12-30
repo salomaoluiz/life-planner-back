@@ -53,6 +53,12 @@ export interface IRoutineMarkDatasource {
     to: string;
   }): Promise<MarkRow[]>;
   findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow>;
+  findTimedTasks(input: {
+    from: string;
+    owners?: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineId?: string;
+    to: string;
+  }): Promise<DayTaskRow[]>;
   findWeekTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTaskRow[]>;
   sumDoneWeights(input: { familyId: string; from: string; to: string }): Promise<DoneWeightRow[]>;
   withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;

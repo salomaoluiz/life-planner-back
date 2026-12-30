@@ -19,6 +19,14 @@ export interface IRoutineMarkRepository {
   countByTasks(routineId: string): Promise<Map<string, number>>;
   // ONE read: the active tasks of the active routines of the owners.
   findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTask[]>;
+  // Spec 180: ONE joined read, the active EXACT-time INTERVAL and ONCE tasks alive in [from, to] of the active routines of the
+  // owners (every owner when `owners` is undefined), or of one routine.
+  findTimedTasks(input: {
+    from: string;
+    owners?: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineId?: string;
+    to: string;
+  }): Promise<DayTask[]>;
   // Spec 176: ONE read, the active tasks of the active routines of the family (same shape as `findDayTasks`).
   findFamilyTasks(familyId: string): Promise<DayTask[]>;
   // ONE read: the marks of the window plus every mark of the open ONCE tasks.

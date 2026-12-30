@@ -57,7 +57,23 @@ export interface NotificationSnapshot {
   theirsName?: string;
   when?: string;
   yoursName?: string;
+  // Spec 180: what a routine notice shows without reading the routine again (the push text is composed when it is created,
+  // the center renders from these fields in the app language). `labels` and `more` carry the task names (with the time of an
+  // exact-time one) of a summary line, `count` the tasks of the line or of a grouped push, `timed` how many have a time.
+  lastChance?: boolean;
+  memberId?: string;
+  memberName?: string;
+  missedDates?: string[];
+  mode?: 'ASSIGNEE' | 'ROTATION';
+  partnerName?: string;
+  routineEvent?: 'DAY_OVERDUE' | 'DAY_TODAY' | 'LATE' | 'REMINDER' | 'TURN';
+  routineName?: string;
+  taskId?: string;
+  timed?: number;
+  timeOfDay?: string;
+  whose?: RoutineWhose;
 }
+export type RoutineWhose = 'ANY_MEMBER' | 'MINE' | 'PERSONAL' | 'SEVERAL';
 
 // What a collector hands to the service (FR 30): the service knows nothing about stock or finance.
 export interface NotificationItem extends NotificationItemInput {
@@ -74,6 +90,8 @@ export interface NotificationItemInput {
   sourceId: string;
   state: NotificationItemState;
   type: NotificationType;
+  // Spec 180: reminders with the same key become ONE notice (one item per occurrence); never stored.
+  groupKey?: string;
   // Spec 157: when set, only these users receive the item (a travel item is about travelers, not owners).
   userIds?: string[];
 }

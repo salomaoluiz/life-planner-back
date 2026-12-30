@@ -23,6 +23,9 @@ const mocks = {
   logger: { log: jest.fn() },
   marketData: { collect: jest.fn() },
   resend: { execute: jest.fn() },
+  routineNotice: { collect: jest.fn() },
+  routineReminders: { candidateUserIds: jest.fn(), remind: jest.fn() },
+  routineTurnAlerts: { alertsFor: jest.fn() },
   sendPending: { execute: jest.fn() },
   stock: { collect: jest.fn() },
   travel: { collect: jest.fn() },
@@ -49,6 +52,9 @@ function setup() {
     mocks.logger,
     mocks.marketData as never,
     mocks.resend as never,
+    mocks.routineNotice as never,
+    mocks.routineReminders as never,
+    mocks.routineTurnAlerts as never,
     mocks.sendPending as never,
     mocks.stock as never,
     mocks.travelClosing as never,
@@ -99,6 +105,10 @@ beforeEach(() => {
   mocks.travelClosing.collect.mockResolvedValue([]);
   mocks.travelReminders.candidateUserIds.mockResolvedValue([]);
   mocks.travelReminders.remind.mockResolvedValue([]);
+  mocks.routineNotice.collect.mockResolvedValue([]);
+  mocks.routineReminders.candidateUserIds.mockResolvedValue([]);
+  mocks.routineReminders.remind.mockResolvedValue([]);
+  mocks.routineTurnAlerts.alertsFor.mockResolvedValue(new Map());
   mocks.findUsers.execute.mockResolvedValue([]);
   mocks.createReminder.execute.mockResolvedValue(0);
   mocks.createSummary.execute.mockResolvedValue({ id: 'n-1' });
@@ -179,10 +189,14 @@ describe('runSummaries', () => {
 
     expect(mocks.stock.collect).toHaveBeenCalledWith({
       localDate: '2026-11-23',
+      locales: { 'user-1': 'pt-BR' },
       localMinutes: { 'user-1': 480 },
       mode: 'summary',
+      now,
       ownerNames: {},
       owners: [{ owner: OwnerType.USER, ownerId: 'user-1' }],
+      ownersByUser: { 'user-1': [{ owner: OwnerType.USER, ownerId: 'user-1' }] },
+      timeZones: { 'user-1': 'America/Sao_Paulo' },
       userIds: ['user-1'],
     });
     expect(mocks.createSummary.execute).toHaveBeenCalledWith({
@@ -830,5 +844,169 @@ describe('reminders step (spec 157 FR 9, 10, 12)', () => {
       users: 0,
     });
     expect(mocks.findUsers.execute).not.toHaveBeenCalled();
+  });
+});
+
+describe('routine notices (spec 180)', () => {
+  const reminderNow = new Date('2026-12-24T22:05:00Z'); // 19:05 in Sao Paulo
+
+  function routineItem(overrides: Partial<NotificationItemInput> = {}): NotificationItemInput {
+    return item('task-1:19:00', {
+      module: 'ROUTINE',
+      owner: OwnerType.USER,
+      snapshot: { description: 'Regar', taskName: 'Regar' },
+      type: 'ROUTINE_REMINDER',
+      userIds: ['user-1'],
+      ...overrides,
+    });
+  }
+  function routineReminder(fireAt: string, overrides: Partial<NotificationItemInput> = {}) {
+    return {
+      anticipated: false,
+      fireAt: new Date(fireAt),
+      item: routineItem(overrides),
+      userId: 'user-1',
+    };
+  }
+
+  beforeEach(() => {
+    mocks.findUsers.execute.mockResolvedValue([
+      { disabledFamilyIds: new Set<string>(), preferences: defaultPreferences('user-1') },
+    ]);
+    mocks.createReminder.execute.mockResolvedValue(1);
+  });
+
+  it('SHOULD accept a routine reminder that carries no eventAt (it fires AT its time)', async () => {
+    mocks.routineReminders.candidateUserIds.mockResolvedValue(['user-1']);
+    mocks.routineReminders.remind.mockResolvedValue([routineReminder('2026-12-24T22:00:00Z')]);
+
+    await expect(setup().runReminders(reminderNow)).resolves.toEqual({
+      created: 1,
+      failedUsers: 0,
+      users: 1,
+    });
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reminders: [expect.objectContaining({ sourceId: 'task-1:19:00' })],
+      }),
+    );
+  });
+
+  it('SHOULD drop a routine reminder older than 60 minutes and the one of a disabled type', async () => {
+    mocks.routineReminders.candidateUserIds.mockResolvedValue(['user-1']);
+    mocks.routineReminders.remind.mockResolvedValue([routineReminder('2026-12-24T20:00:00Z')]);
+
+    await setup().runReminders(reminderNow);
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [] }),
+    );
+
+    mocks.findUsers.execute.mockResolvedValue([
+      {
+        disabledFamilyIds: new Set<string>(),
+        preferences: { ...defaultPreferences('user-1'), disabledTypes: ['ROUTINE_REMINDER'] },
+      },
+    ]);
+    mocks.routineReminders.remind.mockResolvedValue([routineReminder('2026-12-24T22:00:00Z')]);
+    await setup().runReminders(reminderNow);
+    expect(mocks.createReminder.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reminders: [] }),
+    );
+  });
+
+  it('SHOULD run both sources, merge the candidates and keep going when one source throws', async () => {
+    mocks.travelReminders.candidateUserIds.mockResolvedValue(['user-2']);
+    mocks.routineReminders.candidateUserIds.mockResolvedValue(['user-1', 'user-2']);
+    mocks.travelReminders.remind.mockRejectedValue(new Error('travel down'));
+    mocks.routineReminders.remind.mockResolvedValue([routineReminder('2026-12-24T22:00:00Z')]);
+
+    await expect(setup().runReminders(reminderNow)).rejects.toThrow('travel down');
+
+    expect(mocks.findUsers.execute).toHaveBeenCalledWith({ userIds: ['user-2', 'user-1'] });
+    expect(mocks.routineReminders.remind).toHaveBeenCalledTimes(1);
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [expect.anything()] }),
+    );
+  });
+
+  it('SHOULD give the collector the owners, time zones, locales and the instant of each user', async () => {
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+
+    await setup().run(now);
+
+    expect(mocks.routineNotice.collect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        locales: { 'user-1': 'pt-BR' },
+        mode: 'summary',
+        now,
+        ownersByUser: { 'user-1': [{ owner: 'USER', ownerId: 'user-1' }] },
+        timeZones: { 'user-1': 'America/Sao_Paulo' },
+      }),
+    );
+  });
+
+  it('SHOULD keep the reminder and alert types out of the summary and the day lines out of the urgent step', async () => {
+    const day = routineItem({ sourceId: 'TODAY', type: 'ROUTINE_DAY' });
+    const alert = routineItem({ type: 'ROUTINE_ALERT' });
+    const reminder = routineItem({ sourceId: 'r', type: 'ROUTINE_REMINDER' });
+
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.routineNotice.collect.mockResolvedValue([day, alert, reminder]);
+    await setup().run(now);
+
+    expect(mocks.createSummary.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ type: 'ROUTINE_DAY' })] }),
+    );
+
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    mocks.stock.collect.mockResolvedValue([item('FINANCE_INBOX:x', { type: 'FINANCE_INBOX' })]);
+    await setup().run(now);
+
+    expect(mocks.createUrgent.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ candidates: [] }),
+    );
+  });
+
+  it('SHOULD create the turn alerts right after the summary and count them', async () => {
+    const alert = routineItem({ sourceId: 'TURN:task-1:pedro', type: 'ROUTINE_ALERT' });
+
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.routineTurnAlerts.alertsFor.mockResolvedValue(new Map([['user-1', [alert]]]));
+
+    const result = await setup().runSummaries(now);
+
+    expect(mocks.routineTurnAlerts.alertsFor).toHaveBeenCalledTimes(1);
+    expect(mocks.routineTurnAlerts.alertsFor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        localDate: '2026-11-23',
+        targets: [expect.objectContaining({ userId: 'user-1' })],
+      }),
+    );
+    expect(mocks.createReminder.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ reminders: [alert] }),
+    );
+    expect(result.created).toBe(2);
+  });
+
+  it('SHOULD never ask for alerts in the urgent step and survive a failing alert source', async () => {
+    mocks.findDue.execute.mockResolvedValue({
+      hasMore: false,
+      users: [user('user-1', { summaryDue: false, urgentDue: true })],
+    });
+    await setup().runUrgent(now);
+    expect(mocks.routineTurnAlerts.alertsFor).not.toHaveBeenCalled();
+
+    mocks.findDue.execute.mockResolvedValue({ hasMore: false, users: [user('user-1')] });
+    mocks.routineTurnAlerts.alertsFor.mockRejectedValue(new Error('boom'));
+
+    await expect(setup().runSummaries(now)).resolves.toEqual({
+      created: 1,
+      failedUsers: 0,
+      users: 1,
+    });
+    expect(mocks.createReminder.execute).not.toHaveBeenCalled();
   });
 });

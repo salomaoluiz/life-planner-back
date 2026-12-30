@@ -471,11 +471,56 @@ const RoutinesApiSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 const RoutineItemApiSchema = z.strictObject({ item: RoutineApiSchema });
+
+// Spec 180: the routine notices modal, the mute switch and the "today you would receive" preview.
+const NoticeTypeApiSchema = z.enum([
+  'ROUTINE_SWAP',
+  'ROUTINE_REMINDER',
+  'ROUTINE_DAY',
+  'ROUTINE_ALERT',
+]);
+export const RoutineNoticeBodyApiSchema = z.strictObject({ muted: z.boolean() });
+const RoutineNoticesApiSchema = z.strictObject({
+  muted: z.boolean(),
+  quiet: z.strictObject({ end: z.string(), start: z.string() }).nullable(),
+  routine: z.strictObject({
+    id: z.uuid(),
+    name: z.string(),
+    ownerName: z.string(),
+    ownerType: z.enum(OwnerType),
+  }),
+  timeZone: z.string(),
+  types: z.array(z.strictObject({ enabled: z.boolean(), type: NoticeTypeApiSchema })),
+  upcoming: z.array(
+    z.strictObject({
+      dueDate: z.string(),
+      skipped: z.enum(['QUIET_HOURS', 'SWAPPED_AWAY']).nullable(),
+      takenBy: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+      taskId: z.uuid(),
+      taskName: z.string(),
+      time: z.string(),
+      whose: z.enum(['ANY_MEMBER', 'MINE', 'PERSONAL', 'SEVERAL']),
+    }),
+  ),
+});
+const RoutineNoticesTodayApiSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      count: z.number().int(),
+      kind: z.enum(['REMINDER', 'LATE', 'SUMMARY']),
+      time: z.string(),
+      title: z.string(),
+      type: z.enum(['ROUTINE_REMINDER', 'ROUTINE_ALERT', 'ROUTINE_DAY']),
+    }),
+  ),
+});
 const RoutineDetailApiSchema = z.strictObject({
   archivedTasks: z.array(
     z.strictObject({ archivedAt: z.string(), id: z.uuid(), name: z.string() }),
   ),
   item: RoutineApiSchema.extend({ markCount: z.number().int() }),
+  // Spec 180: the viewer muted the routine notices (the header bell shows `bell-off-outline`).
+  muted: z.boolean(),
   tasks: z.array(TaskDetailApiSchema),
 });
 const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
@@ -490,6 +535,8 @@ export type OverrideApiType = z.infer<typeof OverrideApiSchema>;
 export type RoutineApiType = z.infer<typeof RoutineApiSchema>;
 export type RoutineDetailApiType = z.infer<typeof RoutineDetailApiSchema>;
 export type RoutineItemApiType = z.infer<typeof RoutineItemApiSchema>;
+export type RoutineNoticesApiType = z.infer<typeof RoutineNoticesApiSchema>;
+export type RoutineNoticesTodayApiType = z.infer<typeof RoutineNoticesTodayApiSchema>;
 export type RoutinesApiType = z.infer<typeof RoutinesApiSchema>;
 export type SkipBatchApiType = z.infer<typeof SkipBatchApiSchema>;
 export type SwapOccurrenceApiType = z.infer<typeof SwapOccurrenceApiSchema>;
@@ -502,6 +549,8 @@ export type WeekApiType = z.infer<typeof WeekApiSchema>;
 export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
 export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
+export class NoticesOutput extends createZodDto(RoutineNoticesApiSchema) {}
+export class NoticesTodayOutput extends createZodDto(RoutineNoticesTodayApiSchema) {}
 export class OverdueOutput extends createZodDto(OverdueApiSchema) {}
 export class OwnerChangeOutput extends createZodDto(OwnerChangeApiSchema) {}
 export class RoutineDetailOutput extends createZodDto(RoutineDetailApiSchema) {}

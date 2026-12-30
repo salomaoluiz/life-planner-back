@@ -87,3 +87,16 @@ describe('findDeliveryStatus (spec 131)', () => {
     expect($queryRaw).not.toHaveBeenCalled();
   });
 });
+
+it('SHOULD read the users with an enabled device in ONE distinct query (spec 180)', async () => {
+  model.findMany.mockResolvedValue([{ user_id: 'u1' }]);
+
+  await expect(setup.findUserIdsWithDevice(['u1', 'u2'])).resolves.toEqual(['u1']);
+  expect(model.findMany).toHaveBeenCalledWith({
+    distinct: ['user_id'],
+    select: { user_id: true },
+    where: { enabled: true, user_id: { in: ['u1', 'u2'] } },
+  });
+  await expect(setup.findUserIdsWithDevice([])).resolves.toEqual([]);
+  expect(model.findMany).toHaveBeenCalledTimes(1);
+});

@@ -9,6 +9,8 @@ export type IFamilyMemberRepository = {
   findById(id: string): Promise<FamilyMemberEntity | undefined>;
   findByTokenHash(tokenHash: string): Promise<FamilyMemberEntity | undefined>;
   // JOINED rows only.
+  // Spec 180: JOINED rows of many families in ONE read, as (familyId, userId) pairs.
+  findJoinedUserIds(familyIds: string[]): Promise<{ familyId: string; userId: string }[]>;
   findMembership(params: FindMembershipRepositoryParams): Promise<FamilyMemberEntity | undefined>;
   // Resolves undefined when the row is no longer pending (already used / lost a race).
   join(params: JoinRepositoryParams): Promise<FamilyMemberEntity | undefined>;

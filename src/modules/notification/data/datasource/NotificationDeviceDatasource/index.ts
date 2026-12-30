@@ -73,6 +73,20 @@ export class NotificationDeviceDatasource implements INotificationDeviceDatasour
     `);
   }
 
+  async findUserIdsWithDevice(userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db.client.notificationDevice.findMany({
+      distinct: ['user_id'],
+      select: { user_id: true },
+      where: { enabled: true, user_id: { in: userIds } },
+    });
+
+    return rows.map((row) => row.user_id);
+  }
+
   async touch(id: string, now: Date): Promise<void> {
     await this.db.client.notificationDevice.updateMany({
       data: { last_seen_at: now },

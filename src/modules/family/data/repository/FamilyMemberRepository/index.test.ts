@@ -124,3 +124,21 @@ describe('join', () => {
     expect(await setup.join(params)).toBeUndefined();
   });
 });
+
+describe('findJoinedUserIds (spec 180)', () => {
+  it('SHOULD map the rows and drop a row without a user', async () => {
+    spies.datasource.findJoinedUserIds.mockResolvedValue([
+      { family_id: 'f1', user_id: 'u1' },
+      { family_id: 'f1', user_id: null },
+    ]);
+
+    await expect(setup.findJoinedUserIds(['f1'])).resolves.toEqual([
+      { familyId: 'f1', userId: 'u1' },
+    ]);
+  });
+
+  it('SHOULD NOT query without family ids', async () => {
+    await expect(setup.findJoinedUserIds([])).resolves.toEqual([]);
+    expect(spies.datasource.findJoinedUserIds).not.toHaveBeenCalled();
+  });
+});

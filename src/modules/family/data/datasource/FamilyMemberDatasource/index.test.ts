@@ -138,3 +138,22 @@ describe('Method join', () => {
     expect(spies.findUnique).not.toHaveBeenCalled();
   });
 });
+
+describe('Method findJoinedUserIds (spec 180)', () => {
+  it('SHOULD read the JOINED rows of many families in ONE query', async () => {
+    spies.findMany.mockResolvedValue([{ family_id: 'f1', user_id: 'u1' }]);
+
+    await expect(setup.findJoinedUserIds(['f1', 'f2'])).resolves.toEqual([
+      { family_id: 'f1', user_id: 'u1' },
+    ]);
+    expect(spies.findMany).toHaveBeenCalledWith({
+      select: { family_id: true, user_id: true },
+      where: { family_id: { in: ['f1', 'f2'] }, joined_at: { not: null } },
+    });
+  });
+
+  it('SHOULD NOT query without family ids', async () => {
+    await expect(setup.findJoinedUserIds([])).resolves.toEqual([]);
+    expect(spies.findMany).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,5 @@
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
+import { NotificationLocale } from '@notification/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface CollectRequest {
@@ -10,8 +11,15 @@ export interface CollectRequest {
   mode?: 'summary' | 'urgent';
   // Spec 157: the local minute of each user of the group (the daily expenses notice waits for 20:00).
   localMinutes?: Record<string, number>;
+  // Spec 180: the language and the time zone of each user of the group (a routine line is composed per user).
+  locales?: Record<string, NotificationLocale>;
+  // Spec 180: the instant of the tick, so a collector that reads "mine" per user derives each user's own clock from it.
+  now?: Date;
   // The union of the owners of a page of users (FR 29), archived families already left out.
   owners: { owner: OwnerType; ownerId: string }[];
+  // Spec 180: the owners of EACH user of the group ("mine" is per user: their personal routines and the families they follow).
+  ownersByUser?: Record<string, { owner: OwnerType; ownerId: string }[]>;
+  timeZones?: Record<string, string>;
   // Spec 157: the users the request is about (travel items are per traveler, not per owner).
   userIds?: string[];
 }

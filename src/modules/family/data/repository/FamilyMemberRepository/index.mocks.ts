@@ -20,6 +20,7 @@ const familyMemberDatasourceMock = {
   findByFamilyId: jest.fn().mockResolvedValue([memberPersistenceMock]),
   findById: jest.fn().mockResolvedValue(memberPersistenceMock),
   findByTokenHash: jest.fn().mockResolvedValue(memberPersistenceMock),
+  findJoinedUserIds: jest.fn().mockResolvedValue([]),
   findMembership: jest.fn().mockResolvedValue(memberPersistenceMock),
   join: jest.fn().mockResolvedValue(memberPersistenceMock),
 };

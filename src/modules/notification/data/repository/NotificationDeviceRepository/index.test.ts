@@ -20,6 +20,7 @@ const datasource = {
   findByToken: jest.fn(),
   findByUser: jest.fn(),
   findDeliveryStatus: jest.fn(),
+  findUserIdsWithDevice: jest.fn(),
   touch: jest.fn(),
   update: jest.fn(),
   upsert: jest.fn(),
@@ -84,4 +85,10 @@ it('SHOULD map the status rows by device id (spec 131)', async () => {
     new Map([['d-1', { hasDeliveries: true, lastDeliveredAt, unconfirmedSince: null }]]),
   );
   expect(datasource.findDeliveryStatus).toHaveBeenCalledWith(['d-1', 'd-2']);
+});
+
+it('SHOULD pass the user ids to the datasource (spec 180)', async () => {
+  datasource.findUserIdsWithDevice.mockResolvedValue(['user-1']);
+
+  await expect(setup.findUserIdsWithDevice(['user-1'])).resolves.toEqual(['user-1']);
 });

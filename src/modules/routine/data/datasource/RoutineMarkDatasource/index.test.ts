@@ -49,6 +49,52 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
   });
 
+  it('SHOULD read the timed tasks with ONE joined query (EXACT, INTERVAL and ONCE, date bounds, owner OR)', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockResolvedValue([]);
+    await datasource.findTimedTasks({ from: '2026-12-23', owners, to: '2026-12-25' });
+
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.taskFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relationLoadStrategy: 'join',
+        where: {
+          archived_at: null,
+          frequency_kind: { in: ['INTERVAL', 'ONCE'] },
+          OR: [{ end_date: null }, { end_date: { gte: new Date('2026-12-23T00:00:00.000Z') } }],
+          routine: {
+            archived_at: null,
+            OR: [
+              { owner: 'USER', owner_id: 'u1' },
+              { owner: 'FAMILY', owner_id: 'f1' },
+            ],
+          },
+          start_date: { lte: new Date('2026-12-25T00:00:00.000Z') },
+          time_kind: 'EXACT',
+        },
+      }),
+    );
+  });
+
+  it('SHOULD read every owner without the owners filter, one routine by id and nothing for an empty owner list', async () => {
+    const datasource = await setup();
+
+    spies.taskFindMany.mockResolvedValue([]);
+    await datasource.findTimedTasks({ from: '2026-12-23', to: '2026-12-25' });
+    await datasource.findTimedTasks({ from: '2026-12-23', routineId: 'r1', to: '2026-12-25' });
+    await expect(
+      datasource.findTimedTasks({ from: '2026-12-23', owners: [], to: '2026-12-25' }),
+    ).resolves.toEqual([]);
+
+    expect(spies.taskFindMany).toHaveBeenCalledTimes(2);
+    expect(spies.taskFindMany.mock.calls[0][0].where.routine).toEqual({ archived_at: null });
+    expect(spies.taskFindMany.mock.calls[1][0].where.routine).toEqual({
+      archived_at: null,
+      id: 'r1',
+    });
+  });
+
   it('SHOULD read the week tasks without the archived filters AND return [] for no owners (spec 178)', async () => {
     const datasource = await setup();
 

@@ -10,6 +10,7 @@ const datasource = {
   findDayTasks: jest.fn(),
   findMarks: jest.fn(),
   findTaskForMark: jest.fn(),
+  findTimedTasks: jest.fn(),
   findWeekTasks: jest.fn(),
   sumDoneWeights: jest.fn(),
   withTaskLock: jest.fn(),
@@ -93,6 +94,20 @@ describe('RoutineMarkRepository', () => {
 
     expect(datasource.findWeekTasks).toHaveBeenCalledWith([{ owner: 'FAMILY', ownerId: 'f1' }]);
     expect(task).toMatchObject({ archivedAt: at, id: 't-1', routine: { archived: true } });
+  });
+
+  it('SHOULD map the timed tasks and pass the input through (spec 180)', async () => {
+    const repository = await setup();
+    const input = { from: '2026-12-23', routineId: 'r-1', to: '2026-12-25' };
+
+    datasource.findTimedTasks.mockResolvedValue([
+      { ...taskRow, routine: { ...routineRow, owner: 'FAMILY', owner_id: 'f1' } },
+    ]);
+
+    const [task] = await repository.findTimedTasks(input);
+
+    expect(datasource.findTimedTasks).toHaveBeenCalledWith(input);
+    expect(task).toMatchObject({ id: 't-1', routine: { ownerId: 'f1', ownerType: 'FAMILY' } });
   });
 
   it('SHOULD map the day tasks with the routine fields', async () => {

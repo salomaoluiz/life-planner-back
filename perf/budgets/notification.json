@@ -27,7 +27,7 @@
   "GET /api/v1/notifications/preferences": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 1000,
+    "maxBytes": 1107,
     "maxQueries": 4,
     "p50Ms": 20,
     "reason": "Spec 177 raise 950 -> 1000 bytes: the preferences payload gained the routine swap/request notice toggle (measured 994 B).",

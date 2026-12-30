@@ -18,7 +18,10 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
+import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
+import { GetRoutineUpcomingRemindersUseCase } from '@routine/application/use-case/GetRoutineUpcomingRemindersUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
@@ -27,6 +30,7 @@ import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsU
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
+import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
@@ -62,6 +66,9 @@ const spies = {
   icons: jest.fn(),
   list: jest.fn(),
   members: jest.fn(),
+  mutes: jest.fn(),
+  notices: jest.fn(),
+  noticesToday: jest.fn(),
   notificationUsers: jest.fn(),
   options: jest.fn(),
   overdue: jest.fn(),
@@ -70,6 +77,7 @@ const spies = {
   refuse: jest.fn(),
   runInTransaction: jest.fn(),
   setMark: jest.fn(),
+  setMute: jest.fn(),
   setOwner: jest.fn(),
   skipBatch: jest.fn(),
   swapRequests: jest.fn(),
@@ -90,6 +98,7 @@ async function setup(): Promise<RoutineService> {
   spies.runInTransaction.mockImplementation(async (work: () => Promise<unknown>) => work());
   spies.refs.mockResolvedValue(new Map());
   spies.notificationUsers.mockResolvedValue([]);
+  spies.mutes.mockResolvedValue(new Set());
 
   const module = await Test.createTestingModule({
     providers: [
@@ -112,6 +121,10 @@ async function setup(): Promise<RoutineService> {
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
       { provide: GetRoutineBalanceUseCase, useValue: { execute: spies.balance } },
+      { provide: GetRoutineMutesUseCase, useValue: { execute: spies.mutes } },
+      { provide: GetRoutineNoticesTodayUseCase, useValue: { execute: spies.noticesToday } },
+      { provide: GetRoutineUpcomingRemindersUseCase, useValue: { execute: spies.notices } },
+      { provide: SetRoutineMuteUseCase, useValue: { execute: spies.setMute } },
       { provide: FindUsersByIdsUseCase, useValue: { execute: spies.users } },
       { provide: AcceptSwapRequestUseCase, useValue: { execute: spies.accept } },
       { provide: CancelSwapRequestUseCase, useValue: { execute: spies.cancel } },
@@ -187,6 +200,22 @@ describe('RoutineService', () => {
     });
     expect(detail.item).toMatchObject({ archivedAt: null, markCount: 6 });
     expect(detail.tasks[0].markCount).toBe(6);
+    expect(detail.muted).toBe(false);
+  });
+
+  it('SHOULD say the detail is muted only for the viewer (spec 180 decision 10)', async () => {
+    const service = await setup();
+
+    spies.getRoutine.mockResolvedValue({
+      archivedTasks: [],
+      item: { ...summary(), markCount: 0 },
+      tasks: [],
+    });
+    spies.mutes.mockResolvedValue(new Set(['routine-1|user-1', 'routine-1|user-2']));
+
+    expect((await service.get('user-1', 'routine-1')).muted).toBe(true);
+    expect((await service.get('user-3', 'routine-1')).muted).toBe(false);
+    expect(spies.mutes).toHaveBeenCalledWith({ routineIds: ['routine-1'] });
   });
 
   it('SHOULD read the icon catalog only when an icon is sent', async () => {
@@ -1535,5 +1564,245 @@ describe('RoutineService', () => {
       expect(week.alerts[0]).toMatchObject({ count: 7, taskName: 'Trash' });
       expect(week.alerts[0].dueDates).toHaveLength(5);
     });
+  });
+});
+
+describe('RoutineService notices (spec 180)', () => {
+  const upcoming = [
+    {
+      dueDate: '2026-12-24',
+      skipped: null,
+      takenById: null,
+      taskId: 'task-1',
+      taskName: 'Regar as plantas',
+      time: '19:00',
+      whose: 'ANY_MEMBER',
+    },
+    {
+      dueDate: '2026-12-25',
+      skipped: 'SWAPPED_AWAY',
+      takenById: 'user-2',
+      taskId: 'task-2',
+      taskName: 'Tirar o lixo',
+      time: '20:00',
+      whose: 'MINE',
+    },
+    {
+      dueDate: '2026-12-26',
+      skipped: 'QUIET_HOURS',
+      takenById: null,
+      taskId: 'task-3',
+      taskName: 'Varrer o quintal',
+      time: '06:30',
+      whose: 'MINE',
+    },
+  ];
+  const prefs = {
+    disabledFamilyIds: ['fam-off'],
+    preferences: {
+      disabledTypes: ['ROUTINE_ALERT'],
+      locale: 'pt-BR',
+      quietEndMinute: 420,
+      quietStartMinute: 1320,
+      summaryMinute: 480,
+      timeZone: 'America/Sao_Paulo',
+    },
+  };
+
+  async function ready() {
+    const service = await setup();
+
+    spies.preferences.mockResolvedValue(prefs);
+    spies.notices.mockResolvedValue({
+      muted: false,
+      routine: routineFixture({
+        id: 'routine-1',
+        name: 'Casa',
+        owner: 'FAMILY' as never,
+        ownerId: 'fam-1',
+      }),
+      upcoming,
+    });
+    spies.users.mockResolvedValue([{ email: 'marina@x.com', id: 'user-2', name: 'Marina' }]);
+
+    return service;
+  }
+
+  it('SHOULD answer the contract shape: types in group order, quiet, taker name and no e-mail', async () => {
+    const service = await ready();
+    const payload = await service.notices('user-1', 'routine-1');
+
+    expect(payload).toMatchObject({
+      muted: false,
+      quiet: { end: '07:00', start: '22:00' },
+      routine: { id: 'routine-1', name: 'Casa', ownerName: 'Family One', ownerType: 'FAMILY' },
+      timeZone: 'America/Sao_Paulo',
+    });
+    expect(payload.types).toEqual([
+      { enabled: true, type: 'ROUTINE_SWAP' },
+      { enabled: true, type: 'ROUTINE_REMINDER' },
+      { enabled: true, type: 'ROUTINE_DAY' },
+      { enabled: false, type: 'ROUTINE_ALERT' },
+    ]);
+    expect(payload.upcoming[1]).toEqual({
+      dueDate: '2026-12-25',
+      skipped: 'SWAPPED_AWAY',
+      takenBy: { id: 'user-2', name: 'Marina' },
+      taskId: 'task-2',
+      taskName: 'Tirar o lixo',
+      time: '20:00',
+      whose: 'MINE',
+    });
+    expect(payload.upcoming[0].takenBy).toBeNull();
+    expect(JSON.stringify(payload)).not.toContain('@');
+    expect(spies.notices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disabledFamilyIds: ['fam-off'],
+        quiet: { endMinute: 420, startMinute: 1320 },
+        reminderEnabled: true,
+        routineId: 'routine-1',
+        userId: 'user-1',
+      }),
+    );
+    expect(spies.users).toHaveBeenCalledWith({ ids: ['user-2'] });
+  });
+
+  it('SHOULD answer quiet null when the start equals the end and reminderEnabled false when the type is off', async () => {
+    const service = await ready();
+
+    spies.preferences.mockResolvedValue({
+      ...prefs,
+      preferences: {
+        ...prefs.preferences,
+        disabledTypes: ['ROUTINE_REMINDER'],
+        quietEndMinute: 0,
+        quietStartMinute: 0,
+      },
+    });
+    spies.notices.mockResolvedValue({
+      muted: true,
+      routine: routineFixture({ id: 'routine-1' }),
+      upcoming: [],
+    });
+
+    const payload = await service.notices('user-1', 'routine-1');
+
+    expect(payload).toMatchObject({
+      muted: true,
+      quiet: null,
+      routine: { ownerName: '' },
+      upcoming: [],
+    });
+    expect(payload.types[1]).toEqual({ enabled: false, type: 'ROUTINE_REMINDER' });
+    expect(spies.notices).toHaveBeenCalledWith(expect.objectContaining({ reminderEnabled: false }));
+    expect(spies.users).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD pass a 403/404 of the use case through', async () => {
+    const service = await ready();
+
+    spies.notices.mockRejectedValue(new Error('not found'));
+
+    await expect(service.notices('user-1', 'routine-x')).rejects.toThrow('not found');
+  });
+
+  it('SHOULD write the mute with the readable owners and answer the new state like the GET', async () => {
+    const service = await ready();
+
+    spies.setMute.mockResolvedValue({ muted: true });
+    spies.notices.mockResolvedValue({
+      muted: true,
+      routine: routineFixture({ id: 'routine-1' }),
+      upcoming: [],
+    });
+
+    const payload = await service.setNotices('user-1', 'routine-1', { muted: true });
+
+    expect(spies.setMute).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      muted: true,
+      routineId: 'routine-1',
+      userId: 'user-1',
+    });
+    expect(payload.muted).toBe(true);
+    expect(spies.families).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD title the rows of today in the language of the user and drop the families turned off', async () => {
+    const service = await ready();
+
+    spies.families.mockResolvedValue([
+      { archived: false, familyId: 'fam-1', name: 'Family One' },
+      { archived: false, familyId: 'fam-off', name: 'Off' },
+    ]);
+    spies.noticesToday.mockResolvedValue([
+      {
+        count: 3,
+        kind: 'REMINDER',
+        minute: 1140,
+        names: ['A', 'B', 'C'],
+        type: 'ROUTINE_REMINDER',
+      },
+      { count: 1, kind: 'LATE', minute: 1260, names: ['Tirar o lixo'], type: 'ROUTINE_ALERT' },
+      {
+        count: 1,
+        kind: 'SUMMARY',
+        minute: 480,
+        names: [],
+        summary: { overdue: 1, timed: 3, today: 5 },
+        type: 'ROUTINE_DAY',
+      },
+    ]);
+
+    const result = await service.noticesToday('user-1');
+
+    expect(result.items).toEqual([
+      {
+        count: 3,
+        kind: 'REMINDER',
+        time: '19:00',
+        title: '3 tarefas agora',
+        type: 'ROUTINE_REMINDER',
+      },
+      {
+        count: 1,
+        kind: 'LATE',
+        time: '21:00',
+        title: 'Tirar o lixo está atrasada',
+        type: 'ROUTINE_ALERT',
+      },
+      {
+        count: 1,
+        kind: 'SUMMARY',
+        time: '08:00',
+        title: 'Resumo: 5 tarefas suas hoje, 1 atrasada',
+        type: 'ROUTINE_DAY',
+      },
+    ]);
+    expect(spies.noticesToday).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accessibleOwners: [
+          { owner: 'USER', ownerId: 'user-1' },
+          { archived: false, owner: 'FAMILY', ownerId: 'fam-1' },
+        ],
+        summaryMinute: 480,
+        timeZone: 'America/Sao_Paulo',
+        userId: 'user-1',
+      }),
+    );
+  });
+
+  it('SHOULD title the rows in English', async () => {
+    const service = await ready();
+
+    spies.preferences.mockResolvedValue({
+      ...prefs,
+      preferences: { ...prefs.preferences, locale: 'en-US' },
+    });
+    spies.noticesToday.mockResolvedValue([
+      { count: 2, kind: 'LATE', minute: 1260, names: [], type: 'ROUTINE_ALERT' },
+    ]);
+
+    expect((await service.noticesToday('user-1')).items[0].title).toBe('2 tasks overdue');
   });
 });
