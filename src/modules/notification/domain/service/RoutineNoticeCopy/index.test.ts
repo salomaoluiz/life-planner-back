@@ -190,4 +190,88 @@ describe('RoutineNoticeCopy', () => {
       ),
     ).toBe('Resumo: 1 atrasada');
   });
+
+  it('SHOULD fall back to empty texts when the snapshot misses the optional fields', () => {
+    const bare = item({ routineName: undefined, taskName: undefined, whose: undefined });
+
+    expect(reminderText([bare], 'pt-BR')).toEqual({ body: 'Agora', title: '' });
+    expect(reminderText([item({ whose: 'ANY_MEMBER' })], 'en-US').body).toBe(
+      'Now · Casa · anyone can do it',
+    );
+    expect(reminderText([bare, bare], 'pt-BR').body).toBe(' e ');
+    expect(lateText([bare], 'en-US')).toEqual({ body: 'It was at ', title: ' is overdue' });
+    expect(lateText([bare, bare], 'en-US').body).toBe(' and ');
+    expect(
+      reminderText([item({ partnerName: undefined, taskName: 'A', whose: 'SEVERAL' })], 'en-US')
+        .body,
+    ).toBe('Now · Casa · you and');
+  });
+
+  it('SHOULD write the turn alert from a bare snapshot and in both languages for each recipient', () => {
+    const bare = item({ routineName: undefined });
+
+    expect(turnText(bare, 'ana', 'pt-BR')).toEqual({
+      body: 'responsável',
+      title: ' não fez  nas últimas 0 vezes',
+    });
+    expect(turnText(bare, 'ana', 'en-US').body).toBe('assignee');
+
+    const own = item({ count: 4, memberId: 'ana', taskName: 'Regar' });
+
+    expect(turnText(own, 'ana', 'en-US').title).toBe('You did not do Regar the last 4 times');
+    expect(turnText(item({ memberId: 'ana', routineName: undefined }), 'ana', 'pt-BR').body).toBe(
+      'responsável. Se não der, peça uma troca.',
+    );
+  });
+
+  it('SHOULD write the summary pieces in English and the singular and plural forms', () => {
+    expect(summaryLine({ overdue: 2, timed: 0, today: 0 }, 'en-US')).toBe('Routines: 2 overdue');
+    expect(dayLineText('OVERDUE', { count: 2, timed: 0 }, 'pt-BR')).toBe('2 atrasadas');
+    expect(dayLineText('OVERDUE', { count: 2, timed: 0 }, 'en-US')).toBe('2 overdue');
+    expect(dayLineText('TODAY', { count: 2, timed: 1 }, 'en-US')).toBe(
+      'Today: 2 of your tasks (1 with a time)',
+    );
+    expect(summaryTitle({ others: 0, routine: 1, urgent: 0 }, 'en-US')).toBe(
+      'Today: 1 routine task',
+    );
+    expect(summaryTitle({ others: 2, routine: 3, urgent: 0 }, 'en-US')).toBe(
+      'Today: 2 notices, 3 routine tasks',
+    );
+    expect(summaryTitle({ others: 0, routine: 2, urgent: 1 }, 'pt-BR')).toBe(
+      'Hoje: 1 vence, 2 tarefas de rotina',
+    );
+  });
+
+  it('SHOULD title the preview rows with missing names, plural counts and a missing summary', () => {
+    expect(previewTitle({ count: 1, kind: 'REMINDER', names: [] }, 'pt-BR')).toBe('');
+    expect(previewTitle({ count: 1, kind: 'LATE', names: ['Lixo'] }, 'en-US')).toBe(
+      'Lixo is overdue',
+    );
+    expect(previewTitle({ count: 1, kind: 'LATE', names: [] }, 'pt-BR')).toBe(' está atrasada');
+    expect(previewTitle({ count: 1, kind: 'SUMMARY', names: [] }, 'en-US')).toBe('Summary: ');
+    expect(
+      previewTitle(
+        { count: 1, kind: 'SUMMARY', names: [], summary: { overdue: 2, today: 3 } },
+        'pt-BR',
+      ),
+    ).toBe('Resumo: 3 tarefas suas hoje, 2 atrasadas');
+    expect(
+      previewTitle(
+        { count: 1, kind: 'SUMMARY', names: [], summary: { overdue: 1, today: 1 } },
+        'pt-BR',
+      ),
+    ).toBe('Resumo: 1 tarefa sua hoje, 1 atrasada');
+    expect(
+      previewTitle(
+        { count: 1, kind: 'SUMMARY', names: [], summary: { overdue: 1, today: 2 } },
+        'en-US',
+      ),
+    ).toBe('Summary: 2 tasks of yours today, 1 overdue');
+    expect(
+      previewTitle(
+        { count: 1, kind: 'SUMMARY', names: [], summary: { overdue: 3, today: 0 } },
+        'en-US',
+      ),
+    ).toBe('Summary: 3 overdue');
+  });
 });

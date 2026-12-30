@@ -1,5 +1,11 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineAssignmentMode, RoutineMarkStatus } from '@routine/domain/enum';
+import {
+  RoutineAssignmentMode,
+  RoutineFrequencyKind,
+  RoutineMarkStatus,
+} from '@routine/domain/enum';
+import * as OverdueList from '@routine/domain/service/OverdueList';
 import { rotationTask, timedTask } from '@routine/domain/service/RoutineNoticeRecipients/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -115,5 +121,35 @@ describe('GetMissedStreaksUseCase', () => {
     expect(spies.findDayTasks).toHaveBeenCalledTimes(1);
     expect(spies.findMarks).toHaveBeenCalledTimes(1);
     expect(swaps.findOverridesBetween).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD read the overrides of a ONCE task and not break when a family has no member list', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      timedTask({ assigneeIds: ['ana'], frequency: { kind: RoutineFrequencyKind.ONCE } }),
+    ]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-15', taskId: 'task-1', userId: 'bia' }),
+    ]);
+
+    await expect(run('2026-12-18', { memberIdsByFamily: new Map() })).resolves.toEqual([]);
+    expect(spies.findMarks).toHaveBeenCalledWith(
+      expect.objectContaining({ onceTaskIds: ['task-1'] }),
+    );
+  });
+
+  it('SHOULD return nothing when the owners have only personal tasks', async () => {
+    spies.findDayTasks.mockResolvedValue([timedTask({}, true)]);
+
+    await expect(run('2026-12-23')).resolves.toEqual([]);
+    expect(spies.findMarks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD ignore an alert of a task that is not in the read', async () => {
+    spies.findDayTasks.mockResolvedValue([ana()]);
+    const alert = { count: 3, dueDates: ['2026-12-17'], taskId: 'ghost', userId: 'ana' };
+    const spy = jest.spyOn(OverdueList, 'buildTaskAlerts').mockReturnValue([alert] as never);
+
+    await expect(run('2026-12-18')).resolves.toEqual([]);
+    spy.mockRestore();
   });
 });

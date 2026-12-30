@@ -1,6 +1,6 @@
 import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineFrequencyKind, RoutineMarkStatus } from '@routine/domain/enum';
+import { RoutineFrequencyKind, RoutineMarkStatus, RoutineTimeKind } from '@routine/domain/enum';
 import { rotationTask, timedTask } from '@routine/domain/service/RoutineNoticeRecipients/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -152,5 +152,17 @@ describe('GetDueTimedOccurrencesUseCase', () => {
     await expect(setup.execute(range)).resolves.toEqual({ mutes: new Set(), occurrences: [] });
     expect(spies.findMarks).not.toHaveBeenCalled();
     expect(notices.findMutes).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD skip a task without an exact time and give a family missing from the member map no recipients', async () => {
+    spies.findTimedTasks.mockResolvedValue([
+      timedTask({ assigneeIds: ['ana'], id: 'any-time', time: { kind: RoutineTimeKind.ANY } }),
+      timedTask({ assigneeIds: ['ana'], id: 'orphan' }),
+    ]);
+
+    const { occurrences } = await setup.execute({ ...range, memberIdsByFamily: new Map() });
+
+    expect(occurrences.every((item) => item.task.id !== 'any-time')).toBe(true);
+    expect(occurrences.every((item) => item.recipients.length === 0)).toBe(true);
   });
 });

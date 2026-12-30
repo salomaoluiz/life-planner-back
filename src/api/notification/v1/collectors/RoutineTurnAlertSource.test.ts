@@ -142,4 +142,15 @@ describe('RoutineTurnAlertSource', () => {
 
     expect(result.size).toBe(0);
   });
+
+  it('SHOULD fall back to an empty name and skip a family the member lookup did not return', async () => {
+    names.execute.mockResolvedValue([]);
+
+    const result = await setup.alertsFor(input([target('ana')]));
+
+    expect(result.get('ana')?.[0].snapshot.memberName).toBe('');
+
+    members.execute.mockResolvedValue(new Map());
+    await expect(setup.alertsFor(input([target('ana')]))).resolves.toEqual(new Map());
+  });
 });

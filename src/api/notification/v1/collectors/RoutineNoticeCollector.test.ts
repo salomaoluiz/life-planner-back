@@ -135,4 +135,36 @@ describe('RoutineNoticeCollector', () => {
     expect(call.users[0].timeZone).toBe('America/Sao_Paulo');
     expect(call.now).toBeInstanceOf(Date);
   });
+
+  it('SHOULD default the owners, users, family members and language when the request omits them', async () => {
+    await expect(
+      setup.collect({ ...request, ownersByUser: undefined, userIds: undefined }),
+    ).resolves.toEqual([]);
+
+    members.execute.mockResolvedValue(new Map());
+    await setup.collect({ ...request, locales: undefined, userIds: ['ana'] });
+
+    const call = summary.execute.mock.calls[0][0];
+
+    expect(call.users[0].memberIdsByFamily).toEqual(new Map([['family-1', []]]));
+  });
+
+  it('SHOULD leave the last chance marks out of an overdue line without one', async () => {
+    summary.execute.mockResolvedValue(
+      new Map([
+        [
+          'ana',
+          {
+            overdue: { count: 1, lastChance: false, more: 0, names: [{ name: 'Lixo' }] },
+            today: null,
+          },
+        ],
+      ]),
+    );
+
+    const [item] = await setup.collect({ ...request, userIds: ['ana'] });
+
+    expect(item.snapshot.labelsLate).toEqual([]);
+    expect(item.snapshot.lastChance).toBeUndefined();
+  });
 });

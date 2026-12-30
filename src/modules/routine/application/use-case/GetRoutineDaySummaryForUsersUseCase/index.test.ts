@@ -1,4 +1,6 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
+import { RoutineFrequencyKind } from '@routine/domain/enum';
 import { exactTask, familyRoutine } from '@routine/domain/service/RoutineDayLines/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -91,5 +93,31 @@ describe('GetRoutineDaySummaryForUsersUseCase', () => {
     await expect(setup.execute({ now, users: [] })).resolves.toEqual(new Map());
     await expect(setup.execute({ now, users: [user('ana', 'UTC')] })).resolves.toEqual(new Map());
     expect(spies.findMarks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD pass the ONCE task ids to the marks and apply a turn override of a family task', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      {
+        ...exactTask('once-task', '09:00', {
+          frequency: { kind: RoutineFrequencyKind.ONCE },
+          startDate: '2026-12-23',
+        }),
+        routine: familyRoutine(),
+      },
+    ]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-23', taskId: 'once-task', userId: 'bia' }),
+    ]);
+
+    await setup.execute({ now, users: [user('ana', 'America/Sao_Paulo')] });
+
+    expect(spies.findMarks).toHaveBeenCalledWith(
+      expect.objectContaining({ onceTaskIds: ['once-task'] }),
+    );
+    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(
+      ['once-task'],
+      expect.any(String),
+      expect.any(String),
+    );
   });
 });

@@ -1,5 +1,6 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineTimeKind } from '@routine/domain/enum';
+import { RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
 import { timedTask } from '@routine/domain/service/RoutineNoticeRecipients/fixtures';
 import { utcToInstant } from '@routine/domain/service/RoutineReminderPlan/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -19,8 +20,11 @@ const base = {
   toInstant: utcToInstant,
   userId: 'ana',
 };
-function at(time: string, id: string, overrides = {}) {
-  return timedTask({ id, name: id, time: { kind: RoutineTimeKind.EXACT, time }, ...overrides });
+function at(time: string, id: string, overrides = {}, personal = false) {
+  return timedTask(
+    { id, name: id, time: { kind: RoutineTimeKind.EXACT, time }, ...overrides },
+    personal,
+  );
 }
 
 describe('GetRoutineNoticesTodayUseCase', () => {
@@ -88,5 +92,31 @@ describe('GetRoutineNoticesTodayUseCase', () => {
     spies.findMarks.mockClear();
     await expect(setup.execute(base)).resolves.toEqual([]);
     expect(spies.findMarks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD read the overrides only for family tasks and list a ONCE task of the day', async () => {
+    spies.findDayTasks.mockResolvedValue([
+      at('19:00', 'personal', {}, true),
+      at('20:00', 'once', {
+        frequency: { kind: RoutineFrequencyKind.ONCE },
+        startDate: '2026-12-24',
+      }),
+    ]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-24', taskId: 'once', userId: 'ana' }),
+    ]);
+
+    const items = await setup.execute(base);
+
+    expect(swaps.findOverridesBetween).toHaveBeenCalledWith(['once'], '2026-12-24', '2026-12-24');
+    expect(spies.findMarks).toHaveBeenCalledWith(
+      expect.objectContaining({ onceTaskIds: ['once'] }),
+    );
+    expect(items.some((item) => item.kind === 'REMINDER')).toBe(true);
+
+    spies.findDayTasks.mockResolvedValue([at('19:00', 'personal', {}, true)]);
+    swaps.findOverridesBetween.mockClear();
+    await setup.execute(base);
+    expect(swaps.findOverridesBetween).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { routineFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RoutineTimeKind } from '@routine/domain/enum';
+import { RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
 import { timedTask } from '@routine/domain/service/RoutineNoticeRecipients/fixtures';
 import { utcToInstant } from '@routine/domain/service/RoutineReminderPlan/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -150,5 +150,34 @@ describe('GetRoutineUpcomingRemindersUseCase', () => {
     routines.findRoutineById.mockResolvedValue(null);
 
     await expect(setup.execute(base)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('SHOULD return an empty list without timed tasks', async () => {
+    spies.findTimedTasks.mockResolvedValue([]);
+
+    await expect(setup.execute(base)).resolves.toMatchObject({ upcoming: [] });
+    expect(spies.findMarks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD list a ONCE task with an override and order tasks of the same time by name', async () => {
+    spies.findTimedTasks.mockResolvedValue([
+      at('19:00', { id: 'b', name: 'Bravo' }),
+      at('19:00', { id: 'a', name: 'Alpha' }),
+      at('20:00', {
+        frequency: { kind: RoutineFrequencyKind.ONCE },
+        id: 'once',
+        startDate: '2026-12-25',
+      }),
+    ]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-25', taskId: 'once', userId: 'ana' }),
+    ]);
+
+    const { upcoming } = await setup.execute(base);
+
+    expect(spies.findMarks).toHaveBeenCalledWith(
+      expect.objectContaining({ onceTaskIds: ['once'] }),
+    );
+    expect(upcoming.slice(0, 2).map((row) => row.taskName)).toEqual(['Alpha', 'Bravo']);
   });
 });
