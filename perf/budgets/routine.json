@@ -45,12 +45,12 @@
   },
   "GET /api/v1/routines/:id/notices": {
     "indexes": null,
-    "kind": "read",
-    "maxBytes": 4096,
-    "maxQueries": 7,
-    "p50Ms": 40,
-    "reason": "Spec 180: family access, the readable routine, preferences (with the family switches), the exact-time tasks of the routine, the marks and the overrides of the next 7 days (family only), the viewer's mute and, only for a SWAPPED_AWAY row, the name of the taker: 7 for a family routine, 5 for a personal one; the spec asked <= 6, registered at 7 (flagged for owner review, rule 18). The perf seed holds no routine: written, not run.",
-    "scenario": "default (one family)"
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 180: family access, the readable routine, preferences (with the family switches), the exact-time tasks of the routine, the marks and the overrides of the next 7 days (family only), the viewer's mute and, only for a SWAPPED_AWAY row, the name of the taker: 7 for a family routine, 5 for a personal one; the spec asked <= 6, would register as maxQueries 7, maxBytes 4096, p50Ms 40 (flagged for owner review, rule 18). The perf seed holds no routine, so the :id fixture does not exist and the jest perf test threw 'fixture id missing': kept unmeasured until the seed has a routine (fixed in spec 182 phase 2, inherited from spec 180).",
+    "scenario": ""
   },
   "GET /api/v1/routines/balance": {
     "indexes": null,
