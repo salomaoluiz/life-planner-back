@@ -75,8 +75,8 @@
     "maxBytes": 16384,
     "maxQueries": 7,
     "p50Ms": 40,
-    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. The perf seed holds no routine: written, not run; owner review.",
-    "scenario": "ownerIds absent (every readable owner)"
+    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner).",
+    "scenario": ""
   },
   "GET /api/v1/routines/notices/today": {
     "indexes": null,
