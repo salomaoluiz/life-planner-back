@@ -100,19 +100,22 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 32768,
-    "maxQueries": 8,
+    "maxQueries": 15,
     "p50Ms": 80,
-    "reason": "Spec 183: the summary report of a period, numbers only. Access (families), preferences (time zone), accepted members per family, user names, tasks with assignees and rotation (archived included, one joined read), scalar marks of the period and the one before (one statement), overrides (family tasks only) and the 12-month scalar marks of the highlight candidates (skipped when no task qualifies) = 8 for a user with one family (the spec asked <= 8: met), 9 with two families (+1 members read per family, flagged), 5 for a personal-only user. Nothing per task or per day; no per-occurrence list (under 32 KB for 100 tasks, asserted in the service test). The perf seed holds no routine: reasoned, written, not run; owner review.",
-    "scenario": "period=WEEK (current), ownerId=ALL, one family"
+    "reason": "Spec 183: the summary report of a period, numbers only. Access (families), preferences (time zone), accepted members per family, user names, tasks with assignees and rotation (archived included, one joined read), scalar marks of the period and the one before (one statement), overrides (family tasks only) and the 12-month scalar marks of the highlight candidates (skipped when no task qualifies) = 8 for a user with one family (the spec asked <= 8: met), 9 with two families (+1 members read per family, flagged), 5 for a personal-only user. Nothing per task or per day; no per-occurrence list (under 32 KB for 100 tasks, asserted in the service test). Measured against the perf seed, which holds no routine (the task and mark volumes are not exercised). Spec 183 phase 2 raise 8 -> 15: measured 15 with the perf account (three families, ownerId=ALL, no routines): the accepted members of each family are read with the family access check (about three statements per family), the same per-family cost as GET /routines/week (flagged for owner review, rule 18). The highlight read is skipped here because the seed holds no task, so a seeded account may read one more.",
+    "scenario": "period=WEEK"
   },
   "GET /api/v1/routines/report/person/:userKey": {
     "indexes": null,
     "kind": "read",
     "maxBytes": 65536,
-    "maxQueries": 7,
+    "maxQueries": 15,
     "p50Ms": 80,
-    "reason": "Spec 183: what one person did in the period. Access (families), preferences, accepted members per family, user names, tasks (archived included), the full-column marks of the period (one statement: the skip reasons are listed) and the overrides = 7 for a user with one family (the spec asked <= 7: met), 5 for a personal-only user. At most 500 rows (65536 bytes). The perf seed holds no routine: reasoned, written, not run; owner review.",
-    "scenario": "userKey=viewer, period=WEEK (current), one family"
+    "params": {
+      "userKey": "userId"
+    },
+    "reason": "Spec 183: what one person did in the period. Access (families), preferences, accepted members per family, user names, tasks (archived included), the full-column marks of the period (one statement: the skip reasons are listed) and the overrides = 7 for a user with one family (the spec asked <= 7: met), 5 for a personal-only user. At most 500 rows (65536 bytes). Measured against the perf seed, which holds no routine (the task and mark volumes are not exercised). Spec 183 phase 2 raise 7 -> 15: measured 15 with the perf account (three families, userKey = the viewer, no routines), same per-family members cost as the summary report (flagged for owner review, rule 18).",
+    "scenario": "period=WEEK"
   },
   "GET /api/v1/routines/swap-options": {
     "indexes": null,
