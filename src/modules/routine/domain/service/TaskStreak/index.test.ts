@@ -187,4 +187,10 @@ describe('TaskStreak', () => {
       expect(weeks[weeks.length - 1].date).toBe('2026-12-14');
     });
   });
+
+  it('SHOULD give no week outcomes for a task without a weekly goal', () => {
+    const task = daily();
+
+    expect(weekOutcomes({ marks: [], task, window: windowOf(task) })).toEqual([]);
+  });
 });

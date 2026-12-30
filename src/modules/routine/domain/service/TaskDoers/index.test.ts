@@ -67,4 +67,19 @@ describe('TaskDoers', () => {
 
     expect(result).toEqual({ coveredCount: 0, doers: [] });
   });
+
+  it('SHOULD order people with the same count by id, a person without an id last', () => {
+    const result = doers({
+      marks: [
+        mark('2026-12-21', 'u2'),
+        mark('2026-12-22', 'u1'),
+        mark('2026-12-23', null),
+        mark('2026-12-24', 'u3'),
+      ],
+      period,
+      window,
+    });
+
+    expect(result.doers.map((entry) => entry.userId)).toEqual(['u1', 'u2', 'u3', null]);
+  });
 });

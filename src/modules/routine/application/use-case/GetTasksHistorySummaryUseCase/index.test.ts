@@ -137,4 +137,19 @@ describe('GetTasksHistorySummaryUseCase', () => {
 
     expect(result.get('t-1')).toEqual({ rate30: 100, streak: 2, streakCapped: false });
   });
+
+  it('SHOULD answer zero numbers for a task that has no mark at all', async () => {
+    spies.findMarkSummaries.mockResolvedValue([]);
+
+    const result = await setup.execute({
+      archivedTasks: [],
+      clock,
+      routine,
+      tasks: [dailyTask],
+      timeZone,
+    });
+
+    expect(result.get('t-1')).not.toBeNull();
+    expect(result.get('t-1')?.streak).toBe(0);
+  });
 });
