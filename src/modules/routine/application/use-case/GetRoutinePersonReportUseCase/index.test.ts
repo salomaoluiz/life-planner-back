@@ -130,4 +130,16 @@ describe('GetRoutinePersonReportUseCase', () => {
     expect(data.person).toMatchObject({ kind: 'FORMER_MEMBER', name: null, userId: null });
     expect(data.items[0]).toMatchObject({ doneById: null, relation: 'IN_PLACE_OF' });
   });
+
+  it('SHOULD answer null names WHEN the family has no member list AND no name is known', async () => {
+    const data = await setup.execute({
+      ...base,
+      memberIdsByFamily: new Map(),
+      names: new Map(),
+      userKey: 'user-a',
+    });
+
+    expect(data.person.name).toBeNull();
+    expect(data.people.get('user-a')).toEqual({ kind: 'VIEWER', name: null });
+  });
 });

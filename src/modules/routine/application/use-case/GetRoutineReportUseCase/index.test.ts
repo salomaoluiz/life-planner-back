@@ -1,3 +1,4 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { ReportKind, RoutineMarkStatus } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
 import {
@@ -175,5 +176,21 @@ describe('GetRoutineReportUseCase', () => {
     expect(highlights.streaks).toMatchObject([{ length: 10, name: 'Dishes', unit: 'OCCURRENCE' }]);
     expect(highlights.mostMissed).toMatchObject([{ name: 'Floor' }]);
     expect(highlights.alerts).toMatchObject([{ endedOn: null, name: 'Floor', userId: 'user-a' }]);
+  });
+
+  it('SHOULD read the overrides of a family task AND keep going WHEN the family has no member list or the people have no name', async () => {
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-22', taskId: 'task-1', userId: 'user-b' }),
+    ]);
+
+    const data = await setup.execute({
+      ...base,
+      memberIdsByFamily: new Map(),
+      names: new Map(),
+    });
+
+    expect(swaps.findOverridesBetween).toHaveBeenCalledTimes(1);
+    expect(data.hasRoutines).toBe(true);
+    expect(data.people.every((card) => card.name === null)).toBe(true);
   });
 });

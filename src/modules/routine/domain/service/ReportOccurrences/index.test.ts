@@ -255,4 +255,55 @@ describe('buildReportUnits entries', () => {
         .unownedTasks,
     ).toBe(false);
   });
+
+  it('SHOULD keep a missing author as null on the unit AND on the entry', () => {
+    const task = dailyFamilyTask({ startDate: '2026-12-21' });
+    const marks = [reportMark('task-1', '2026-12-21', RoutineMarkStatus.DONE, { doneById: null })];
+    const { entries, units } = run({ from: '2026-12-21', marks, tasks: [task] });
+
+    expect(units[0].doneById).toBeNull();
+    expect(entries[0].doneById).toBeNull();
+  });
+
+  it('SHOULD end a window on the earlier of the task and the routine archive days', () => {
+    const task = dailyFamilyTask({
+      archivedAt: new Date('2026-12-22T15:00:00.000Z'),
+      routine: {
+        ...dailyFamilyTask().routine,
+        archivedAt: new Date('2026-12-20T15:00:00.000Z'),
+      },
+      startDate: '2026-12-18',
+    });
+    const reversed = dailyFamilyTask({
+      archivedAt: new Date('2026-12-20T15:00:00.000Z'),
+      routine: {
+        ...dailyFamilyTask().routine,
+        archivedAt: new Date('2026-12-22T15:00:00.000Z'),
+      },
+      startDate: '2026-12-18',
+    });
+
+    expect(run({ from: '2026-12-18', tasks: [task] }).units.map((unit) => unit.date)).toEqual([
+      '2026-12-18',
+      '2026-12-19',
+    ]);
+    expect(run({ from: '2026-12-18', tasks: [reversed] }).units).toHaveLength(2);
+  });
+
+  it('SHOULD read a weekly task of a past period one day further AND give a personal week no weight', () => {
+    const personalWeekly = personalDaily({
+      frequency: weeklyTask().frequency,
+      startDate: '2026-11-02',
+    });
+    const { entries, units } = run({
+      from: '2026-11-30',
+      marks: [reportMark('task-1', '2026-12-01')],
+      tasks: [personalWeekly],
+      until: '2026-12-13',
+    });
+
+    expect(units.some((unit) => unit.kind === 'WEEK')).toBe(true);
+    expect(units.find((unit) => unit.kind === 'WEEK')?.ownerUserId).toBe('user-a');
+    expect(entries.every((entry) => entry.weight === null)).toBe(true);
+  });
 });

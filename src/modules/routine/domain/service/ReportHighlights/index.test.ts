@@ -97,6 +97,17 @@ describe('topStreaks', () => {
     expect(streaksOf([task], marks, '2026-12-24', true)).toEqual([]);
   });
 
+  it('SHOULD read a weekly task one day past the end of a past period', () => {
+    const task = weeklyTask({ startDate: '2026-11-02' });
+    const marks = ['2026-11-09', '2026-11-16', '2026-11-23'].flatMap((monday) =>
+      doneMarks('task-1', monday, addDays(monday, 2)),
+    );
+
+    expect(streaksOf([task], marks, '2026-11-29', false)).toMatchObject([
+      { length: 3, unit: 'WEEK' },
+    ]);
+  });
+
   it('SHOULD leave out an archived task AND flag a streak the lookback cut', () => {
     const archived = dailyFamilyTask({ archivedAt: new Date('2026-12-20T10:00:00.000Z') });
     const task = dailyFamilyTask({ id: 'task-2', startDate: '2025-01-01' });
@@ -228,5 +239,30 @@ describe('alertRuns', () => {
         }),
       ]),
     ).toEqual([]);
+  });
+
+  it('SHOULD give no name WHEN the DONE that ended the run has no author', () => {
+    const marks = doneMarks('task-1', '2026-12-04', '2026-12-23', { doneById: null });
+
+    expect(runs(marks)[0]).toMatchObject({ endedById: null, endedState: 'DONE' });
+  });
+
+  it('SHOULD order the runs by the newest end, then by name, then by member, at most three', () => {
+    const zed = dailyFamilyTask({ id: 'task-z', name: 'Zed', startDate: '2026-12-01' });
+    const alpha = dailyFamilyTask({ id: 'task-a', name: 'Alpha', startDate: '2026-12-01' });
+    const twin = dailyFamilyTask({ id: 'task-t', name: 'Alpha', startDate: '2026-12-01' });
+    const late = dailyFamilyTask({ id: 'task-l', name: 'Late', startDate: '2026-12-10' });
+    const marks = [
+      ...doneMarks('task-z', '2026-12-04', '2026-12-23'),
+      ...doneMarks('task-a', '2026-12-04', '2026-12-23'),
+      ...doneMarks('task-t', '2026-12-04', '2026-12-23'),
+      ...doneMarks('task-l', '2026-12-14', '2026-12-23'),
+    ];
+
+    expect(runs(marks, '2026-12-01', [zed, alpha, twin, late]).map((run) => run.taskId)).toEqual([
+      'task-l',
+      'task-a',
+      'task-t',
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { RoutineMarkStatus } from '@routine/domain/enum';
 import { addDays } from '@routine/domain/service/LocalDay';
 import {
@@ -124,5 +125,45 @@ describe('GetRoutineReportForUsersUseCase', () => {
       'WEEK:2027-01-25',
       'MONTH:2027-01-01',
     ]);
+  });
+
+  it('SHOULD answer nothing WHEN the owners have no task', async () => {
+    spies.findWeekTasks.mockResolvedValue([]);
+
+    expect((await setup.execute({ now: monday, users: [user('user-a')] })).size).toBe(0);
+    expect(spies.findReportMarks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD skip the overrides read WHEN there is no family task AND use the rows read otherwise', async () => {
+    spies.findWeekTasks.mockResolvedValue([
+      personalDaily({ id: 'personal-1', startDate: '2026-12-21' }),
+    ]);
+    spies.findReportMarks.mockResolvedValue(doneDays('personal-1', '2026-12-21', 6));
+
+    expect(
+      (await setup.execute({ now: monday, users: [user('user-a')] })).get('user-a'),
+    ).toHaveLength(1);
+    expect(swaps.findOverridesBetween).not.toHaveBeenCalled();
+
+    spies.findWeekTasks.mockResolvedValue([family]);
+    swaps.findOverridesBetween.mockResolvedValue([
+      overrideFixture({ dueDate: '2026-12-22', taskId: 'task-1', userId: 'user-b' }),
+    ]);
+
+    expect((await setup.execute({ now: monday, users: [user('user-a')] })).has('user-a')).toBe(
+      true,
+    );
+    expect(swaps.findOverridesBetween).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD leave out a family whose routines are all archived', async () => {
+    spies.findWeekTasks.mockResolvedValue([
+      dailyFamilyTask({
+        routine: { ...family.routine, archived: true },
+        startDate: '2026-12-21',
+      }),
+    ]);
+
+    expect((await setup.execute({ now: monday, users: [user('user-a')] })).size).toBe(0);
   });
 });

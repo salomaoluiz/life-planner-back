@@ -65,4 +65,11 @@ describe('reportText', () => {
     expect(reportTitle(cross, 'pt-BR')).toBe('Rotinas: semana de 28 dez a 3 jan');
     expect(reportTitle(edge, 'en-US')).toBe('Routines: week of Jan 25–31');
   });
+
+  it('SHOULD count a missing done or missed total as zero', () => {
+    const empty = { ...week, done: undefined, missed: undefined };
+
+    expect(reportBody(empty, 'en-US')).toContain('(0 done, 0 missed)');
+    expect(reportBody(empty, 'pt-BR')).toContain('(0 feitas, 0 perdidas)');
+  });
 });

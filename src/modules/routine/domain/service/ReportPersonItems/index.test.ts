@@ -198,4 +198,52 @@ describe('personItems filter, cap AND former members', () => {
       relation: ReportRelation.IN_PLACE_OF,
     });
   });
+
+  it('SHOULD filter SKIPPED AND leave out a unit of a task without a reference', () => {
+    const units = [
+      unit({ outcome: 'MISSED' }),
+      unit({ date: '2026-12-22', outcome: 'SKIPPED' }),
+      unit({ date: '2026-12-23', outcome: 'MISSED', taskId: 'unknown' }),
+    ];
+    const { counts, items } = run(units, { filter: ReportFilter.SKIPPED });
+
+    expect(items.map((item) => item.dueDate)).toEqual(['2026-12-22']);
+    expect(counts.all).toBe(2);
+  });
+
+  it('SHOULD sort the same task name by the task id', () => {
+    const twins = new Map(taskRefs).set('t0', { ...taskRefs.get('t1')!, routineId: 'r1' });
+    const units = [unit({ taskId: 't1' }), unit({ taskId: 't0' })];
+
+    expect(run(units, { taskRefs: twins }).items.map((item) => item.taskId)).toEqual(['t0', 't1']);
+  });
+
+  it('SHOULD read the days early of a weekly mark done before its date AND ignore a week of another person', () => {
+    const entry: DoneEntry = {
+      date: '2026-12-20',
+      doneById: 'marina',
+      markDate: '2026-12-16',
+      ownerUserId: 'marina',
+      routineId: 'r1',
+      routineOwner: OwnerType.FAMILY,
+      taskId: 't1',
+      weekly: true,
+      weight: 2,
+    };
+    const marks = [
+      markFixture({
+        doneOn: '2026-12-14',
+        dueDate: '2026-12-16',
+        status: RoutineMarkStatus.DONE,
+        taskId: 't1',
+      }),
+    ];
+    const units = [
+      unit({ date: '2026-12-20', kind: 'WEEK', outcome: 'MISSED', ownerUserId: 'pedro' }),
+      unit({ date: '2026-12-27', kind: 'WEEK', outcome: 'DONE' }),
+    ];
+    const { items } = run(units, { entries: [entry, { ...entry, weekly: false }], marks });
+
+    expect(items.map((item) => `${item.dueDate}:${item.daysEarly}`)).toEqual(['2026-12-16:2']);
+  });
 });

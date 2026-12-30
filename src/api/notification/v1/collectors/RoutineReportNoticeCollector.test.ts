@@ -118,4 +118,53 @@ describe('RoutineReportNoticeCollector (spec 183)', () => {
       userId: 'ana',
     });
   });
+
+  it('SHOULD read nothing without owners or users AND skip users with no owner entry or no disabled entry', async () => {
+    expect(await setup.collect({ ...request, ownersByUser: undefined })).toEqual([]);
+    expect(await setup.collect({ ...request, userIds: undefined })).toEqual([]);
+    expect(
+      await setup.collect({
+        ...request,
+        disabledTypesByUser: { bia: [] },
+        ownersByUser: { ana: [{ owner: OwnerType.USER, ownerId: 'ana' }], bia: [] },
+        userIds: ['ana', 'bia', 'caio'],
+      }),
+    ).toEqual([]);
+    expect(reports.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD skip the family read for personal owners AND fall back to the defaults', async () => {
+    reports.execute.mockResolvedValue(new Map());
+
+    const items = await setup.collect({
+      ...request,
+      locales: undefined,
+      now: undefined,
+      ownersByUser: { ana: [{ owner: OwnerType.USER, ownerId: 'ana' }] },
+      timeZones: undefined,
+      userIds: ['ana'],
+    });
+
+    const [call] = reports.execute.mock.calls[0];
+
+    expect(items).toEqual([]);
+    expect(members.execute).not.toHaveBeenCalled();
+    expect(call.now).toBeInstanceOf(Date);
+    expect(call.users[0].timeZone).toBe('America/Sao_Paulo');
+    expect(call.users[0].memberIdsByFamily.size).toBe(0);
+  });
+
+  it('SHOULD use an empty member list for a family without members AND the default family name per locale', async () => {
+    members.execute.mockResolvedValue(new Map());
+    reports.execute.mockResolvedValue(new Map([['ana', [family]]]));
+
+    const [en] = await setup.collect({ ...request, ownerNames: {} });
+    const [pt] = await setup.collect({ ...request, locales: undefined, ownerNames: {} });
+
+    expect(reports.execute.mock.calls[0][0].users[0].memberIdsByFamily).toEqual(
+      new Map([['family-1', []]]),
+    );
+    expect(en.snapshot).toMatchObject({ ownerName: 'Family' });
+    expect(pt.snapshot).toMatchObject({ ownerName: 'Família' });
+  });
 });
