@@ -443,7 +443,12 @@ export class RoutineService {
     const { accessibleOwners, familyNames } = await this.access(userId);
     // Spec 182: the streak and the 30 day rate chips need the viewer's today (one more read: the time zone).
     const { timeZone, ...clock } = await this.clock(userId);
-    const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, clock, id, timeZone });
+    const detail = await this.getRoutineByIdUseCase.execute({
+      accessibleOwners,
+      clock,
+      id,
+      timeZone,
+    });
     // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
     const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
 
