@@ -13,6 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com).
 - `ROUTINE_SWAP` notices (request, answer, direct change) created with the write and pushed by the existing delivery path; request pushes whose request is no longer open are dropped.
 - Migrations `20261231100700_routine_swap_enums` and `20261231100800_routine_swap_requests` (additive: three tables, four enums, enum values); resolved requests are deleted after 90 days by the daily cleanup.
 
+## [9.38.1] - 2026-12-29
+
+### Fixed
+
+- The production API container sends its logs to Loki through its own stack configuration; the stack now requires the `LOKI_URL` variable.
+
 ## [9.38.0] - 2026-12-23
 
 ### Added

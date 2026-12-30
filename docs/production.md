@@ -53,17 +53,20 @@ psql -h <HOST_IP> -p 8001 -U <staging_role>   -d life_planner_prod -c 'select 1'
 
 Stacks → Add stack → **Repository**: `https://github.com/salomaoluiz/life-planner-back`, reference `refs/heads/main`, compose path `docker-compose.prod.yml`. Environment variables (stack environment only, never in Git):
 
-| Variable                   | Value                              |
-| -------------------------- | ---------------------------------- |
-| `DB_HOST`                  | `<HOST_IP>`                        |
-| `DB_PORT`                  | `8001`                             |
-| `DB_NAME`                  | `life_planner_prod`                |
-| `DB_USER`                  | `life_planner_prod`                |
-| `DB_PASSWORD`              | `<generated-password>`             |
-| `JWT_SECRET`               | `<generated-secret>`               |
-| `JWT_EXPIRES_IN`           | `3600`                             |
-| `SESSION_IDLE_TTL_SECONDS` | `172800`                           |
-| `CORS_ORIGINS`             | `https://life-planner.example.com` |
+| Variable                   | Value                                           |
+| -------------------------- | ----------------------------------------------- |
+| `DB_HOST`                  | `<HOST_IP>`                                     |
+| `DB_PORT`                  | `8001`                                          |
+| `DB_NAME`                  | `life_planner_prod`                             |
+| `DB_USER`                  | `life_planner_prod`                             |
+| `DB_PASSWORD`              | `<generated-password>`                          |
+| `JWT_SECRET`               | `<generated-secret>`                            |
+| `JWT_EXPIRES_IN`           | `3600`                                          |
+| `SESSION_IDLE_TTL_SECONDS` | `172800`                                        |
+| `CORS_ORIGINS`             | `https://life-planner.example.com`              |
+| `LOKI_URL`                 | `http://<HOST_IP>:<loki-port>/loki/api/v1/push` |
+
+Logs: the stack sends the container logs to Loki with the `loki` Docker log driver, set in the compose file so it does not depend on the server's `daemon.json`. The plugin must be installed and enabled on the server before deploying (`docker plugin ls` shows `loki:latest` with `ENABLED` `true`), otherwise the container does not start. In Grafana, query `{container_name="life-planner-back-prod"}`.
 
 Optional pool tuning (spec 069; defaults apply when unset): `DB_POOL_MAX` (20), `DB_POOL_IDLE_TIMEOUT_MS` (30000), `DB_POOL_CONNECTION_TIMEOUT_MS` (0 = wait without limit), `DB_STATEMENT_TIMEOUT_MS` (0 = off). Sizing rule: API instances × `DB_POOL_MAX` ≤ 80% of the database server's `max_connections`. Rollback to the previous behaviour: `DB_POOL_MAX=10`.
 
@@ -124,7 +127,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <staging-jwt>
 ## 6. Web stack, Android app, monitoring
 
 - Web stack and the Android APK: see `Production` in the frontend README (`life-planner`).
-- Monitoring: add `https://life-planner-api.example.com/api/health` to the targets of the existing Blackbox HTTP probe job in Prometheus (`<job name>` is whichever job probes the other services), reload Prometheus, check Grafana. Logs already reach Loki through the Docker log driver.
+- Monitoring: add `https://life-planner-api.example.com/api/health` to the targets of the existing Blackbox HTTP probe job in Prometheus (`<job name>` is whichever job probes the other services), reload Prometheus, check Grafana. Logs reach Loki through the `loki` log driver of each stack (`LOKI_URL`).
 - Backups: handled by your own automation; confirm it includes `life_planner_prod` before go-live.
 
 ### Quotes (spec 104)
