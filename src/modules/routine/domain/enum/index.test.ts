@@ -2,6 +2,8 @@ import {
   PERIOD_END_MINUTES,
   RecurrenceUnit,
   ROUTINE_DEFAULT_COLOR,
+  ROUTINE_HOME_PENDING_LIMIT,
+  ROUTINE_HOME_WEEK_GOALS_LIMIT,
   ROUTINE_INTERVAL_LIMITS,
   ROUTINE_MARK_NAMESPACE,
   ROUTINE_MARK_WINDOW_DAYS,
@@ -140,5 +142,9 @@ describe('routine enums', () => {
       ROUTINE_NOTICE_NAMES,
       ROUTINE_REMINDER_WINDOW_MINUTES,
     ]).toEqual([60, 7, 20, 3, 60]);
+  });
+
+  it('SHOULD keep the home card limits of spec 181', () => {
+    expect([ROUTINE_HOME_PENDING_LIMIT, ROUTINE_HOME_WEEK_GOALS_LIMIT]).toEqual([30, 3]);
   });
 });

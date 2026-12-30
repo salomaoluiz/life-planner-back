@@ -212,3 +212,6 @@ export const SWAP_OPTIONS_MAX = 60;
 export const SWAP_RETENTION_DAYS = 90;
 // The outgoing row keeps a resolved request for a day.
 export const SWAP_FEEDBACK_HOURS = 24;
+// Spec 181: the Home card reads at most 30 pending rows and 3 week goals (the totals are counted before the cut).
+export const ROUTINE_HOME_PENDING_LIMIT = 30;
+export const ROUTINE_HOME_WEEK_GOALS_LIMIT = 3;

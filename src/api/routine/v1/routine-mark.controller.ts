@@ -21,6 +21,8 @@ import { ActivityContext, RecordsActivity } from '@api/activity/ActivityRecorder
 import {
   DayOutput,
   DayQueryApiSchema,
+  HomeOutput,
+  HomeQueryApiSchema,
   MarkItemOutput,
   OverdueOutput,
   OverdueQueryApiSchema,
@@ -65,6 +67,14 @@ export class RoutineMarkController {
   @ZodResponse({ status: 200, type: DayOutput })
   async day(@Request() req: Req, @Query() query: Body) {
     return this.routineService.day(req.user.id, validate(DayQueryApiSchema, query));
+  }
+
+  // Spec 181: the Home card; static, so it is never read as `routines/:id` (this controller comes before the routine one).
+  @Get('home')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: HomeOutput })
+  async home(@Request() req: Req, @Query() query: Body) {
+    return this.routineService.home(req.user.id, validate(HomeQueryApiSchema, query));
   }
 
   // Spec 179: everything overdue and missed; static, so it is never read as `routines/:id`.

@@ -4,6 +4,7 @@ import {
   AlertApiType,
   BalanceApiType,
   DayApiType,
+  HomeApiType,
   MarkItemApiType,
   OccurrenceApiType,
   OverdueApiType,
@@ -46,6 +47,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineHomeUseCase';
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
@@ -295,6 +297,7 @@ export class RoutineService {
     private readonly getRoutineDayUseCase: GetRoutineDayUseCase,
     private readonly getRoutineWeekUseCase: GetRoutineWeekUseCase,
     private readonly getRoutineOverdueUseCase: GetRoutineOverdueUseCase,
+    private readonly getRoutineHomeUseCase: GetRoutineHomeUseCase,
     private readonly setTaskMarkUseCase: SetTaskMarkUseCase,
     private readonly deleteTaskMarkUseCase: DeleteTaskMarkUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -446,6 +449,58 @@ export class RoutineService {
       item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
       muted: mutes.has(muteKey(id, userId)),
       tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
+    };
+  }
+
+  // Spec 181: the Home card in ONE read. No names are resolved: the rows carry ids, task names and routine refs only.
+  async home(userId: string, query: { ownerIds?: string[] }): Promise<HomeApiType> {
+    const { accessibleOwners } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const data = await this.getRoutineHomeUseCase.execute({
+      accessibleOwners,
+      clock,
+      ownerIds: query.ownerIds,
+      userId,
+    });
+    const routines: HomeApiType['routines'] = {};
+
+    for (const item of [...data.pending, ...data.weekGoals]) {
+      const { color, icon, name } = item.task.routine;
+
+      routines[item.task.routineId] = { color, icon, name };
+    }
+
+    return {
+      hasRoutines: data.hasRoutines,
+      pending: data.pending.map((item) => {
+        const time = item.task.time;
+
+        return {
+          anyMember: item.task.routine.ownerType === OwnerType.FAMILY && item.ownerUserId === null,
+          dayPeriod: time.kind === RoutineTimeKind.PERIOD ? time.period : null,
+          dueDate: data.today,
+          name: item.task.name,
+          ownerUserId: item.ownerUserId,
+          routineId: item.task.routineId,
+          state: item.state === OccurrenceStateValue.OVERDUE ? 'OVERDUE' : 'PENDING',
+          taskId: item.task.id,
+          timeKind: time.kind,
+          timeOfDay: time.kind === RoutineTimeKind.EXACT ? time.time : null,
+        };
+      }),
+      pendingTotal: data.pendingTotal,
+      routines,
+      summary: data.summary,
+      timeZone,
+      today: data.today,
+      weekGoals: data.weekGoals.map((item) => ({
+        done: item.week?.done ?? 0,
+        name: item.task.name,
+        routineId: item.task.routineId,
+        target: item.week?.target ?? 0,
+        taskId: item.task.id,
+      })),
+      weekGoalsTotal: data.weekGoalsTotal,
     };
   }
 

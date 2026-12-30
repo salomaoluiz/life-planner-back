@@ -1,7 +1,7 @@
 import { swapRequestFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { RoutineSwapStatus } from '@routine/domain/enum';
 
-import { isIncoming, nobodyLeft } from './index';
+import { countIncoming, isIncoming, nobodyLeft } from './index';
 
 const now = new Date('2026-12-24T12:00:00.000Z');
 
@@ -81,6 +81,47 @@ describe('SwapView', () => {
           memberIds,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('countIncoming', () => {
+    const base = {
+      archivedFamilyIds: new Set<string>(),
+      dismissed: new Map<string, string[]>(),
+      now,
+    };
+    const mine = swapRequestFixture({ id: 'r1', targetUserId: 'user-2' });
+
+    it('SHOULD count the open requests the viewer can accept or refuse', () => {
+      const open = swapRequestFixture({ id: 'r2', targetUserId: null });
+
+      expect(countIncoming([mine, open], { ...base, viewerId: 'user-2' })).toBe(2);
+    });
+
+    it('SHOULD leave out an archived family, a dismissed request, an expired one AND the own request', () => {
+      const open = swapRequestFixture({ id: 'r2', targetUserId: null });
+      const expired = swapRequestFixture({
+        expiresAt: new Date('2026-12-24T12:00:00.000Z'),
+        id: 'r3',
+        targetUserId: 'user-2',
+      });
+
+      expect(
+        countIncoming([mine], {
+          ...base,
+          archivedFamilyIds: new Set([mine.familyId]),
+          viewerId: 'user-2',
+        }),
+      ).toBe(0);
+      expect(
+        countIncoming([open], {
+          ...base,
+          dismissed: new Map([['r2', ['user-2']]]),
+          viewerId: 'user-2',
+        }),
+      ).toBe(0);
+      expect(countIncoming([expired], { ...base, viewerId: 'user-2' })).toBe(0);
+      expect(countIncoming([mine, open], { ...base, viewerId: 'user-1' })).toBe(0);
     });
   });
 });

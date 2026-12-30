@@ -18,6 +18,7 @@ import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRouti
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDaySummaryForUsersUseCase } from '@routine/application/use-case/GetRoutineDaySummaryForUsersUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineHomeUseCase } from '@routine/application/use-case/GetRoutineHomeUseCase';
 import { GetRoutineMutesUseCase } from '@routine/application/use-case/GetRoutineMutesUseCase';
 import { GetRoutineNoticesTodayUseCase } from '@routine/application/use-case/GetRoutineNoticesTodayUseCase';
 import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
@@ -70,6 +71,7 @@ const USE_CASES = [
   GetRoutineByIdUseCase,
   GetRoutineDayUseCase,
   GetRoutineDaySummaryForUsersUseCase,
+  GetRoutineHomeUseCase,
   GetRoutineMutesUseCase,
   GetRoutineNoticesTodayUseCase,
   GetRoutineOverdueUseCase,

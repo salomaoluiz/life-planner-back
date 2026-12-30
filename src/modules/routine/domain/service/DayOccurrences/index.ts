@@ -276,8 +276,13 @@ export function buildOccurrence(input: {
   };
 }
 
-// Spec 179 FR 22: the viewer's own overdue: OVERDUE occurrences they own or that belong to a personal routine.
-export function myOverdueCount(items: OccurrenceData[], viewerId: null | string): number {
+// Spec 179 FR 22: the viewer's own overdue: OVERDUE occurrences they own or that belong to a personal routine. Spec 181: with
+// `before` only the occurrences due before that day count (the Home line is "from earlier days"; today's late ones are rows).
+export function myOverdueCount(
+  items: OccurrenceData[],
+  viewerId: null | string,
+  before?: string,
+): number {
   if (viewerId === null) {
     return 0;
   }
@@ -285,6 +290,7 @@ export function myOverdueCount(items: OccurrenceData[], viewerId: null | string)
   return items.filter(
     (item) =>
       item.state === OccurrenceStateValue.OVERDUE &&
+      (before === undefined || item.dueDate < before) &&
       (item.task.routine.ownerType === OwnerType.USER || item.ownerUserId === viewerId),
   ).length;
 }

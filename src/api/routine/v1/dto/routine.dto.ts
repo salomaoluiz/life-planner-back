@@ -42,6 +42,15 @@ export const DayQueryApiSchema = z.object({
 
 // Spec 179: `GET /routines/overdue`.
 export const OverdueQueryApiSchema = z.strictObject({ ownerId: z.uuid().optional() });
+// Spec 181: `GET /routines/home?ownerIds=<uuid>,<uuid>`: comma separated, trimmed, duplicates removed, 1 to 50 uuids.
+export const HOME_OWNER_IDS_MAX = 50;
+export const HomeQueryApiSchema = z.strictObject({
+  ownerIds: z
+    .string()
+    .transform((value) => [...new Set(value.split(',').map((id) => id.trim()))])
+    .pipe(z.array(z.uuid()).min(1).max(HOME_OWNER_IDS_MAX))
+    .optional(),
+});
 // Spec 179: `POST /routines/tasks/:taskId/marks/skip-batch` (the count and the dates are checked here: 1 to 14, distinct).
 export const SkipBatchBodyApiSchema = z
   .strictObject({
@@ -247,6 +256,49 @@ const DayApiSchema = z.strictObject({
   today: DaySchema,
   upcoming: z.array(OccurrenceApiSchema),
   weekGoals: z.array(OccurrenceApiSchema),
+});
+// Spec 181: the Home card. Ids, names of tasks and routines and counts only (no person names, no e-mails).
+const HomeApiSchema = z.strictObject({
+  hasRoutines: z.boolean(),
+  pending: z.array(
+    z.strictObject({
+      anyMember: z.boolean(),
+      dayPeriod: z.enum(RoutineDayPeriod).nullable(),
+      dueDate: DaySchema,
+      name: z.string(),
+      ownerUserId: z.string().nullable(),
+      routineId: z.string(),
+      state: z.enum(['PENDING', 'OVERDUE']),
+      taskId: z.string(),
+      timeKind: z.enum(RoutineTimeKind),
+      timeOfDay: z.string().nullable(),
+    }),
+  ),
+  pendingTotal: z.number().int(),
+  routines: z.record(
+    z.string(),
+    z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }),
+  ),
+  summary: z.strictObject({
+    done: z.number().int(),
+    due: z.number().int(),
+    incomingRequests: z.number().int(),
+    myOverdue: z.number().int(),
+    skipped: z.number().int(),
+    tomorrowDue: z.number().int(),
+  }),
+  timeZone: z.string(),
+  today: DaySchema,
+  weekGoals: z.array(
+    z.strictObject({
+      done: z.number().int(),
+      name: z.string(),
+      routineId: z.string(),
+      target: z.number().int(),
+      taskId: z.string(),
+    }),
+  ),
+  weekGoalsTotal: z.number().int(),
 });
 // Spec 178: the week grid. `items` are the day occurrences plus the row that holds each one (null = "No fixed owner").
 const WeekApiSchema = z.strictObject({
@@ -528,6 +580,7 @@ const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
 export type AlertApiType = z.infer<typeof AlertApiSchema>;
 export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
 export type DayApiType = z.infer<typeof DayApiSchema>;
+export type HomeApiType = z.infer<typeof HomeApiSchema>;
 export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;
 export type OverdueApiType = z.infer<typeof OverdueApiSchema>;
@@ -548,6 +601,7 @@ export type WeekApiType = z.infer<typeof WeekApiSchema>;
 
 export class BalanceOutput extends createZodDto(BalanceApiSchema) {}
 export class DayOutput extends createZodDto(DayApiSchema) {}
+export class HomeOutput extends createZodDto(HomeApiSchema) {}
 export class MarkItemOutput extends createZodDto(MarkItemApiSchema) {}
 export class NoticesOutput extends createZodDto(RoutineNoticesApiSchema) {}
 export class NoticesTodayOutput extends createZodDto(RoutineNoticesTodayApiSchema) {}
