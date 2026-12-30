@@ -164,12 +164,12 @@
   },
   "GET /api/v1/routines/templates": {
     "indexes": null,
-    "kind": "unmeasured",
-    "maxBytes": 24576,
-    "maxQueries": 4,
+    "kind": "read",
+    "maxBytes": 8905,
+    "maxQueries": 3,
     "p50Ms": 60,
-    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries, registered 4 (the plan counted a separate grouped read: 3). The perf seed holds no template; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). The 11 presets add about 12 KB to the payload: maxBytes 24576.",
-    "scenario": ""
+    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here).",
+    "scenario": "locale=en-US"
   },
   "GET /api/v1/routines/templates/:id": {
     "indexes": null,
