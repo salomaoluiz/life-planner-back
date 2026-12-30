@@ -145,9 +145,27 @@ describe('SetOccurrenceOwnerUseCase', () => {
     });
   });
 
+  it('SHOULD refuse a missed occurrence with SWAP_NOT_ALLOWED MISSED (spec 179)', async () => {
+    await expect(failure(setup.execute({ ...base, dueDate: '2026-12-22' }))).resolves.toMatchObject(
+      {
+        code: 'SWAP_NOT_ALLOWED',
+        details: { reason: 'MISSED' },
+      },
+    );
+  });
+
   it('SHOULD allow today - 7 and an overdue date AND refuse today - 8 and today + 15', async () => {
-    await expect(setup.execute({ ...base, dueDate: '2026-12-16' })).resolves.toBeDefined();
-    await expect(setup.execute({ ...base, dueDate: '2026-12-22' })).resolves.toBeDefined();
+    // Spec 179: a daily task is MISSED once the next day arrived, so the range is checked on ONCE occurrences (OVERDUE forever).
+    for (const dueDate of ['2026-12-16', '2026-12-22']) {
+      found({
+        ...dailyTaskFixture('task-1', 'user-1'),
+        frequency: { kind: RoutineFrequencyKind.ONCE },
+        startDate: dueDate,
+      });
+      await expect(setup.execute({ ...base, dueDate })).resolves.toBeDefined();
+    }
+
+    found(dailyTaskFixture('task-1', 'user-1'));
     await expect(failure(setup.execute({ ...base, dueDate: '2026-12-15' }))).resolves.toMatchObject(
       {
         details: { reason: 'OUT_OF_RANGE' },

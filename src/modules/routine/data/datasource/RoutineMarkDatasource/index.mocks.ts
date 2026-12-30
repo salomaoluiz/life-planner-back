@@ -8,11 +8,13 @@ import { RoutineMarkDatasource } from './index';
 export const order: string[] = [];
 export const spies = {
   markCount: jest.fn(),
+  markCreateMany: jest.fn(),
   markDeleteMany: jest.fn(),
   markFindMany: jest.fn(),
   markFindUnique: jest.fn(),
   markGroupBy: jest.fn(),
   markUpsert: jest.fn(),
+  overrideFindMany: jest.fn(),
   overrideFindUnique: jest.fn(),
   queryRaw: jest.fn(),
   requestUpdateMany: jest.fn(),
@@ -35,6 +37,11 @@ const client = {
 
       return spies.markCount(...args);
     },
+    createManyAndReturn: (...args: unknown[]) => {
+      order.push('createMany');
+
+      return spies.markCreateMany(...args);
+    },
     deleteMany: spies.markDeleteMany,
     findMany: spies.markFindMany,
     findUnique: spies.markFindUnique,
@@ -45,7 +52,10 @@ const client = {
       return spies.markUpsert(...args);
     },
   },
-  routineTaskTurnOverride: { findUnique: spies.overrideFindUnique },
+  routineTaskTurnOverride: {
+    findMany: spies.overrideFindMany,
+    findUnique: spies.overrideFindUnique,
+  },
 };
 
 export async function setup(): Promise<RoutineMarkDatasource> {

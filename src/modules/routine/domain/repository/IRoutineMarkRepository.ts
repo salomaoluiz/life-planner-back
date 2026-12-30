@@ -46,12 +46,20 @@ export interface MarkTx {
     to: string,
     exceptDueDate: string,
   ): Promise<number>;
+  // Spec 179: ONE insert of the skipped marks of a batch (the dates were checked unmarked under the task lock).
+  createMany(writes: RoutineMarkWrite[]): Promise<RoutineTaskMarkEntity[]>;
   delete(taskId: string, dueDate: string): Promise<boolean>;
   // Spec 177: the OPEN requests with the occurrence on either side become EXPIRED / MARKED; returns how many.
   expireOpenRequests(taskId: string, dueDate: string): Promise<number>;
+  // Spec 179: the OPEN requests with any of the occurrences on either side become EXPIRED / MARKED; returns how many.
+  expireOpenRequestsOn(taskId: string, dueDates: string[]): Promise<number>;
   find(taskId: string, dueDate: string): Promise<null | RoutineTaskMarkEntity>;
+  // Spec 179: the marks of the task on those dates, ONE read.
+  findMany(taskId: string, dueDates: string[]): Promise<RoutineTaskMarkEntity[]>;
   // Spec 177 FR 5: the per-date override of the occurrence (its owner is the stored turn of the mark).
   findOverride(taskId: string, dueDate: string): Promise<null | RoutineTurnOverride>;
+  // Spec 179: the overrides of the task on those dates, ONE read.
+  findOverrides(taskId: string, dueDates: string[]): Promise<RoutineTurnOverride[]>;
   upsert(write: RoutineMarkWrite): Promise<RoutineTaskMarkEntity>;
 }
 export interface RoutineMarkWrite {

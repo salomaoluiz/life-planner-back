@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.41.0] - 2026-12-30
+
+### Added
+
+- Routines missed rule and overdue list (spec 179): an unmarked repeating occurrence turns `MISSED` on the earlier of its next due date and 7 days after, and `GET /routines/overdue` lists everything overdue grouped by person with the missed ones of the last 7 days, counts and turn alerts ("did not do the last 3 times"). The day, week and mark reads carry `MISSED` and `missedOn`; the day read keeps only OVERDUE in `previous` (5 at most, with `previousTotal` and `summary.myOverdue`) and the week read adds `alerts` and `weekGoals[].missed`.
+- `POST /routines/tasks/:taskId/marks/skip-batch` skips up to 14 open dates of one task at once, all or nothing (`422 MARK_NOT_ALLOWED` with the date and the reason), and a direct owner change on a missed occurrence answers `SWAP_NOT_ALLOWED` with reason `MISSED`.
+- No migration; perf registry entries for the overdue read (7 queries for one family) and the skip batch (owner review).
+
 ## [9.40.0] - 2026-12-30
 
 ### Added

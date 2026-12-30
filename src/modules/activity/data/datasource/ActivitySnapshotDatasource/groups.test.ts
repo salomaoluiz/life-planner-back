@@ -21,6 +21,7 @@ const client = {
   financialTransfer: { findMany: jest.fn() },
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
+  routineTaskMark: { findMany: jest.fn() },
   tripChecklistItem: { findMany: jest.fn() },
   tripPackingItem: { findMany: jest.fn() },
 };
@@ -189,5 +190,56 @@ describe('readGroup of a packing list', () => {
         signature: 'Socks:clothes:PER_DAY:1:7:null',
       },
     ]);
+  });
+
+  it('SHOULD read the marks of a task in the date range (spec 179)', async () => {
+    client.routineTaskMark.findMany.mockResolvedValue([
+      {
+        due_date: date,
+        id: 'm-1',
+        skip_reason: null,
+        skip_reason_key: 'NO_TIME',
+        status: 'SKIPPED',
+        task: { name: 'Trash' },
+      },
+    ]);
+
+    await expect(
+      setup.readGroup(ActivityGroupKind.ROUTINE_TASK_MARKS, 'task-1|2026-10-01|2026-10-03'),
+    ).resolves.toEqual([
+      {
+        action: 'CREATE',
+        bookingDate: '2026-10-01',
+        entityId: 'm-1',
+        entityType: 'ROUTINE_TASK_MARK',
+        label: 'Trash',
+        signature: 'SKIPPED:NO_TIME:',
+      },
+    ]);
+    expect(client.routineTaskMark.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          due_date: { gte: new Date('2026-10-01'), lte: new Date('2026-10-03') },
+          task_id: 'task-1',
+        },
+      }),
+    );
+  });
+
+  it('SHOULD sign a skipped mark with its free-text reason AND an empty key (spec 179)', async () => {
+    client.routineTaskMark.findMany.mockResolvedValue([
+      {
+        due_date: date,
+        id: 'm-2',
+        skip_reason: 'Sick',
+        skip_reason_key: null,
+        status: 'SKIPPED',
+        task: { name: 'Trash' },
+      },
+    ]);
+
+    await expect(
+      setup.readGroup(ActivityGroupKind.ROUTINE_TASK_MARKS, 'task-1|2026-10-01|2026-10-03'),
+    ).resolves.toMatchObject([{ entityId: 'm-2', signature: 'SKIPPED::Sick' }]);
   });
 });

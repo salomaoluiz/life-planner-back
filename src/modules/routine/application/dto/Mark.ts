@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { RoutineSkipReasonKey } from '@routine/domain/enum';
+import { RoutineSkipReasonKey, SKIP_BATCH_MAX } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const IdSchema = z.string().min(1);
@@ -36,6 +36,20 @@ const WriteContext = {
   userId: IdSchema,
 };
 
+// Spec 179: skip several due dates of one task at once (1 to 14, distinct).
+export const SkipBatchSchema = z.strictObject({
+  accessibleOwners: AccessibleOwnersSchema,
+  clock: ClockSchema,
+  dueDates: z
+    .array(DueDateParamSchema)
+    .min(1)
+    .max(SKIP_BATCH_MAX)
+    .refine((dates) => new Set(dates).size === dates.length, 'dueDates must be distinct'),
+  taskId: IdSchema,
+  userId: IdSchema,
+  ...SkipShape,
+});
+export type SkipBatchInput = z.input<typeof SkipBatchSchema>;
 export const DeleteMarkSchema = z.strictObject({
   accessibleOwners: AccessibleOwnersSchema,
   dueDate: DueDateParamSchema,

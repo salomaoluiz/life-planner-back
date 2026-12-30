@@ -116,7 +116,7 @@ export class GetSwapOptionsUseCase implements UseCaseWithParams<SwapOptionsInput
           if (
             ownerOn(task, rotationOf(task), overrides, dueDate) !== targetUserId ||
             marked.has(ownerKey(task.id, dueDate)) ||
-            occurrenceState({ clock, dueDate, mark: null, time: task.time }) !==
+            occurrenceState({ clock, dueDate, mark: null, task }) !==
               OccurrenceStateValue.PENDING ||
             holdsOccurrence(requests, task.id, dueDate, now)
           ) {

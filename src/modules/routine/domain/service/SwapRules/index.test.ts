@@ -157,6 +157,14 @@ describe('SwapRules', () => {
     });
   });
 
+  describe('assertRequestable MISSED', () => {
+    it('SHOULD keep OVERDUE as the reason for a missed occurrence', () => {
+      expect(
+        reasonOf(() => assertRequestable(request({ state: OccurrenceStateValue.MISSED }))),
+      ).toBe('OVERDUE');
+    });
+  });
+
   describe('assertDirectChange', () => {
     it('SHOULD accept yesterday, today - 7 AND an overdue date', () => {
       expect(
@@ -177,6 +185,14 @@ describe('SwapRules', () => {
       ['ASSIGNMENT_MODE', { task: taskFixture({ assigneeIds: [] }) }],
     ])('SHOULD refuse with %s', (reason, overrides) => {
       expect(reasonOf(() => assertDirectChange(direct(overrides)))).toBe(reason);
+    });
+
+    it('SHOULD refuse a MISSED occurrence with MISSED', () => {
+      expect(
+        reasonOf(() =>
+          assertDirectChange(direct({ dueDate: '2026-12-22', state: OccurrenceStateValue.MISSED })),
+        ),
+      ).toBe('MISSED');
     });
 
     it('SHOULD NOT check the owner nor an open request', () => {

@@ -18,6 +18,7 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
+import { GetRoutineOverdueUseCase } from '@routine/application/use-case/GetRoutineOverdueUseCase';
 import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineWeekUseCase';
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
@@ -27,6 +28,7 @@ import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesU
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
+import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import {
@@ -62,12 +64,14 @@ const spies = {
   members: jest.fn(),
   notificationUsers: jest.fn(),
   options: jest.fn(),
+  overdue: jest.fn(),
   preferences: jest.fn(),
   refs: jest.fn(),
   refuse: jest.fn(),
   runInTransaction: jest.fn(),
   setMark: jest.fn(),
   setOwner: jest.fn(),
+  skipBatch: jest.fn(),
   swapRequests: jest.fn(),
   turns: jest.fn(),
   updateRoutine: jest.fn(),
@@ -103,6 +107,7 @@ async function setup(): Promise<RoutineService> {
       { provide: GetCategoryIconsUseCase, useValue: { execute: spies.icons } },
       { provide: GetRoutineDayUseCase, useValue: { execute: spies.day } },
       { provide: GetRoutineWeekUseCase, useValue: { execute: spies.week } },
+      { provide: GetRoutineOverdueUseCase, useValue: { execute: spies.overdue } },
       { provide: SetTaskMarkUseCase, useValue: { execute: spies.setMark } },
       { provide: DeleteTaskMarkUseCase, useValue: { execute: spies.deleteMark } },
       { provide: GetNotificationPreferencesUseCase, useValue: { execute: spies.preferences } },
@@ -120,6 +125,7 @@ async function setup(): Promise<RoutineService> {
       { provide: GetTaskTurnsUseCase, useValue: { execute: spies.turns } },
       { provide: RefuseSwapRequestUseCase, useValue: { execute: spies.refuse } },
       { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
+      { provide: SkipTaskMarksBatchUseCase, useValue: { execute: spies.skipBatch } },
     ],
   }).compile();
 
@@ -570,10 +576,12 @@ describe('RoutineService', () => {
       const task = dayTaskFixture({ id: '11111111-1111-4111-8111-111111111111' });
 
       return {
+        alerts: [],
         days: ['2026-12-21'],
         goals: [
           {
             done: 1,
+            missed: null,
             rowUserId: other,
             target: 3,
             task: { ...task, name: 'Weekly' },
@@ -1264,6 +1272,268 @@ describe('RoutineService', () => {
         task: { weight: 2 },
       });
       expect(day.items[1].request).toMatchObject({ refusedById: 'user-2', status: 'REFUSED' });
+    });
+  });
+
+  describe('overdue and missed (spec 179)', () => {
+    const [viewer, other, gone] = ['user-1', 'user-2', 'user-9'];
+    const taskId = '11111111-1111-4111-8111-111111111111';
+
+    function entry(groupUserId: null | string, state = 'OVERDUE', ownerType = 'FAMILY') {
+      const task = dayTaskFixture({ id: taskId, routineId: 'routine-1' });
+
+      return {
+        canRequest: false,
+        dueDate: '2026-12-15',
+        groupUserId,
+        mark: null,
+        missedBy: 'NEXT_OCCURRENCE',
+        missedOn: '2026-12-22',
+        override: null,
+        ownerUserId: groupUserId,
+        request: null,
+        rotationNext: null,
+        state,
+        task: { ...task, routine: { ...task.routine, ownerType } },
+        turnUserId: null,
+        week: null,
+      };
+    }
+    function overdueResult(overrides = {}) {
+      const task = dayTaskFixture({ id: taskId });
+
+      return {
+        alerts: [
+          {
+            count: 7,
+            dueDates: ['7', '6', '5', '4', '3', '2', '1'].map((day) => `2026-12-1${day}`),
+            routineId: 'routine-1',
+            taskId,
+            taskName: 'Trash',
+            userId: other,
+          },
+        ],
+        counts: { byUser: {}, mine: 1, missed: 1, total: 3, unassigned: 0 },
+        markWindowStart: '2026-12-16',
+        missed: [entry(other, 'MISSED')],
+        overdue: [entry(viewer), entry(other), entry(gone)],
+        routines: new Map([[task.routine.id, { ...task.routine, readOnly: false }]]),
+        today: '2026-12-23',
+        ...overrides,
+      };
+    }
+
+    it('SHOULD resolve names with ONE users call, order people AND never return an e-mail', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([
+        { email: 'one@example.com', status: 'JOINED', userId: viewer },
+        { email: 'two@example.com', status: 'JOINED', userId: other },
+      ]);
+      spies.users.mockResolvedValue([
+        { email: 'one@example.com', id: viewer, name: 'Zed' },
+        { email: 'two@example.com', id: other, name: 'Amy' },
+      ]);
+      spies.overdue.mockResolvedValue(overdueResult());
+
+      const result = await service.overdue(viewer, {});
+
+      expect(spies.users).toHaveBeenCalledTimes(1);
+      expect(result.people).toEqual([
+        { kind: 'VIEWER', name: 'Zed', userId: viewer },
+        { kind: 'MEMBER', name: 'Amy', userId: other },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('@');
+      expect(result.timeZone).toBe('Asia/Tokyo');
+      expect(result.overdue.map((item) => item.ownerUserId)).toEqual([viewer, other, null]);
+      expect(result.counts).toEqual({
+        byUser: { [other]: 1, [viewer]: 1 },
+        mine: 1,
+        missed: 1,
+        total: 3,
+        unassigned: 1,
+      });
+      expect(result.missed[0]).toMatchObject({ missedBy: 'NEXT_OCCURRENCE', state: 'MISSED' });
+      expect(Object.keys(result.routines)).toEqual(['routine-1']);
+    });
+
+    it('SHOULD cap the alert dates at 5 but keep the real count AND add the task name', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([{ status: 'JOINED', userId: other }]);
+      spies.users.mockResolvedValue([{ id: other, name: 'Amy' }]);
+      spies.overdue.mockResolvedValue(overdueResult());
+
+      const result = await service.overdue(viewer, {});
+
+      expect(result.alerts[0]).toMatchObject({ count: 7, taskName: 'Trash', userId: other });
+      expect(result.alerts[0].dueDates).toHaveLength(5);
+    });
+
+    it('SHOULD load member ids only for the selected family AND pass the query through', async () => {
+      const service = await setup();
+
+      spies.members.mockResolvedValue([{ status: 'JOINED', userId: viewer }]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.overdue.mockResolvedValue(overdueResult({ alerts: [], missed: [], overdue: [] }));
+
+      await service.overdue(viewer, { ownerId: viewer });
+      expect(spies.members).not.toHaveBeenCalled();
+
+      await service.overdue(viewer, { ownerId: 'fam-1' });
+
+      expect(spies.members).toHaveBeenCalledTimes(1);
+      expect(spies.overdue.mock.calls[1][0].memberIdsByFamily.get('fam-1')).toEqual([viewer]);
+    });
+
+    it('SHOULD skip a batch with the clock AND map one occurrence per date (spec 179)', async () => {
+      const service = await setup();
+      const task = dayTaskFixture({ id: taskId });
+
+      spies.skipBatch.mockResolvedValue([
+        {
+          ...entry(viewer),
+          mark: markFixture({ dueDate: '2026-12-15', status: 'SKIPPED' as never }),
+          missedOn: null,
+          state: 'SKIPPED',
+          task,
+        },
+      ]);
+
+      const result = await service.skipBatch(viewer, taskId, {
+        dueDates: ['2026-12-15'],
+        reason: null,
+        reasonKey: 'NO_TIME' as never,
+      });
+      const input = spies.skipBatch.mock.calls[0][0];
+
+      expect(input.accessibleOwners).toEqual(owners);
+      expect(input).toMatchObject({
+        dueDates: ['2026-12-15'],
+        skipReason: undefined,
+        skipReasonKey: 'NO_TIME',
+        taskId,
+        userId: viewer,
+      });
+      expect(Object.keys(input.clock).sort()).toEqual(['minutes', 'today']);
+      expect(result.items[0]).toMatchObject({ missedOn: null, state: 'SKIPPED' });
+    });
+
+    it('SHOULD map an override, an entry without a group AND the family name of each routine', async () => {
+      const service = await setup();
+      const task = dayTaskFixture({ id: taskId });
+      function routine(id: string, ownerId: string, ownerType: string) {
+        return [id, { ...task.routine, id, ownerId, ownerType, readOnly: true }] as const;
+      }
+
+      spies.members.mockResolvedValue([{ status: 'JOINED', userId: viewer }]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.overdue.mockResolvedValue(
+        overdueResult({
+          alerts: [],
+          missed: [],
+          overdue: [
+            {
+              ...entry(null),
+              override: {
+                changedById: other,
+                previousUserId: viewer,
+                reason: 'x',
+                source: 'DIRECT',
+                userId: other,
+              },
+            },
+          ],
+          routines: new Map([
+            routine('r-fam', 'fam-1', 'FAMILY'),
+            routine('r-gone', 'fam-gone', 'FAMILY'),
+            routine('r-own', viewer, 'USER'),
+          ]),
+        }),
+      );
+
+      const result = await service.overdue(viewer, {});
+
+      expect(result.overdue[0]).toMatchObject({
+        override: { changedById: other, previousUserId: viewer, source: 'DIRECT', userId: other },
+        ownerUserId: null,
+      });
+      expect(result.counts.unassigned).toBe(1);
+      expect(result.routines['r-fam'].owner).toEqual({
+        id: 'fam-1',
+        name: 'Family One',
+        type: 'FAMILY',
+      });
+      expect(result.routines['r-gone'].owner.name).toBe('');
+      expect(result.routines['r-own']).toMatchObject({
+        owner: { name: '', type: 'USER' },
+        readOnly: true,
+      });
+    });
+
+    it('SHOULD pass a free-text reason of the batch skip through', async () => {
+      const service = await setup();
+
+      spies.skipBatch.mockResolvedValue([]);
+
+      await service.skipBatch(viewer, taskId, { dueDates: ['2026-12-15'], reason: 'Sick' });
+
+      expect(spies.skipBatch.mock.calls[0][0]).toMatchObject({
+        skipReason: 'Sick',
+        skipReasonKey: undefined,
+      });
+    });
+
+    it('SHOULD let the 403 of the use case through', async () => {
+      const service = await setup();
+
+      spies.overdue.mockRejectedValue(new Error('403'));
+
+      await expect(service.overdue(viewer, { ownerId: 'fam-9' })).rejects.toThrow('403');
+    });
+
+    it('SHOULD add missedOn, previousTotal, myOverdue, the alerts AND the week missed count', async () => {
+      const service = await setup();
+      const task = dayTaskFixture({ id: taskId });
+
+      spies.day.mockResolvedValue({
+        date: '2026-12-21',
+        incomingRequests: 0,
+        items: [{ ...entry(viewer), missedOn: '2026-12-22', state: 'PENDING', task }],
+        nobodyLeft: new Set(),
+        previous: [],
+        previousTotal: 7,
+        routines: new Map(),
+        summary: { done: 0, due: 1, myOverdue: 3, skipped: 0 },
+        upcoming: [],
+        weekGoals: [],
+      });
+
+      const day = await service.day(viewer, {});
+
+      expect(day.previousTotal).toBe(7);
+      expect(day.summary.myOverdue).toBe(3);
+      expect(day.items[0].missedOn).toBe('2026-12-22');
+
+      spies.members.mockResolvedValue([]);
+      spies.users.mockResolvedValue([{ id: viewer, name: 'Zed' }]);
+      spies.week.mockResolvedValue({
+        alerts: overdueResult().alerts,
+        days: [],
+        goals: [{ done: 1, missed: 2, rowUserId: null, target: 3, task }],
+        items: [],
+        people: [{ kind: RoutineWeekPersonKind.VIEWER, userId: viewer }],
+        routines: new Map(),
+        showUnassigned: false,
+        today: '2026-12-23',
+        week: '2026-12-14',
+      });
+
+      const week = await service.week(viewer, { week: '2026-12-14' });
+
+      expect(week.weekGoals[0].missed).toBe(2);
+      expect(week.alerts[0]).toMatchObject({ count: 7, taskName: 'Trash' });
+      expect(week.alerts[0].dueDates).toHaveLength(5);
     });
   });
 });

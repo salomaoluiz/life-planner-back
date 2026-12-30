@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
-import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
+import { ActivityAction, ActivityEntityType, ActivityGroupKind } from '@activity/domain/enum';
 import { ACTIVITY_METADATA, ActivityDescriptor } from '@api/activity/ActivityRecorder';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineService } from '@api/routine/v1/routine.service';
@@ -14,7 +14,14 @@ const taskId = faker.string.uuid();
 const ownerId = faker.string.uuid();
 const request = { user: { id: userId } } as JwtPayload & Request;
 const result = { ok: true };
-const service = { day: jest.fn(), deleteMark: jest.fn(), setMark: jest.fn(), week: jest.fn() };
+const service = {
+  day: jest.fn(),
+  deleteMark: jest.fn(),
+  overdue: jest.fn(),
+  setMark: jest.fn(),
+  skipBatch: jest.fn(),
+  week: jest.fn(),
+};
 let controller: RoutineMarkController;
 
 function context(startedAt = new Date()) {
@@ -63,6 +70,20 @@ describe('RoutineMarkController', () => {
     await expect(controller.week(request, { week: '21/12' })).rejects.toThrow(ValidationError);
     await expect(controller.week(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
     await expect(controller.week(request, { other: '1' })).rejects.toThrow(ValidationError);
+  });
+
+  it('SHOULD read the overdue list with the validated query (spec 179)', async () => {
+    expect(await controller.overdue(request, {})).toBe(result);
+    await controller.overdue(request, { ownerId });
+
+    expect(service.overdue).toHaveBeenNthCalledWith(1, userId, {});
+    expect(service.overdue).toHaveBeenNthCalledWith(2, userId, { ownerId });
+    await expect(controller.overdue(request, { ownerId: 'nope' })).rejects.toThrow(ValidationError);
+    await expect(controller.overdue(request, { other: '1' })).rejects.toThrow(ValidationError);
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.overdue)).toBe('overdue');
+    expect(Reflect.getMetadata('__headers__', RoutineMarkController.prototype.overdue)).toEqual([
+      { name: 'Cache-Control', value: 'private, no-cache' },
+    ]);
   });
 
   it('SHOULD pass the mark routes to the service with the caller', async () => {
@@ -115,5 +136,40 @@ describe('RoutineMarkController', () => {
     expect(del.idFrom?.(context(), null)).toBe(markId(taskId, '2026-12-21'));
     expect(del.skipWhen?.(context(), null)).toBe(true);
     expect(del.skipWhen?.(context(), { entityId: 'x' } as never)).toBe(false);
+  });
+
+  it('SHOULD validate AND pass the skip batch body, one dated group entry (spec 179)', async () => {
+    const body = { dueDates: ['2026-12-19', '2026-12-17'], reason: 'x', reasonKey: 'NO_TIME' };
+
+    expect(await controller.skipBatch(request, taskId, body)).toBe(result);
+    expect(service.skipBatch).toHaveBeenCalledWith(userId, taskId, body);
+    await expect(controller.skipBatch(request, taskId, { dueDates: [] })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(
+      controller.skipBatch(request, taskId, { dueDates: ['2026-12-19', '2026-12-19'] }),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      controller.skipBatch(request, taskId, {
+        dueDates: Array.from({ length: 15 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`),
+      }),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      controller.skipBatch(request, taskId, { dueDates: ['2026-12-19'], other: 1 }),
+    ).rejects.toThrow(ValidationError);
+    expect(Reflect.getMetadata('path', RoutineMarkController.prototype.skipBatch)).toBe(
+      'tasks/:taskId/marks/skip-batch',
+    );
+
+    const meta = descriptor('skipBatch');
+    const batchContext = { ...context(), body };
+
+    expect(meta.entityType).toBe(ActivityEntityType.ROUTINE_TASK_MARK);
+    expect(meta.group?.(batchContext, null)).toEqual({
+      id: `${taskId}|2026-12-17|2026-12-19`,
+      kind: ActivityGroupKind.ROUTINE_TASK_MARKS,
+    });
+    expect(meta.idFrom?.(batchContext, null)).toBe(markId(taskId, '2026-12-17'));
+    expect(meta.group?.({ ...batchContext, body: {} }, null)?.id).toBeUndefined();
   });
 });

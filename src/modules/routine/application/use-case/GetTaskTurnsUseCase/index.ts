@@ -126,7 +126,7 @@ export class GetTaskTurnsUseCase implements UseCaseWithParams<TaskTurnsInput, Ta
               open: inOpenRequest(requests, task.id, dueDate, now),
               owner,
               routineIsFamily: isFamily,
-              state: occurrenceState({ clock, dueDate, mark, time: task.time }),
+              state: occurrenceState({ clock, dueDate, mark, task }),
               task,
               today: clock.today,
               viewerId: userId,

@@ -6,6 +6,8 @@ import {
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { LocalClock } from '@routine/domain/service/LocalDay';
+import { isMissed } from '@routine/domain/service/MissedRule';
+import { ScheduledTask } from '@routine/domain/service/RoutineSchedule';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
 export type OccurrencePeriod = 'ANY' | RoutineDayPeriod;
@@ -38,14 +40,15 @@ export function occurrencePeriod(time: TaskTimeOfDay): OccurrencePeriod {
   return minutes < SIX_PM ? RoutineDayPeriod.AFTERNOON : RoutineDayPeriod.EVENING;
 }
 
-// Spec 174 FR 18: marked wins; past days are overdue; today is late when the time (or the period end) has passed.
+// Spec 174 FR 18 and spec 179 FR 1: marked wins; past days are overdue (missed once the missed day arrived); today is late when the time (or the period end) has passed.
 export function occurrenceState(input: {
   clock: LocalClock;
   dueDate: string;
   mark: { status: RoutineMarkStatus } | null;
-  time: TaskTimeOfDay;
+  task: { time: TaskTimeOfDay } & ScheduledTask;
 }): OccurrenceStateValue {
-  const { clock, dueDate, mark, time } = input;
+  const { clock, dueDate, mark, task } = input;
+  const time = task.time;
 
   if (mark) {
     return mark.status === RoutineMarkStatus.DONE
@@ -54,7 +57,10 @@ export function occurrenceState(input: {
   }
 
   if (dueDate < clock.today) {
-    return OccurrenceStateValue.OVERDUE;
+    // Spec 179 FR 1: an unmarked INTERVAL occurrence turns MISSED when its missed day arrived.
+    return isMissed({ clock, dueDate, mark, task })
+      ? OccurrenceStateValue.MISSED
+      : OccurrenceStateValue.OVERDUE;
   }
 
   if (dueDate > clock.today) {
