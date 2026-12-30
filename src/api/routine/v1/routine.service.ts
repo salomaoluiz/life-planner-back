@@ -434,6 +434,24 @@ export class RoutineService {
     };
   }
 
+  async get(userId: string, id: string): Promise<RoutineDetailApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });
+    // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
+    const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
+
+    return {
+      archivedTasks: detail.archivedTasks.map((task) => ({
+        archivedAt: task.archivedAt.toISOString(),
+        id: task.id,
+        name: task.name,
+      })),
+      item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
+      muted: mutes.has(muteKey(id, userId)),
+      tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
+    };
+  }
+
   // Spec 181: the Home card in ONE read. No names are resolved: the rows carry ids, task names and routine refs only.
   async home(userId: string, query: { ownerIds?: string[] }): Promise<HomeApiType> {
     const { accessibleOwners } = await this.access(userId);
@@ -483,24 +501,6 @@ export class RoutineService {
         taskId: item.task.id,
       })),
       weekGoalsTotal: data.weekGoalsTotal,
-    };
-  }
-
-  async get(userId: string, id: string): Promise<RoutineDetailApiType> {
-    const { accessibleOwners, familyNames } = await this.access(userId);
-    const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });
-    // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
-    const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
-
-    return {
-      archivedTasks: detail.archivedTasks.map((task) => ({
-        archivedAt: task.archivedAt.toISOString(),
-        id: task.id,
-        name: task.name,
-      })),
-      item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
-      muted: mutes.has(muteKey(id, userId)),
-      tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
     };
   }
 
