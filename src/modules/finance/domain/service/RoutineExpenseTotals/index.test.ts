@@ -168,3 +168,74 @@ describe('composeStock', () => {
     ).toBe(4);
   });
 });
+
+describe('compose edges', () => {
+  it('SHOULD ignore a foreign row outside the window and a planned foreign row of a past month', () => {
+    const { last12, month } = run(
+      [],
+      [
+        foreignRow({ date: '2024-01-05', month: '2024-01' }),
+        foreignRow({ happened: false, month: '2026-11', planned: true }),
+      ],
+      () => 5,
+    );
+
+    expect(month).toMatchObject({ approx: false, count: 0, missingRate: 0, total: 0 });
+    expect(last12).toMatchObject({ approx: false, missingRate: 0, total: 0 });
+  });
+
+  it('SHOULD count a missing rate only in the last 12 months for a row of another month', () => {
+    const { last12, month } = run([], [foreignRow({ month: '2026-11' })], NO_RATE);
+
+    expect(last12.missingRate).toBe(1);
+    expect(month.missingRate).toBe(0);
+  });
+
+  it('SHOULD sort equal task totals with the routine row last and the tasks by id', () => {
+    const { last12 } = run([
+      bucket({ signed: 1000, taskId: null }),
+      bucket({ signed: 1000, taskId: 'task-b' }),
+      bucket({ signed: 1000, taskId: 'task-a' }),
+    ]);
+
+    expect(last12.byTask.map((entry) => entry.taskId)).toEqual(['task-a', 'task-b', null]);
+  });
+
+  it('SHOULD count the missing rate of a planned foreign row only in the month', () => {
+    const { last12, month } = run([], [foreignRow({ happened: false, planned: true })], NO_RATE);
+
+    expect(month.missingRate).toBe(1);
+    expect(last12.missingRate).toBe(0);
+  });
+
+  it('SHOULD sort the routine row last whatever the insertion order', () => {
+    const { last12 } = run([
+      bucket({ signed: 1000, taskId: 'task-a' }),
+      bucket({ signed: 1000, taskId: null }),
+    ]);
+
+    expect(last12.byTask.map((entry) => entry.taskId)).toEqual(['task-a', null]);
+  });
+
+  it('SHOULD total a stock month older than the window in the month only', () => {
+    expect(
+      composeStock({
+        currentMonth: '2026-12',
+        groups: [{ currency: 'BRL', month: '2024-01', noValueCount: 0, valueCents: 500 }],
+        month: '2024-01',
+        rateOf: NO_RATE,
+      }),
+    ).toMatchObject({ last12: 0, month: 500 });
+  });
+
+  it('SHOULD leave a stock group outside the window and the month out', () => {
+    expect(
+      composeStock({
+        currentMonth: '2026-12',
+        groups: [{ currency: 'BRL', month: '2020-01', noValueCount: 3, valueCents: 500 }],
+        month: '2026-12',
+        rateOf: NO_RATE,
+      }),
+    ).toEqual({ approx: false, last12: 0, missingRate: 0, month: 0, noValueCount: 0 });
+  });
+});
