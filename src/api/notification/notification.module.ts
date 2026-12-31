@@ -6,6 +6,7 @@ import { InvestmentReviewNoticeCollector } from '@api/notification/v1/collectors
 import { MarketDataNoticeCollector } from '@api/notification/v1/collectors/MarketDataNoticeCollector';
 import { RoutineNoticeCollector } from '@api/notification/v1/collectors/RoutineNoticeCollector';
 import { RoutineReminderSource } from '@api/notification/v1/collectors/RoutineReminderSource';
+import { RoutineReportNoticeCollector } from '@api/notification/v1/collectors/RoutineReportNoticeCollector';
 import { RoutineTurnAlertSource } from '@api/notification/v1/collectors/RoutineTurnAlertSource';
 import { StockNoticeCollector } from '@api/notification/v1/collectors/StockNoticeCollector';
 import { NotificationTickJob } from '@api/notification/v1/job/NotificationTickJob';
@@ -55,6 +56,7 @@ import { UserModule } from '@user/user.module';
     NotificationTickService,
     RoutineNoticeCollector,
     RoutineReminderSource,
+    RoutineReportNoticeCollector,
     RoutineTurnAlertSource,
     StockNoticeCollector,
   ],

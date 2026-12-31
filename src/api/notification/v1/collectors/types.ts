@@ -1,5 +1,5 @@
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
-import { NotificationLocale } from '@notification/domain/enum';
+import { NotificationLocale, NotificationType } from '@notification/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export interface CollectRequest {
@@ -7,6 +7,8 @@ export interface CollectRequest {
   localDate: string;
   // Display name of each family (by id), for the snapshot.
   ownerNames: Record<string, string>;
+  // Spec 183: the notice types each user of the group turned off (a collector skips a user whose type is off).
+  disabledTypesByUser?: Record<string, NotificationType[]>;
   // Spec 157: which step asks (urgent travel items are only built by the urgent step, so a crossing is never consumed twice).
   mode?: 'summary' | 'urgent';
   // Spec 157: the local minute of each user of the group (the daily expenses notice waits for 20:00).

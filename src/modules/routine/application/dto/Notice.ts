@@ -93,3 +93,17 @@ export const NoticesTodaySchema = z.strictObject({
   userId: IdSchema,
 });
 export type NoticesTodayInput = z.input<typeof NoticesTodaySchema>;
+
+// Spec 183 B6: the report numbers of a PAGE of users (each in their own time zone), for the Monday and day 1 notices.
+export const ReportForUsersSchema = z.strictObject({
+  now: z.date(),
+  users: z.array(
+    z.object({
+      accessibleOwners: z.array(OwnerAccessSchema),
+      memberIdsByFamily: MemberIdsSchema,
+      timeZone: z.string().min(1),
+      userId: IdSchema,
+    }),
+  ),
+});
+export type ReportForUsersInput = z.input<typeof ReportForUsersSchema>;

@@ -15,6 +15,7 @@ import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { dueDatesBetween, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+// What the closed occurrences read of a mark (a `RoutineTaskMarkEntity` or a `ReportMark` fits).
 export interface ClosedOccurrence {
   dueDate: string;
   outcome: ClosedOutcome;
@@ -28,12 +29,16 @@ export interface MissedAlert {
   dueDates: string[];
   userId: string;
 }
+export type StreakMark = Pick<
+  RoutineTaskMarkEntity,
+  'dueDate' | 'status' | 'taskId' | 'turnUserId'
+>;
 
 // Spec 179 FR 17-21: the closed occurrences (done, skipped or missed) of the last 60 days of a family task, and the ended
 // TIMES_PER_WEEK weeks as one occurrence each, dated at their Sunday. Personal and archived tasks give nothing.
 export function closedOccurrences(input: {
   clock: LocalClock;
-  marks: RoutineTaskMarkEntity[];
+  marks: StreakMark[];
   overrides: ReadonlyMap<string, RoutineTurnOverride>;
   task: DayTask;
   today: string;
@@ -102,7 +107,7 @@ function outcomeOf(state: OccurrenceStateValue): ClosedOutcome | null {
 // A week counts when it ended (its Sunday is before today), is inside the 60 days and lies fully inside the task life.
 function endedWeeks(input: {
   from: string;
-  marks: RoutineTaskMarkEntity[];
+  marks: StreakMark[];
   rotation: Parameters<typeof computedOwnerOn>[1];
   task: DayTask;
   today: string;

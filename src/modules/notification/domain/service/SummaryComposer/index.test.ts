@@ -2,6 +2,7 @@ import { NotificationItemInput } from '@notification/domain/entity/NotificationI
 
 import {
   composeEvent,
+  composeReport,
   composeRoutineGroup,
   composeSummary,
   composeUrgent,
@@ -382,5 +383,39 @@ describe('routine notices (spec 180)', () => {
   it('SHOULD refuse ROUTINE_DAY and ROUTINE_REMINDER as urgent notices', () => {
     expect(() => composeUrgent(routineItem({ type: 'ROUTINE_DAY' }), 'pt-BR')).toThrow();
     expect(() => composeUrgent(routineItem(), 'pt-BR')).toThrow();
+  });
+});
+
+describe('routine report notices (spec 183)', () => {
+  const report = item({
+    module: 'ROUTINE',
+    snapshot: {
+      description: 'x',
+      done: 3,
+      mine: null,
+      missed: 1,
+      ownerName: 'Casa Exemplo',
+      periodEnd: '2026-12-27',
+      periodStart: '2026-12-21',
+      reportKind: 'WEEK',
+      reportRate: 75,
+      routineEvent: 'REPORT',
+    },
+    sourceId: 'family-1:WEEK:2026-12-21',
+    type: 'ROUTINE_REPORT',
+  });
+
+  it('SHOULD compose the report push with its dedupe key', () => {
+    const composed = composeReport(report, 'pt-BR');
+
+    expect(composed.title).toBe('Rotinas: semana de 21 a 27 dez');
+    expect(composed.body).toBe('Casa Exemplo: 75% (3 feitas, 1 perdidas). Você: \u2014.');
+    expect(composed.items[0].dedupeKey).toBe('ROUTINE_REPORT:family-1:WEEK:2026-12-21:2026-11-23');
+  });
+
+  it('SHOULD never be an urgent notice', () => {
+    expect(() => composeUrgent(report, 'en-US')).toThrow(
+      'ROUTINE_REPORT is never an urgent notice',
+    );
   });
 });

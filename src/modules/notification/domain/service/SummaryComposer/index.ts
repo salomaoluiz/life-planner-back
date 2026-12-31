@@ -16,6 +16,7 @@ import {
   summaryTitle,
   turnText,
 } from '@notification/domain/service/RoutineNoticeCopy';
+import { reportText } from '@notification/domain/service/RoutineReportCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
 import {
   reminderText,
@@ -223,6 +224,20 @@ export function composeRoutineGroup(
   };
 }
 
+// Spec 183 FR 21-23: the routine report push, one item, the text from the report copy (numbers only).
+export function composeReport(
+  input: NotificationItemInput,
+  locale: NotificationLocale,
+): ComposedNotice {
+  const text = reportText(input.snapshot, locale);
+
+  return {
+    body: cut(text.body, BODY_MAX),
+    items: [{ ...input, dedupeKey: dedupeKeyOf(input), position: 0 }],
+    title: cut(text.title, TITLE_MAX),
+  };
+}
+
 // Spec 177 FR 19: a write-time event notice (one item, text from the swap catalog, never a line of a summary).
 export function composeEvent(
   input: NotificationItemInput,
@@ -267,7 +282,11 @@ export function composeUrgent(
     };
   }
 
-  if (input.type === 'ROUTINE_DAY' || input.type === 'ROUTINE_REMINDER') {
+  if (
+    input.type === 'ROUTINE_DAY' ||
+    input.type === 'ROUTINE_REMINDER' ||
+    input.type === 'ROUTINE_REPORT'
+  ) {
     throw new Error(`${input.type} is never an urgent notice`);
   }
 
@@ -314,6 +333,7 @@ export function composeUrgent(
       | 'ROUTINE_ALERT'
       | 'ROUTINE_DAY'
       | 'ROUTINE_REMINDER'
+      | 'ROUTINE_REPORT'
       | 'ROUTINE_SWAP'
       | 'TRAVEL_BUDGET'
       | 'TRAVEL_DAY_EXPENSES'

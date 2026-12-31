@@ -45,7 +45,7 @@ export class NotificationPreferenceDatasource implements INotificationPreference
   ): Promise<NotificationPreference[]> {
     return this.db.client.$queryRaw<NotificationPreference[]>(Prisma.sql`
       SELECT u."id" AS "user_id",
-        COALESCE(p."disabled_types", ARRAY[]::"NotificationType"[]) AS "disabled_types",
+        COALESCE(p."disabled_types", ARRAY['ROUTINE_REPORT']::"NotificationType"[]) AS "disabled_types",
         COALESCE(p."bill_lead_days", 3) AS "bill_lead_days",
         COALESCE(p."invoice_lead_days", 3) AS "invoice_lead_days",
         COALESCE(p."summary_minute", 480) AS "summary_minute",

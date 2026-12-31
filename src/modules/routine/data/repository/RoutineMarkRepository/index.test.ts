@@ -10,6 +10,7 @@ const datasource = {
   findDayTasks: jest.fn(),
   findMarks: jest.fn(),
   findMarkSummaries: jest.fn(),
+  findReportMarks: jest.fn(),
   findTaskForMark: jest.fn(),
   findTaskMarks: jest.fn(),
   findTimedTasks: jest.fn(),
@@ -175,6 +176,41 @@ describe('RoutineMarkRepository', () => {
     await expect(
       repository.findTaskMarks({ from: 'a', once: false, taskId: 't-1', to: 'b' }),
     ).resolves.toMatchObject([{ id: 'm-1' }]);
+  });
+
+  it('SHOULD map the report marks AND skip the query without tasks', async () => {
+    const repository = await setup();
+
+    datasource.findReportMarks.mockResolvedValue([
+      {
+        done_by_id: 'u-1',
+        done_on: new Date('2026-12-21T00:00:00.000Z'),
+        due_date: new Date('2026-12-22T00:00:00.000Z'),
+        status: 'DONE',
+        task_id: 't-1',
+        turn_user_id: null,
+        weight: 3,
+      },
+    ]);
+
+    await expect(
+      repository.findReportMarks({ from: 'a', taskIds: ['t-1'], to: 'b' }),
+    ).resolves.toEqual([
+      {
+        doneById: 'u-1',
+        doneOn: '2026-12-21',
+        dueDate: '2026-12-22',
+        status: 'DONE',
+        taskId: 't-1',
+        turnUserId: null,
+        weight: 3,
+      },
+    ]);
+    datasource.findReportMarks.mockClear();
+    await expect(repository.findReportMarks({ from: 'a', taskIds: [], to: 'b' })).resolves.toEqual(
+      [],
+    );
+    expect(datasource.findReportMarks).not.toHaveBeenCalled();
   });
 
   it('SHOULD hand the work a transaction that maps rows to entities', async () => {

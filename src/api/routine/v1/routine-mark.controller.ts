@@ -26,6 +26,11 @@ import {
   MarkItemOutput,
   OverdueOutput,
   OverdueQueryApiSchema,
+  PersonReportOutput,
+  PersonReportParamApiSchema,
+  PersonReportQueryApiSchema,
+  ReportOutput,
+  ReportQueryApiSchema,
   SkipBatchBodyApiSchema,
   SkipBatchOutput,
   WeekOutput,
@@ -83,6 +88,28 @@ export class RoutineMarkController {
   @ZodResponse({ status: 200, type: OverdueOutput })
   async overdue(@Request() req: Req, @Query() query: Body) {
     return this.routineService.overdue(req.user.id, validate(OverdueQueryApiSchema, query));
+  }
+
+  // Spec 183: the summary report; static, so it is never read as `routines/:id` (this controller comes before the routine one).
+  @Get('report')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: ReportOutput })
+  async report(@Request() req: Req, @Query() query: Body) {
+    return this.routineService.report(req.user.id, validate(ReportQueryApiSchema, query));
+  }
+
+  // Spec 183: what one person did in the period (3 path segments, so it never meets `routines/:id` either).
+  @Get('report/person/:userKey')
+  @Header('Cache-Control', 'private, no-cache')
+  @ZodResponse({ status: 200, type: PersonReportOutput })
+  async personReport(@Request() req: Req, @Param('userKey') userKey: string, @Query() query: Body) {
+    const params = validate(PersonReportParamApiSchema, { userKey });
+
+    return this.routineService.personReport(
+      req.user.id,
+      params.userKey,
+      validate(PersonReportQueryApiSchema, query),
+    );
   }
 
   // Spec 178: the week grid; static like `day`, so it never meets `routines/:id`.
