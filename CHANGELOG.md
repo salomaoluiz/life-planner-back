@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.46.0] - 2026-12-30
+
+### Added
+
+- Routine templates (spec 184): `GET /routines/templates?locale=` answers the 11 ready-made templates in 5 groups (pt-BR and en-US, unknown locale answers en-US) and the saved templates of the user and of their families (at most 50 per owner, name unique per owner); `GET|PATCH|DELETE /routines/templates/:id` read, rename or delete one; `POST /routines/:id/save-as-template` saves a routine as a new template (201) or replaces the tasks, color and icon of one (200).
+- `POST /routines` accepts `tasks` (1-100) and `templateName` (history only) and creates the routine with its tasks in one transaction, answering `{ item, taskCount }`; without `tasks` nothing changes. `POST /routines/:id/tasks/batch` adds the tasks of a template to a routine, skips the names that already exist and checks the 100 task limit for the whole batch; a weight sent for a personal routine is ignored.
+- Migrations `20261231101400_routine_templates` and `20261231101500_activity_routine_template_type` (additive: two tables and one enum value); templates are deleted with their family or account; perf registry entries written, not run (owner review).
+
 ## [9.45.0] - 2026-12-30
 
 ### Added

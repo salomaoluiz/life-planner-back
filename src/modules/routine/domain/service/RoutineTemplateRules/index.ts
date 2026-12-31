@@ -1,0 +1,81 @@
+import { RoutineTemplateTaskEntity } from '@routine/domain/entity/RoutineTemplateEntity';
+import {
+  ROUTINE_LIMITS,
+  ROUTINE_TASK_WEIGHT,
+  ROUTINE_TEMPLATE_LIMITS,
+  RoutineErrorCode,
+} from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
+import { nameKey } from '@routine/domain/service/RoutineRules';
+import { parseTaskFrequency } from '@routine/domain/value-object/TaskFrequency';
+import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
+
+export interface TemplateTaskDraft {
+  frequency: unknown;
+  name: string;
+  notes?: null | string;
+  time: unknown;
+  weight?: number;
+}
+
+// Spec 184 FR 3: 50 templates per owner.
+export function assertTemplateLimit(count: number): void {
+  if (count >= ROUTINE_TEMPLATE_LIMITS.templates) {
+    throw new RoutineError(RoutineErrorCode.ROUTINE_TEMPLATE_LIMIT, 'Too many templates', {
+      limit: String(ROUTINE_TEMPLATE_LIMITS.templates),
+    });
+  }
+}
+// The boundary (Zod) answers a 400 first; this is the rule the use cases rely on.
+export function assertTemplateName(name: string): string {
+  const trimmed = name.trim();
+
+  if (trimmed.length < 1 || trimmed.length > ROUTINE_TEMPLATE_LIMITS.nameLength) {
+    throw new Error('The template name has 1 to 60 characters');
+  }
+
+  return trimmed;
+}
+// FR 1-2: 1-100 tasks, the 173 frequency/time rules, names unique by the 173 name key, weight 1-5 (default 2).
+export function assertTemplateTasks(tasks: TemplateTaskDraft[]): RoutineTemplateTaskEntity[] {
+  if (tasks.length < 1 || tasks.length > ROUTINE_TEMPLATE_LIMITS.tasks) {
+    throw new Error('A template has 1 to 100 tasks');
+  }
+
+  const seen = new Set<string>();
+
+  return tasks.map((task, position) => {
+    const name = task.name.trim();
+
+    if (name.length < 1 || name.length > ROUTINE_LIMITS.taskNameLength) {
+      throw new Error('The task name has 1 to 80 characters');
+    }
+
+    const key = nameKey(name);
+
+    if (seen.has(key)) {
+      throw new RoutineError(RoutineErrorCode.TASK_NAME_TAKEN, 'A task with this name exists');
+    }
+
+    seen.add(key);
+
+    const frequency = parseTaskFrequency(task.frequency);
+    const time = parseTaskTimeOfDay(task.time);
+    const weight = task.weight ?? ROUTINE_TASK_WEIGHT.DEFAULT;
+
+    if (
+      !Number.isInteger(weight) ||
+      weight < ROUTINE_TASK_WEIGHT.MIN ||
+      weight > ROUTINE_TASK_WEIGHT.MAX
+    ) {
+      throw new RoutineError(
+        RoutineErrorCode.WEIGHT_INVALID,
+        'The weight must be an integer from 1 to 5',
+      );
+    }
+
+    const notes = task.notes?.trim() ?? '';
+
+    return { frequency, name, notes: notes === '' ? null : notes, position, time, weight };
+  });
+}

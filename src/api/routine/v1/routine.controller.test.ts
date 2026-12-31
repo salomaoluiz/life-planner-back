@@ -1,11 +1,13 @@
 import { faker } from '@faker-js/faker';
 import { Test } from '@nestjs/testing';
 
+import { ACTIVITY_METADATA } from '@api/activity/ActivityRecorder';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
+import { RoutineTemplateController } from '@api/routine/v1/routine-template.controller';
 import { RoutineController } from '@api/routine/v1/routine.controller';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { ValidationError } from '@shared/domain/error/ValidationError';
@@ -93,6 +95,7 @@ describe('RoutineTaskController', () => {
     ) as unknown[];
 
     expect(controllers).toEqual([
+      RoutineTemplateController,
       RoutineNoticeController,
       RoutineSwapController,
       RoutineBalanceController,
@@ -139,5 +142,21 @@ describe('RoutineTaskController', () => {
         { name: 'Cache-Control', value: 'private, no-cache' },
       ]);
     });
+  });
+
+  it('SHOULD record the routine create with the task group and templateName only when tasks are sent (spec 184)', () => {
+    const create = Reflect.getMetadata(ACTIVITY_METADATA, RoutineController.prototype.create);
+    const base = { params: {}, query: {}, startedAt: new Date(), userId };
+    const withTasks = {
+      ...base,
+      body: { tasks: [{}], templateName: 'Weekly' },
+      response: { item: { id: 'r-1' } },
+    };
+    const plain = { ...base, body: {}, response: { item: { id: 'r-1' } } };
+
+    expect(create.group(withTasks)).toEqual({ id: 'r-1', kind: 'ROUTINE_TASKS' });
+    expect(create.group(plain)).toBeUndefined();
+    expect(create.extra(withTasks)).toEqual({ templateName: 'Weekly' });
+    expect(create.extra(plain)).toEqual({});
   });
 });

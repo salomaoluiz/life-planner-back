@@ -126,7 +126,7 @@ export const BalanceQueryApiSchema = z.object({
   week: DaySchema.optional(),
 });
 
-const FrequencyApiSchema = z.union([
+export const FrequencyApiSchema = z.union([
   z.strictObject({
     interval: z.number().int(),
     kind: z.literal(RoutineFrequencyKind.INTERVAL),
@@ -144,7 +144,7 @@ const FrequencyApiSchema = z.union([
   }),
   z.strictObject({ kind: z.literal(RoutineFrequencyKind.ONCE) }),
 ]);
-const TimeApiSchema = z.union([
+export const TimeApiSchema = z.union([
   z.strictObject({ kind: z.literal(RoutineTimeKind.EXACT), time: z.string() }),
   z.strictObject({
     kind: z.literal(RoutineTimeKind.PERIOD),
@@ -159,7 +159,7 @@ const RotationViewApiSchema = z.strictObject({
   memberIds: z.array(z.string()),
   unit: z.enum(RoutineRotationUnit),
 });
-const RoutineApiSchema = z.strictObject({
+export const RoutineApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
   color: z.string(),
@@ -173,7 +173,7 @@ const RoutineApiSchema = z.strictObject({
   taskCount: z.number().int(),
   taskPreview: z.array(z.string()),
 });
-const TaskApiSchema = z.strictObject({
+export const TaskApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
   assignmentMode: z.enum(RoutineAssignmentMode),

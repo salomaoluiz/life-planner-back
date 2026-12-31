@@ -9,7 +9,9 @@ const datasource = {
   countActiveTasks: jest.fn(),
   countByOwners: jest.fn(),
   createRoutine: jest.fn(),
+  createRoutineWithTasks: jest.fn(),
   createTask: jest.fn(),
+  createTasksLocked: jest.fn(),
   deleteAssigneesByMember: jest.fn(),
   deleteByOwner: jest.fn(),
   deleteRoutine: jest.fn(),
@@ -251,5 +253,30 @@ describe('RoutineRepository', () => {
 
     await expect(repository.reanchorRotationsOfMember('fam-1', 'u2', decide)).resolves.toBe(2);
     expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: 't-1', rotation: null }));
+  });
+
+  it('SHOULD map the routine with its tasks from the batch writes (spec 184)', async () => {
+    const repository = await setup();
+    const write = {
+      color: '#4F5BD5',
+      description: null,
+      icon: 'home',
+      name: 'House',
+      owner: OwnerType.USER,
+      ownerId: 'u1',
+    };
+
+    datasource.createRoutineWithTasks.mockResolvedValue({ routine: routineRow, tasks: [taskRow] });
+    datasource.createTasksLocked.mockResolvedValue([taskRow]);
+
+    const created = await repository.createRoutineWithTasks(write, [], 'u1');
+    const decide = jest.fn();
+    const locked = await repository.createTasksLocked('r-1', 'u1', decide);
+
+    expect(created.routine).toMatchObject({ id: 'r-1', name: 'House' });
+    expect(created.tasks).toHaveLength(1);
+    expect(created.tasks[0]).toMatchObject({ id: 't-1', routineId: 'r-1' });
+    expect(locked.map((task) => task.id)).toEqual(['t-1']);
+    expect(datasource.createTasksLocked).toHaveBeenCalledWith('r-1', 'u1', decide);
   });
 });

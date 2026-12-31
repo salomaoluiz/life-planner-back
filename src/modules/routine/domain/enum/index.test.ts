@@ -17,6 +17,8 @@ import {
   ROUTINE_OVERDUE_PUSH_MINUTES,
   ROUTINE_REMINDER_WINDOW_MINUTES,
   ROUTINE_TASK_WEIGHT,
+  ROUTINE_TEMPLATE_GROUPS,
+  ROUTINE_TEMPLATE_LIMITS,
   RoutineAssignmentMode,
   RoutineDayPeriod,
   RoutineErrorCode,
@@ -27,6 +29,7 @@ import {
   RoutineSwapKind,
   RoutineSwapResolution,
   RoutineSwapStatus,
+  RoutineTemplateGroup,
   RoutineTimeKind,
   RoutineTurnOverrideSource,
   SWAP_MESSAGE_MAX,
@@ -75,6 +78,10 @@ describe('routine enums', () => {
         'ROUTINE_LIMIT',
         'ROUTINE_NAME_TAKEN',
         'ROUTINE_OWNER_CHANGE_NOT_ALLOWED',
+        'ROUTINE_TEMPLATE_EMPTY',
+        'ROUTINE_TEMPLATE_LIMIT',
+        'ROUTINE_TEMPLATE_NAME_TAKEN',
+        'ROUTINE_TEMPLATE_NOTHING_TO_ADD',
         'SKIP_REASON_TOO_LONG',
         'SWAP_COUNTERPART_INVALID',
         'SWAP_NOT_ALLOWED',
@@ -166,5 +173,18 @@ describe('spec 183 report constants', () => {
     ]).toEqual([12, 500, 3, 2]);
     expect(RoutineErrorCode.PERIOD_START_INVALID).toBe('PERIOD_START_INVALID');
     expect(RoutineErrorCode.PERIOD_OUT_OF_RANGE).toBe('PERIOD_OUT_OF_RANGE');
+  });
+});
+
+describe('spec 184 template constants', () => {
+  it('SHOULD keep the template limits and the group order', () => {
+    expect(ROUTINE_TEMPLATE_LIMITS).toEqual({
+      descriptionLength: 500,
+      nameLength: 60,
+      tasks: 100,
+      templates: 50,
+    });
+    expect(ROUTINE_TEMPLATE_GROUPS).toEqual(['HOME', 'PET', 'WORKOUT', 'HEALTH', 'STUDY']);
+    expect([...ROUTINE_TEMPLATE_GROUPS].sort()).toEqual(Object.values(RoutineTemplateGroup).sort());
   });
 });

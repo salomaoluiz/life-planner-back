@@ -48,12 +48,32 @@ export class RoutineRepository implements IRoutineRepository {
     return toRoutineEntity(await this.datasource.createRoutine(write, creatorId));
   }
 
+  async createRoutineWithTasks(
+    write: RoutineWrite,
+    tasks: RoutineTaskWrite[],
+    creatorId: string,
+  ): Promise<{ routine: RoutineEntity; tasks: RoutineTaskEntity[] }> {
+    const created = await this.datasource.createRoutineWithTasks(write, tasks, creatorId);
+
+    return { routine: toRoutineEntity(created.routine), tasks: created.tasks.map(toTaskEntity) };
+  }
+
   async createTask(
     routineId: string,
     write: RoutineTaskWrite,
     creatorId: string,
   ): Promise<RoutineTaskEntity> {
     return toTaskEntity(await this.datasource.createTask(routineId, write, creatorId));
+  }
+
+  async createTasksLocked(
+    routineId: string,
+    creatorId: string,
+    decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
+  ): Promise<RoutineTaskEntity[]> {
+    const rows = await this.datasource.createTasksLocked(routineId, creatorId, decide);
+
+    return rows.map(toTaskEntity);
   }
 
   async deleteAssigneesByMember(familyId: string, userId: string): Promise<number> {

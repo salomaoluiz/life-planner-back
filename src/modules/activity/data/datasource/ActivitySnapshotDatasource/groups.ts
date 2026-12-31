@@ -180,6 +180,21 @@ async function routineTaskMarks(client: PrismaClient, id: string): Promise<Activ
     signature: `${row.status}:${row.skip_reason_key ?? ''}:${row.skip_reason ?? ''}`,
   }));
 }
+// Spec 184: the active tasks of a routine as created items; id is the routine id.
+async function routineTasks(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const rows = await client.routineTask.findMany({
+    orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    where: { archived_at: null, routine_id: id },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_TASK,
+    label: row.name,
+    signature: `${row.name}:${row.frequency_kind}/${row.frequency_unit ?? ''}/${row.frequency_interval ?? ''}/${row.weekdays ?? ''}/${row.times_per_week ?? ''}:${row.time_kind}/${row.day_period ?? ''}/${row.time_of_day?.toISOString().slice(11, 16) ?? ''}:${row.weight}`,
+  }));
+}
 async function tripPackingItems(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
   const rows = await client.tripPackingItem.findMany({
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
@@ -206,6 +221,7 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
     transactions(client, { prepayment_id: id }),
   [ActivityGroupKind.RECURRENCE_ROWS]: recurrenceRows,
   [ActivityGroupKind.ROUTINE_TASK_MARKS]: routineTaskMarks,
+  [ActivityGroupKind.ROUTINE_TASKS]: routineTasks,
   [ActivityGroupKind.SPLIT_ROWS]: async (client, id) => transactions(client, { split_id: id }),
   [ActivityGroupKind.TRANSACTION_IDS]: async (client, id) =>
     id === '' ? [] : transactions(client, { id: { in: id.split(',') } }),

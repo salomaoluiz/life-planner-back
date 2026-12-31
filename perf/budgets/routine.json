@@ -26,6 +26,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/routines/templates/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: access, the template and the delete (3), plus the activity recorder.",
+    "scenario": ""
+  },
   "GET /api/v1/routines": {
     "indexes": null,
     "kind": "read",
@@ -153,6 +162,24 @@
     "reason": "The perf seed holds no routine yet. Reasoned count, not measured: access, user preferences (clock), the task, the overrides, the marks and the viewer's requests of the range, plus task refs and user names when a request exists = 6 to 8 (the spec asked <= 3 for the plan's decision 3; marks, refs and names were needed for canRequest and the shape): flagged for owner review.",
     "scenario": ""
   },
+  "GET /api/v1/routines/templates": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 8905,
+    "maxQueries": 3,
+    "p50Ms": 60,
+    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here).",
+    "scenario": "locale=en-US"
+  },
+  "GET /api/v1/routines/templates/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": 4096,
+    "maxQueries": 3,
+    "p50Ms": 40,
+    "reason": "Spec 184: family access (1) + the template with its tasks (1) = 2 queries, registered 3. The perf seed holds no template; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18).",
+    "scenario": ""
+  },
   "GET /api/v1/routines/week": {
     "indexes": null,
     "kind": "read",
@@ -180,13 +207,31 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "PATCH /api/v1/routines/templates/:id": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: access, the template with its tasks, the name check and the update (4), plus the activity recorder.",
+    "scenario": ""
+  },
   "POST /api/v1/routines": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: with `tasks` it is access (1), icon catalog (1), time zone (1), name exists (1), active count (1), then in one transaction the routine insert (1) and ONE multi-row task insert (1) = 7 (spec <= 7, met), plus the activity recorder (user name, routine snapshot with the task count, task group read, entry insert). Without `tasks` it is unchanged. Flagged for owner review.",
+    "scenario": ""
+  },
+  "POST /api/v1/routines/:id/save-as-template": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: NEW = access, routine, active tasks, template count, name check, insert template and tasks (one transaction, 2 statements) = 7; REPLACE = access, routine, tasks, template, deleteMany + createMany + update = 7 (the spec asked <= 6; flagged for owner review), plus the activity recorder.",
     "scenario": ""
   },
   "POST /api/v1/routines/:id/tasks": {
@@ -196,6 +241,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "POST /api/v1/routines/:id/tasks/batch": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 6,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: access (1), time zone (1), routine (1), then in one transaction the routine row lock (1), the active task names (1) and ONE multi-row insert (1) = 6 (spec <= 6, met), plus the activity recorder (group read before and after, entry insert). Flagged for owner review.",
     "scenario": ""
   },
   "POST /api/v1/routines/swap-requests": {

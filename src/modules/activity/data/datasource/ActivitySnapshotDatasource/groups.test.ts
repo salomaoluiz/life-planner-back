@@ -21,6 +21,7 @@ const client = {
   financialTransfer: { findMany: jest.fn() },
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
+  routineTask: { findMany: jest.fn() },
   routineTaskMark: { findMany: jest.fn() },
   tripChecklistItem: { findMany: jest.fn() },
   tripPackingItem: { findMany: jest.fn() },
@@ -241,5 +242,36 @@ describe('readGroup of a packing list', () => {
     await expect(
       setup.readGroup(ActivityGroupKind.ROUTINE_TASK_MARKS, 'task-1|2026-10-01|2026-10-03'),
     ).resolves.toMatchObject([{ entityId: 'm-2', signature: 'SKIPPED::Sick' }]);
+  });
+
+  it('SHOULD read the active tasks of a routine as created items', async () => {
+    client.routineTask.findMany.mockResolvedValue([
+      {
+        day_period: 'MORNING',
+        frequency_interval: 1,
+        frequency_kind: 'INTERVAL',
+        frequency_unit: 'WEEK',
+        id: 'k-1',
+        name: 'Clean',
+        time_kind: 'PERIOD',
+        time_of_day: null,
+        times_per_week: null,
+        weekdays: 32,
+        weight: 3,
+      },
+    ]);
+
+    await expect(setup.readGroup(ActivityGroupKind.ROUTINE_TASKS, 'routine-1')).resolves.toEqual([
+      {
+        action: 'CREATE',
+        entityId: 'k-1',
+        entityType: 'ROUTINE_TASK',
+        label: 'Clean',
+        signature: 'Clean:INTERVAL/WEEK/1/32/:PERIOD/MORNING/:3',
+      },
+    ]);
+    expect(client.routineTask.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { archived_at: null, routine_id: 'routine-1' } }),
+    );
   });
 });

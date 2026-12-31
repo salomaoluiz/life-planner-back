@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { routinePresets } from '@routine/domain/service/RoutineTemplatePresets';
 
 // Spec 173: the two migrations are additive (new types, tables and indexes only) and keep the CHECKs the rules need.
 const root = join(__dirname, '..', 'prisma', 'migrations');
@@ -359,5 +361,76 @@ describe('spec 183 migrations', () => {
       /\b(DROP|TRUNCATE|DELETE|RENAME)\b|ALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b/i,
     );
     expect(code.match(/\bSET\s+"/g)).toHaveLength(1);
+  });
+});
+
+// Spec 184: the templates tables and their own enum-value migration are additive (the order after the 183 migrations is part of the check).
+const templates = readFileSync(
+  join(root, '20261231101400_routine_templates', 'migration.sql'),
+  'utf8',
+);
+const templateType = readFileSync(
+  join(root, '20261231101500_activity_routine_template_type', 'migration.sql'),
+  'utf8',
+);
+
+describe('spec 184 migrations', () => {
+  it.each([
+    ['routine_templates', templates],
+    ['activity_routine_template_type', templateType],
+  ])('SHOULD NOT contain a destructive statement in %s', (_name, sql) => {
+    const code = sql
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n')
+      .replace(/ON DELETE (CASCADE|SET NULL)/g, '');
+
+    expect(code).not.toMatch(/\b(DROP|TRUNCATE|DELETE)\b/i);
+  });
+
+  it('SHOULD add the activity enum value in its own migration', () => {
+    expect(templateType).toContain(`"ActivityEntityType" ADD VALUE 'ROUTINE_TEMPLATE'`);
+  });
+
+  it.each([
+    'routine_templates_color_check',
+    'routine_template_tasks_frequency_check',
+    'routine_template_tasks_interval_limits_check',
+    'routine_template_tasks_weekdays_check',
+    'routine_template_tasks_time_check',
+    'routine_template_tasks_weight_chk',
+    'routine_template_tasks_position_check',
+    'routine_templates_owner_name_key',
+    'routine_template_tasks_template_name_key',
+    'routine_template_tasks_template_id_position_key',
+  ])('SHOULD define %s', (name) => {
+    expect(templates).toContain(name);
+  });
+
+  it('SHOULD cascade the tasks and null the creator', () => {
+    expect(templates.match(/ON DELETE CASCADE/g)).toHaveLength(1);
+    expect(templates.match(/ON DELETE SET NULL/g)).toHaveLength(1);
+  });
+
+  it('SHOULD sort after the latest earlier migration', () => {
+    const names = readdirSync(root).filter((name) => /^\d{14}_/.test(name));
+
+    expect(names.indexOf('20261231101400_routine_templates')).toBeGreaterThan(
+      names.indexOf('20261231101300_notification_routine_report_default_off'),
+    );
+    expect(names.indexOf('20261231101500_activity_routine_template_type')).toBeGreaterThan(
+      names.indexOf('20261231101400_routine_templates'),
+    );
+  });
+});
+
+// Spec 184 FR 7: every preset icon exists in the seeded icon catalog.
+describe('spec 184 preset icons', () => {
+  const seed = readFileSync(join(root, '20261030000100_category_icons', 'migration.sql'), 'utf8');
+
+  it('SHOULD use icons of the seeded catalog', () => {
+    for (const preset of routinePresets().presets) {
+      expect(seed).toContain(`('${preset.icon}',`);
+    }
   });
 });

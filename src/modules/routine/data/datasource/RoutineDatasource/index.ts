@@ -75,6 +75,34 @@ function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
 
   return error;
 }
+// One `createManyAndReturn` (no assignees, no rotation: the rows come back with empty relations).
+async function insertTasks(
+  tx: Prisma.TransactionClient,
+  routineId: string,
+  creatorId: string,
+  tasks: RoutineTaskWrite[],
+): Promise<RoutineTaskRow[]> {
+  if (tasks.length === 0) {
+    return [];
+  }
+
+  try {
+    const rows = await tx.routineTask.createManyAndReturn({
+      data: tasks.map(
+        (write) =>
+          ({
+            ...taskData(write),
+            creator_id: creatorId,
+            routine_id: routineId,
+          }) as Prisma.RoutineTaskCreateManyInput,
+      ),
+    });
+
+    return rows.map((row) => ({ ...row, assignees: [], rotation: null }));
+  } catch (error) {
+    throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);
+  }
+}
 function rotationCreate(
   rotation: RoutineRotationWrite,
 ): Prisma.RoutineTaskRotationCreateWithoutTaskInput {
@@ -156,6 +184,35 @@ export class RoutineDatasource implements IRoutineDatasource {
     }
   }
 
+  // Spec 184: the routine and ALL its tasks in one transaction (ONE multi-row insert for the tasks).
+  async createRoutineWithTasks(
+    write: RoutineWrite,
+    tasks: RoutineTaskWrite[],
+    creatorId: string,
+  ): Promise<{ routine: RoutineRow; tasks: RoutineTaskRow[] }> {
+    return this.db.client.$transaction(async (tx) => {
+      let routine: RoutineRow;
+
+      try {
+        routine = await tx.routine.create({
+          data: {
+            color: write.color,
+            creator_id: creatorId,
+            description: write.description,
+            icon: write.icon,
+            name: write.name,
+            owner: write.owner,
+            owner_id: write.ownerId,
+          },
+        });
+      } catch (error) {
+        throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
+      }
+
+      return { routine, tasks: await insertTasks(tx, routine.id, creatorId, tasks) };
+    });
+  }
+
   async createTask(
     routineId: string,
     write: RoutineTaskWrite,
@@ -175,6 +232,26 @@ export class RoutineDatasource implements IRoutineDatasource {
     } catch (error) {
       throw nameTaken(error, RoutineErrorCode.TASK_NAME_TAKEN);
     }
+  }
+
+  // Spec 184: the routine row is locked FIRST (two simultaneous batches queue), the active names are read under the lock, `decide` may
+  // throw (nothing is written) and ONE multi-row insert follows.
+  async createTasksLocked(
+    routineId: string,
+    creatorId: string,
+    decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
+  ): Promise<RoutineTaskRow[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "routines" WHERE "id" = ${routineId} FOR UPDATE`;
+
+      const rows = await tx.$queryRaw<{ name: string }[]>`
+        SELECT "name" FROM "routine_tasks"
+        WHERE "routine_id" = ${routineId} AND "archived_at" IS NULL`;
+      const names = rows.map((row) => row.name);
+      const writes = decide({ count: names.length, names });
+
+      return insertTasks(tx, routineId, creatorId, writes);
+    });
   }
 
   async deleteAssigneesByMember(familyId: string, userId: string): Promise<number> {

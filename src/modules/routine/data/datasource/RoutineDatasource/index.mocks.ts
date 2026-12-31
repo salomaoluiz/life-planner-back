@@ -20,6 +20,7 @@ export const spies = {
   routineUpdate: jest.fn(),
   taskCount: jest.fn(),
   taskCreate: jest.fn(),
+  taskCreateManyAndReturn: jest.fn(),
   taskDelete: jest.fn(),
   taskFindMany: jest.fn(),
   taskFindUnique: jest.fn(),
@@ -41,6 +42,7 @@ const client = {
   routineTask: {
     count: spies.taskCount,
     create: spies.taskCreate,
+    createManyAndReturn: spies.taskCreateManyAndReturn,
     delete: spies.taskDelete,
     findMany: spies.taskFindMany,
     findUnique: spies.taskFindUnique,

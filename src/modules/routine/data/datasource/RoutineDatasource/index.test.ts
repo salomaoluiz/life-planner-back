@@ -1,5 +1,10 @@
 import { Prisma } from '@db/client';
-import { RoutineErrorCode } from '@routine/domain/enum';
+import {
+  RecurrenceUnit,
+  RoutineErrorCode,
+  RoutineFrequencyKind,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies } from './index.mocks';
@@ -577,6 +582,130 @@ describe('RoutineDatasource', () => {
 
       expect(spies.queryRaw).not.toHaveBeenCalled();
       expect(spies.taskFindUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('spec 184 batch writes', () => {
+    const routineWrite = {
+      color: '#4F5BD5',
+      description: null,
+      icon: 'home',
+      name: 'House',
+      owner: OwnerType.USER,
+      ownerId: 'u1',
+    };
+    const taskWrite = {
+      assigneeIds: [],
+      endDate: null,
+      frequency: {
+        interval: 1,
+        kind: RoutineFrequencyKind.INTERVAL,
+        unit: RecurrenceUnit.DAY,
+      } as const,
+      name: 'Feed',
+      notes: null,
+      startDate: '2026-12-24',
+      time: { kind: RoutineTimeKind.ANY } as const,
+    };
+
+    it('SHOULD create the routine THEN every task with one multi-row insert, weight only when set', async () => {
+      const datasource = await setup();
+
+      spies.routineCreate.mockResolvedValue({ id: 'r-1' });
+      spies.taskCreateManyAndReturn.mockResolvedValue([{ id: 't-1' }]);
+
+      const result = await datasource.createRoutineWithTasks(
+        routineWrite,
+        [taskWrite, { ...taskWrite, name: 'Walk', weight: 4 }],
+        'u1',
+      );
+
+      expect(result).toEqual({
+        routine: { id: 'r-1' },
+        tasks: [{ assignees: [], id: 't-1', rotation: null }],
+      });
+      expect(spies.routineCreate.mock.invocationCallOrder[0]).toBeLessThan(
+        spies.taskCreateManyAndReturn.mock.invocationCallOrder[0],
+      );
+
+      const data = spies.taskCreateManyAndReturn.mock.calls[0][0].data;
+
+      expect(data).toHaveLength(2);
+      expect(data[0]).toMatchObject({
+        creator_id: 'u1',
+        frequency_kind: 'INTERVAL',
+        frequency_unit: 'DAY',
+        routine_id: 'r-1',
+        start_date: new Date('2026-12-24T00:00:00.000Z'),
+        time_kind: 'ANY',
+      });
+      expect(data[0]).not.toHaveProperty('weight');
+      expect(data[1].weight).toBe(4);
+    });
+
+    it('SHOULD map a unique violation of the routine to ROUTINE_NAME_TAKEN and of the tasks to TASK_NAME_TAKEN', async () => {
+      const datasource = await setup();
+
+      spies.routineCreate.mockRejectedValue(unique);
+
+      await expect(
+        datasource.createRoutineWithTasks(routineWrite, [taskWrite], 'u1'),
+      ).rejects.toMatchObject({
+        code: RoutineErrorCode.ROUTINE_NAME_TAKEN,
+      });
+
+      spies.routineCreate.mockResolvedValue({ id: 'r-1' });
+      spies.taskCreateManyAndReturn.mockRejectedValue(unique);
+
+      await expect(
+        datasource.createRoutineWithTasks(routineWrite, [taskWrite], 'u1'),
+      ).rejects.toMatchObject({
+        code: RoutineErrorCode.TASK_NAME_TAKEN,
+      });
+    });
+
+    it('SHOULD lock the routine row BEFORE reading the names, hand them to decide and insert once', async () => {
+      const datasource = await setup();
+      const decide = jest.fn().mockReturnValue([taskWrite]);
+
+      spies.queryRaw
+        .mockResolvedValueOnce([{ id: 'r-1' }])
+        .mockResolvedValueOnce([{ name: 'A' }, { name: 'B' }]);
+      spies.taskCreateManyAndReturn.mockResolvedValue([{ id: 't-1' }]);
+
+      const rows = await datasource.createTasksLocked('r-1', 'u1', decide);
+
+      expect(String(spies.queryRaw.mock.calls[0][0].join(' '))).toContain('FOR UPDATE');
+      expect(decide).toHaveBeenCalledWith({ count: 2, names: ['A', 'B'] });
+      expect(rows).toEqual([{ assignees: [], id: 't-1', rotation: null }]);
+      expect(spies.taskCreateManyAndReturn).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD write nothing when decide throws and nothing when it returns no task', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+
+      await expect(
+        datasource.createTasksLocked('r-1', 'u1', () => {
+          throw new Error('limit');
+        }),
+      ).rejects.toThrow('limit');
+      await expect(datasource.createTasksLocked('r-1', 'u1', () => [])).resolves.toEqual([]);
+      expect(spies.taskCreateManyAndReturn).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD map a unique violation of the locked insert to TASK_NAME_TAKEN', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+      spies.taskCreateManyAndReturn.mockRejectedValue(unique);
+
+      await expect(
+        datasource.createTasksLocked('r-1', 'u1', () => [taskWrite]),
+      ).rejects.toMatchObject({
+        code: RoutineErrorCode.TASK_NAME_TAKEN,
+      });
     });
   });
 });

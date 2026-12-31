@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { RoutineCreatedApiType } from '@api/routine/v1/dto/routine-template.dto';
 import {
   AlertApiType,
   BalanceApiType,
@@ -11,7 +12,6 @@ import {
   OverrideApiType,
   PersonReportApiType,
   ReportApiType,
-  RoutineApiType,
   RoutineDetailApiType,
   RoutineItemApiType,
   RoutineNoticesApiType,
@@ -20,12 +20,13 @@ import {
   SkipBatchApiType,
   SwapOccurrenceApiType,
   SwapRequestApiType,
-  TaskApiType,
   TaskHistoryApiType,
   TaskItemApiType,
   TaskTurnsApiType,
   WeekApiType,
 } from '@api/routine/v1/dto/routine.dto';
+import { toRoutineOutput, toTaskOutput } from '@api/routine/v1/routine-output';
+import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { FamilyMemberStatus } from '@family/domain/enum';
@@ -73,9 +74,7 @@ import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTas
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineSummaryView } from '@routine/domain/entity/RoutineEntity';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
-import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
@@ -226,28 +225,6 @@ function toOverrideOutput(override: RoutineTurnOverride): OverrideApiType {
     userId: override.userId,
   };
 }
-function toRoutineOutput(
-  routine: RoutineSummaryView,
-  familyNames: Map<string, string>,
-): RoutineApiType {
-  return {
-    archivedAt: routine.archivedAt ? routine.archivedAt.toISOString() : null,
-    assigneeIds: routine.assigneeIds,
-    color: routine.color,
-    description: routine.description,
-    icon: routine.icon,
-    id: routine.id,
-    name: routine.name,
-    owner: {
-      id: routine.ownerId,
-      name: routine.owner === OwnerType.FAMILY ? (familyNames.get(routine.ownerId) ?? '') : '',
-      type: routine.owner,
-    },
-    readOnly: routine.readOnly,
-    taskCount: routine.taskCount,
-    taskPreview: routine.taskPreview,
-  };
-}
 function toSwapOccurrence(
   ref: SwapTaskRef | undefined,
   taskId: string,
@@ -263,32 +240,6 @@ function toSwapOccurrence(
     weight: ref?.weight ?? 2,
   };
 }
-function toTaskOutput(task: RoutineTaskEntity): TaskApiType {
-  return {
-    archivedAt: task.archivedAt ? task.archivedAt.toISOString() : null,
-    assigneeIds: task.assigneeIds,
-    assignmentMode: task.assignmentMode,
-    endDate: task.endDate,
-    frequency: task.frequency,
-    id: task.id,
-    name: task.name,
-    notes: task.notes,
-    rotation: task.rotation
-      ? {
-          anchorDate: task.rotation.anchorDate,
-          anchorPosition: task.rotation.anchorPosition,
-          memberIds: task.rotation.memberIds,
-          unit: task.rotation.unit,
-        }
-      : null,
-    routineId: task.routineId,
-    scheduleChangedOn: task.scheduleChangedOn,
-    startDate: task.startDate,
-    time: task.time,
-    weight: task.weight,
-  };
-}
-
 // Spec 173: the API only resolves who the caller is, which owners they read, who is in a family and the icon catalog;
 // the rules live in the use cases.
 @Injectable()
@@ -334,6 +285,7 @@ export class RoutineService {
     private readonly refuseSwapRequestUseCase: RefuseSwapRequestUseCase,
     private readonly setOccurrenceOwnerUseCase: SetOccurrenceOwnerUseCase,
     private readonly skipTaskMarksBatchUseCase: SkipTaskMarksBatchUseCase,
+    private readonly templateService: RoutineTemplateService,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -357,7 +309,13 @@ export class RoutineService {
     });
   }
 
-  async create(userId: string, body: Body): Promise<RoutineItemApiType> {
+  // Spec 184: `tasks` (and `templateName`, for the history only) creates the routine with its tasks in one transaction; a body
+  // without `tasks` is exactly the 173 create.
+  async create(userId: string, body: Body): Promise<RoutineCreatedApiType> {
+    if (body.tasks !== undefined) {
+      return this.templateService.createWithTasks(userId, body);
+    }
+
     const { accessibleOwners, familyNames } = await this.access(userId);
     const routine = await this.createRoutineUseCase.execute({
       ...body,

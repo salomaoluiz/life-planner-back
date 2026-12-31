@@ -15,9 +15,10 @@ import {
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 
-import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
+import { ActivityAction, ActivityEntityType, ActivityGroupKind } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
+import { RoutineCreatedOutput } from '@api/routine/v1/dto/routine-template.dto';
 import {
   ListQuerySchema,
   RoutineDetailOutput,
@@ -42,13 +43,24 @@ type Req = JwtPayload & Request;
 export class RoutineController {
   constructor(private readonly routineService: RoutineService) {}
 
+  // Spec 184: with `tasks` the routine and its tasks are created together (one history entry with the task group, `templateName` in
+  // the entry); without it the answer is exactly `{ item }`.
   @Post()
   @RecordsActivity({
     action: ActivityAction.CREATE,
     entityType: ActivityEntityType.ROUTINE,
+    extra: (context) => {
+      const name = (context.body as Body | undefined)?.templateName;
+
+      return typeof name === 'string' ? { templateName: name } : {};
+    },
+    group: (context) =>
+      Array.isArray((context.body as Body | undefined)?.tasks)
+        ? { id: fromResponse('item.id')(context), kind: ActivityGroupKind.ROUTINE_TASKS }
+        : undefined,
     idFrom: fromResponse('item.id'),
   })
-  @ZodResponse({ status: 201, type: RoutineItemOutput })
+  @ZodResponse({ status: 201, type: RoutineCreatedOutput })
   async create(@Request() req: Req, @Body() body: Body) {
     return this.routineService.create(req.user.id, body);
   }

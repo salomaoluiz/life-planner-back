@@ -47,6 +47,7 @@ model User {
   trips_created                   Trip[]
   routines_created                Routine[]
   routine_tasks_created           RoutineTask[]
+  routine_templates_created       RoutineTemplate[]
   routine_task_assignees          RoutineTaskAssignee[]
   routine_marks_done              RoutineTaskMark[]              @relation("RoutineMarkDoneBy")
   routine_marks_made              RoutineTaskMark[]              @relation("RoutineMarkMarkedBy")
@@ -2231,6 +2232,7 @@ enum ActivityEntityType {
   ROUTINE_TASK_MARK
   ROUTINE_SWAP_REQUEST
   ROUTINE_TURN_OVERRIDE
+  ROUTINE_TEMPLATE
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3621,6 +3623,49 @@ model RoutineTask {
 
   @@index([routine_id])
   @@map("routine_tasks")
+}
+
+// Spec 184: personal or family routine templates (owner pattern of `routines`, no FK to the family) and their ordered tasks.
+// Unique name keys and the CHECKs are in the migration (expression indexes Prisma cannot express).
+model RoutineTemplate {
+  id          String    @id @default(uuid())
+  owner       OwnerType
+  owner_id    String
+  creator_id  String?
+  name        String    @db.VarChar(60)
+  description String?   @db.VarChar(500)
+  color       String    @db.VarChar(7)
+  icon        String    @db.VarChar(64)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @updatedAt @db.Timestamptz(6)
+
+  creator User?                 @relation(fields: [creator_id], references: [id], onDelete: SetNull)
+  tasks   RoutineTemplateTask[]
+
+  @@index([owner, owner_id])
+  @@map("routine_templates")
+}
+
+model RoutineTemplateTask {
+  id                 String               @id @default(uuid())
+  template_id        String
+  position           Int                  @db.SmallInt
+  name               String               @db.VarChar(80)
+  notes              String?              @db.VarChar(1000)
+  frequency_kind     RoutineFrequencyKind
+  frequency_unit     RecurrenceUnit?
+  frequency_interval Int?
+  weekdays           Int?                 @db.SmallInt
+  times_per_week     Int?                 @db.SmallInt
+  time_kind          RoutineTimeKind
+  time_of_day        DateTime?            @db.Time(0)
+  day_period         RoutineDayPeriod?
+  weight             Int                  @default(2) @db.SmallInt
+
+  template RoutineTemplate @relation(fields: [template_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_id, position])
+  @@map("routine_template_tasks")
 }
 
 model RoutineTaskAssignee {
