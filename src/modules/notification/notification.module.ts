@@ -27,6 +27,7 @@ import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-
 import { ResendUnconfirmedDeliveriesUseCase } from '@notification/application/use-case/ResendUnconfirmedDeliveriesUseCase';
 import { SendPendingDeliveriesUseCase } from '@notification/application/use-case/SendPendingDeliveriesUseCase';
 import { SendTestPushUseCase } from '@notification/application/use-case/SendTestPushUseCase';
+import { SetNotificationLocaleUseCase } from '@notification/application/use-case/SetNotificationLocaleUseCase';
 import { UpdateNotificationDeviceUseCase } from '@notification/application/use-case/UpdateNotificationDeviceUseCase';
 import { UpdateNotificationPreferencesUseCase } from '@notification/application/use-case/UpdateNotificationPreferencesUseCase';
 import { NotificationDatasource } from '@notification/data/datasource/NotificationDatasource';
@@ -65,6 +66,7 @@ const useCases = [
   ResendUnconfirmedDeliveriesUseCase,
   SendPendingDeliveriesUseCase,
   SendTestPushUseCase,
+  SetNotificationLocaleUseCase,
   UpdateNotificationDeviceUseCase,
   UpdateNotificationPreferencesUseCase,
 ];

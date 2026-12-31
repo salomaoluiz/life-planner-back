@@ -9,6 +9,7 @@ describe('FindUserByIdUseCase', () => {
     expect(result).toEqual({
       email: mocks.userEntity.email,
       id: mocks.userEntity.id,
+      language: mocks.userEntity.language,
       name: mocks.userEntity.name,
       photoUrl: mocks.userEntity.photoUrl,
     });

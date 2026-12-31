@@ -72,6 +72,7 @@ describe('Method create', () => {
       data: {
         email: mocks.user.email,
         id: mocks.user.id,
+        language: mocks.user.language,
         name: mocks.user.name,
         password_hash: mocks.user.password_hash,
         photo_url: mocks.user.photo_url,
@@ -91,6 +92,7 @@ describe('Method update', () => {
     expect(spies.update).toHaveBeenCalledWith({
       data: {
         email: mocks.user.email,
+        language: mocks.user.language,
         name: mocks.user.name,
         password_hash: mocks.user.password_hash,
         photo_url: mocks.user.photo_url,
@@ -113,6 +115,7 @@ describe('Method update', () => {
     expect(spies.update).toHaveBeenCalledWith({
       data: {
         email: mocks.user.email,
+        language: mocks.user.language,
         name: mocks.user.name,
         password_hash: mocks.user.password_hash,
         photo_url: mocks.user.photo_url,
@@ -159,5 +162,19 @@ describe('Method delete', () => {
 
     await expect(setup.delete(mocks.id)).resolves.toBeUndefined();
     expect(spies.deleteMany).toHaveBeenCalledWith({ where: { id: mocks.id } });
+  });
+});
+
+describe('Method updateLanguage', () => {
+  it('SHOULD write only the language of the given user', async () => {
+    spies.update.mockResolvedValue({ ...mocks.user, language: 'pt-BR' });
+
+    const result = await setup.updateLanguage(mocks.id, 'pt-BR');
+
+    expect(result.language).toBe('pt-BR');
+    expect(spies.update).toHaveBeenCalledWith({
+      data: { language: 'pt-BR' },
+      where: { id: mocks.id },
+    });
   });
 });

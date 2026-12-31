@@ -17,6 +17,7 @@ export class FindUserByIdUseCase implements UseCaseWithParams<FindByIdInput, Fin
     return {
       email: user.email,
       id: user.id,
+      language: user.language,
       name: user.name,
       photoUrl: user.photoUrl,
     };

@@ -4,6 +4,7 @@ import { NotificationDeviceService } from './notification-device.service';
 
 const mocks = {
   delete: { execute: jest.fn() },
+  findUser: { execute: jest.fn() },
   list: { execute: jest.fn() },
   register: { execute: jest.fn() },
   seen: { execute: jest.fn() },
@@ -14,6 +15,7 @@ function build(publicKey?: string) {
   return new NotificationDeviceService(
     mocks.delete as never,
     { vapidPublicKey: publicKey } as never,
+    mocks.findUser as never,
     mocks.list as never,
     mocks.seen as never,
     mocks.register as never,
@@ -34,7 +36,10 @@ const device = {
   webP256dh: 'secret-key',
 };
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  mocks.findUser.execute.mockResolvedValue({ language: null });
+});
 
 it('SHOULD list devices marking the calling one AND never return the token or the keys', async () => {
   mocks.list.execute.mockResolvedValue([device, { ...device, id: 'd-2' }]);
@@ -124,6 +129,7 @@ it('SHOULD update, mark seen, delete AND send the test with the caller as the us
   });
   expect(mocks.seen.execute).toHaveBeenCalledWith({
     id: 'd-1',
+    keepLocale: false,
     locale: 'pt-BR',
     timeZone: 'UTC',
     userId: 'user-1',
@@ -139,4 +145,39 @@ it('SHOULD update, mark seen, delete AND send the test with the caller as the us
 it('SHOULD answer the VAPID public key AND 404 WHEN Web Push is not configured', () => {
   expect(build('BPublic').webPushKey()).toEqual({ publicKey: 'BPublic' });
   expect(() => build().webPushKey()).toThrow(NotFoundException);
+});
+
+it('SHOULD keep the chosen locale WHEN the user has a language AND let the device fill it WHEN null (fix 14)', async () => {
+  mocks.register.execute.mockResolvedValue({ created: true, id: 'd-1' });
+  const body = {
+    locale: 'en-US',
+    name: 'Pixel',
+    platform: 'ANDROID',
+    provider: 'EXPO',
+    timeZone: 'UTC',
+    token: 'ExponentPushToken[x]',
+  } as const;
+
+  mocks.findUser.execute.mockResolvedValue({ language: 'pt-BR' });
+  await build().register('user-1', body);
+  await build().seen('user-1', 'd-1', { locale: 'en-US', timeZone: 'UTC' });
+
+  expect(mocks.register.execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keepLocale: true }),
+  );
+  expect(mocks.seen.execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keepLocale: true }),
+  );
+
+  mocks.findUser.execute.mockResolvedValue({ language: null });
+  await build().register('user-1', body);
+  await build().seen('user-1', 'd-1', { locale: 'en-US', timeZone: 'UTC' });
+
+  expect(mocks.register.execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keepLocale: false }),
+  );
+  expect(mocks.seen.execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keepLocale: false }),
+  );
+  expect(mocks.findUser.execute).toHaveBeenCalledWith({ id: 'user-1' });
 });

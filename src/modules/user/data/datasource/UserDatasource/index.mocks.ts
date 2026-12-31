@@ -11,6 +11,7 @@ const userMock: User = {
   created_at: new Date(),
   email: 'test@example.com',
   id: 'user-id-123',
+  language: null,
   name: 'Test User',
   password_hash: 'hashed-password',
   photo_url: 'https://example.com/photo.jpg',

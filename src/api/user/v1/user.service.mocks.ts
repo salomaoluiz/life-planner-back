@@ -2,7 +2,9 @@ import { Test } from '@nestjs/testing';
 
 import { UpdateUserInput } from '@api/user/v1/dto/update-user.dto';
 import { GetUserFamiliesUseCase } from '@family/application/use-case/GetUserFamiliesUseCase';
+import { SetNotificationLocaleUseCase } from '@notification/application/use-case/SetNotificationLocaleUseCase';
 import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
+import { UpdateUserLanguageUseCase } from '@user/application/use-case/UpdateUserLanguageUseCase';
 import { UpdateUserUseCase } from '@user/application/use-case/UpdateUserUseCase';
 
 import { UserService } from './user.service';
@@ -13,6 +15,7 @@ const userResultMock = {
   createdAt: new Date(),
   email: 'test@example.com',
   id: 'user-id-123',
+  language: 'pt-BR',
   name: 'Test User',
   passwordHash: 'secret',
   photoUrl: 'http://example.com/photo.jpg',
@@ -43,6 +46,14 @@ const getUserFamiliesUseCaseMock = {
   execute: jest.fn().mockResolvedValue(familiesResultMock),
 };
 
+const loggerMock = { log: jest.fn() };
+
+const setNotificationLocaleUseCaseMock = { execute: jest.fn().mockResolvedValue(undefined) };
+
+const updateUserLanguageUseCaseMock = {
+  execute: jest.fn().mockResolvedValue({ id: 'user-id-123', language: 'en-US' }),
+};
+
 const updateUserUseCaseMock = {
   execute: jest.fn().mockResolvedValue(updatedUserResultMock),
 };
@@ -57,6 +68,7 @@ let setup: UserService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  setNotificationLocaleUseCaseMock.execute.mockResolvedValue(undefined);
 
   const module = await Test.createTestingModule({
     providers: [
@@ -69,6 +81,9 @@ beforeEach(async () => {
         provide: GetUserFamiliesUseCase,
         useValue: getUserFamiliesUseCaseMock,
       },
+      { provide: 'ILogger', useValue: loggerMock },
+      { provide: SetNotificationLocaleUseCase, useValue: setNotificationLocaleUseCaseMock },
+      { provide: UpdateUserLanguageUseCase, useValue: updateUserLanguageUseCaseMock },
       {
         provide: UpdateUserUseCase,
         useValue: updateUserUseCaseMock,
@@ -87,7 +102,10 @@ const mocks = {
     id: userResultMock.id,
     update: updateUserInputMock,
   },
+  logger: loggerMock,
+  setNotificationLocaleUseCase: setNotificationLocaleUseCaseMock,
   updatedUserResult: updatedUserResultMock,
+  updateUserLanguageUseCase: updateUserLanguageUseCaseMock,
   updateUserUseCase: updateUserUseCaseMock,
   userResult: userResultMock,
 };

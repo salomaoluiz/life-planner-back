@@ -7,6 +7,7 @@ import UserEntity from './';
 const paramsMock: UserEntity = {
   email: 'test@gmail.com',
   id: faker.string.uuid(),
+  language: 'pt-BR',
   name: faker.person.firstName(),
   passwordHash: faker.string.alphanumeric(20),
   // Optional properties
@@ -16,6 +17,7 @@ const paramsMock: UserEntity = {
 const mandatoryParamsMock: UserEntity = {
   email: paramsMock.email,
   id: paramsMock.id,
+  language: null,
   name: paramsMock.name,
   passwordHash: paramsMock.passwordHash,
 };

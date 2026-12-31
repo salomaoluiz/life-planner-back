@@ -60,3 +60,15 @@ it.each([
   await expect(setup.execute(input as never)).rejects.toBeInstanceOf(ValidationError);
   expect(mocks.notificationDeviceRepository.register).not.toHaveBeenCalled();
 });
+
+it('SHOULD copy only the time zone WHEN the user chose a language (fix 14 keepLocale)', async () => {
+  await setup.execute({ ...expo, keepLocale: true });
+
+  expect(mocks.notificationPreferenceRepository.save).toHaveBeenCalledWith('user-1', {
+    timeZone: 'America/Sao_Paulo',
+  });
+  expect(mocks.notificationDeviceRepository.register).toHaveBeenCalledWith(
+    expect.not.objectContaining({ keepLocale: true }),
+    expect.any(Date),
+  );
+});

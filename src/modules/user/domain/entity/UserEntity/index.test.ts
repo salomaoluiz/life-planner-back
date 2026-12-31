@@ -17,6 +17,7 @@ describe('UserEntity', () => {
 
     // Validating optional properties are undefined
     expect(result.photoUrl).toBeUndefined();
+    expect(result.language).toBeNull();
   });
 
   it('SHOULD generate an id WHEN none is provided', () => {

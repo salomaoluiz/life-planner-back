@@ -11,6 +11,8 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { ValidationError } from '@shared/domain/error/ValidationError';
 
 export interface RegisterNotificationDeviceInput extends RegisterDeviceParams {
+  // Fix 14: true when the user chose a language; the device locale is then only the fallback and is not saved.
+  keepLocale?: boolean;
   locale: NotificationLocale;
   now?: Date;
   timeZone: string;
@@ -62,10 +64,10 @@ export class RegisterNotificationDeviceUseCase implements UseCaseWithParams<
   async execute(input: RegisterNotificationDeviceInput): Promise<{ created: boolean; id: string }> {
     this.assertShape(input);
 
-    const { locale, now, timeZone, ...params } = input;
+    const { keepLocale, locale, now, timeZone, ...params } = input;
     const { created, device } = await this.devices.register(params, now ?? new Date());
 
-    await this.preferences.save(input.userId, { locale, timeZone });
+    await this.preferences.save(input.userId, keepLocale ? { timeZone } : { locale, timeZone });
 
     return { created, id: device.id };
   }

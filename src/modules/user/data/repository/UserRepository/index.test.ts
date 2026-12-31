@@ -103,6 +103,19 @@ describe('updateUser', () => {
   });
 });
 
+describe('updateLanguage', () => {
+  it('SHOULD write the language through the datasource AND return the mapped entity', async () => {
+    spies.userDatasource.updateLanguage.mockResolvedValue(mocks.userPersistence);
+    spies.userMapper.toDomain.mockReturnValue(mocks.userEntity);
+
+    const result = await setup.updateLanguage('user-1', 'pt-BR');
+
+    expect(spies.userDatasource.updateLanguage).toHaveBeenCalledWith('user-1', 'pt-BR');
+    expect(spies.userMapper.toDomain).toHaveBeenCalledWith(mocks.userPersistence);
+    expect(result).toEqual(mocks.userEntity);
+  });
+});
+
 describe('getUsersByIds', () => {
   it('SHOULD return the mapped users', async () => {
     spies.userMapper.toDomain.mockReturnValue(mocks.userEntity);
