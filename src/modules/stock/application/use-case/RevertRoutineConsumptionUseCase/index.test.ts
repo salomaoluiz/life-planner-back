@@ -39,6 +39,17 @@ describe('execute', () => {
     });
   });
 
+  it('SHOULD skip a restored line WHEN its item is not in the answer', async () => {
+    mocks.stock.revertRoutineGesture.mockResolvedValue({
+      items: [],
+      restored: [{ itemId: 'gone', lotId: 'a', quantity: 0.1 }],
+    });
+
+    expect(await setup.execute({ accessibleOwners: mocks.accessibleOwners, gestureId })).toEqual({
+      restored: [],
+    });
+  });
+
   it('SHOULD guard the owner access (404) and an archived family (422) inside the repository call', async () => {
     const stored = item([]);
     function guardOf() {

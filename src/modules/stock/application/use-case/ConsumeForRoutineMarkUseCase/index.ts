@@ -93,14 +93,14 @@ export class ConsumeForRoutineMarkUseCase implements UseCaseWithParams<
 
           // One step per lot, so a lot keeps its quantity minus the step.
           for (const step of consumption.steps) {
-            const lot = item.lots.find((candidate) => candidate.id === step.lotId);
-
-            operations.push({
-              itemId: item.id,
-              lotId: step.lotId,
-              newLotQuantity: fromMilli(toMilli(lot?.quantity ?? 0) - toMilli(step.quantity)),
-              quantity: step.quantity,
-            });
+            for (const lot of item.lots.filter((candidate) => candidate.id === step.lotId)) {
+              operations.push({
+                itemId: item.id,
+                lotId: step.lotId,
+                newLotQuantity: fromMilli(toMilli(lot.quantity) - toMilli(step.quantity)),
+                quantity: step.quantity,
+              });
+            }
           }
 
           results.push({

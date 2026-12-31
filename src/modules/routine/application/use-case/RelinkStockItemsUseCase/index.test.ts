@@ -74,4 +74,17 @@ describe('RelinkStockItemsUseCase', () => {
     expect(stockSpies.moveLinks).not.toHaveBeenCalled();
     expect(stockSpies.deleteLinks).not.toHaveBeenCalled();
   });
+
+  it('SHOULD skip the candidate lookup WHEN the items have no name AND label an unknown task with an empty name', async () => {
+    spies.findTasksByRoutine.mockResolvedValue([]);
+    spies.findArchivedTasks.mockResolvedValue([{ id: 't9', name: 'Old' }]);
+    stockSpies.findTaskLinks.mockResolvedValue([{ ...dog, taskId: 'ghost' }]);
+
+    const params = { ...input([]), describeItems: jest.fn().mockResolvedValue(new Map()) };
+    const result = await setup.execute(params);
+
+    expect(params.findCandidates).not.toHaveBeenCalled();
+    expect(stockSpies.deleteLinks).toHaveBeenCalledWith([{ itemId: 'dog', taskId: 'ghost' }]);
+    expect(result.cleared).toHaveLength(1);
+  });
 });

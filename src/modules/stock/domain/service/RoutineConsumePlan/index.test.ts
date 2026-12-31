@@ -74,4 +74,38 @@ describe('RoutineConsumePlan', () => {
   it('SHOULD keep milli precision', () => {
     expect(plan([{ id: 'a', quantity: 0.3 }], 0.1 + 0.2, RULES, TODAY).consumed).toBe(0.3);
   });
+
+  it('SHOULD break ties between expired lots by id, skip empty lots AND stop once the request is met', () => {
+    const result = plan(
+      [
+        { expirationDate: day('2026-12-10'), id: 'b', quantity: 2 },
+        { expirationDate: day('2026-12-10'), id: 'a', quantity: 2 },
+        { expirationDate: day('2026-12-01'), id: 'empty', quantity: 0 },
+        { expirationDate: day('2026-12-11'), id: 'c', quantity: 2 },
+      ],
+      3,
+      RULES,
+      TODAY,
+    );
+
+    expect(result.steps).toEqual([
+      { expired: true, lotId: 'a', quantity: 2 },
+      { expired: true, lotId: 'b', quantity: 1 },
+    ]);
+  });
+
+  it('SHOULD put an expired lot with a derived expiration before one that cannot expire', () => {
+    const result = plan(
+      [
+        { id: 'open-never', openedAt: day('2026-12-01'), quantity: 1 },
+        { expirationDate: day('2026-12-02'), id: 'dated', quantity: 1 },
+      ],
+      2,
+      { ...RULES, openedShelfLifeDays: 5 },
+      TODAY,
+    );
+
+    expect(result.steps.map((step) => step.lotId)).toEqual(['dated', 'open-never']);
+    expect(result.consumed).toBe(2);
+  });
 });

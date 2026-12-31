@@ -43,6 +43,18 @@ describe('execute', () => {
     );
   });
 
+  it('SHOULD default the day to today in UTC WHEN none is given', async () => {
+    run([kilo([lot('a', 1.2)])]);
+
+    const { results } = await setup.execute({
+      ...base,
+      items: [entry('item', 0.2)],
+      today: undefined,
+    });
+
+    expect(results[0]).toEqual(expect.objectContaining({ consumed: 0.2 }));
+  });
+
   it('SHOULD take what exists and flag outOfStock WHEN the stock is short (AC 5)', async () => {
     run([item([lot('a', 20)], (fixture) => fixture.withUnit(StockUnits.LITER))]);
 
