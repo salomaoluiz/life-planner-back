@@ -323,6 +323,10 @@ describe('update interval (spec 123 FR 12)', () => {
     await setup.update({ id: 'l', purchase_interval_days: 14 });
 
     expect(spies.itemFindMany).toHaveBeenCalledTimes(1);
+    // Spec 186: a SCHEDULED forecast can hold a FORECAST row like an OK one.
+    expect(spies.itemFindMany.mock.calls[0][0].where.OR[0]).toEqual({
+      forecast_status: { in: ['OK', 'SCHEDULED'] },
+    });
     expect(spies.sync).toHaveBeenCalledWith(expect.anything(), ['x', 'y'], { forecast: 'reuse' });
   });
 

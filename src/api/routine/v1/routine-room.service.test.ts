@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
 import { RoutineRoomService } from '@api/routine/v1/routine-room.service';
+import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { CreateRoutineRoomUseCase } from '@routine/application/use-case/CreateRoutineRoomUseCase';
 import { DeleteRoutineRoomUseCase } from '@routine/application/use-case/DeleteRoutineRoomUseCase';
 import { GetMaintenanceListUseCase } from '@routine/application/use-case/GetMaintenanceListUseCase';
@@ -26,6 +27,7 @@ const spies = {
   list: jest.fn(),
   maintenance: jest.fn(),
   reorder: jest.fn(),
+  snapshots: jest.fn(),
   update: jest.fn(),
   users: jest.fn(),
 };
@@ -50,6 +52,8 @@ function item() {
     roomId: null,
     routineId: uuid,
     scheduleMode: 'FROM_LAST_DONE',
+    stockLinks: [{ itemId: 'item-1', position: 0, quantity: 0.2, unit: 'kilogram' }],
+    stockMode: 'ASK',
     // Inside the use case only: must not reach the output.
     task: { creatorId: 'secret-user' },
     taskId: uuid,
@@ -63,6 +67,7 @@ async function setup(): Promise<RoutineRoomService> {
   });
   spies.clock.mockResolvedValue({ minutes: 600, timeZone: 'Asia/Tokyo', today: '2026-12-24' });
   spies.iconCatalog.mockResolvedValue(['home']);
+  spies.snapshots.mockResolvedValue(new Map());
 
   const module = await Test.createTestingModule({
     providers: [
@@ -78,6 +83,7 @@ async function setup(): Promise<RoutineRoomService> {
       { provide: DeleteRoutineRoomUseCase, useValue: { execute: spies.delete } },
       { provide: GetMaintenanceListUseCase, useValue: { execute: spies.maintenance } },
       { provide: FindUsersByIdsUseCase, useValue: { execute: spies.users } },
+      { provide: RoutineStockService, useValue: { snapshots: spies.snapshots } },
     ],
   }).compile();
 
@@ -218,8 +224,42 @@ describe('RoutineRoomService', () => {
       today: '2026-12-24',
     });
 
+    spies.snapshots.mockResolvedValue(
+      new Map([
+        [
+          'item-1',
+          {
+            description: 'Dog food',
+            id: 'item-1',
+            owner: 'USER',
+            ownerId: 'user-1',
+            quantity: 1.2,
+            unit: 'kilogram',
+          },
+        ],
+      ]),
+    );
+
     const result = await service.maintenance('user-1', { ownerId: uuid, roomId: 'NONE' });
     const input = spies.maintenance.mock.calls[0][0];
+
+    // Spec 186: ONE batched stock read for the whole list, the links without the forecast date.
+    expect(spies.snapshots).toHaveBeenCalledTimes(1);
+    expect(result.sections.soon[0]).toMatchObject({
+      stockItems: [
+        {
+          description: 'Dog food',
+          itemId: 'item-1',
+          quantity: '0.200',
+          state: 'OK',
+          stockQuantity: '1.200',
+          timesLeft: 6,
+          unit: 'kilogram',
+        },
+      ],
+      stockMode: 'ASK',
+    });
+    expect(result.sections.soon[0].stockItems[0]).not.toHaveProperty('forecastEmptyDate');
 
     expect(input).toMatchObject({
       accessibleOwners: owners,

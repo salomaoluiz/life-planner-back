@@ -131,3 +131,43 @@ it('SHOULD map a text row and a record with the item quantity summed from its lo
       .item,
   ).toBeUndefined();
 });
+
+describe('forecast of a scheduled item (spec 186)', () => {
+  function item(status: null | string) {
+    return {
+      ...row,
+      item: {
+        brands: [],
+        description: 'Dog food',
+        forecast_daily_rate: new Prisma.Decimal('0.2'),
+        forecast_min_date: date,
+        forecast_status: status,
+        forecast_waste_ratio_90d: null,
+        id: 'i',
+        ideal_quantity: null,
+        lots: [],
+        min_quantity: null,
+        movements: [],
+        owner: 'USER',
+        owner_id: 'u',
+        price_history: [],
+        unit: 'kilogram',
+      },
+      list,
+    } as unknown as ShoppingRowWithItem;
+  }
+
+  it.each(['OK', 'SCHEDULED'])('SHOULD expose the rate and the minimum date WHEN %s', (status) => {
+    expect(ShoppingListMapper.toRecord(item(status)).item?.forecast).toMatchObject({
+      dailyRate: 0.2,
+      minDate: date,
+    });
+  });
+
+  it('SHOULD hide them WHEN the forecast has no rate', () => {
+    expect(ShoppingListMapper.toRecord(item('INSUFFICIENT_DATA')).item?.forecast).toMatchObject({
+      dailyRate: undefined,
+      minDate: undefined,
+    });
+  });
+});

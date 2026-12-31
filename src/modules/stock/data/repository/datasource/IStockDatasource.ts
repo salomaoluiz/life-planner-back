@@ -43,6 +43,7 @@ export interface ExistsStockDatasourceParams {
   owner: OwnerType;
   owner_id: string;
 }
+// Spec 186: one lot step of a routine consumption; `quantity` is positive (the movement stores it negative).
 export interface GesturePlanDatasource {
   create: MovementOperationDatasource[];
   delete_lot_ids: string[];
@@ -89,6 +90,25 @@ export interface NewLotDatasourceParams {
   quantity: number;
   unit_price_cents?: number;
 }
+export interface RoutineConsumeOperationDatasource {
+  item_id: string;
+  lot_id: string;
+  new_lot_quantity: number;
+  quantity: number;
+}
+export interface RoutineConsumptionParams {
+  gesture_id: string;
+  item_ids: string[];
+  // Receives the locked items with ALL their lots (quantity 0 included) and brands without barcodes.
+  planner: (items: StockItemWithLots[]) => RoutineConsumeOperationDatasource[];
+  routine_mark_id: string;
+  routine_task_id: string;
+  user_id: string;
+}
+export interface RoutineRevertContext {
+  items: StockItemWithLots[];
+  movements: StockMovement[];
+}
 export interface StockFilterDatasourceParams {
   category_ids?: string[];
   location_ids?: string[];
@@ -102,6 +122,19 @@ export type StockItemWithLots = {
   forecast_row?: { list_id: string; quantity: { toString(): string } } | null;
   lots: StockLot[];
 } & StockItem;
+export type StockSnapshotRow = {
+  lots: { quantity: { toString(): string } }[];
+} & Pick<
+  StockItem,
+  | 'description'
+  | 'forecast_empty_date'
+  | 'forecast_status'
+  | 'id'
+  | 'min_quantity'
+  | 'owner_id'
+  | 'owner'
+  | 'unit'
+>;
 // Receives the locked item and ALL its lots (quantity 0 included).
 export type MovementPlannerDatasource = (
   item: StockItem,
@@ -111,6 +144,8 @@ export type MovementPlannerDatasource = (
 ) => MovementOperationDatasource[];
 // `undefined` = unchanged (Prisma no-op), `null` = set NULL.
 export interface IStockDatasource {
+  // Spec 186: locks the items in id order (ONE statement), reads them with lots and brands, updates the touched lots, writes ONE
+  // `createMany` of CONSUME/ROUTINE movements and syncs the restock rows. Returns the items as they are after the commit.
   applyGestureChange(
     gestureId: string,
     userId: string,
@@ -122,6 +157,7 @@ export interface IStockDatasource {
     planner: MovementPlannerDatasource,
     options?: { client_id?: string; gesture_id?: string; new_brand?: NewBrandDatasourceParams },
   ): Promise<{ item: StockItemWithLots; movements: StockMovement[]; replayed: boolean } | null>;
+  applyRoutineConsumption(params: RoutineConsumptionParams): Promise<StockItemWithLots[]>;
   create(params: CreateStockDatasourceParams): Promise<StockItemWithLots>;
   delete(id: string): Promise<void>;
   // Rows deleted; idempotent.
@@ -133,11 +169,19 @@ export interface IStockDatasource {
   ): Promise<{ brand_id: string; item: StockItemWithLots }[]>;
   findById(id: string, withForecastRow?: boolean): Promise<null | StockItemWithLots>;
   findByIds(ids: string[]): Promise<StockItemWithLots[]>;
+  // Spec 186: ONE `findMany` with the lot quantities (no brands, no forecast row).
+  // Spec 186: the items of the owner whose name key (`lower(immutable_unaccent(trim(description)))`) matches one of `names`, ONE raw read.
   findByLotId(lotId: string): Promise<null | StockItemWithLots>;
+  findByNameKeys(
+    owner: OwnerType,
+    ownerId: string,
+    names: string[],
+  ): Promise<{ description: string; id: string; unit: StockUnit }[]>;
   findByOwners(
     owners: OwnerAccess[],
     filter?: StockFilterDatasourceParams,
   ): Promise<StockItemWithLots[]>;
+  findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshotRow[]>;
   // Spec 124 FR 29: lots with quantity > 0 whose effective expiration is inside the item's window (or past), one statement.
   findExpiringLots(owners: OwnerAccess[], today: string): Promise<ExpiringLotRow[]>;
   findFirstDiscardDate(owners: OwnerAccess[]): Promise<Date | null>;
@@ -156,6 +200,12 @@ export interface IStockDatasource {
   findWasteItems(owners: OwnerAccess[], range: { from: Date; to: Date }): Promise<WasteItemRow[]>;
   findWasteRows(itemId: string, since: Date): Promise<WasteRow[]>;
   refreshForecasts(itemIds: string[], today: Date): Promise<void>;
+  // Spec 186: the movements of the gesture with reason ROUTINE (any user), the locked items and the lot updates the planner
+  // answers; the movements are deleted. Nothing happens (empty answer) when the gesture has no such movement.
+  revertRoutineGesture(
+    gestureId: string,
+    planner: (context: RoutineRevertContext) => { id: string; quantity: number }[],
+  ): Promise<RoutineRevertContext>;
   setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void>;
   update(params: UpdateStockDatasourceParams): Promise<StockItemWithLots>;
 }

@@ -21,6 +21,7 @@ describe('RoutineTaskMarkMapper', () => {
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
+        stock_gesture_id: null,
         task_id: 't1',
         turn_user_id: 'u3',
         updated_at: at,
@@ -37,6 +38,7 @@ describe('RoutineTaskMarkMapper', () => {
       skipReason: null,
       skipReasonKey: null,
       status: 'DONE',
+      stockGestureId: null,
       taskId: 't1',
       turnUserId: 'u3',
       weight: 3,
@@ -86,6 +88,7 @@ describe('RoutineTaskMarkMapper', () => {
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
+        stock_gesture_id: null,
         task_id: 't1',
         turn_user_id: null,
         updated_at: at,
@@ -115,6 +118,46 @@ describe('RoutineTaskMarkMapper', () => {
     expect(toMarkData({ ...write, note: undefined }).note).toBeNull();
   });
 
+  it('SHOULD leave the stored gesture alone WHEN the write has none AND write or clear it WHEN given', () => {
+    const write = {
+      markedAt: at,
+      markedById: 'u1',
+      skipReason: null,
+      skipReasonKey: null,
+      status: 'DONE',
+      taskId: 't1',
+      turnUserId: null,
+      weight: null,
+    } as RoutineMarkWrite;
+
+    expect(toMarkData(write)).not.toHaveProperty('stock_gesture_id');
+    expect(toMarkData({ ...write, stockGestureId: 'g-1' }).stock_gesture_id).toBe('g-1');
+    expect(toMarkData({ ...write, stockGestureId: null }).stock_gesture_id).toBeNull();
+  });
+
+  it('SHOULD map the stock gesture of a row', () => {
+    const row = {
+      created_at: at,
+      done_by_id: 'u1',
+      done_on: new Date('2026-12-21T00:00:00.000Z'),
+      due_date: new Date('2026-12-21T00:00:00.000Z'),
+      id: 'm1',
+      marked_at: at,
+      marked_by_id: 'u1',
+      note: null,
+      skip_reason: null,
+      skip_reason_key: null,
+      status: 'DONE',
+      stock_gesture_id: '5b1f2a9e-0000-4000-8000-000000000001',
+      task_id: 't1',
+      turn_user_id: null,
+      updated_at: at,
+      weight: null,
+    } as FloatingMarkRow;
+
+    expect(toMarkEntity(row).stockGestureId).toBe('5b1f2a9e-0000-4000-8000-000000000001');
+  });
+
   it('SHOULD add the marks closed since the rotation to a latest-mark row', () => {
     const row: FloatingMarkRow = {
       closed_since_rotation: 2,
@@ -129,6 +172,7 @@ describe('RoutineTaskMarkMapper', () => {
       skip_reason: null,
       skip_reason_key: null,
       status: RoutineMarkStatus.DONE,
+      stock_gesture_id: null,
       task_id: 't1',
       turn_user_id: null,
       updated_at: at,

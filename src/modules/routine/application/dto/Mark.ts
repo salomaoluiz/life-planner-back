@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { RoutineSkipReasonKey, SKIP_BATCH_MAX } from '@routine/domain/enum';
+import {
+  ROUTINE_STOCK_LINK_LIMIT,
+  RoutineSkipReasonKey,
+  SKIP_BATCH_MAX,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const IdSchema = z.string().min(1);
@@ -71,11 +75,22 @@ export type DayQueryInput = z.input<typeof DayQuerySchema>;
 // Spec 185: the note and `doneOn` are business rules (422 NOTE_TOO_LONG, NOTE_NOT_ALLOWED, DONE_ON_INVALID), so only their
 // types are checked here. A SKIPPED body takes `note` only to answer NOTE_NOT_ALLOWED.
 const NoteShape = { note: z.string().nullable().optional() };
+// Spec 186: what the user chose for the linked items of a DONE mark (the items, quantities and skips are business rules: 422).
+const ConsumptionSchema = z
+  .array(
+    z.strictObject({
+      itemId: IdSchema,
+      quantity: z.union([z.string(), z.number()]).optional(),
+      skip: z.boolean().optional(),
+    }),
+  )
+  .max(ROUTINE_STOCK_LINK_LIMIT * 2);
 // `status` decides which fields exist: extra fields are refused.
 export const SetMarkSchema = z.discriminatedUnion('status', [
   z.strictObject({
     ...WriteContext,
     ...NoteShape,
+    consumption: ConsumptionSchema.optional(),
     doneById: IdSchema.optional(),
     doneOn: DueDateParamSchema.optional(),
     status: z.literal('DONE'),

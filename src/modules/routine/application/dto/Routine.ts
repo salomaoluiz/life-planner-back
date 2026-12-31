@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
-import { ROUTINE_LIMITS, RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
+import {
+  ROUTINE_LIMITS,
+  RoutineRotationUnit,
+  RoutineScheduleMode,
+  RoutineStockMode,
+} from '@routine/domain/enum';
 import { decodeRoutineCursor } from '@routine/domain/service/RoutineCursor';
+import { LinkItemFacts } from '@routine/domain/service/RoutineStockLinkRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const ROTATION_INPUT_MAX = 21;
@@ -48,6 +54,16 @@ export const RotationInputSchema = z.strictObject({
   unit: z.enum(RoutineRotationUnit),
 });
 export type RotationInput = z.input<typeof RotationInputSchema>;
+// Spec 186: the links of a task (the whole list replaces the stored one). The limit, duplicates and quantities are business rules
+// (422), so only a generous array cap and the types are checked here.
+const STOCK_ITEMS_INPUT_MAX = 50;
+export const StockItemsInputSchema = z
+  .array(z.strictObject({ itemId: IdSchema, quantity: z.union([z.string(), z.number()]) }))
+  .max(STOCK_ITEMS_INPUT_MAX);
+// What the API layer read about the items of the body (one batched snapshot); an item the user cannot read is simply absent.
+export const StockFactsSchema = z.custom<Map<string, LinkItemFacts>>(
+  (value) => value instanceof Map,
+);
 // Resolves the accepted member ids of a family; the API layer owns the family lookup.
 const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
   (value) => typeof value === 'function',
@@ -155,6 +171,10 @@ export const CreateTaskSchema = z
     scheduleMode: z.enum(RoutineScheduleMode).optional(),
     // Spec 185: absent only for FROM_LAST_DONE (the server picks it); the rules answer the rest.
     startDate: DaySchema.optional(),
+    // Spec 186: absent = AUTO and no links.
+    stockFacts: StockFactsSchema.optional(),
+    stockItems: StockItemsInputSchema.optional(),
+    stockMode: z.enum(RoutineStockMode).optional(),
     time: RawObjectSchema,
     // Spec 176: integer 1-5 is checked by the rules (WEIGHT_INVALID answers 422, not 400).
     weight: z.number().optional(),
@@ -190,6 +210,10 @@ export const UpdateTaskSchema = z
     rotation: RotationInputSchema.nullable().optional(),
     scheduleMode: z.enum(RoutineScheduleMode).optional(),
     startDate: DaySchema.optional(),
+    // Spec 186: omitted = unchanged, [] = remove all, a list replaces the stored one.
+    stockFacts: StockFactsSchema.optional(),
+    stockItems: StockItemsInputSchema.optional(),
+    stockMode: z.enum(RoutineStockMode).optional(),
     taskId: IdSchema,
     time: RawObjectSchema.optional(),
     weight: z.number().optional(),
@@ -207,6 +231,8 @@ export const UpdateTaskSchema = z
       'rotation',
       'scheduleMode',
       'startDate',
+      'stockItems',
+      'stockMode',
       'time',
       'weight',
     ];

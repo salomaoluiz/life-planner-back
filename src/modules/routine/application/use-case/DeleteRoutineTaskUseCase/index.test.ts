@@ -13,9 +13,21 @@ describe('DeleteRoutineTaskUseCase', () => {
     spies.findTaskById.mockResolvedValue(taskFixture());
     spies.findRoutineById.mockResolvedValue(routineFixture());
 
-    await setup.execute({ accessibleOwners, taskId: 'task-1' });
-
+    await expect(setup.execute({ accessibleOwners, taskId: 'task-1' })).resolves.toEqual({
+      taskIds: [],
+    });
     expect(spies.deleteTask).toHaveBeenCalledWith('task-1');
+  });
+
+  it('SHOULD list the task when it had stock links so its demand is cleared (spec 186)', async () => {
+    spies.findTaskById.mockResolvedValue(
+      taskFixture({ stockLinks: [{ itemId: 'i1', position: 0, quantity: 1, unit: 'unit' }] }),
+    );
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+
+    await expect(setup.execute({ accessibleOwners, taskId: 'task-1' })).resolves.toEqual({
+      taskIds: ['task-1'],
+    });
   });
 
   it('SHOULD answer 404 for a missing task AND for a routine of someone else', async () => {

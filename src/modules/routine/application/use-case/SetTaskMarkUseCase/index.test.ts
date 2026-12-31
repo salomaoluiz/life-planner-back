@@ -13,6 +13,7 @@ import {
   RoutineFrequencyKind,
   RoutineScheduleMode,
   RoutineSkipReasonKey,
+  RoutineStockMode,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -570,5 +571,109 @@ describe('SetTaskMarkUseCase counting from the last time done', () => {
     await setup.execute({ ...input, dueDate: '2026-12-24', note: 'ok', status: 'DONE' });
 
     expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ note: 'ok' }));
+  });
+});
+
+describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
+  const links = [
+    { itemId: 'item-a', position: 0, quantity: 0.2, unit: 'kilogram' as const },
+    { itemId: 'item-b', position: 1, quantity: 1, unit: 'unit' as const },
+  ];
+  const linked = taskFixture({ ...daily, stockLinks: links, stockMode: RoutineStockMode.ASK });
+
+  beforeEach(() => {
+    loadMemberIds.mockResolvedValue(['user-1']);
+  });
+
+  it('SHOULD plan the link quantities on none -> DONE and store a new gesture on the mark (AC 161)', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(null);
+
+    const result = await setup.execute({ ...base, status: 'DONE' });
+
+    expect(result.stock.consumes).toEqual([
+      { itemId: 'item-a', linkUnit: 'kilogram', quantity: 0.2 },
+      { itemId: 'item-b', linkUnit: 'unit', quantity: 1 },
+    ]);
+    expect(result.stock.gestureId).toEqual(expect.any(String));
+    expect(tx.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ stockGestureId: result.stock.gestureId }),
+    );
+    expect(result.stock).toMatchObject({ links, mode: 'ASK', revertGestureId: null });
+  });
+
+  it('SHOULD consume the chosen quantity and skip the item the user skipped (AC 164)', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(null);
+
+    const result = await setup.execute({
+      ...base,
+      consumption: [
+        { itemId: 'item-a', quantity: 0.03 },
+        { itemId: 'item-b', skip: true },
+      ],
+      status: 'DONE',
+    });
+
+    expect(result.stock.consumes).toEqual([
+      { itemId: 'item-a', linkUnit: 'kilogram', quantity: 0.03 },
+    ]);
+    expect(result.stock.skipped).toEqual([{ itemId: 'item-b', reason: 'USER' }]);
+  });
+
+  it('SHOULD plan nothing and keep the gesture on DONE -> DONE (AC 167)', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(markFixture({ stockGestureId: 'gesture-1' }));
+
+    const result = await setup.execute({ ...base, note: 'again', status: 'DONE' });
+
+    expect(result.stock).toMatchObject({ consumes: [], gestureId: null, revertGestureId: null });
+    expect(tx.upsert.mock.calls[0][0].stockGestureId).toBeUndefined();
+  });
+
+  it('SHOULD revert the stored gesture and clear it on DONE -> SKIPPED (AC 162)', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(markFixture({ stockGestureId: 'gesture-1' }));
+
+    const result = await setup.execute({ ...base, status: 'SKIPPED' });
+
+    expect(result.stock.revertGestureId).toBe('gesture-1');
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ stockGestureId: null }));
+  });
+
+  it('SHOULD refuse an item that is not linked, even on a task without links', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(null);
+
+    expect(
+      await codeOf(setup.execute({ ...base, consumption: [{ itemId: 'item-z' }], status: 'DONE' })),
+    ).toBe(RoutineErrorCode.CONSUMPTION_ITEM_NOT_LINKED);
+
+    found();
+
+    expect(
+      await codeOf(setup.execute({ ...base, consumption: [{ itemId: 'item-a' }], status: 'DONE' })),
+    ).toBe(RoutineErrorCode.CONSUMPTION_ITEM_NOT_LINKED);
+  });
+
+  it('SHOULD refuse an invalid quantity and answer an empty plan for a task without links', async () => {
+    found(linked);
+    tx.find.mockResolvedValue(null);
+
+    expect(
+      await codeOf(
+        setup.execute({
+          ...base,
+          consumption: [{ itemId: 'item-b', quantity: 1.5 }],
+          status: 'DONE',
+        }),
+      ),
+    ).toBe(RoutineErrorCode.STOCK_QUANTITY_INVALID);
+
+    found();
+
+    const result = await setup.execute({ ...base, status: 'DONE' });
+
+    expect(result.stock).toMatchObject({ consumes: [], gestureId: null, links: [] });
   });
 });

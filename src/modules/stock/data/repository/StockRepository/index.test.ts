@@ -229,6 +229,38 @@ describe('spec 117', () => {
     ]);
     expect(await setup.findFrequentItemIds([owner], new Date(), 5)).toEqual(['a']);
   });
+  it('SHOULD map a snapshot with the summed lot quantity AND the optional fields undefined WHEN null (spec 186)', async () => {
+    mocks.datasource.findSnapshots.mockResolvedValue([
+      {
+        description: 'Coffee',
+        forecast_empty_date: null,
+        forecast_status: null,
+        id: 'a',
+        lots: [
+          { quantity: { toString: () => '0.100' } },
+          { quantity: { toString: () => '0.200' } },
+        ],
+        min_quantity: null,
+        owner: 'USER',
+        owner_id: 'u1',
+        unit: 'kilogram',
+      },
+    ]);
+
+    expect(await setup.findSnapshots(['a'], [owner])).toEqual([
+      {
+        description: 'Coffee',
+        forecastEmptyDate: undefined,
+        forecastStatus: undefined,
+        id: 'a',
+        minQuantity: undefined,
+        owner: 'USER',
+        ownerId: 'u1',
+        quantity: 0.3,
+        unit: 'kilogram',
+      },
+    ]);
+  });
 });
 
 describe('findExpiringLots (spec 124)', () => {
@@ -269,5 +301,68 @@ describe('findExpiringLots (spec 124)', () => {
     expect(await setup.findExpiringLots([owner], '2026-11-23')).toEqual([
       expect.objectContaining({ daysLeft: -2, expiresOn: '2026-11-21', opened: true }),
     ]);
+  });
+});
+
+const rawLotItem = {
+  id: 'item',
+  lots: [{ id: 'lot', item_id: 'item', quantity: { toString: () => '2' } }],
+};
+
+describe('routine consumption (spec 186)', () => {
+  it('SHOULD translate the planner and the operations to columns AND map the items', async () => {
+    mocks.datasource.applyRoutineConsumption.mockImplementation(async (params) => {
+      expect(params.planner([rawLotItem])).toEqual([
+        { item_id: 'item', lot_id: 'lot', new_lot_quantity: 1, quantity: 1 },
+      ]);
+
+      return [rawLotItem];
+    });
+
+    const planner = jest
+      .fn()
+      .mockReturnValue([{ itemId: 'item', lotId: 'lot', newLotQuantity: 1, quantity: 1 }]);
+    const result = await setup.applyRoutineConsumption({
+      gestureId: 'g',
+      itemIds: ['item'],
+      planner,
+      routineMarkId: 'mark',
+      routineTaskId: 'task',
+      userId: 'user',
+    });
+
+    expect(mocks.datasource.applyRoutineConsumption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gesture_id: 'g',
+        item_ids: ['item'],
+        routine_mark_id: 'mark',
+        routine_task_id: 'task',
+        user_id: 'user',
+      }),
+    );
+    expect(planner).toHaveBeenCalledWith([mocks.entity]);
+    expect(result).toEqual({ items: [mocks.entity] });
+  });
+
+  it('SHOULD run the guard, put the quantities back and report what was restored', async () => {
+    mocks.datasource.revertRoutineGesture.mockImplementation(async (_gesture, planner) => {
+      const updates = planner({
+        items: [rawLotItem],
+        movements: [{ item_id: 'item', lot_id: 'lot', quantity: -1 }],
+      });
+
+      expect(updates).toEqual([{ id: 'lot', quantity: 3 }]);
+
+      return { items: [rawLotItem], movements: [] };
+    });
+
+    const guard = jest.fn();
+    const result = await setup.revertRoutineGesture('g', guard);
+
+    expect(guard).toHaveBeenCalledWith([mocks.entity]);
+    expect(result).toEqual({
+      items: [mocks.entity],
+      restored: [{ itemId: 'item', lotId: 'lot', quantity: 1 }],
+    });
   });
 });

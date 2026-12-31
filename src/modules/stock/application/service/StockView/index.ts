@@ -33,7 +33,7 @@ export interface ForecastView {
   dailyRate: number;
   emptyDate?: Date;
   minDate?: Date;
-  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK';
+  status: 'INSUFFICIENT_DATA' | 'NO_CONSUMPTION' | 'OK' | 'SCHEDULED';
   weeklyRate: number;
 }
 export interface StockItemView {
@@ -79,6 +79,8 @@ export function toStockItemView(
 ): StockItemView {
   const lots = item.lots.filter((lot) => lot.quantity > 0);
   const quantity = fromMilli(lots.reduce((sum, lot) => sum + toMilli(lot.quantity), 0));
+  // Spec 186 review: leftovers stay a learned-rate feature (`OK` only), like the stored leftover of ForecastSync; a SCHEDULED
+  // forecast gives dates and FORECAST rows but no leftover warning.
   const leftovers =
     item.forecast?.status === 'OK' && item.forecast.dailyRate
       ? leftoverFor({

@@ -7,6 +7,7 @@ import {
   CreateStockMovementApiInput,
   StockCategoryNodeOutput,
   StockItemApiOutput,
+  StockItemDetailApiOutput,
   StockListItemApiOutput,
   StockLocationNodeOutput,
   UpdateStockCategoryApiInput,
@@ -19,7 +20,12 @@ import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUser
 import { GetCategoriesUseCase } from '@finance/application/use-case/GetCategoriesUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { AccountStatus, TransactionType } from '@finance/domain/enum';
+import { GetRoutineStockLabelsUseCase } from '@routine/application/use-case/GetRoutineStockLabelsUseCase';
+import { GetTasksStockDemandsUseCase } from '@routine/application/use-case/GetTasksStockDemandsUseCase';
+import { RemoveStockLinksUseCase } from '@routine/application/use-case/RemoveStockLinksUseCase';
+import { RoutineMarkLabel } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { Database } from '@shared/infra/db/Database';
 import { StockItemView } from '@stock/application/service/StockView';
 import { CreateStockCategorySuggestionsUseCase } from '@stock/application/use-case/CreateStockCategorySuggestionsUseCase';
 import { CreateStockCategoryUseCase } from '@stock/application/use-case/CreateStockCategoryUseCase';
@@ -33,6 +39,7 @@ import { DeleteStockLocationUseCase } from '@stock/application/use-case/DeleteSt
 import { DismissLeftoverUseCase } from '@stock/application/use-case/DismissLeftoverUseCase';
 import { GetConsumptionWeeksUseCase } from '@stock/application/use-case/GetConsumptionWeeksUseCase';
 import { GetFrequentStockItemsUseCase } from '@stock/application/use-case/GetFrequentStockItemsUseCase';
+import { GetItemsStockSnapshotUseCase } from '@stock/application/use-case/GetItemsStockSnapshotUseCase';
 import { GetOwnerChangePreviewUseCase } from '@stock/application/use-case/GetOwnerChangePreviewUseCase';
 import { GetStockCategoriesUseCase } from '@stock/application/use-case/GetStockCategoriesUseCase';
 import { GetStockItemByIdUseCase } from '@stock/application/use-case/GetStockItemByIdUseCase';
@@ -42,6 +49,7 @@ import { GetStockLocationsUseCase } from '@stock/application/use-case/GetStockLo
 import { GetStockMovementsUseCase } from '@stock/application/use-case/GetStockMovementsUseCase';
 import { GetWasteUseCase } from '@stock/application/use-case/GetWasteUseCase';
 import { SetGestureExpirationUseCase } from '@stock/application/use-case/SetGestureExpirationUseCase';
+import { SetScheduledDemandsUseCase } from '@stock/application/use-case/SetScheduledDemandsUseCase';
 import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
 import { UndoStockGestureUseCase } from '@stock/application/use-case/UndoStockGestureUseCase';
 import { UpdateStockCategoryUseCase } from '@stock/application/use-case/UpdateStockCategoryUseCase';
@@ -50,6 +58,7 @@ import { UpdateStockLocationUseCase } from '@stock/application/use-case/UpdateSt
 import BrandEntity from '@stock/domain/entity/BrandEntity';
 import { OwnerAccess } from '@stock/domain/entity/OwnerAccess';
 import StockCategoryEntity from '@stock/domain/entity/StockCategoryEntity';
+import { StockUnits } from '@stock/domain/entity/StockEntity';
 import StockLocationEntity from '@stock/domain/entity/StockLocationEntity';
 import StockMovementEntity, {
   StockMovementReasons,
@@ -245,22 +254,28 @@ export class StockService {
     private readonly deleteStockItemUseCase: DeleteStockItemUseCase,
     private readonly deleteStockLocationUseCase: DeleteStockLocationUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
+    private readonly db: Database,
     private readonly dismissLeftoverUseCase: DismissLeftoverUseCase,
     private readonly getCategoriesUseCase: GetCategoriesUseCase,
     private readonly getCategoryIconsUseCase: GetCategoryIconsUseCase,
     private readonly getConsumptionWeeksUseCase: GetConsumptionWeeksUseCase,
     private readonly getFamilyMembersUseCase: GetFamilyMembersUseCase,
     private readonly getFrequentStockItemsUseCase: GetFrequentStockItemsUseCase,
+    private readonly getItemsStockSnapshotUseCase: GetItemsStockSnapshotUseCase,
     private readonly getOwnerChangePreviewUseCase: GetOwnerChangePreviewUseCase,
+    private readonly getRoutineStockLabelsUseCase: GetRoutineStockLabelsUseCase,
     private readonly getStockCategoriesUseCase: GetStockCategoriesUseCase,
     private readonly getStockItemByIdUseCase: GetStockItemByIdUseCase,
     private readonly getStockItemsUseCase: GetStockItemsUseCase,
     private readonly getStockLocationByIdUseCase: GetStockLocationByIdUseCase,
     private readonly getStockLocationsUseCase: GetStockLocationsUseCase,
     private readonly getStockMovementsUseCase: GetStockMovementsUseCase,
+    private readonly getTasksStockDemandsUseCase: GetTasksStockDemandsUseCase,
     private readonly getUserFamilyAccessUseCase: GetUserFamilyAccessUseCase,
     private readonly getWasteUseCase: GetWasteUseCase,
+    private readonly removeStockLinksUseCase: RemoveStockLinksUseCase,
     private readonly setGestureExpirationUseCase: SetGestureExpirationUseCase,
+    private readonly setScheduledDemandsUseCase: SetScheduledDemandsUseCase,
     private readonly suggestStockItemsUseCase: SuggestStockItemsUseCase,
     private readonly undoStockGestureUseCase: UndoStockGestureUseCase,
     private readonly updateStockCategoryUseCase: UpdateStockCategoryUseCase,
@@ -351,7 +366,12 @@ export class StockService {
 
     return {
       item: toItemOutput(result.item),
-      movements: await this.toMovementOutputs(userId, result.item.item, result.movements),
+      movements: await this.toMovementOutputs(
+        userId,
+        result.item.item,
+        result.movements,
+        accessibleOwners,
+      ),
     };
   }
 
@@ -409,12 +429,26 @@ export class StockService {
     });
   }
 
-  async findById(userId: string, id: string, today?: string): Promise<StockItemApiOutput> {
+  // Spec 186 FR 16: the detail adds the routine tasks that take the item out (ONE labels read; the count comes from the same read).
+  async findById(userId: string, id: string, today?: string): Promise<StockItemDetailApiOutput> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
+    const view = await this.getStockItemByIdUseCase.execute({ accessibleOwners, id, today });
+    const { links } = await this.getRoutineStockLabelsUseCase.execute({
+      accessibleOwners,
+      itemIds: [id],
+    });
+    const routineTasks = (links.get(id) ?? []).map((link) => ({
+      frequency: link.frequency,
+      quantity: link.quantity.toFixed(3),
+      routineColor: link.routineColor,
+      routineId: link.routineId,
+      routineName: link.routineName,
+      taskId: link.taskId,
+      taskName: link.taskName,
+      unit: link.unit as StockUnits,
+    }));
 
-    return toItemOutput(
-      await this.getStockItemByIdUseCase.execute({ accessibleOwners, id, today }),
-    );
+    return { ...toItemOutput(view), routineTaskCount: routineTasks.length, routineTasks };
   }
 
   async findCategories(
@@ -533,7 +567,7 @@ export class StockService {
     const page = await this.getStockMovementsUseCase.execute({ accessibleOwners, cursor, itemId });
 
     return {
-      items: await this.toMovementOutputs(userId, page.owner, page.items),
+      items: await this.toMovementOutputs(userId, page.owner, page.items, accessibleOwners),
       nextCursor: page.nextCursor,
     };
   }
@@ -547,13 +581,26 @@ export class StockService {
     }) as Promise<WasteApiOutput>;
   }
 
+  // Spec 186 FR 20: the routine tasks of another owner stop taking the item out (ONE labels read).
   async ownerChangePreview(userId: string, id: string, owner: OwnerType, ownerId: string) {
-    return this.getOwnerChangePreviewUseCase.execute({
-      accessibleOwners: await this.getAccessibleOwners(userId),
+    const accessibleOwners = await this.getAccessibleOwners(userId);
+    const preview = await this.getOwnerChangePreviewUseCase.execute({
+      accessibleOwners,
       id,
       owner,
       ownerId,
     });
+    const { links } = await this.getRoutineStockLabelsUseCase.execute({
+      accessibleOwners,
+      itemIds: [id],
+    });
+
+    return {
+      ...preview,
+      routineLinksRemoved: (links.get(id) ?? [])
+        .filter((link) => link.ownerType !== owner || link.ownerId !== ownerId)
+        .map((link) => ({ taskId: link.taskId, taskName: link.taskName })),
+    };
   }
 
   async setGestureExpiration(
@@ -603,9 +650,45 @@ export class StockService {
   ): Promise<StockItemApiOutput> {
     const accessibleOwners = await this.getAccessibleOwners(userId);
 
-    return toItemOutput(
-      await this.updateStockItemUseCase.execute({ ...input, accessibleOwners, id }),
-    );
+    if (input.owner === undefined || input.ownerId === undefined) {
+      return toItemOutput(
+        await this.updateStockItemUseCase.execute({ ...input, accessibleOwners, id }),
+      );
+    }
+
+    const { owner, ownerId } = input;
+    const [current] = await this.getItemsStockSnapshotUseCase.execute({
+      accessibleOwners,
+      itemIds: [id],
+    });
+
+    // Spec 186 FR 20: an owner change removes the links of routines that belong to another owner, in the same transaction, and
+    // the scheduled demand of the tasks that lost a link follows.
+    return this.db.runInTransaction(async () => {
+      if (current !== undefined && (current.owner !== owner || current.ownerId !== ownerId)) {
+        const { removed } = await this.removeStockLinksUseCase.execute({
+          itemId: id,
+          owner,
+          ownerId,
+        });
+
+        if (removed.length > 0) {
+          const { rows, sources } = await this.getTasksStockDemandsUseCase.execute({
+            taskIds: removed.map((task) => task.taskId),
+            today: new Date().toISOString().slice(0, 10),
+          });
+
+          await this.setScheduledDemandsUseCase.execute({
+            rows: rows.map((row) => ({ ...row, unit: row.unit as StockUnits })),
+            sources,
+          });
+        }
+      }
+
+      return toItemOutput(
+        await this.updateStockItemUseCase.execute({ ...input, accessibleOwners, id }),
+      );
+    });
   }
 
   async updateCategory(userId: string, id: string, input: UpdateStockCategoryApiInput) {
@@ -721,8 +804,33 @@ export class StockService {
     userId: string,
     item: { owner: OwnerType; ownerId: string },
     movements: StockMovementEntity[],
+    accessibleOwners: OwnerAccess[],
   ) {
-    const authorIds = [...new Set(movements.flatMap((movement) => movement.userId ?? []))];
+    // Spec 186 FR 18: ONE labels read when the page has a ROUTINE movement; the done-by names join the author lookup.
+    const routineMarkIds = [
+      ...new Set(
+        movements.flatMap((movement) =>
+          movement.reason === StockMovementReasons.ROUTINE && movement.routineMarkId
+            ? [movement.routineMarkId]
+            : [],
+        ),
+      ),
+    ];
+    const labels =
+      routineMarkIds.length === 0
+        ? new Map<string, RoutineMarkLabel>()
+        : (
+            await this.getRoutineStockLabelsUseCase.execute({
+              accessibleOwners,
+              markIds: routineMarkIds,
+            })
+          ).marks;
+    const authorIds = [
+      ...new Set([
+        ...[...labels.values()].flatMap((label) => label.doneById ?? []),
+        ...movements.flatMap((movement) => movement.userId ?? []),
+      ]),
+    ];
     const [users, memberIds] = await Promise.all([
       this.findUsersByIdsUseCase.execute({ ids: authorIds }),
       this.currentMemberIds(userId, item),
@@ -741,6 +849,9 @@ export class StockService {
         note: movement.note ?? null,
         quantity: movement.quantity,
         reason: movement.reason ?? null,
+        ...(movement.reason === StockMovementReasons.ROUTINE
+          ? { routine: this.toRoutineRef(movement, labels, names) }
+          : {}),
         type: movement.type,
         unitPriceCents: movement.unitPriceCents ?? null,
         user:
@@ -751,5 +862,26 @@ export class StockService {
         valueSource: movement.valueSource ?? null,
       };
     });
+  }
+
+  // A ROUTINE movement whose mark or task is gone (or never recorded) shows as "Routine (deleted)"; the name is never an e-mail.
+  private toRoutineRef(
+    movement: StockMovementEntity,
+    labels: Map<string, RoutineMarkLabel>,
+    names: Map<string, string>,
+  ) {
+    const label = movement.routineMarkId ? labels.get(movement.routineMarkId) : undefined;
+
+    if (!label) {
+      return { deleted: true as const };
+    }
+
+    return {
+      doneByName: label.doneById ? (names.get(label.doneById) ?? null) : null,
+      dueDate: label.dueDate,
+      routineId: label.routineId,
+      taskId: label.taskId,
+      taskName: label.taskName,
+    };
   }
 }

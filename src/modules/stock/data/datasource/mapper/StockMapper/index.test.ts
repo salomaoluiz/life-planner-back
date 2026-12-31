@@ -154,6 +154,31 @@ describe('spec 123 columns', () => {
     expect(result.unitPriceCents).toBeUndefined();
   });
 
+  it('SHOULD map a ROUTINE movement with its task and mark, and leave them undefined WHEN null', () => {
+    const linked = StockMapper.toMovement({
+      ...mocks.rawMovement,
+      reason: 'ROUTINE',
+      routine_mark_id: 'mark-1',
+      routine_task_id: 'task-1',
+      type: 'CONSUME',
+    } as never);
+    const orphan = StockMapper.toMovement({
+      ...mocks.rawMovement,
+      reason: 'ROUTINE',
+      routine_mark_id: null,
+      routine_task_id: null,
+      type: 'CONSUME',
+    } as never);
+
+    expect(linked).toMatchObject({
+      reason: 'ROUTINE',
+      routineMarkId: 'mark-1',
+      routineTaskId: 'task-1',
+    });
+    expect(orphan.routineTaskId).toBeUndefined();
+    expect(orphan.routineMarkId).toBeUndefined();
+  });
+
   it('SHOULD map the lot price and the dismissed leftover', () => {
     const result = StockMapper.toLot({
       ...mocks.rawLot,

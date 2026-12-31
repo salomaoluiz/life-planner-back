@@ -1,5 +1,6 @@
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
-import { RoutineAssignmentMode, RoutineScheduleMode } from '@routine/domain/enum';
+import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
+import { RoutineAssignmentMode, RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -46,6 +47,9 @@ export interface RoutineTaskEntity {
   // Spec 182: the day the due dates last changed; null when they never did.
   scheduleChangedOn: null | string;
   startDate: string;
+  // Spec 186: when the linked stock items are taken out and the links (at most 5, ordered by position).
+  stockLinks: RoutineTaskStockLink[];
+  stockMode: RoutineStockMode;
   time: TaskTimeOfDay;
   updatedAt: Date;
   weight: number;

@@ -1,5 +1,5 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
-import { RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
+import { RoutineFrequencyKind, RoutineStockMode, RoutineTimeKind } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { countMarks, setup, spies, summary } from './index.mocks';
@@ -123,5 +123,21 @@ describe('GetRoutineByIdUseCase', () => {
       streak: 0,
       streakCapped: false,
     });
+  });
+
+  it('SHOULD carry the stock mode and the links of each task (spec 186)', async () => {
+    const link = { itemId: 'i1', position: 0, quantity: 0.2, unit: 'kilogram' as const };
+
+    spies.findRoutineById.mockResolvedValue(routineFixture());
+    spies.findTasksByRoutine.mockResolvedValue([
+      taskFixture({ id: 't-1', stockLinks: [link], stockMode: RoutineStockMode.ASK }),
+    ]);
+    spies.findArchivedTasks.mockResolvedValue([]);
+    countMarks.execute.mockResolvedValue({ routine: 0, tasks: new Map() });
+    summary.execute.mockResolvedValue(new Map());
+
+    const detail = await setup.execute({ accessibleOwners, id: 'routine-1', ...context });
+
+    expect(detail.tasks[0]).toMatchObject({ stockLinks: [link], stockMode: 'ASK' });
   });
 });

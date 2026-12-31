@@ -27,10 +27,17 @@ import {
 } from '@api/routine/v1/dto/routine.dto';
 import {
   roomsInUse,
+  StockSnapshots,
+  toConsumptionOutput,
+  toHomeLinks,
+  toLinkLiteOutput,
+  toLinksOutput,
   toMaintenanceOutput,
+  toRestoredOutput,
   toRoutineOutput,
   toTaskOutput,
 } from '@api/routine/v1/routine-output';
+import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -98,6 +105,7 @@ import {
 import { muteKey, SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
+import { markId } from '@routine/domain/service/MarkRules';
 import { OverdueAlert, OverdueEntry } from '@routine/domain/service/OverdueList';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { eligibleRecipients } from '@routine/domain/service/SwapRules';
@@ -129,6 +137,7 @@ function toOccurrenceOutput(
   occurrence: OccurrenceData,
   nobodyLeft: ReadonlySet<string> = new Set(),
   now: Date = new Date(),
+  snapshots: StockSnapshots = new Map(),
 ): OccurrenceApiType {
   const { request, task } = occurrence;
 
@@ -162,6 +171,8 @@ function toOccurrenceOutput(
     roomId: task.room?.id ?? null,
     routineId: task.routineId,
     state: occurrence.state,
+    stockItems: toLinkLiteOutput(task.stockLinks, snapshots),
+    stockMode: task.stockMode,
     task: {
       assigneeIds: task.assigneeIds,
       assignmentMode: task.assignmentMode,
@@ -191,6 +202,7 @@ function toAlertOutput(alert: OverdueAlert): AlertApiType {
 function toOverdueItemOutput(
   entry: OverdueEntry,
   ownerUserId: null | string,
+  snapshots: StockSnapshots,
 ): OverdueApiType['overdue'][number] {
   const { override, task } = entry;
 
@@ -210,6 +222,8 @@ function toOverdueItemOutput(
     roomId: task.room?.id ?? null,
     routineId: task.routineId,
     state: entry.state === OccurrenceStateValue.MISSED ? entry.state : OccurrenceStateValue.OVERDUE,
+    stockItems: toLinkLiteOutput(task.stockLinks, snapshots),
+    stockMode: task.stockMode,
     task: {
       assigneeIds: task.assigneeIds,
       assignmentMode: task.assignmentMode,
@@ -294,6 +308,7 @@ export class RoutineService {
     private readonly refuseSwapRequestUseCase: RefuseSwapRequestUseCase,
     private readonly setOccurrenceOwnerUseCase: SetOccurrenceOwnerUseCase,
     private readonly skipTaskMarksBatchUseCase: SkipTaskMarksBatchUseCase,
+    private readonly stock: RoutineStockService,
     private readonly templateService: RoutineTemplateService,
   ) {}
 
@@ -339,37 +354,63 @@ export class RoutineService {
   async createTask(userId: string, routineId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const task = await this.createRoutineTaskUseCase.execute({
-      ...body,
-      accessibleOwners,
-      clock: { minutes, today },
-      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
-      routineId,
-      userId,
-    } as never);
+    const stockFacts = await this.stock.facts(body, accessibleOwners);
 
-    return { item: toTaskOutput(task) };
-  }
+    return this.db.runInTransaction(async () => {
+      const task = await this.createRoutineTaskUseCase.execute({
+        ...body,
+        accessibleOwners,
+        clock: { minutes, today },
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        routineId,
+        stockFacts,
+        userId,
+      } as never);
 
-  async delete(userId: string, id: string): Promise<void> {
-    await this.deleteRoutineUseCase.execute({
-      accessibleOwners: (await this.access(userId)).accessibleOwners,
-      id,
+      await this.stock.syncDemands(task.stockLinks.length > 0 ? [task.id] : [], today);
+
+      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+
+      return { item: toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)) };
     });
   }
 
+  async delete(userId: string, id: string): Promise<void> {
+    const { accessibleOwners } = await this.access(userId);
+    const { today } = await this.clock(userId);
+
+    await this.db.runInTransaction(async () => {
+      const { taskIds } = await this.deleteRoutineUseCase.execute({ accessibleOwners, id });
+
+      await this.stock.syncDemands(taskIds, today);
+    });
+  }
+
+  // Spec 186 FR 14: undoing a mark gives back what it took out, in the same transaction (still `204`).
   async deleteMark(userId: string, taskId: string, dueDate: string): Promise<void> {
-    await this.deleteTaskMarkUseCase.execute({
-      accessibleOwners: (await this.access(userId)).accessibleOwners,
-      dueDate,
-      taskId,
+    const { accessibleOwners } = await this.access(userId);
+
+    await this.db.runInTransaction(async () => {
+      const { revertGestureId } = await this.deleteTaskMarkUseCase.execute({
+        accessibleOwners,
+        dueDate,
+        taskId,
+      });
+
+      if (revertGestureId !== null) {
+        await this.stock.revert(revertGestureId, accessibleOwners);
+      }
     });
   }
 
   async deleteTask(userId: string, taskId: string): Promise<void> {
-    await this.deleteRoutineTaskUseCase.execute({
-      accessibleOwners: (await this.access(userId)).accessibleOwners,
-      taskId,
+    const { accessibleOwners } = await this.access(userId);
+    const { today } = await this.clock(userId);
+
+    await this.db.runInTransaction(async () => {
+      const { taskIds } = await this.deleteRoutineTaskUseCase.execute({ accessibleOwners, taskId });
+
+      await this.stock.syncDemands(taskIds, today);
     });
   }
 
@@ -384,6 +425,10 @@ export class RoutineService {
       loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
       userId,
     });
+    const snapshots = await this.stock.snapshots(
+      [...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals].map((item) => item.task),
+      accessibleOwners,
+    );
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -403,16 +448,24 @@ export class RoutineService {
 
     return {
       date: day.date,
-      items: day.items.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
-      previous: day.previous.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
+      items: day.items.map((item) =>
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+      ),
+      previous: day.previous.map((item) =>
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+      ),
       previousTotal: day.previousTotal,
       rooms: roomsInUse([...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals]),
       routines,
       summary: { ...day.summary, incomingRequests: day.incomingRequests },
       timeZone,
       today: clock.today,
-      upcoming: day.upcoming.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
-      weekGoals: day.weekGoals.map((item) => toOccurrenceOutput(item, day.nobodyLeft)),
+      upcoming: day.upcoming.map((item) =>
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+      ),
+      weekGoals: day.weekGoals.map((item) =>
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+      ),
     };
   }
 
@@ -428,6 +481,7 @@ export class RoutineService {
     });
     // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
     const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
+    const snapshots = await this.stock.snapshots(detail.tasks, accessibleOwners);
 
     return {
       archivedTasks: detail.archivedTasks.map((task) => ({
@@ -439,7 +493,7 @@ export class RoutineService {
       item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
       muted: mutes.has(muteKey(id, userId)),
       tasks: detail.tasks.map((task) => ({
-        ...toTaskOutput(task),
+        ...toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)),
         history: task.history,
         markCount: task.markCount,
       })),
@@ -456,6 +510,10 @@ export class RoutineService {
       ownerIds: query.ownerIds,
       userId,
     });
+    const snapshots = await this.stock.snapshots(
+      data.pending.map((item) => item.task),
+      accessibleOwners,
+    );
     const routines: HomeApiType['routines'] = {};
 
     for (const item of [...data.pending, ...data.weekGoals]) {
@@ -478,6 +536,8 @@ export class RoutineService {
           roomId: item.task.room?.id ?? null,
           routineId: item.task.routineId,
           state: item.state === OccurrenceStateValue.OVERDUE ? 'OVERDUE' : 'PENDING',
+          stockItems: toHomeLinks(item.task.stockLinks, snapshots),
+          stockMode: item.task.stockMode,
           taskId: item.task.id,
           timeKind: time.kind,
           timeOfDay: time.kind === RoutineTimeKind.EXACT ? time.time : null,
@@ -603,6 +663,10 @@ export class RoutineService {
       names,
     );
     const known = new Set(people.map((person) => person.userId));
+    const snapshots = await this.stock.snapshots(
+      week.items.map((item) => item.task),
+      accessibleOwners,
+    );
     const routines: WeekApiType['routines'] = {};
 
     for (const [id, routine] of week.routines) {
@@ -624,7 +688,7 @@ export class RoutineService {
       alerts: week.alerts.map(toAlertOutput),
       days: week.days,
       items: week.items.map((item) => ({
-        ...toOccurrenceOutput(item),
+        ...toOccurrenceOutput(item, undefined, undefined, snapshots),
         rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
       })),
       people: people.map((person) => ({
@@ -819,6 +883,10 @@ export class RoutineService {
       }
     }
 
+    const snapshots = await this.stock.snapshots(
+      listed.map((entry) => entry.task),
+      accessibleOwners,
+    );
     const routines: OverdueApiType['routines'] = {};
 
     for (const [id, routine] of data.routines) {
@@ -840,8 +908,8 @@ export class RoutineService {
       alerts: data.alerts.map(toAlertOutput),
       counts: { ...data.counts, byUser, unassigned },
       markWindowStart: data.markWindowStart,
-      missed: data.missed.map((entry) => toOverdueItemOutput(entry, owner(entry))),
-      overdue: data.overdue.map((entry) => toOverdueItemOutput(entry, owner(entry))),
+      missed: data.missed.map((entry) => toOverdueItemOutput(entry, owner(entry), snapshots)),
+      overdue: data.overdue.map((entry) => toOverdueItemOutput(entry, owner(entry), snapshots)),
       people: people.map((person) => ({
         kind: person.kind as RoutineWeekPersonKind.MEMBER | RoutineWeekPersonKind.VIEWER,
         name: names.get(person.userId) ?? '',
@@ -1120,20 +1188,45 @@ export class RoutineService {
   ): Promise<MarkItemApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const occurrence = await this.setTaskMarkUseCase.execute({
-      ...body,
-      accessibleOwners,
-      clock: { minutes, today },
-      dueDate,
-      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
-      taskId,
-      userId,
-    } as never);
 
-    return {
-      item: toOccurrenceOutput(occurrence),
-      ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
-    };
+    // Spec 186: the mark, what it takes out of the stock and what it gives back commit or roll back together.
+    return this.db.runInTransaction(async () => {
+      const occurrence = await this.setTaskMarkUseCase.execute({
+        ...body,
+        accessibleOwners,
+        clock: { minutes, today },
+        dueDate,
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        taskId,
+        userId,
+      } as never);
+      const { stock } = occurrence;
+      const applied = await this.stock.applyMark({
+        accessibleOwners,
+        markId: occurrence.mark?.id ?? markId(taskId, dueDate),
+        stock,
+        taskId,
+        today,
+        userId,
+      });
+      // A task without links makes no stock read.
+      const snapshots = await this.stock.snapshots(
+        occurrence.task.stockLinks.length > 0 ? [occurrence.task] : [],
+        accessibleOwners,
+      );
+
+      return {
+        consumption: toConsumptionOutput({
+          links: stock.links,
+          results: applied.results,
+          skipped: stock.skipped,
+          snapshots,
+        }),
+        item: toOccurrenceOutput(occurrence, undefined, undefined, snapshots),
+        ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
+        ...(applied.restored === null ? {} : { restored: toRestoredOutput(applied.restored) }),
+      };
+    });
   }
 
   // Spec 179: skip several open dates of one task, all or nothing; the answer is one SKIPPED occurrence per date, in order.
@@ -1158,7 +1251,14 @@ export class RoutineService {
       userId,
     });
 
-    return { items: items.map((item) => toOccurrenceOutput(item)) };
+    const snapshots = await this.stock.snapshots(
+      items.map((item) => item.task),
+      accessibleOwners,
+    );
+
+    return {
+      items: items.map((item) => toOccurrenceOutput(item, undefined, undefined, snapshots)),
+    };
   }
 
   // Spec 182: the history of one task (month calendar, streak, record, completion, doers). Names come from the user records
@@ -1179,6 +1279,7 @@ export class RoutineService {
       userId,
     });
     const names = await this.userNames([userId, ...data.userIds]);
+    const snapshots = await this.stock.snapshots([data.task], accessibleOwners);
     const people: TaskHistoryApiType['people'] = {};
 
     for (const [id, name] of names) {
@@ -1231,7 +1332,10 @@ export class RoutineService {
               : null,
           }
         : null,
-      task: { ...toTaskOutput(data.task), archivedOn: data.window.archivedOn },
+      task: {
+        ...toTaskOutput(data.task, toLinksOutput(data.task.stockLinks, snapshots)),
+        archivedOn: data.window.archivedOn,
+      },
       timeZone,
       today: clock.today,
     };
@@ -1270,34 +1374,61 @@ export class RoutineService {
 
   async update(userId: string, id: string, body: Body): Promise<RoutineItemApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
-    const routine = await this.updateRoutineUseCase.execute({
-      ...body,
-      accessibleOwners,
-      iconCatalog: await this.iconCatalog(body.icon),
-      id,
-      userId,
-    } as never);
-    const { roomsCleared, ...summary } = routine;
+    const { today } = await this.clock(userId);
+    const iconCatalog = await this.iconCatalog(body.icon);
 
-    return {
-      item: toRoutineOutput(summary, familyNames),
-      ...(body.ownerType === undefined ? {} : { roomsCleared }),
-    };
+    // Spec 186: an owner move relinks the stock items and every archive, reactivation or move re-syncs the scheduled demand.
+    return this.db.runInTransaction(async () => {
+      const routine = await this.updateRoutineUseCase.execute({
+        ...body,
+        accessibleOwners,
+        iconCatalog,
+        id,
+        userId,
+      } as never);
+      const { needsStockRelink, roomsCleared, taskIds, ...summary } = routine;
+      const stockLinksCleared = needsStockRelink
+        ? await this.stock.relink({
+            accessibleOwners,
+            routineId: id,
+            targetOwner: { owner: summary.owner, ownerId: summary.ownerId },
+          })
+        : [];
+
+      await this.stock.syncDemands(taskIds ?? [], today);
+
+      return {
+        item: toRoutineOutput(summary, familyNames),
+        ...(body.ownerType === undefined ? {} : { roomsCleared, stockLinksCleared }),
+      };
+    });
   }
 
   async updateTask(userId: string, taskId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const task = await this.updateRoutineTaskUseCase.execute({
-      ...body,
-      accessibleOwners,
-      clock: { minutes, today },
-      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
-      taskId,
-      userId,
-    } as never);
+    const stockFacts = await this.stock.facts(body, accessibleOwners);
 
-    return { item: toTaskOutput(task) };
+    return this.db.runInTransaction(async () => {
+      const task = await this.updateRoutineTaskUseCase.execute({
+        ...body,
+        accessibleOwners,
+        clock: { minutes, today },
+        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        stockFacts,
+        taskId,
+        userId,
+      } as never);
+
+      await this.stock.syncDemands(
+        body.stockItems !== undefined || task.stockLinks.length > 0 ? [task.id] : [],
+        today,
+      );
+
+      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+
+      return { item: toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)) };
+    });
   }
 
   // Spec 177 decision 1: one URGENT notice per recipient who left `ROUTINE_SWAP` and the family on, created in the transaction

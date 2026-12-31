@@ -32,6 +32,7 @@ import {
   OwnerChangePreviewOutput,
   OwnerChangePreviewQuerySchema,
   StockFrequentOutput,
+  StockItemDetailOutput,
   StockItemOutput,
   StockItemResultOutput,
   StockListItemOutput,
@@ -96,7 +97,7 @@ export class StockController {
   }
 
   @Get(':id')
-  @ZodResponse({ status: 200, type: StockItemOutput })
+  @ZodResponse({ status: 200, type: StockItemDetailOutput })
   async findById(
     @Request() req: JwtPayload & Request,
     @Param('id', ParseUUIDPipe) id: string,

@@ -42,11 +42,14 @@ export async function recomputeForecasts(tx: Tx, itemIds: string[], today: Date)
     return;
   }
 
+  // Spec 186: the scheduled demand rows (at most 5 per item) ride this read as a joined relation, so the reads stay three.
   const items = await tx.stockItem.findMany({
+    relationLoadStrategy: 'join',
     select: {
       id: true,
       min_quantity: true,
       opened_shelf_life_days: true,
+      scheduled_demands: { select: { daily_quantity: true, unit: true, until: true } },
       stock_only: true,
       unit: true,
     },
@@ -84,6 +87,7 @@ export async function recomputeForecasts(tx: Tx, itemIds: string[], today: Date)
       days: buildWindowDays(quantity, summary.perDay, FORECAST_WINDOW_DAYS),
       minQuantity: item.min_quantity === null ? undefined : Number(item.min_quantity),
       quantity,
+      scheduledDailyRate: scheduledRate(item.scheduled_demands, item.unit, today),
       spanDays: summary.spanDays,
       today,
       unit,
@@ -121,7 +125,8 @@ export async function recomputeForecasts(tx: Tx, itemIds: string[], today: Date)
 
     return {
       computedOn: today,
-      dailyRate: forecast.status === 'OK' ? forecast.dailyRate : null,
+      dailyRate:
+        forecast.status === 'OK' || forecast.status === 'SCHEDULED' ? forecast.dailyRate : null,
       emptyDate: forecast.emptyDate ?? null,
       itemId: item.id,
       leftoverDate: leftover?.date ?? null,
@@ -148,6 +153,7 @@ export async function readItemMovementDays(
   return summarize(await readMovements(client, [itemId], today, windowDays)).perDay;
 }
 
+// Spec 186: the sum of the demand rows of the item's CURRENT unit (a row saved with another unit is paused) that have not ended.
 function emptyRecord(itemId: string, today: Date): ForecastRecord {
   return {
     computedOn: today,
@@ -161,6 +167,19 @@ function emptyRecord(itemId: string, today: Date): ForecastRecord {
     status: null,
     wasteRatio: null,
   };
+}
+function scheduledRate(
+  demands: { daily_quantity: { toString(): string }; unit: string; until: Date | null }[],
+  unit: string,
+  today: Date,
+): number {
+  return demands
+    .filter(
+      (demand) =>
+        demand.unit === unit &&
+        (demand.until === null || demand.until.getTime() >= today.getTime()),
+    )
+    .reduce((sum, demand) => sum + Number(demand.daily_quantity.toString()), 0);
 }
 // One grouped statement for every item: the movements of the window by item, day and type (OPEN does not change the
 // quantity and is left out).

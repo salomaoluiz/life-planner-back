@@ -21,6 +21,9 @@ import {
   ROUTINE_OVERDUE_PUSH_MINUTES,
   ROUTINE_REMINDER_WINDOW_MINUTES,
   ROUTINE_ROOM_LIMITS,
+  ROUTINE_STOCK_LINK_LIMIT,
+  ROUTINE_STOCK_LOW_TIMES,
+  ROUTINE_STOCK_MAX_QUANTITY,
   ROUTINE_TASK_WEIGHT,
   ROUTINE_TEMPLATE_GROUPS,
   ROUTINE_TEMPLATE_LIMITS,
@@ -32,6 +35,7 @@ import {
   RoutineRotationUnit,
   RoutineScheduleMode,
   RoutineSkipReasonKey,
+  RoutineStockMode,
   RoutineSwapKind,
   RoutineSwapResolution,
   RoutineSwapStatus,
@@ -61,6 +65,7 @@ describe('routine enums', () => {
         'ASSIGNEE_DUPLICATED',
         'ASSIGNEE_NOT_ALLOWED',
         'ASSIGNEE_NOT_MEMBER',
+        'CONSUMPTION_ITEM_NOT_LINKED',
         'DATE_OUT_OF_RANGE',
         'DONE_ON_INVALID',
         'FREQUENCY_INVALID',
@@ -100,6 +105,11 @@ describe('routine enums', () => {
         'ROUTINE_TEMPLATE_NOTHING_TO_ADD',
         'SCHEDULE_MODE_NOT_ALLOWED',
         'SKIP_REASON_TOO_LONG',
+        'STOCK_ITEM_NOT_FOUND',
+        'STOCK_ITEM_NOT_IN_OWNER',
+        'STOCK_LINK_DUPLICATE',
+        'STOCK_LINK_LIMIT',
+        'STOCK_QUANTITY_INVALID',
         'SWAP_COUNTERPART_INVALID',
         'SWAP_NOT_ALLOWED',
         'SWAP_REQUEST_NOT_OPEN',
@@ -214,5 +224,27 @@ describe('spec 185 constants', () => {
     expect(ROUTINE_LAST_DONE_MAX_YEARS).toBe(10);
     expect(MAINTENANCE_SOON_DAYS).toBe(30);
     expect(FLOATING_DONE_ON_BACK_DAYS).toBe(7);
+  });
+});
+
+describe('spec 186 constants', () => {
+  it('SHOULD list the stock modes AND the link limits', () => {
+    expect(Object.values(RoutineStockMode)).toEqual(['ASK', 'AUTO']);
+    expect(ROUTINE_STOCK_LINK_LIMIT).toBe(5);
+    expect(ROUTINE_STOCK_LOW_TIMES).toBe(3);
+    expect(ROUTINE_STOCK_MAX_QUANTITY).toBe(1_000_000);
+  });
+
+  it('SHOULD define the six stock error codes', () => {
+    for (const code of [
+      'STOCK_LINK_LIMIT',
+      'STOCK_LINK_DUPLICATE',
+      'STOCK_QUANTITY_INVALID',
+      'STOCK_ITEM_NOT_IN_OWNER',
+      'STOCK_ITEM_NOT_FOUND',
+      'CONSUMPTION_ITEM_NOT_LINKED',
+    ]) {
+      expect(RoutineErrorCode[code as keyof typeof RoutineErrorCode]).toBe(code);
+    }
   });
 });

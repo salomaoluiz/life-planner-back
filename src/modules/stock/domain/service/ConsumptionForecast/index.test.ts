@@ -98,6 +98,56 @@ describe('computeForecast', () => {
   });
 });
 
+describe('computeForecast with a scheduled rate (spec 186)', () => {
+  const kilos = { ...base, minQuantity: 0.2, quantity: 1.2, unit: StockUnits.KILOGRAM };
+
+  it('uses the scheduled rate WHEN there is not enough history (AC 169)', () => {
+    const result = computeForecast({ ...kilos, days: [], scheduledDailyRate: 0.2 });
+
+    expect(result.status).toBe('SCHEDULED');
+    expect(result.dailyRate).toBe(0.2);
+    expect(result.emptyDate).toEqual(new Date('2026-12-01T00:00:00.000Z'));
+    expect(result.minDate).toEqual(new Date('2026-11-30T00:00:00.000Z'));
+  });
+
+  it('uses the scheduled rate WHEN the learned rate is zero', () => {
+    const result = computeForecast({
+      ...kilos,
+      days: steady(30, 0),
+      scheduledDailyRate: 0.2,
+    });
+
+    expect(result.status).toBe('SCHEDULED');
+  });
+
+  it.each([
+    ['learned larger', 0.3, 0.2, 0.3],
+    ['scheduled larger', 0.2, 0.3, 0.3],
+  ])(
+    'SHOULD take the larger rate, never the sum: %s (AC 170)',
+    (_name, learned, scheduled, rate) => {
+      const result = computeForecast({
+        ...kilos,
+        days: steady(30, learned),
+        scheduledDailyRate: scheduled,
+      });
+
+      expect(result.status).toBe('OK');
+      expect(result.dailyRate).toBe(rate);
+    },
+  );
+
+  it('SHOULD answer exactly as before WHEN there is no scheduled rate', () => {
+    expect(computeForecast({ ...kilos, days: [] })).toEqual({
+      dailyRate: 0,
+      status: 'INSUFFICIENT_DATA',
+    });
+    expect(computeForecast({ ...kilos, days: [], scheduledDailyRate: 0 }).status).toBe(
+      'INSUFFICIENT_DATA',
+    );
+  });
+});
+
 describe('forecastQuantity', () => {
   it('refills the ideal on the trip day, rounding units up', () => {
     // projected = 6 - 0.8 * 4 = 2.8 -> ideal 8 - 2.8 = 5.2 -> 6

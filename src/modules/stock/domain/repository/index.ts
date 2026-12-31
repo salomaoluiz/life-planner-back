@@ -4,5 +4,6 @@ export * from './IPurchaseRepository';
 export * from './IShoppingListRepository';
 export * from './IStockBrandRepository';
 export * from './IStockCatalogRepository';
+export * from './IStockDemandRepository';
 export * from './IStockRepository';
 export * from './IStockSuggestionRepository';

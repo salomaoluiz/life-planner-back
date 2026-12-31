@@ -5,11 +5,13 @@ import {
   FrequencyApiSchema,
   MaintenanceStateApiSchema,
   RoomRefApiSchema,
+  StockLinkLiteApiSchema,
 } from '@api/routine/v1/dto/routine.dto';
 import {
   OccurrenceStateValue,
   ROUTINE_ROOM_LIMITS,
   RoutineScheduleMode,
+  RoutineStockMode,
 } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -100,6 +102,9 @@ const MaintenanceItemApiSchema = z.strictObject({
   roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   scheduleMode: z.enum(RoutineScheduleMode),
+  // Spec 186: the items of the task and when they are taken out.
+  stockItems: z.array(StockLinkLiteApiSchema),
+  stockMode: z.enum(RoutineStockMode),
   taskId: z.uuid(),
 });
 const MaintenanceApiSchema = z.strictObject({

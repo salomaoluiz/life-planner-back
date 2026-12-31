@@ -197,3 +197,20 @@ describe('RoutineAccess', () => {
     }
   });
 });
+
+describe('spec 186 stock codes', () => {
+  it.each([
+    RoutineErrorCode.STOCK_LINK_LIMIT,
+    RoutineErrorCode.STOCK_LINK_DUPLICATE,
+    RoutineErrorCode.STOCK_QUANTITY_INVALID,
+    RoutineErrorCode.STOCK_ITEM_NOT_IN_OWNER,
+    RoutineErrorCode.STOCK_ITEM_NOT_FOUND,
+    RoutineErrorCode.CONSUMPTION_ITEM_NOT_LINKED,
+  ])('SHOULD answer %s as a 422', async (code) => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(code, 'refused');
+      }),
+    ).rejects.toMatchObject({ response: { code, statusCode: 422 }, status: 422 });
+  });
+});

@@ -6,9 +6,10 @@ import {
   RoutineFrequencyKind,
   RoutineRotationUnit,
   RoutineScheduleMode,
+  RoutineStockMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
-import { IRoutineRepository } from '@routine/domain/repository';
+import { IRoutineRepository, IRoutineStockRepository } from '@routine/domain/repository';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -55,6 +56,19 @@ export function routineRepositorySpies(): Record<keyof IRoutineRepository, jest.
     updateTask: jest.fn(),
   };
 }
+export function routineStockRepositorySpies(): Record<keyof IRoutineStockRepository, jest.Mock> {
+  return {
+    countByItems: jest.fn().mockResolvedValue(new Map()),
+    deleteLinks: jest.fn(),
+    deleteLinksByItemAndOwnerMismatch: jest.fn().mockResolvedValue([]),
+    findDemandTasks: jest.fn().mockResolvedValue([]),
+    findLinksByItems: jest.fn().mockResolvedValue([]),
+    findMarkLabels: jest.fn().mockResolvedValue([]),
+    findTaskLinks: jest.fn().mockResolvedValue([]),
+    moveLinks: jest.fn(),
+    replaceLinks: jest.fn(),
+  };
+}
 export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): RoutineTaskEntity {
   return {
     archivedAt: null,
@@ -80,6 +94,8 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
     scheduleChangedOn: null,
     scheduleMode: RoutineScheduleMode.CALENDAR,
     startDate: '2026-12-21',
+    stockLinks: [],
+    stockMode: RoutineStockMode.AUTO,
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),
     weight: 2,

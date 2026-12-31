@@ -1,5 +1,5 @@
 import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
-import { RoutineScheduleMode } from '@routine/domain/enum';
+import { RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { templateTasksFromRoutine } from './index';
@@ -80,5 +80,18 @@ describe('templateTasksFromRoutine rooms (spec 185)', () => {
     expect(
       templateTasksFromRoutine({ ownerType: OwnerType.USER, tasks: [taskFixture()] })[0].room,
     ).toBeNull();
+  });
+
+  it('SHOULD drop the stock mode and the links (spec 186 AC 175)', () => {
+    const linked = taskFixture({
+      id: 't9',
+      name: 'Feed',
+      stockLinks: [{ itemId: 'i1', position: 0, quantity: 1, unit: 'unit' }],
+      stockMode: RoutineStockMode.ASK,
+    });
+    const [result] = templateTasksFromRoutine({ ownerType: OwnerType.USER, tasks: [linked] });
+
+    expect(result).not.toHaveProperty('stockMode');
+    expect(result).not.toHaveProperty('stockLinks');
   });
 });

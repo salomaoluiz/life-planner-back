@@ -7,6 +7,7 @@ import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
 import { RoutineRoomService } from '@api/routine/v1/routine-room.service';
+import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineTemplateController } from '@api/routine/v1/routine-template.controller';
@@ -17,6 +18,7 @@ import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { NotificationModule } from '@notification/notification.module';
 import { RoutineModule } from '@routine/routine.module';
+import { StockModule } from '@stock/stock.module';
 import { UserModule } from '@user/user.module';
 
 @Module({
@@ -41,8 +43,15 @@ import { UserModule } from '@user/user.module';
     FinanceModule,
     NotificationModule,
     RoutineModule,
+    StockModule,
     UserModule,
   ],
-  providers: [RoutineContextService, RoutineRoomService, RoutineService, RoutineTemplateService],
+  providers: [
+    RoutineContextService,
+    RoutineRoomService,
+    RoutineService,
+    RoutineStockService,
+    RoutineTemplateService,
+  ],
 })
 export class RoutineAPIModule {}

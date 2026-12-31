@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma, StockMovement } from '@db/client';
+import { OwnerType, Prisma, StockMovement, StockUnit } from '@db/client';
 import { Database } from '@shared/infra/db/Database';
 import { insertBrand, withBrands } from '@stock/data/datasource/BrandSync';
 import { readItemMovementDays, recomputeForecasts } from '@stock/data/datasource/ForecastSync';
@@ -14,8 +14,11 @@ import {
   IStockDatasource,
   MovementPlannerDatasource,
   NewBrandDatasourceParams,
+  RoutineConsumptionParams,
+  RoutineRevertContext,
   StockFilterDatasourceParams,
   StockItemWithLots,
+  StockSnapshotRow,
   UpdateStockDatasourceParams,
 } from '@stock/data/repository/datasource/IStockDatasource';
 import { ExpiringLotRow } from '@stock/domain/entity/ExpiringLot';
@@ -152,6 +155,41 @@ async function clearLeftoverDismissals(
     data: { leftover_dismissed_at: null, leftover_dismissed_quantity: null },
     where: { id: { in: lotIds }, leftover_dismissed_at: { not: null } },
   });
+}
+
+// Spec 186: the lock of a routine mark or revert. ONE statement, items in id order, so two marks never deadlock.
+async function lockItemsInOrder(tx: Prisma.TransactionClient, itemIds: string[]): Promise<void> {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT "id" FROM "stock_items" WHERE "id" = ANY(${itemIds}::text[]) ORDER BY "id" FOR UPDATE`,
+  );
+}
+async function readLockedItems(
+  tx: Prisma.TransactionClient,
+  itemIds: string[],
+): Promise<StockItemWithLots[]> {
+  const items = await tx.stockItem.findMany({
+    include: { lots: { orderBy: { id: 'asc' } } },
+    orderBy: { id: 'asc' },
+    where: { id: { in: itemIds } },
+  });
+
+  return withBrands(tx, items, false);
+}
+// The items as they are after the lot updates (the quantities of the touched lots replaced).
+function withLotQuantities(
+  items: StockItemWithLots[],
+  updates: { id: string; quantity: number }[],
+): StockItemWithLots[] {
+  const byLot = new Map(updates.map((update) => [update.id, update.quantity]));
+
+  return items.map((item) => ({
+    ...item,
+    lots: item.lots.map((lot) =>
+      byLot.has(lot.id)
+        ? { ...lot, quantity: new Prisma.Decimal(byLot.get(lot.id) as number) }
+        : lot,
+    ),
+  }));
 }
 
 @Injectable()
@@ -398,6 +436,57 @@ export class StockDatasource implements IStockDatasource {
     });
   }
 
+  // Spec 186 FR 11-13: the consumption of a routine mark, inside the caller's transaction (this joins it). A planner that throws
+  // writes nothing. The lots keep their row at quantity 0 (only purchase edits and gesture undo delete lots).
+  async applyRoutineConsumption(params: RoutineConsumptionParams): Promise<StockItemWithLots[]> {
+    const itemIds = [...new Set(params.item_ids)].sort();
+
+    return this.db.client.$transaction(async (tx) => {
+      await lockItemsInOrder(tx, itemIds);
+
+      const items = await readLockedItems(tx, itemIds);
+      const operations = params.planner(items);
+
+      if (operations.length === 0) {
+        return items;
+      }
+
+      const lots = new Map(items.flatMap((item) => item.lots).map((lot) => [lot.id, lot]));
+      const updates = new Map<string, number>();
+
+      for (const operation of operations) {
+        updates.set(operation.lot_id, operation.new_lot_quantity);
+      }
+
+      for (const [id, quantity] of updates) {
+        await tx.stockLot.update({ data: { quantity }, where: { id } });
+      }
+
+      await tx.stockMovement.createMany({
+        data: operations.map((operation) => ({
+          brand_id: lots.get(operation.lot_id)?.brand_id,
+          gesture_id: params.gesture_id,
+          item_id: operation.item_id,
+          lot_id: operation.lot_id,
+          quantity: -operation.quantity,
+          reason: 'ROUTINE' as const,
+          routine_mark_id: params.routine_mark_id,
+          routine_task_id: params.routine_task_id,
+          type: 'CONSUME' as const,
+          user_id: params.user_id,
+        })),
+      });
+      await clearLeftoverDismissals(tx, [...updates.keys()]);
+      await syncRestockRows(tx, itemIds, { clearDismissal: true });
+
+      return withLotQuantities(
+        items,
+        [...updates].map(([id, quantity]) => ({ id, quantity })),
+      );
+    });
+  }
+
+  // Spec 186 FR 14/15: the gesture is found by id (not by user: any member who can edit the routine may undo).
   async create(params: CreateStockDatasourceParams): Promise<StockItemWithLots> {
     const { brand, first_lot: firstLot, user_id: userId, ...data } = params;
 
@@ -455,6 +544,44 @@ export class StockDatasource implements IStockDatasource {
     return found !== null;
   }
 
+  async revertRoutineGesture(
+    gestureId: string,
+    planner: (context: RoutineRevertContext) => { id: string; quantity: number }[],
+  ): Promise<RoutineRevertContext> {
+    return this.db.client.$transaction(async (tx) => {
+      const movements = await tx.stockMovement.findMany({
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        where: { gesture_id: gestureId, reason: 'ROUTINE' },
+      });
+
+      if (movements.length === 0) {
+        return { items: [], movements: [] };
+      }
+
+      const itemIds = [...new Set(movements.map((movement) => movement.item_id))].sort();
+
+      await lockItemsInOrder(tx, itemIds);
+
+      const items = await readLockedItems(tx, itemIds);
+      const updates = planner({ items, movements });
+
+      for (const update of updates) {
+        await tx.stockLot.update({ data: { quantity: update.quantity }, where: { id: update.id } });
+      }
+
+      await tx.stockMovement.deleteMany({
+        where: { gesture_id: gestureId, reason: 'ROUTINE' },
+      });
+      await clearLeftoverDismissals(
+        tx,
+        updates.map((update) => update.id),
+      );
+      await syncRestockRows(tx, itemIds, { clearDismissal: false });
+
+      return { items: withLotQuantities(items, updates), movements };
+    });
+  }
+
   // Spec 123 FR 14: the items of the owners whose forecast was not computed today (stock-only items have none).
   async findByLotId(lotId: string): Promise<null | StockItemWithLots> {
     const lot = await this.db.client.stockLot.findUnique({
@@ -463,6 +590,27 @@ export class StockDatasource implements IStockDatasource {
     });
 
     return lot ? this.findById(lot.item_id) : null;
+  }
+
+  async findByNameKeys(
+    owner: OwnerType,
+    ownerId: string,
+    names: string[],
+  ): Promise<{ description: string; id: string; unit: StockUnit }[]> {
+    if (names.length === 0) {
+      return [];
+    }
+
+    return this.db.client.$queryRaw<
+      { description: string; id: string; unit: StockUnit }[]
+    >(Prisma.sql`
+      SELECT i."id" AS "id", i."description" AS "description", i."unit" AS "unit"
+      FROM "stock_items" i
+      WHERE i."owner" = ${owner}::"OwnerType" AND i."owner_id" = ${ownerId}
+        AND lower(immutable_unaccent(trim(i."description"))) IN (
+          SELECT lower(immutable_unaccent(trim(n))) FROM unnest(${names}::text[]) AS n)
+      ORDER BY i."id"
+    `);
   }
 
   async findFirstDiscardDate(owners: OwnerAccess[]): Promise<Date | null> {
@@ -684,6 +832,27 @@ export class StockDatasource implements IStockDatasource {
         true,
       ),
     );
+  }
+
+  async findSnapshots(ids: string[], owners?: OwnerAccess[]): Promise<StockSnapshotRow[]> {
+    if (ids.length === 0 || owners?.length === 0) {
+      return [];
+    }
+
+    return this.db.client.stockItem.findMany({
+      select: {
+        description: true,
+        forecast_empty_date: true,
+        forecast_status: true,
+        id: true,
+        lots: { select: { quantity: true }, where: { quantity: { gt: 0 } } },
+        min_quantity: true,
+        owner: true,
+        owner_id: true,
+        unit: true,
+      },
+      where: { id: { in: ids }, ...(owners ? toOwnerWhere(owners) : {}) },
+    });
   }
 
   async setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void> {

@@ -22,6 +22,8 @@ export function toMarkData(write: RoutineMarkWrite) {
     skip_reason: write.skipReason,
     skip_reason_key: write.skipReasonKey,
     status: write.status,
+    // Spec 186: undefined leaves the stored gesture alone (a DONE -> DONE re-PUT keeps it), null clears it.
+    ...(write.stockGestureId === undefined ? {} : { stock_gesture_id: write.stockGestureId }),
     weight: write.weight,
   };
 }
@@ -41,6 +43,7 @@ export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
     skipReason: row.skip_reason,
     skipReasonKey: row.skip_reason_key as null | RoutineSkipReasonKey,
     status: row.status as RoutineMarkStatus,
+    stockGestureId: row.stock_gesture_id,
     taskId: row.task_id,
     turnUserId: row.turn_user_id,
     weight: row.weight,

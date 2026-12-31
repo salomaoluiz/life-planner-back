@@ -106,7 +106,12 @@ export class RoutineTemplateService {
       userId,
     });
 
-    return { created: created.length, items: created.map(toTaskOutput), roomsCreated, skipped };
+    return {
+      created: created.length,
+      items: created.map((task) => toTaskOutput(task)),
+      roomsCreated,
+      skipped,
+    };
   }
 
   // POST /routines with `tasks`: `templateName` only feeds the history entry, so it is not part of the use case input.

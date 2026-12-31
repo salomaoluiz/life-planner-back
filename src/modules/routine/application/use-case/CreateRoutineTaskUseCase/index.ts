@@ -13,6 +13,7 @@ import { ROUTINE_LIMITS, RoutineErrorCode, RoutineScheduleMode } from '@routine/
 import {
   IRoutineRepository,
   IRoutineRoomRepository,
+  IRoutineStockRepository,
   RoutineRotationWrite,
 } from '@routine/domain/repository';
 import { attach } from '@routine/domain/service/FloatingSchedule';
@@ -25,6 +26,7 @@ import {
   assertTaskRoom,
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
+import { assertLinks } from '@routine/domain/service/RoutineStockLinkRules';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -39,6 +41,7 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
+    @Inject('IRoutineStockRepository') private readonly stock: IRoutineStockRepository,
   ) {}
 
   async execute(params: CreateTaskInput): Promise<RoutineTaskEntity> {
@@ -87,6 +90,11 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
           : [];
 
       const weight = assertWeight({ ownerType: routine.owner, weight: input.weight });
+      // Spec 186: the links are checked before anything is written (limit, duplicates, owner, quantity); the unit is the item's.
+      const links = assertLinks(input.stockItems ?? [], input.stockFacts ?? new Map(), {
+        id: routine.ownerId,
+        type: routine.owner,
+      });
 
       if (await this.routines.existsTaskName(routine.id, input.name)) {
         throw routineRefusal(RoutineErrorCode.TASK_NAME_TAKEN, 'A task with this name exists');
@@ -110,14 +118,22 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
           ...(rotation === undefined ? {} : { rotation }),
           ...(input.scheduleMode === undefined ? {} : { scheduleMode: input.scheduleMode }),
           startDate,
+          ...(input.stockMode === undefined ? {} : { stockMode: input.stockMode }),
           time,
           ...(weight === undefined ? {} : { weight }),
         },
         input.userId,
       );
+      const stockLinks = links.map((link, position) => ({ ...link, position }));
+
+      if (stockLinks.length > 0) {
+        await this.stock.replaceLinks(created.id, stockLinks);
+      }
+
+      const withLinks = { ...created, stockLinks };
 
       // The view of a task counting from the last time done carries its open date (no mark exists yet).
-      return floating ? attach(created, []) : created;
+      return floating ? attach(withLinks, []) : withLinks;
     });
   }
 

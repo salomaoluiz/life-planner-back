@@ -5,7 +5,11 @@ import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyM
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
 import { GetCategoriesUseCase } from '@finance/application/use-case/GetCategoriesUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
+import { GetRoutineStockLabelsUseCase } from '@routine/application/use-case/GetRoutineStockLabelsUseCase';
+import { GetTasksStockDemandsUseCase } from '@routine/application/use-case/GetTasksStockDemandsUseCase';
+import { RemoveStockLinksUseCase } from '@routine/application/use-case/RemoveStockLinksUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { Database } from '@shared/infra/db/Database';
 import { category, day, item, location, lot } from '@stock/application/mocks/stock.mocks';
 import { toStockItemView } from '@stock/application/service/StockView';
 import { CreateStockCategorySuggestionsUseCase } from '@stock/application/use-case/CreateStockCategorySuggestionsUseCase';
@@ -20,6 +24,7 @@ import { DeleteStockLocationUseCase } from '@stock/application/use-case/DeleteSt
 import { DismissLeftoverUseCase } from '@stock/application/use-case/DismissLeftoverUseCase';
 import { GetConsumptionWeeksUseCase } from '@stock/application/use-case/GetConsumptionWeeksUseCase';
 import { GetFrequentStockItemsUseCase } from '@stock/application/use-case/GetFrequentStockItemsUseCase';
+import { GetItemsStockSnapshotUseCase } from '@stock/application/use-case/GetItemsStockSnapshotUseCase';
 import { GetOwnerChangePreviewUseCase } from '@stock/application/use-case/GetOwnerChangePreviewUseCase';
 import { GetStockCategoriesUseCase } from '@stock/application/use-case/GetStockCategoriesUseCase';
 import { GetStockItemByIdUseCase } from '@stock/application/use-case/GetStockItemByIdUseCase';
@@ -29,6 +34,7 @@ import { GetStockLocationsUseCase } from '@stock/application/use-case/GetStockLo
 import { GetStockMovementsUseCase } from '@stock/application/use-case/GetStockMovementsUseCase';
 import { GetWasteUseCase } from '@stock/application/use-case/GetWasteUseCase';
 import { SetGestureExpirationUseCase } from '@stock/application/use-case/SetGestureExpirationUseCase';
+import { SetScheduledDemandsUseCase } from '@stock/application/use-case/SetScheduledDemandsUseCase';
 import { SuggestStockItemsUseCase } from '@stock/application/use-case/SuggestStockItemsUseCase';
 import { UndoStockGestureUseCase } from '@stock/application/use-case/UndoStockGestureUseCase';
 import { UpdateStockCategoryUseCase } from '@stock/application/use-case/UpdateStockCategoryUseCase';
@@ -60,16 +66,21 @@ const uses = {
   getConsumptionWeeks: GetConsumptionWeeksUseCase,
   getFamilyMembers: GetFamilyMembersUseCase,
   getFrequentStockItems: GetFrequentStockItemsUseCase,
+  getItemsStockSnapshot: GetItemsStockSnapshotUseCase,
   getOwnerChangePreview: GetOwnerChangePreviewUseCase,
+  getRoutineStockLabels: GetRoutineStockLabelsUseCase,
   getStockCategories: GetStockCategoriesUseCase,
   getStockItemById: GetStockItemByIdUseCase,
   getStockItems: GetStockItemsUseCase,
   getStockLocationById: GetStockLocationByIdUseCase,
   getStockLocations: GetStockLocationsUseCase,
   getStockMovements: GetStockMovementsUseCase,
+  getTasksStockDemands: GetTasksStockDemandsUseCase,
   getUserFamilyAccess: GetUserFamilyAccessUseCase,
   getWaste: GetWasteUseCase,
+  removeStockLinks: RemoveStockLinksUseCase,
   setGestureExpiration: SetGestureExpirationUseCase,
+  setScheduledDemands: SetScheduledDemandsUseCase,
   suggestStockItems: SuggestStockItemsUseCase,
   undoStockGesture: UndoStockGestureUseCase,
   updateStockCategory: UpdateStockCategoryUseCase,
@@ -120,10 +131,12 @@ function movement(userIdOfAuthor?: string) {
   });
 }
 
+const transaction = jest.fn(async (work: () => Promise<unknown>) => work());
 let setup: StockService;
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  useCases.getRoutineStockLabels.execute.mockResolvedValue({ links: new Map(), marks: new Map() });
   useCases.getUserFamilyAccess.execute.mockResolvedValue([{ archived: false, familyId }]);
   useCases.findUsersByIds.execute.mockResolvedValue([{ id: 'author', name: 'Ana' }]);
   useCases.getFamilyMembers.execute.mockResolvedValue([
@@ -134,6 +147,7 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       StockService,
+      { provide: Database, useValue: { runInTransaction: transaction } },
       ...Object.entries(uses).map(([name, provide]) => ({
         provide,
         useValue: useCases[name as keyof typeof uses],
@@ -144,6 +158,6 @@ beforeEach(async () => {
   setup = module.get(StockService);
 });
 
-const mocks = { accessibleOwners, catalog, familyId, movement, userId, view };
+const mocks = { accessibleOwners, catalog, familyId, movement, transaction, userId, view };
 
 export { mocks, setup, useCases };

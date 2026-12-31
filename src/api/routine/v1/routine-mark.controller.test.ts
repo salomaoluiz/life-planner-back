@@ -190,6 +190,29 @@ describe('RoutineMarkController', () => {
     );
   });
 
+  it('SHOULD put what the mark took out of the stock in the history entry (names, never ids of people)', () => {
+    const put = descriptor('setMark');
+    const extra = put.extra as (c: unknown, s: unknown) => Record<string, unknown>;
+    const withStock = {
+      ...context(),
+      response: {
+        consumption: [
+          { consumed: '0.200', description: 'Dog food', itemId: 'i-1', unit: 'kilogram' },
+          { consumed: '0.000', description: 'Soap', itemId: 'i-2', skipped: 'USER', unit: 'unit' },
+        ],
+      },
+    };
+
+    expect(extra(withStock, {})).toEqual({
+      consumption: [
+        { consumed: '0.200', name: 'Dog food', unit: 'kilogram' },
+        { consumed: '0.000', name: 'Soap', skipped: 'USER', unit: 'unit' },
+      ],
+    });
+    expect(extra(context(), {})).toEqual({});
+    expect(extra({ ...context(), response: { consumption: [] } }, {})).toEqual({});
+  });
+
   it('SHOULD record the PUT as a CREATE without a before AND an UPDATE with one, on the mark id', () => {
     const put = descriptor('setMark');
     const snapshot = { entityId: 'x' } as never;

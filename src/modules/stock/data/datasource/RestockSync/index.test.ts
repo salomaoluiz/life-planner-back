@@ -147,3 +147,17 @@ describe('FORECAST rows (spec 123 FR 15)', () => {
     expect(sqlOf(client.$executeRaw.mock.calls[0])).toContain('f."needs" OR f."wants_forecast"');
   });
 });
+
+it('SHOULD treat a SCHEDULED forecast like an OK one in both forecast conditions (spec 186)', async () => {
+  const client = tx();
+
+  await syncRestockRows(asTx(client), ['a']);
+
+  const upsert = sqlOf(client.$executeRaw.mock.calls[2]);
+
+  expect(upsert).toContain(`"forecast_status" IN ('OK', 'SCHEDULED')`);
+  expect(upsert).toContain(`"forecast_status" NOT IN ('OK', 'SCHEDULED')`);
+  expect(upsert).not.toContain(`= 'OK'`);
+  // a FORECAST row appears when the item reaches its minimum on or before the next trip
+  expect(upsert).toContain(`"forecast_min_date" <= b."next_trip"`);
+});

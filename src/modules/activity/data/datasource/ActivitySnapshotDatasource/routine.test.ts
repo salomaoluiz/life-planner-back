@@ -76,6 +76,15 @@ describe('routine snapshots', () => {
       routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
       schedule_mode: 'FROM_LAST_DONE',
       start_date: new Date('2026-12-21T00:00:00.000Z'),
+      stock_items: [
+        {
+          item: { description: 'Dog food' },
+          quantity: { toString: () => '0.200' },
+          unit: 'kilogram',
+        },
+        { item: { description: 'Soap' }, quantity: { toString: () => '2' }, unit: 'unit' },
+      ],
+      stock_mode: 'ASK',
       time_kind: 'EXACT',
       time_of_day: new Date('1970-01-01T20:00:00.000Z'),
       times_per_week: null,
@@ -93,6 +102,11 @@ describe('routine snapshots', () => {
         roomName: 'Kitchen',
         routine: 'House',
         scheduleMode: 'FROM_LAST_DONE',
+        stockItems: [
+          { name: 'Dog food', quantity: '0.200', unit: 'kilogram' },
+          { name: 'Soap', quantity: '2', unit: 'unit' },
+        ],
+        stockMode: 'ASK',
         time: '20:00',
         weekdays: 21,
         weight: 4,
@@ -116,6 +130,7 @@ describe('routine snapshots', () => {
       },
       routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
       start_date: new Date('2026-12-21T00:00:00.000Z'),
+      stock_items: [],
       time_of_day: null,
     }).read(ActivityEntityType.ROUTINE_TASK, 't-3');
 
@@ -138,6 +153,7 @@ describe('routine snapshots', () => {
       rotation: null,
       routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
       start_date: new Date('2026-12-21T00:00:00.000Z'),
+      stock_items: [],
       time_of_day: null,
     }).read(ActivityEntityType.ROUTINE_TASK, 't-4');
 
@@ -159,12 +175,16 @@ describe('routine snapshots', () => {
       routine: { name: 'Dogs', owner: 'USER', owner_id: 'u-1' },
       schedule_changed_on: new Date('2026-12-10T00:00:00.000Z'),
       start_date: new Date('2026-12-21T00:00:00.000Z'),
+      stock_items: [],
+      stock_mode: 'AUTO',
       time_of_day: null,
     }).read(ActivityEntityType.ROUTINE_TASK, 't-2');
 
     expect(snapshot?.fields).toMatchObject({
       endDate: '2027-01-01',
       scheduleChangedOn: '2026-12-10',
+      stockItems: [],
+      stockMode: 'AUTO',
       time: null,
     });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TASK, 'x')).resolves.toBeNull();

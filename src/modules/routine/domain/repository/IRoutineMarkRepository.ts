@@ -131,6 +131,8 @@ export interface RoutineMarkWrite {
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;
+  // Spec 186: undefined leaves the stored gesture alone, null clears it.
+  stockGestureId?: null | string;
   taskId: string;
   // Spec 175: null on ASSIGNEES tasks; on replace the stored value is passed again.
   turnUserId: null | string;

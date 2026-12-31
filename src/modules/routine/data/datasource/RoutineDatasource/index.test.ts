@@ -622,7 +622,7 @@ describe('RoutineDatasource', () => {
 
       expect(result).toEqual({
         routine: { id: 'r-1' },
-        tasks: [{ assignees: [], id: 't-1', rotation: null }],
+        tasks: [{ assignees: [], id: 't-1', rotation: null, stock_items: [] }],
       });
       expect(spies.routineCreate.mock.invocationCallOrder[0]).toBeLessThan(
         spies.taskCreateManyAndReturn.mock.invocationCallOrder[0],
@@ -718,7 +718,7 @@ describe('RoutineDatasource', () => {
 
       expect(String(spies.queryRaw.mock.calls[0][0].join(' '))).toContain('FOR UPDATE');
       expect(decide).toHaveBeenCalledWith({ count: 2, names: ['A', 'B'] });
-      expect(rows).toEqual([{ assignees: [], id: 't-1', rotation: null }]);
+      expect(rows).toEqual([{ assignees: [], id: 't-1', rotation: null, stock_items: [] }]);
       expect(spies.taskCreateManyAndReturn).toHaveBeenCalledTimes(1);
     });
 

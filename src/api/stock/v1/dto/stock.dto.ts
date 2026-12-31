@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { FrequencyApiSchema } from '@api/routine/v1/dto/routine.dto';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import {
   CatalogNameSchema,
@@ -195,7 +196,7 @@ const ForecastApiSchema = z.object({
   dailyRate: z.number(),
   emptyDate: DayApiSchema.nullable(),
   minDate: DayApiSchema.nullable(),
-  status: z.enum(['INSUFFICIENT_DATA', 'NO_CONSUMPTION', 'OK']),
+  status: z.enum(['INSUFFICIENT_DATA', 'NO_CONSUMPTION', 'OK', 'SCHEDULED']),
   weeklyRate: z.number(),
 });
 const LeftoverApiSchema = z.object({
@@ -290,6 +291,22 @@ export const StockItemApiSchema = z.object({
   lots: z.array(StockLotApiSchema),
   waste90d: Waste90dApiSchema.nullable(),
 });
+// Spec 186: the detail adds the routine tasks that take the item out of the stock (the list read never carries them).
+export const StockItemDetailApiSchema = StockItemApiSchema.extend({
+  routineTaskCount: z.number().int(),
+  routineTasks: z.array(
+    z.object({
+      frequency: FrequencyApiSchema,
+      quantity: z.string(),
+      routineColor: z.string(),
+      routineId: z.string(),
+      routineName: z.string(),
+      taskId: z.string(),
+      taskName: z.string(),
+      unit: StockUnitApiSchema,
+    }),
+  ),
+});
 export const ConsumptionWeeksApiSchema = z.object({
   weeks: z.array(z.object({ excluded: z.boolean(), quantity: z.number(), start: DayApiSchema })),
 });
@@ -310,6 +327,19 @@ export const StockMovementApiSchema = z.object({
   valueSource: z.enum(['ITEM_LAST', 'LOT', 'NONE']).nullable(),
   // `null` for a user who left the family, was deleted or never existed ("Ex-membro" in the UI).
   user: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  // Spec 186: the routine task behind a ROUTINE movement (`deleted` when the task or the mark is gone). Only on ROUTINE movements.
+  routine: z
+    .union([
+      z.object({
+        doneByName: z.string().nullable(),
+        dueDate: DayApiSchema,
+        routineId: z.string(),
+        taskId: z.string(),
+        taskName: z.string(),
+      }),
+      z.object({ deleted: z.literal(true) }),
+    ])
+    .optional(),
 });
 export const StockMovementResultApiSchema = z.object({
   item: StockItemApiSchema,
@@ -336,6 +366,8 @@ export const OwnerChangePreviewApiSchema = z.object({
   category: OwnerChangeSideSchema,
   location: OwnerChangeSideSchema,
   shoppingList: OwnerChangeSideSchema,
+  // Spec 186: the routine tasks that stop taking the item out when its owner changes (their routine has another owner).
+  routineLinksRemoved: z.array(z.object({ taskId: z.string(), taskName: z.string() })),
 });
 
 function toList(value: string | string[] | undefined): string[] | undefined {
@@ -613,6 +645,7 @@ export type CreateStockItemApiInput = z.infer<typeof CreateStockItemApiSchema>;
 export type CreateStockLocationApiInput = z.infer<typeof CreateStockLocationApiSchema>;
 export type CreateStockMovementApiInput = z.infer<typeof CreateStockMovementApiSchema>;
 export type StockItemApiOutput = z.infer<typeof StockItemApiSchema>;
+export type StockItemDetailApiOutput = z.infer<typeof StockItemDetailApiSchema>;
 export type StockListItemApiOutput = z.infer<typeof StockListItemApiSchema>;
 export type UpdateStockCategoryApiInput = z.infer<typeof UpdateStockCategoryApiSchema>;
 export type UpdateStockItemApiInput = z.infer<typeof UpdateStockItemApiSchema>;
@@ -635,6 +668,7 @@ export class StockCategoryListOutput extends createZodDto(StockCategoryListApiSc
 export class StockCategoryOutput extends createZodDto(StockCategoryApiSchema) {}
 export class StockCategoryTreeOutput extends createZodDto(StockCategoryTreeApiSchema) {}
 export class StockFrequentOutput extends createZodDto(StockFrequentApiSchema) {}
+export class StockItemDetailOutput extends createZodDto(StockItemDetailApiSchema) {}
 export class StockItemOutput extends createZodDto(StockItemApiSchema) {}
 export class StockItemResultOutput extends createZodDto(StockItemResultApiSchema) {}
 export class StockListItemOutput extends createZodDto(StockListItemApiSchema) {}

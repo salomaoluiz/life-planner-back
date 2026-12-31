@@ -11,6 +11,7 @@ import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   RoutineAssignmentMode,
@@ -18,11 +19,16 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineScheduleMode,
+  RoutineStockMode,
 } from '@routine/domain/enum';
 import { IRoutineMarkRepository, MarkTx, RoutineMarkWrite } from '@routine/domain/repository';
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { anchorOf } from '@routine/domain/service/FloatingSchedule';
 import { weekBounds } from '@routine/domain/service/LocalDay';
+import {
+  MarkConsumptionResult,
+  plan as planConsumption,
+} from '@routine/domain/service/MarkConsumptionPlan';
 import {
   assertDate,
   assertDoneBy,
@@ -38,12 +44,24 @@ import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { isDueOn, openDateOf, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
+import { uuidV4 } from '@shared/infra/uuid';
 import { validate } from '@shared/infra/validation';
 
 // Spec 174 FR 2-4, 10-12, 15-16: an idempotent upsert of the mark of one occurrence. The task row is locked first, so
 // two members ticking the same TIMES_PER_WEEK task cannot both pass the target.
 // Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
-export type MarkedOccurrence = { nextDueDate?: null | string } & OccurrenceData;
+// Spec 186: `stock` is what the API layer does to the stock after this write (plain data: this use case never calls stock). `consumes`
+// are taken out under `gestureId`, `revertGestureId` is given back, `links` are the task links the answer reports on.
+export type MarkedOccurrence = {
+  nextDueDate?: null | string;
+  stock: MarkStockOutcome;
+} & OccurrenceData;
+export interface MarkStockOutcome extends Omit<MarkConsumptionResult, 'gestureId'> {
+  // The gesture stored on the mark by this write; null when it did not store a new one.
+  gestureId: null | string;
+  links: RoutineTaskStockLink[];
+  mode: RoutineStockMode;
+}
 
 export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, MarkedOccurrence> {
   constructor(@Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository) {}
@@ -172,12 +190,23 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         // Spec 185: a re-PUT of the same DONE keeps its note unless the body sends one; a re-PUT with no new done day or marker
         // (a note edit) keeps who and when.
         const keptNote = done ? (existing?.note ?? null) : null;
+        // Spec 186: only the transition into DONE consumes, DONE -> SKIPPED reverts the stored gesture; the body is validated always.
+        const consumption = planConsumption({
+          after: input.status as RoutineMarkStatus,
+          before: existing?.status ?? null,
+          consumption: input.status === RoutineMarkStatus.DONE ? input.consumption : undefined,
+          existingGestureId: existing?.stockGestureId ?? null,
+          links: task.stockLinks,
+          newGestureId: uuidV4,
+          stockMode: task.stockMode,
+        });
         const kept = floating && sameDone && input.doneOn === undefined ? existing : null;
         const mark = await tx.upsert({
           ...write,
           doneById: kept && explicitDoneBy === undefined ? kept.doneById : write.doneById,
           doneOn,
           note: note === undefined ? keptNote : note,
+          stockGestureId: consumption.gestureId,
           turnUserId,
         });
 
@@ -188,6 +217,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         const after = latest !== null && latest.dueDate > mark.dueDate ? latest : mark;
 
         return {
+          consumption,
           mark,
           others,
           overrides,
@@ -224,6 +254,14 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         task: dayTask,
         ...ownerFields(task, input.dueDate, result.mark, result.overrides),
         ...(result.scheduledAfter ? { nextDueDate: openDateOf(result.scheduledAfter) } : {}),
+        stock: {
+          consumes: result.consumption.consumes,
+          gestureId: result.consumption.gestureId ?? null,
+          links: task.stockLinks,
+          mode: task.stockMode,
+          revertGestureId: result.consumption.revertGestureId,
+          skipped: result.consumption.skipped,
+        },
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });

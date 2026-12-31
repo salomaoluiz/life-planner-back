@@ -12,6 +12,7 @@ const rawItem = { id: stockEntityMock.id };
 const datasource = {
   applyGestureChange: jest.fn(),
   applyMovement: jest.fn(),
+  applyRoutineConsumption: jest.fn(),
   create: jest.fn(),
   delete: jest.fn(),
   deleteByOwner: jest.fn(),
@@ -22,6 +23,8 @@ const datasource = {
   findExpiringLots: jest.fn(),
   findFrequentItemIds: jest.fn(),
   findMovements: jest.fn(),
+  findSnapshots: jest.fn(),
+  revertRoutineGesture: jest.fn(),
   update: jest.fn(),
 };
 const spies = {

@@ -1,12 +1,18 @@
 import { AllocationLot, AllocationStep, planConsume } from '@stock/domain/service/LotAllocation';
 import { ExpirationRules, lotStatus } from '@stock/domain/service/LotExpiration';
+import { plan as planRoutine } from '@stock/domain/service/RoutineConsumePlan';
 import { fromMilli, toMilli } from '@stock/domain/service/StockQuantity';
 
 export interface ConsumeWithChoicePlan {
   consumes: AllocationStep[];
   discards: AllocationStep[];
 }
-export type ExpiredLotsChoice = 'DISCARD_THEN_VALID' | 'EXPIRED_FIRST' | 'VALID_ONLY';
+// `VALID_THEN_EXPIRED` (spec 186) is internal: the routine marks use it, it is not in the public body enum.
+export type ExpiredLotsChoice =
+  | 'DISCARD_THEN_VALID'
+  | 'EXPIRED_FIRST'
+  | 'VALID_ONLY'
+  | 'VALID_THEN_EXPIRED';
 
 function total(lots: AllocationLot[]): number {
   return lots.reduce((sum, lot) => sum + toMilli(lot.quantity), 0);
@@ -25,6 +31,17 @@ export function planConsumeWithChoice(
   const valid = withStock.filter((lot) => !expired.includes(lot));
   function consume(source: AllocationLot[], amount: number) {
     return planConsume(source, amount, rules.openedShelfLifeDays);
+  }
+
+  if (choice === 'VALID_THEN_EXPIRED') {
+    const routine = planRoutine(lots, quantity, rules, today);
+
+    return toMilli(routine.consumed) < toMilli(quantity)
+      ? undefined
+      : {
+          consumes: routine.steps.map((step) => ({ lotId: step.lotId, quantity: step.quantity })),
+          discards: [],
+        };
   }
 
   if (choice === 'EXPIRED_FIRST') {

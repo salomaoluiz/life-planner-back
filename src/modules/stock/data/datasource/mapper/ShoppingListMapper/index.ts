@@ -41,10 +41,12 @@ export class ShoppingListMapper {
             description: item.description,
             forecast: {
               dailyRate:
-                item.forecast_status === 'OK' && item.forecast_daily_rate !== null
+                hasUsableForecast(item.forecast_status) && item.forecast_daily_rate !== null
                   ? toNumber(item.forecast_daily_rate)
                   : undefined,
-              minDate: (item.forecast_status === 'OK' ? item.forecast_min_date : null) ?? undefined,
+              minDate:
+                (hasUsableForecast(item.forecast_status) ? item.forecast_min_date : null) ??
+                undefined,
               wasteRatio90d:
                 item.forecast_waste_ratio_90d === null
                   ? undefined
@@ -94,6 +96,10 @@ export class ShoppingListMapper {
   }
 }
 
+// Spec 186: a SCHEDULED forecast (the rate of the routines) counts like a learned OK one for dates and FORECAST rows.
+function hasUsableForecast(status: null | string): boolean {
+  return status === 'OK' || status === 'SCHEDULED';
+}
 function toNumber(value: { toString(): string }): number {
   return Number(value.toString());
 }

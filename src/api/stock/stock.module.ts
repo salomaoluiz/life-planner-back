@@ -36,6 +36,7 @@ import {
 } from '@api/stock/v1/stockCatalog.controller';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
+import { RoutineModule } from '@routine/routine.module';
 import { StockModule } from '@stock/stock.module';
 import { UserModule } from '@user/user.module';
 
@@ -63,7 +64,7 @@ import { UserModule } from '@user/user.module';
     MarketController,
     PurchaseController,
   ],
-  imports: [FamilyModule, FinanceModule, StockModule, UserModule],
+  imports: [FamilyModule, FinanceModule, RoutineModule, StockModule, UserModule],
   providers: [
     PurchaseService,
     ShoppingListService,
