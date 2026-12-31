@@ -28,6 +28,8 @@ export class FinanceInstallmentPlanMapper {
             targetInvoiceMonth: raw.prepayment.target_invoice_month,
           }
         : null,
+      routineId: raw.routine_id,
+      routineTaskId: raw.routine_task_id,
       totalValue: raw.total_value,
       updatedAt: raw.updated_at,
     });

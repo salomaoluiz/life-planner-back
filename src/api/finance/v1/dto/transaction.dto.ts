@@ -235,6 +235,9 @@ export const TransactionItemApiSchema = z.strictObject({
   tagIds: z.array(z.uuid()).optional(),
   // Spec 167 FR 25: the financing this row pays (`lookups.financings[financingId]`).
   financingId: z.uuid().optional(),
+  // Spec 187: the routine and task the row is linked to (`lookups.routines`, `lookups.routineTasks`).
+  routineId: z.uuid().optional(),
+  routineTaskId: z.uuid().optional(),
   // Spec 144: the trip of the row (`lookups.trips[tripId]`).
   tripId: z.uuid().optional(),
   // Spec 119: a part of a split (`lookups.splits[splitId]`); true when the row stores the header description.
@@ -315,6 +318,14 @@ export const TransactionLookupsApiSchema = z.strictObject({
       }),
     )
     .optional(),
+  // Spec 187: present only when a row is linked to a routine the caller reads (and the task of such a row).
+  routines: z
+    .record(
+      z.uuid(),
+      z.strictObject({ color: z.string(), icon: z.string(), id: z.string(), name: z.string() }),
+    )
+    .optional(),
+  routineTasks: z.record(z.uuid(), z.strictObject({ id: z.string(), name: z.string() })).optional(),
   // Spec 144: present only when a row belongs to a trip the caller reads.
   trips: z
     .record(z.uuid(), z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }))

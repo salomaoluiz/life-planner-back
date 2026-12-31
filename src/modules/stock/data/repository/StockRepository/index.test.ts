@@ -366,3 +366,20 @@ describe('routine consumption (spec 186)', () => {
     });
   });
 });
+
+describe('findRoutineConsumptionValues (spec 187)', () => {
+  it('SHOULD turn the bigint sums into numbers and give a group without value 0 BRL', async () => {
+    mocks.datasource.findRoutineConsumptionValues.mockResolvedValue([
+      { currency: 'USD', month: '2026-12', no_value_count: BigInt(0), value_cents: BigInt(100) },
+      { currency: null, month: '2026-12', no_value_count: BigInt(2), value_cents: null },
+    ]);
+
+    const params = { from: '2026-12-01', taskIds: ['t'], timeZone: 'UTC', to: '2026-12-31' };
+
+    await expect(setup.findRoutineConsumptionValues(params)).resolves.toEqual([
+      { currency: 'USD', month: '2026-12', noValueCount: 0, valueCents: 100 },
+      { currency: 'BRL', month: '2026-12', noValueCount: 2, valueCents: 0 },
+    ]);
+    expect(mocks.datasource.findRoutineConsumptionValues).toHaveBeenCalledWith(params);
+  });
+});

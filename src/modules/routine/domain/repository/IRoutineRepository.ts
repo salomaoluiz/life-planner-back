@@ -48,7 +48,11 @@ export interface IRoutineRepository {
   ): Promise<boolean>;
   existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean>;
   findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskView[]>;
+  // Spec 187: only the READABLE routines among `routineIds` (by `owners`) and, for each, the tasks among `taskIds`: ONE joined read.
+  findLookups(params: RoutineLookupsParams): Promise<RoutineLookupsRead>;
   findRoutineById(id: string): Promise<null | RoutineEntity>;
+  // Spec 187: the routine and ALL its tasks (archived included) in ONE joined read.
+  findRoutineWithTasks(id: string): Promise<null | RoutineWithTasks>;
   findSummary(routineId: string): Promise<RoutineSummaryData>;
   findTaskById(taskId: string): Promise<null | RoutineTaskEntity>;
   findTasksByRoutine(routineId: string, limit: number): Promise<RoutineTaskEntity[]>;
@@ -90,6 +94,15 @@ export interface RoomMoveStep {
     | { kind: 'CLEAR' }
     | { kind: 'CREATE'; room: { color: string; icon: string; name: string; position: number } }
     | { kind: 'EXISTING'; roomId: string };
+}
+export interface RoutineLookupsParams {
+  owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+  routineIds: string[];
+  taskIds: string[];
+}
+export interface RoutineLookupsRead {
+  routines: { color: string; icon: string; id: string; name: string }[];
+  tasks: { id: string; name: string }[];
 }
 export interface RoutineRotationWrite {
   anchorDate: string;
@@ -133,6 +146,10 @@ export interface RoutineUpdate {
   description?: null | string;
   icon?: string;
   name?: string;
+}
+export interface RoutineWithTasks {
+  routine: RoutineEntity;
+  tasks: { archived: boolean; id: string; name: string }[];
 }
 export interface RoutineWrite {
   color: string;

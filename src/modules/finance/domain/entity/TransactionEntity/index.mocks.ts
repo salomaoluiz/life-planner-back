@@ -52,6 +52,8 @@ const paramsMock: TransactionEntity = {
   refundedName: null,
   refundedPlanId: null,
   refundedTransactionId: null,
+  routineId: null,
+  routineTaskId: null,
   splitId: null,
   splitPosition: null,
   stockPurchaseId: null,

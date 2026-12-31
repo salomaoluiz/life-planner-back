@@ -38,6 +38,7 @@ import { MonthService } from '@api/finance/v1/month.service';
 import { RecurrenceProjectionController } from '@api/finance/v1/recurrence-projection.controller';
 import { RecurrenceController } from '@api/finance/v1/recurrence.controller';
 import { RecurrenceService } from '@api/finance/v1/recurrence.service';
+import { RoutineLookupsService } from '@api/finance/v1/routine-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { SplitController } from '@api/finance/v1/split.controller';
 import { SplitService } from '@api/finance/v1/split.service';
@@ -58,6 +59,7 @@ import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
 import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
+import { RoutineModule } from '@routine/routine.module';
 import { TravelModule } from '@travel/travel.module';
 import { UserModule } from '@user/user.module';
 
@@ -96,6 +98,8 @@ import { UserModule } from '@user/user.module';
     FinanceModule,
     InvestmentModule,
     NotificationModule,
+    // Spec 187: the routine MODULE (never `RoutineAPIModule`: no circular API-module imports) for `GetRoutineLookupsUseCase`.
+    RoutineModule,
     TravelModule,
     UserModule,
   ],
@@ -103,6 +107,7 @@ import { UserModule } from '@user/user.module';
     AccountService,
     TripLinkService,
     TripLookupsService,
+    RoutineLookupsService,
     CardCreditService,
     CategoryIconService,
     FxRateService,

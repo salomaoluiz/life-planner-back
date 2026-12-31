@@ -23,6 +23,7 @@ const datasource = {
   findExpiringLots: jest.fn(),
   findFrequentItemIds: jest.fn(),
   findMovements: jest.fn(),
+  findRoutineConsumptionValues: jest.fn(),
   findSnapshots: jest.fn(),
   revertRoutineGesture: jest.fn(),
   update: jest.fn(),

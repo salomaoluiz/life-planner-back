@@ -23,6 +23,9 @@ interface IInstallmentPlanEntity {
   owner: OwnerType;
   ownerId: string;
   prepayment?: null | PlanPrepaymentSummary;
+  // Spec 187: the routine (and optional task) the row is linked to.
+  routineId?: null | string;
+  routineTaskId?: null | string;
   totalValue: number;
   updatedAt: Date;
 }
@@ -44,6 +47,8 @@ class InstallmentPlanEntity {
   ownerId: string;
   // The prepayment of the plan (spec 032), when there is one.
   prepayment: null | PlanPrepaymentSummary;
+  routineId: null | string;
+  routineTaskId: null | string;
   // The total used for the last split; use cases report the SUM of the installments instead.
   totalValue: number;
   updatedAt: Date;
@@ -62,6 +67,8 @@ class InstallmentPlanEntity {
     this.owner = params.owner;
     this.ownerId = params.ownerId;
     this.prepayment = params.prepayment ?? null;
+    this.routineId = params.routineId ?? null;
+    this.routineTaskId = params.routineTaskId ?? null;
     this.totalValue = params.totalValue;
     this.updatedAt = params.updatedAt;
   }

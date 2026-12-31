@@ -46,3 +46,17 @@ it('SHOULD map the header AND its parts, with the date as YYYY-MM-DD AND the der
   expect(split.parts.map((part) => part.id)).toEqual(['p1', 'p2']);
   expect(split.parts[0].splitId).toBe('split-1');
 });
+
+it('SHOULD map the routine and its task of the header (spec 187)', () => {
+  expect(
+    FinanceSplitMapper.toDomain({
+      ...record,
+      routine_id: 'routine-1',
+      routine_task_id: 'task-1',
+    } as never),
+  ).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
+  expect(FinanceSplitMapper.toDomain(record as never)).toMatchObject({
+    routineId: null,
+    routineTaskId: null,
+  });
+});

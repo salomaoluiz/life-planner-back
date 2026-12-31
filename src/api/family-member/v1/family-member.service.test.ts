@@ -198,6 +198,16 @@ describe('delete', () => {
     });
   });
 
+  it('SHOULD unlink the personal rows of the removed user from the family routines AND still unlink the trips (spec 187)', async () => {
+    await setup.delete(mocks.userId, 'member-id');
+
+    expect(mocks.unlinkRoutineRows.execute).toHaveBeenCalledWith({
+      familyId: mocks.familyId,
+      userId: mocks.otherUserId,
+    });
+    expect(mocks.unlinkTripRows.execute).toHaveBeenCalledTimes(1);
+  });
+
   it('SHOULD remove the assignee rows of the removed user on the family tasks (spec 173)', async () => {
     await setup.delete(mocks.userId, 'member-id');
 
@@ -261,6 +271,7 @@ describe('delete', () => {
     expect(mocks.removeFamilyAccountFavorites.execute).not.toHaveBeenCalled();
     expect(mocks.removeFamilyNotifications.execute).not.toHaveBeenCalled();
     expect(mocks.convertTravelers.execute).not.toHaveBeenCalled();
+    expect(mocks.unlinkRoutineRows.execute).not.toHaveBeenCalled();
     expect(mocks.removeRoutineAssignees.execute).not.toHaveBeenCalled();
   });
 });

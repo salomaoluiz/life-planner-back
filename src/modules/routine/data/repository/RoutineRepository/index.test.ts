@@ -19,7 +19,9 @@ const datasource = {
   existsRoutineName: jest.fn(),
   existsTaskName: jest.fn(),
   findArchivedTasks: jest.fn(),
+  findLookups: jest.fn(),
   findRoutineById: jest.fn(),
+  findRoutineWithTasks: jest.fn(),
   findSummaries: jest.fn(),
   findTaskById: jest.fn(),
   findTasksByRoutine: jest.fn(),
@@ -290,5 +292,52 @@ describe('RoutineRepository', () => {
     await repository.moveRoutine('r-1', OwnerType.FAMILY, 'fam-1', 'u1', rooms);
 
     expect(datasource.moveRoutine).toHaveBeenCalledWith('r-1', 'FAMILY', 'fam-1', 'u1', rooms);
+  });
+
+  it('SHOULD map the routine with its tasks AND flag the archived ones (spec 187)', async () => {
+    const repository = await setup();
+
+    datasource.findRoutineWithTasks.mockResolvedValueOnce({
+      ...routineRow,
+      tasks: [
+        { archived_at: null, id: 't-1', name: 'Vet' },
+        { archived_at: at, id: 't-2', name: 'Old' },
+      ],
+    });
+    datasource.findRoutineWithTasks.mockResolvedValueOnce(null);
+
+    await expect(repository.findRoutineWithTasks('r-1')).resolves.toMatchObject({
+      routine: { id: 'r-1' },
+      tasks: [
+        { archived: false, id: 't-1', name: 'Vet' },
+        { archived: true, id: 't-2', name: 'Old' },
+      ],
+    });
+    await expect(repository.findRoutineWithTasks('r-2')).resolves.toBeNull();
+  });
+
+  it('SHOULD flatten the lookups of the routines AND their tasks (spec 187)', async () => {
+    const repository = await setup();
+
+    datasource.findLookups.mockResolvedValue([
+      {
+        color: '#4F5BD5',
+        icon: 'home',
+        id: 'r-1',
+        name: 'House',
+        tasks: [{ id: 't-1', name: 'Vet' }],
+      },
+      { color: '#111111', icon: 'tools', id: 'r-2', name: 'Car', tasks: [] },
+    ]);
+
+    await expect(
+      repository.findLookups({ owners: [], routineIds: ['r-1', 'r-2'], taskIds: ['t-1'] }),
+    ).resolves.toEqual({
+      routines: [
+        { color: '#4F5BD5', icon: 'home', id: 'r-1', name: 'House' },
+        { color: '#111111', icon: 'tools', id: 'r-2', name: 'Car' },
+      ],
+      tasks: [{ id: 't-1', name: 'Vet' }],
+    });
   });
 });

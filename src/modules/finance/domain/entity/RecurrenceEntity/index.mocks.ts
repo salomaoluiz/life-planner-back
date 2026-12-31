@@ -34,6 +34,8 @@ const paramsMock: RecurrenceEntity = {
   owner: OwnerType.USER,
   ownerId: 'owner-uuid-1',
   projected: false,
+  routineId: null,
+  routineTaskId: null,
   skippedNumbers: [],
   startDate: '2026-10-05',
   status: RecurrenceStatus.ACTIVE,

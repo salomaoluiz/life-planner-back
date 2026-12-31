@@ -58,6 +58,8 @@ class RecurrenceEntityFixture {
       owner: OwnerType.USER,
       ownerId: faker.string.uuid(),
       projected: false,
+      routineId: null,
+      routineTaskId: null,
       skippedNumbers: [],
       startDate: '2026-10-05',
       status: RecurrenceStatus.ACTIVE,

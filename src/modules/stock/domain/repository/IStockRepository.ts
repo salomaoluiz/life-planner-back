@@ -60,6 +60,19 @@ export interface RoutineConsumptionInput {
   routineTaskId: string;
   userId: string;
 }
+export interface RoutineConsumptionValueGroup {
+  currency: string;
+  month: string;
+  // Movements without a value (no lot price, no last price, or written before spec 187).
+  noValueCount: number;
+  valueCents: number;
+}
+export interface RoutineConsumptionValuesParams {
+  from: string;
+  taskIds: string[];
+  timeZone: string;
+  to: string;
+}
 export interface RoutineRevertResult {
   // The items of the gesture as they are after the revert (empty when the gesture has no routine movement).
   items: StockEntity[];
@@ -146,6 +159,10 @@ export type IStockRepository = {
     gestureId: string,
     guard?: (items: StockEntity[]) => void,
   ): Promise<RoutineRevertResult>;
+  // Spec 187: the value of the routine CONSUME movements of the tasks, grouped by local month and currency (ONE statement).
+  findRoutineConsumptionValues(
+    params: RoutineConsumptionValuesParams,
+  ): Promise<RoutineConsumptionValueGroup[]>;
   // Spec 123 FR 25: stores (or, with null, clears) the dismissed leftover of the lot.
   setLeftoverDismissal(lotId: string, quantity: null | number): Promise<void>;
   update(params: UpdateStockRepositoryParams): Promise<StockEntity>;

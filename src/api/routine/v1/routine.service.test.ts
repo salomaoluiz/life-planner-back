@@ -5,6 +5,7 @@ import { RoutineTemplateService } from '@api/routine/v1/routine-template.service
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
+import { CountRoutineRowsUseCase } from '@finance/application/use-case/CountRoutineRowsUseCase';
 import { GetCategoryIconsUseCase } from '@finance/application/use-case/GetCategoryIconsUseCase';
 import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
 import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
@@ -67,6 +68,7 @@ const spies = {
   accept: jest.fn(),
   balance: jest.fn(),
   cancel: jest.fn(),
+  countRows: jest.fn(),
   createEvents: jest.fn(),
   createRoutine: jest.fn(),
   createSwap: jest.fn(),
@@ -134,6 +136,7 @@ async function setup(): Promise<RoutineService> {
   spies.refs.mockResolvedValue(new Map());
   spies.notificationUsers.mockResolvedValue([]);
   spies.mutes.mockResolvedValue(new Set());
+  spies.countRows.mockResolvedValue({ byTask: {}, total: 0 });
   stockSpies.applyMark.mockResolvedValue({ restored: null, results: [] });
   stockSpies.facts.mockResolvedValue(undefined);
   stockSpies.relink.mockResolvedValue([]);
@@ -189,6 +192,7 @@ async function setup(): Promise<RoutineService> {
       { provide: SkipTaskMarksBatchUseCase, useValue: { execute: spies.skipBatch } },
       { provide: RoutineStockService, useValue: stockSpies },
       { provide: RoutineTemplateService, useValue: { createWithTasks: spies.templateCreate } },
+      { provide: CountRoutineRowsUseCase, useValue: { execute: spies.countRows } },
     ],
   }).compile();
 
@@ -301,6 +305,27 @@ describe('RoutineService', () => {
     expect(detail.item).toMatchObject({ archivedAt: null, markCount: 6 });
     expect(detail.tasks[0].markCount).toBe(6);
     expect(detail.muted).toBe(false);
+  });
+
+  it('SHOULD add linkedExpenseCount to the routine AND to each task from ONE count call, 0 for a task with no rows (spec 187)', async () => {
+    const service = await setup();
+
+    spies.getRoutine.mockResolvedValue({
+      archivedTasks: [],
+      item: { ...summary(), markCount: 0 },
+      tasks: [
+        { ...taskFixture({ id: 'task-1' }), history: null, markCount: 0 },
+        { ...taskFixture({ id: 'task-2' }), history: null, markCount: 0 },
+      ],
+    });
+    spies.countRows.mockResolvedValue({ byTask: { 'task-1': 2 }, total: 3 });
+
+    const detail = await service.get('user-1', 'routine-1');
+
+    expect(spies.countRows).toHaveBeenCalledTimes(1);
+    expect(spies.countRows).toHaveBeenCalledWith({ routineId: 'routine-1' });
+    expect(detail.item.linkedExpenseCount).toBe(3);
+    expect(detail.tasks.map((task) => task.linkedExpenseCount)).toEqual([2, 0]);
   });
 
   it('SHOULD say the detail is muted only for the viewer (spec 180 decision 10)', async () => {

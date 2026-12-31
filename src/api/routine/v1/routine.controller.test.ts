@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { ACTIVITY_METADATA } from '@api/activity/ActivityRecorder';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
+import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
@@ -103,6 +104,7 @@ describe('RoutineTaskController', () => {
       RoutineBalanceController,
       RoutineMarkController,
       RoutineTaskController,
+      RoutineExpenseController,
       RoutineController,
     ]);
   });

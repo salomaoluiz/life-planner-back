@@ -52,6 +52,8 @@ describe('FinanceTransactionMapper.toDomain', () => {
       refundedName: null,
       refundedPlanId: null,
       refundedTransactionId: null,
+      routineId: null,
+      routineTaskId: null,
       splitId: null,
       splitPosition: null,
       stockPurchaseId: null,
@@ -244,4 +246,18 @@ it('SHOULD map the split of a part and the inherited description (spec 119)', ()
 
   expect(part.splitId).toBe('split-1');
   expect(part.descriptionInherited).toBe(true);
+});
+
+it('SHOULD map the routine and its task, and default both to null (spec 187)', () => {
+  const linked = FinanceTransactionMapper.toDomain({
+    ...mocks.raw,
+    routine_id: 'routine-1',
+    routine_task_id: 'task-1',
+  });
+
+  expect(linked).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
+  expect(FinanceTransactionMapper.toDomain(mocks.raw)).toMatchObject({
+    routineId: null,
+    routineTaskId: null,
+  });
 });

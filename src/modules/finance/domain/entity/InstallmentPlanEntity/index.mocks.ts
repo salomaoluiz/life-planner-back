@@ -18,6 +18,8 @@ const paramsMock: InstallmentPlanEntity = {
   owner: OwnerType.USER,
   ownerId: 'owner-uuid-1',
   prepayment: null,
+  routineId: null,
+  routineTaskId: null,
   totalValue: 512000,
   updatedAt: new Date('2026-10-04T13:00:00.000Z'),
 };

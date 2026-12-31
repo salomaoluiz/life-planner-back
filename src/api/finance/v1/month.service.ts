@@ -8,6 +8,7 @@ import { FinancingLookupsService } from '@api/finance/v1/financing-lookups.servi
 import { toMonthInboxOutput } from '@api/finance/v1/inbox-projection-output';
 import { toDetailOutput } from '@api/finance/v1/invoice.service';
 import { toProjectedOutput } from '@api/finance/v1/recurrence.service';
+import { RoutineLookupsService } from '@api/finance/v1/routine-lookups.service';
 import { SplitLookupsService } from '@api/finance/v1/split-lookups.service';
 import { toTransactionItem, toTransactionLookups } from '@api/finance/v1/transaction.service';
 import { TransferLookupsService } from '@api/finance/v1/transfer-lookups.service';
@@ -52,6 +53,7 @@ export class MonthService {
     private readonly splitLookupsService: SplitLookupsService,
     private readonly transferLookupsService: TransferLookupsService,
     private readonly tripLookupsService: TripLookupsService,
+    private readonly routineLookupsService: RoutineLookupsService,
     private readonly financingLookupsService: FinancingLookupsService,
   ) {}
 
@@ -191,10 +193,14 @@ export class MonthService {
           await this.financingLookupsService.attach(
             accessibleOwners,
             page.items,
-            await this.tripLookupsService.attach(
+            await this.routineLookupsService.attach(
               accessibleOwners,
               page.items,
-              toTransactionLookups(page.items),
+              await this.tripLookupsService.attach(
+                accessibleOwners,
+                page.items,
+                toTransactionLookups(page.items),
+              ),
             ),
           ),
         ),

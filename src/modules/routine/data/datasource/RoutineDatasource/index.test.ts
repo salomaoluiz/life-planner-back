@@ -853,4 +853,43 @@ describe('RoutineDatasource', () => {
       });
     });
   });
+
+  describe('spec 187 reads', () => {
+    it('SHOULD read the routine with all its tasks in ONE joined statement', async () => {
+      const datasource = await setup();
+
+      spies.routineFindUnique.mockResolvedValue({ id: 'r-1', tasks: [] });
+
+      await expect(datasource.findRoutineWithTasks('r-1')).resolves.toEqual({
+        id: 'r-1',
+        tasks: [],
+      });
+      expect(spies.routineFindUnique).toHaveBeenCalledTimes(1);
+      expect(spies.routineFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ relationLoadStrategy: 'join', where: { id: 'r-1' } }),
+      );
+    });
+
+    it('SHOULD read the lookups in ONE joined statement limited to the readable owners AND the asked tasks', async () => {
+      const datasource = await setup();
+
+      spies.routineFindMany.mockResolvedValue([]);
+
+      await datasource.findLookups({ owners, routineIds: ['r-1'], taskIds: ['t-1'] });
+
+      expect(spies.routineFindMany).toHaveBeenCalledTimes(1);
+
+      const query = spies.routineFindMany.mock.calls[0][0];
+
+      expect(query.relationLoadStrategy).toBe('join');
+      expect(query.where).toEqual({
+        id: { in: ['r-1'] },
+        OR: [
+          { owner: 'USER', owner_id: 'u1' },
+          { owner: 'FAMILY', owner_id: 'fam-1' },
+        ],
+      });
+      expect(query.select.tasks.where).toEqual({ id: { in: ['t-1'] } });
+    });
+  });
 });

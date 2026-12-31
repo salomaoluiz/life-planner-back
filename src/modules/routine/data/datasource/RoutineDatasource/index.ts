@@ -12,9 +12,11 @@ import {
   RoutineCountRow,
   RoutineListQuery,
   RoutineListRow,
+  RoutineLookupsRow,
   RoutineRow,
   RoutineSummaryRow,
   RoutineTaskRow,
+  RoutineWithTasksRow,
   TASK_INCLUDE,
 } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
@@ -455,8 +457,46 @@ export class RoutineDatasource implements IRoutineDatasource {
     return rows as ArchivedTaskRow[];
   }
 
+  // Spec 187: ONE joined read; the tasks asked for are only returned under a routine the owners can read.
+  async findLookups(params: {
+    owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[];
+    routineIds: string[];
+    taskIds: string[];
+  }): Promise<RoutineLookupsRow[]> {
+    return this.db.client.routine.findMany({
+      orderBy: { id: 'asc' },
+      relationLoadStrategy: 'join',
+      select: {
+        color: true,
+        icon: true,
+        id: true,
+        name: true,
+        tasks: {
+          orderBy: { id: 'asc' },
+          select: { id: true, name: true },
+          where: { id: { in: params.taskIds } },
+        },
+      },
+      where: {
+        id: { in: params.routineIds },
+        OR: params.owners.map((access) => ({ owner: access.owner, owner_id: access.ownerId })),
+      },
+    });
+  }
+
   async findRoutineById(id: string): Promise<null | RoutineRow> {
     return this.db.client.routine.findUnique({ where: { id } });
+  }
+
+  // Spec 187: the routine and all its tasks (archived included) in ONE joined read.
+  async findRoutineWithTasks(id: string): Promise<null | RoutineWithTasksRow> {
+    return this.db.client.routine.findUnique({
+      include: {
+        tasks: { orderBy: { id: 'asc' }, select: { archived_at: true, id: true, name: true } },
+      },
+      relationLoadStrategy: 'join',
+      where: { id },
+    });
   }
 
   // One query for the task count, the first 3 names and the assignee union of every routine in `routineIds`.

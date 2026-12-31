@@ -180,6 +180,27 @@ async function routineTaskMarks(client: PrismaClient, id: string): Promise<Activ
     signature: `${row.status}:${row.skip_reason_key ?? ''}:${row.skip_reason ?? ''}`,
   }));
 }
+// Spec 187: the transactions linked to a routine (description, date, amount, task name); id is the routine id. The groups
+// move whole, so a link, an unlink or a task change lists every row it touched.
+async function routineExpenseLinks(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const rows = await client.financialTransaction.findMany({
+    include: { account: true, credit_card: true, routine_task: { select: { name: true } } },
+    orderBy: [{ date: 'desc' }, { id: 'asc' }],
+    where: { routine_id: id },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    amountCents: signed(row.value, row.type),
+    bookingDate: day(row.date),
+    currency: row.currency,
+    entityId: row.id,
+    entityType: ActivityEntityType.TRANSACTION,
+    label: row.description,
+    signature: row.routine_task?.name ?? '',
+    sourceName: row.account?.name ?? row.credit_card?.title ?? null,
+  }));
+}
 // Spec 185: the rooms of an owner in order (a reorder); id is the owner id.
 async function routineRooms(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
   const rows = await client.routineRoom.findMany({
@@ -235,6 +256,7 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
   [ActivityGroupKind.PREPAYMENT_ROWS]: async (client, id) =>
     transactions(client, { prepayment_id: id }),
   [ActivityGroupKind.RECURRENCE_ROWS]: recurrenceRows,
+  [ActivityGroupKind.ROUTINE_EXPENSE_LINKS]: routineExpenseLinks,
   [ActivityGroupKind.ROUTINE_ROOMS]: routineRooms,
   [ActivityGroupKind.ROUTINE_TASK_MARKS]: routineTaskMarks,
   [ActivityGroupKind.ROUTINE_TASKS]: routineTasks,

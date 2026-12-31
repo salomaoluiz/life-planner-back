@@ -174,8 +174,11 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
       if (params.new_series) {
         const created = await tx.financialRecurrence.create({
           // Spec 144 rule 3: the series born from a THIS_AND_NEXT split of a linked series keeps its trip.
+          // Spec 187: and its routine and task (the continuation of the same linked series).
           data: {
             ...params.new_series,
+            routine_id: source.routine_id,
+            routine_task_id: source.routine_task_id,
             trip_booking_id: source.trip_booking_id,
             trip_id: source.trip_id,
           },

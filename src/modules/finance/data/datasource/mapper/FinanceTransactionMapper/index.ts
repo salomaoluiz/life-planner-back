@@ -98,6 +98,8 @@ export class FinanceTransactionMapper {
       refundedName: raw.refunded_transaction?.description ?? raw.refunded_plan?.description ?? null,
       refundedPlanId: raw.refunded_plan_id,
       refundedTransactionId: raw.refunded_transaction_id,
+      routineId: raw.routine_id,
+      routineTaskId: raw.routine_task_id,
       splitId: raw.split_id,
       splitPosition: raw.split_position,
       stockPurchaseId: raw.stock_purchase_id,

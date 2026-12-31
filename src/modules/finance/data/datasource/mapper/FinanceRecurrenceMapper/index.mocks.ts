@@ -33,6 +33,8 @@ const rawRecurrenceMock: FinancialRecurrenceWithRelations = {
   owner: 'USER',
   owner_id: faker.string.uuid(),
   projected: false,
+  routine_id: null,
+  routine_task_id: null,
   skipped_numbers: [3],
   split: false,
   start_date: new Date('2026-10-05T00:00:00.000Z'),

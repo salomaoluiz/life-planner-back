@@ -2,6 +2,7 @@ import TransactionEntityFixture from '@finance/domain/entity/mocks/TransactionEn
 import { SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+import { toTransactionItem } from './transaction.service';
 import { mocks, setup, spies } from './transaction.service.mocks';
 
 describe('create', () => {
@@ -619,5 +620,57 @@ describe('financing payment rows (spec 167)', () => {
       financingIds: ['financing-1'],
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+});
+
+describe('toTransactionItem routine link (spec 187)', () => {
+  it('SHOULD omit routineId and routineTaskId when null AND include both when set', () => {
+    const plain = toTransactionItem(new TransactionEntityFixture().build());
+
+    expect(plain.routineId).toBeUndefined();
+    expect(plain.routineTaskId).toBeUndefined();
+
+    const linked = toTransactionItem({
+      ...new TransactionEntityFixture().build(),
+      routineId: 'routine-1',
+      routineTaskId: 'task-1',
+    });
+
+    expect(linked).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
+  });
+});
+
+describe('routine lookups (spec 187 rule 20)', () => {
+  it('SHOULD attach the routine lookups ONCE per request on the list, by id AND after create, with the trip lookups as the base', async () => {
+    const attached = { ...mocks.transactionLookups, routines: {}, routineTasks: {} };
+    spies.routineLookupsService.attach.mockResolvedValue(attached as never);
+
+    const list = await setup.findAll(mocks.userId);
+    const single = await setup.findById(mocks.userId, mocks.transactionResult.id);
+
+    expect(spies.routineLookupsService.attach).toHaveBeenCalledTimes(2);
+    expect(spies.routineLookupsService.attach).toHaveBeenCalledWith(
+      mocks.accessibleOwners,
+      expect.any(Array),
+      expect.any(Object),
+    );
+    expect(list.lookups).toMatchObject({ routines: {}, routineTasks: {} });
+    expect(single.lookups).toMatchObject({ routines: {}, routineTasks: {} });
+  });
+});
+
+describe('toTransactionItem routine link (spec 187)', () => {
+  it('SHOULD include the routine and the task WHEN set AND omit both keys WHEN null', () => {
+    const linked = toTransactionItem({
+      ...new TransactionEntityFixture().build(),
+      routineId: 'routine-1',
+      routineTaskId: 'task-1',
+    });
+    const plain = toTransactionItem(new TransactionEntityFixture().build());
+
+    expect(linked).toMatchObject({ routineId: 'routine-1', routineTaskId: 'task-1' });
+    expect(plain.routineId).toBeUndefined();
+    expect(plain.routineTaskId).toBeUndefined();
+    expect(JSON.stringify(plain)).not.toContain('routine');
   });
 });

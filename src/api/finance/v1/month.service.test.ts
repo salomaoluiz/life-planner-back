@@ -409,3 +409,16 @@ describe('upcoming items (spec 172)', () => {
     );
   });
 });
+
+describe('routine lookups (spec 187 rule 20)', () => {
+  it('SHOULD attach the routine lookups ONCE for the rows of the month', async () => {
+    const attached = { accounts: {}, categories: {}, creditCards: {}, routines: {}, tags: {} };
+
+    spies.routineLookupsService.attach.mockResolvedValueOnce(attached as never);
+
+    const result = await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
+
+    expect(spies.routineLookupsService.attach).toHaveBeenCalledTimes(1);
+    expect(result.lookups).toBe(attached);
+  });
+});

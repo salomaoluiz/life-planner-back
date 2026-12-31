@@ -54,6 +54,8 @@ export class FinanceRecurrenceMapper {
       owner: OwnerType[raw.owner],
       ownerId: raw.owner_id,
       projected: raw.projected,
+      routineId: raw.routine_id,
+      routineTaskId: raw.routine_task_id,
       skippedNumbers: raw.skipped_numbers,
       startDate,
       status: RecurrenceStatus[raw.status],

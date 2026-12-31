@@ -15,9 +15,12 @@ import {
   RoomMoveStep,
   RoutineListParams,
   RoutineListRow,
+  RoutineLookupsParams,
+  RoutineLookupsRead,
   RoutineTaskUpdate,
   RoutineTaskWrite,
   RoutineUpdate,
+  RoutineWithTasks,
   RoutineWrite,
 } from '@routine/domain/repository';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
@@ -112,10 +115,34 @@ export class RoutineRepository implements IRoutineRepository {
     return rows.map(toArchivedView);
   }
 
+  async findLookups(params: RoutineLookupsParams): Promise<RoutineLookupsRead> {
+    const rows = await this.datasource.findLookups(params);
+
+    return {
+      routines: rows.map(({ color, icon, id, name }) => ({ color, icon, id, name })),
+      tasks: rows.flatMap((row) => row.tasks),
+    };
+  }
+
   async findRoutineById(id: string): Promise<null | RoutineEntity> {
     const row = await this.datasource.findRoutineById(id);
 
     return row ? toRoutineEntity(row) : null;
+  }
+
+  async findRoutineWithTasks(id: string): Promise<null | RoutineWithTasks> {
+    const row = await this.datasource.findRoutineWithTasks(id);
+
+    return row
+      ? {
+          routine: toRoutineEntity(row),
+          tasks: row.tasks.map((task) => ({
+            archived: task.archived_at !== null,
+            id: task.id,
+            name: task.name,
+          })),
+        }
+      : null;
   }
 
   async findSummary(routineId: string): Promise<RoutineSummaryData> {

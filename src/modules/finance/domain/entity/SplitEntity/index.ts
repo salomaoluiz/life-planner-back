@@ -23,6 +23,9 @@ interface ISplitEntity {
   parts: TransactionEntity[];
   recurrenceId: null | string;
   updatedAt: Date;
+  // Spec 187: the routine (and optional task) the row is linked to.
+  routineId?: null | string;
+  routineTaskId?: null | string;
   // Spec 120 FR 40: the purchase that owns the split (read-only in finance).
   stockPurchaseId?: null | string;
 }
@@ -45,6 +48,8 @@ class SplitEntity {
   paid: boolean | null;
   parts: TransactionEntity[];
   recurrenceId: null | string;
+  routineId: null | string;
+  routineTaskId: null | string;
   stockPurchaseId: null | string;
   // Magnitude of the net (FR 13) and its direction.
   total: number;
@@ -68,6 +73,8 @@ class SplitEntity {
     this.paid = params.paid;
     this.parts = params.parts;
     this.recurrenceId = params.recurrenceId;
+    this.routineId = params.routineId ?? null;
+    this.routineTaskId = params.routineTaskId ?? null;
     this.stockPurchaseId = params.stockPurchaseId ?? null;
     this.total = totalOf(params.parts);
     this.type = typeOf(params.parts);

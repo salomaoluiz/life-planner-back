@@ -841,6 +841,112 @@ describe('Method applyRoutineConsumption (spec 186)', () => {
     expect(Number(items[0].lots[0].quantity)).toBe(1.5);
   });
 
+  describe('value of the movements (spec 187)', () => {
+    function step(item: string, lot: string, quantity: number) {
+      return { item_id: item, lot_id: lot, new_lot_quantity: 0, quantity };
+    }
+
+    it('SHOULD value 0.2 kg of a lot priced 3120 cents/kg at 624 cents with the source LOT', async () => {
+      spies.stockFindMany.mockResolvedValue([
+        {
+          id: 'a-item',
+          lots: [
+            {
+              brand_id: 'brand',
+              currency: 'BRL',
+              id: 'lot-a',
+              item_id: 'a-item',
+              quantity: 2,
+              unit_price_cents: 3120,
+            },
+          ],
+          unit: 'KG',
+        },
+      ]);
+
+      await setup.applyRoutineConsumption({
+        ...params,
+        item_ids: ['a-item'],
+        planner: () => [step('a-item', 'lot-a', 0.2)],
+      });
+
+      expect(spies.movementCreateMany.mock.calls[0][0].data).toEqual([
+        expect.objectContaining({ currency: 'BRL', value_cents: 624, value_source: 'LOT' }),
+      ]);
+      expect(spies.priceFindMany).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD value from the last paid price of the item WHEN the lot has no price', async () => {
+      spies.stockFindMany.mockResolvedValue([
+        {
+          id: 'a-item',
+          lots: [lotRow('lot-a', 'a-item', 2)],
+          unit: 'KG',
+        },
+      ]);
+      spies.priceFindMany.mockResolvedValue([
+        { brand_id: 'brand', currency: 'USD', item_id: 'a-item', unit_price_cents: 1000 },
+      ]);
+
+      await setup.applyRoutineConsumption({
+        ...params,
+        item_ids: ['a-item'],
+        planner: () => [step('a-item', 'lot-a', 0.5)],
+      });
+
+      expect(spies.movementCreateMany.mock.calls[0][0].data).toEqual([
+        expect.objectContaining({ currency: 'USD', value_cents: 500, value_source: 'ITEM_LAST' }),
+      ]);
+    });
+
+    it('SHOULD record NONE without a value WHEN there is no lot price and no history', async () => {
+      await setup.applyRoutineConsumption({
+        ...params,
+        planner: () => [step('a-item', 'lot-a', 0.5)],
+      });
+
+      const [row] = spies.movementCreateMany.mock.calls[0][0].data;
+
+      expect(row.value_source).toBe('NONE');
+      expect(row.value_cents).toBeUndefined();
+      expect(row.currency).toBeUndefined();
+    });
+
+    it('SHOULD read the last prices of ALL unpriced items in ONE statement and write ONE createMany', async () => {
+      spies.stockFindMany.mockResolvedValue([
+        { id: 'a-item', lots: [lotRow('lot-a', 'a-item', 2)], unit: 'KG' },
+        { id: 'b-item', lots: [lotRow('lot-b', 'b-item', 1)], unit: 'UN' },
+      ]);
+      spies.priceFindMany.mockResolvedValue([
+        { brand_id: 'brand', currency: 'BRL', item_id: 'a-item', unit_price_cents: 1000 },
+        { brand_id: 'brand', currency: 'BRL', item_id: 'b-item', unit_price_cents: 250 },
+      ]);
+
+      await setup.applyRoutineConsumption({
+        ...params,
+        planner: () => [step('a-item', 'lot-a', 1), step('b-item', 'lot-b', 1)],
+      });
+
+      expect(spies.priceFindMany).toHaveBeenCalledTimes(1);
+      expect(spies.movementCreateMany).toHaveBeenCalledTimes(1);
+      expect(spies.movementCreateMany.mock.calls[0][0].data).toEqual([
+        expect.objectContaining({ value_cents: 1000, value_source: 'ITEM_LAST' }),
+        expect.objectContaining({ value_cents: 250, value_source: 'ITEM_LAST' }),
+      ]);
+    });
+
+    it('SHOULD never touch the value columns of a movement or lot after the write', async () => {
+      await setup.applyRoutineConsumption({
+        ...params,
+        planner: () => [step('a-item', 'lot-a', 0.5)],
+      });
+
+      for (const call of spies.lotUpdate.mock.calls) {
+        expect(Object.keys(call[0].data)).toEqual(['quantity']);
+      }
+    });
+  });
+
   it('SHOULD write nothing WHEN the planner throws', async () => {
     await expect(
       setup.applyRoutineConsumption({
@@ -910,6 +1016,44 @@ describe('Method findByNameKeys (spec 186)', () => {
 
   it('SHOULD not read WHEN there is no name', async () => {
     expect(await setup.findByNameKeys('FAMILY', 'family', [])).toEqual([]);
+    expect(spies.queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('Method findRoutineConsumptionValues (spec 187)', () => {
+  const range = { from: '2026-12-01', timeZone: 'America/Sao_Paulo', to: '2026-12-31' };
+
+  it('SHOULD group the routine consumption by month and currency in ONE statement', async () => {
+    spies.queryRaw.mockResolvedValue([
+      { currency: 'BRL', month: '2026-12', no_value_count: BigInt(1), value_cents: BigInt(724) },
+    ]);
+
+    const result = await setup.findRoutineConsumptionValues({ ...range, taskIds: ['t1'] });
+
+    expect(result).toHaveLength(1);
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+    const statement = spies.queryRaw.mock.calls[0][0];
+    const sql = statement.strings.join('?');
+
+    expect(sql).toContain(`m."type" = 'CONSUME' AND m."reason" = 'ROUTINE'`);
+    expect(sql).toContain(`to_char(m."created_at" AT TIME ZONE`);
+    expect(sql).toContain(`FILTER (WHERE m."value_source" IN ('LOT', 'ITEM_LAST'))`);
+    expect(sql).toContain(`FILTER (WHERE m."value_source" IS NULL OR m."value_source" = 'NONE')`);
+    expect(sql).toContain('GROUP BY 1, 2');
+    expect(statement.values).toEqual([
+      'America/Sao_Paulo',
+      ['t1'],
+      'America/Sao_Paulo',
+      '2026-12-01',
+      '2026-12-31',
+    ]);
+  });
+
+  it('SHOULD not read WHEN there is no task id', async () => {
+    await expect(setup.findRoutineConsumptionValues({ ...range, taskIds: [] })).resolves.toEqual(
+      [],
+    );
     expect(spies.queryRaw).not.toHaveBeenCalled();
   });
 });

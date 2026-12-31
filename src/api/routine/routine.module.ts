@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { ActivityModule } from '@activity/activity.module';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
+import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
+import { RoutineExpenseService } from '@api/routine/v1/routine-expense.service';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
@@ -16,6 +18,7 @@ import { RoutineController } from '@api/routine/v1/routine.controller';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { FamilyModule } from '@family/family.module';
 import { FinanceModule } from '@finance/finance.module';
+import { InvestmentModule } from '@investment/investment.module';
 import { NotificationModule } from '@notification/notification.module';
 import { RoutineModule } from '@routine/routine.module';
 import { StockModule } from '@stock/stock.module';
@@ -27,6 +30,8 @@ import { UserModule } from '@user/user.module';
   // The notice, swap, balance, mark and task controllers first: `routines/notices/today`, `routines/:id/notices`,
   // `routines/swap-requests`, `routines/swap-options`, `routines/balance`, `routines/day`, `routines/week`,
   // `routines/overdue`, `routines/report`, `routines/report/person/:userKey` and `routines/tasks/:taskId` are never read as `routines/:id`.
+  // Spec 187: the expense controller is before `RoutineController`, so `routines/:id/expenses[...]` and `routines/:id/expense-links/:rowId`
+  // are never read as `routines/:id`.
   controllers: [
     RoutineRoomController,
     RoutineTemplateController,
@@ -35,12 +40,14 @@ import { UserModule } from '@user/user.module';
     RoutineBalanceController,
     RoutineMarkController,
     RoutineTaskController,
+    RoutineExpenseController,
     RoutineController,
   ],
   imports: [
     ActivityModule,
     FamilyModule,
     FinanceModule,
+    InvestmentModule,
     NotificationModule,
     RoutineModule,
     StockModule,
@@ -48,6 +55,7 @@ import { UserModule } from '@user/user.module';
   ],
   providers: [
     RoutineContextService,
+    RoutineExpenseService,
     RoutineRoomService,
     RoutineService,
     RoutineStockService,

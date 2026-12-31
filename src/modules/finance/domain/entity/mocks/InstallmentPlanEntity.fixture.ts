@@ -47,6 +47,8 @@ class InstallmentPlanEntityFixture {
       owner: OwnerType.USER,
       ownerId,
       prepayment: null,
+      routineId: null,
+      routineTaskId: null,
       totalValue: 10000,
       updatedAt: faker.date.recent(),
     };
