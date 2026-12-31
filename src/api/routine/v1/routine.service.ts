@@ -508,10 +508,6 @@ export class RoutineService {
       })),
     };
   }
-        markCount: task.markCount,
-      })),
-    };
-  }
 
   // Spec 181: the Home card in ONE read. No names are resolved: the rows carry ids, task names and routine refs only.
   async home(userId: string, query: { ownerIds?: string[] }): Promise<HomeApiType> {
