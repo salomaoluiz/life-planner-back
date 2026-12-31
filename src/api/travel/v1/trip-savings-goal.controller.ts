@@ -19,10 +19,10 @@ import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam } from '@api/activity/descriptors';
 import {
-  CandidatesOutput,
   GoalBodySchema,
   GoalOutput,
   GoalQuerySchema,
+  SavingsGoalCandidatesOutput,
   TransferBodySchema,
 } from '@api/travel/v1/dto/savings-goal.dto';
 import { TripSavingsGoalService } from '@api/travel/v1/trip-savings-goal.service';
@@ -44,7 +44,7 @@ export class TripSavingsGoalController {
 
   @Get('trips/:id/savings-goal/source-candidates')
   @Header('Cache-Control', 'private, no-cache')
-  @ZodResponse({ status: 200, type: CandidatesOutput })
+  @ZodResponse({ status: 200, type: SavingsGoalCandidatesOutput })
   async candidates(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,

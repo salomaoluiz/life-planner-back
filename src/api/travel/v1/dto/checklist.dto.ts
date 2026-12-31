@@ -119,10 +119,10 @@ export type TemplatesApiType = z.infer<typeof TemplatesApiSchema>;
 export type TemplateWriteApiType = z.infer<typeof TemplateWriteApiSchema>;
 
 export class ApplyOutput extends createZodDto(ApplyApiSchema) {}
+export class ChecklistItemWriteOutput extends createZodDto(ItemWriteApiSchema) {}
 export class ChecklistOutput extends createZodDto(ChecklistApiSchema) {}
+export class ChecklistTemplateReadOutput extends createZodDto(TemplateReadApiSchema) {}
+export class ChecklistTemplatesOutput extends createZodDto(TemplatesApiSchema) {}
+export class ChecklistTemplateWriteOutput extends createZodDto(TemplateWriteApiSchema) {}
 export class ItemOnlyOutput extends createZodDto(ItemOnlyApiSchema) {}
 export class ItemsWriteOutput extends createZodDto(ItemsWriteApiSchema) {}
-export class ItemWriteOutput extends createZodDto(ItemWriteApiSchema) {}
-export class TemplateReadOutput extends createZodDto(TemplateReadApiSchema) {}
-export class TemplatesOutput extends createZodDto(TemplatesApiSchema) {}
-export class TemplateWriteOutput extends createZodDto(TemplateWriteApiSchema) {}

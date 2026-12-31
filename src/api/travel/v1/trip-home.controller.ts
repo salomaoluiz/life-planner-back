@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 
-import { HomeOutput, HomeQuerySchema } from '@api/travel/v1/dto/trip-home.dto';
+import { HomeQuerySchema, TripHomeOutput } from '@api/travel/v1/dto/trip-home.dto';
 import { TripHomeService } from '@api/travel/v1/trip-home.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -39,7 +39,7 @@ export class TripHomeController {
 
   @Get('home')
   @Header('Cache-Control', 'private, no-cache')
-  @ZodResponse({ status: 200, type: HomeOutput })
+  @ZodResponse({ status: 200, type: TripHomeOutput })
   async get(@Request() req: Req, @Query() query: Record<string, unknown>) {
     return this.tripHomeService.get(req.user.id, validate(HomeQuerySchema, query));
   }

@@ -20,10 +20,10 @@ import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import { ChecklistService } from '@api/travel/v1/checklist.service';
 import {
-  TemplateReadOutput,
-  TemplatesOutput,
+  ChecklistTemplateReadOutput,
+  ChecklistTemplatesOutput,
+  ChecklistTemplateWriteOutput,
   TemplatesQuerySchema,
-  TemplateWriteOutput,
 } from '@api/travel/v1/dto/checklist.dto';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -46,7 +46,7 @@ export class ChecklistTemplateController {
     entityType: ActivityEntityType.TRIP_CHECKLIST_TEMPLATE,
     idFrom: fromResponse('template.id'),
   })
-  @ZodResponse({ status: 201, type: TemplateWriteOutput })
+  @ZodResponse({ status: 201, type: ChecklistTemplateWriteOutput })
   async create(@Request() req: Req, @Body() body: Body) {
     return this.checklistService.createTemplate(req.user.id, body);
   }
@@ -63,13 +63,13 @@ export class ChecklistTemplateController {
   }
 
   @Get(':id')
-  @ZodResponse({ status: 200, type: TemplateReadOutput })
+  @ZodResponse({ status: 200, type: ChecklistTemplateReadOutput })
   async get(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string) {
     return this.checklistService.getTemplate(req.user.id, id);
   }
 
   @Get()
-  @ZodResponse({ status: 200, type: TemplatesOutput })
+  @ZodResponse({ status: 200, type: ChecklistTemplatesOutput })
   async list(@Request() req: Req, @Query() query: Body) {
     return this.checklistService.listTemplates(
       req.user.id,
@@ -83,7 +83,7 @@ export class ChecklistTemplateController {
     entityType: ActivityEntityType.TRIP_CHECKLIST_TEMPLATE,
     idFrom: fromParam('id'),
   })
-  @ZodResponse({ status: 200, type: TemplateWriteOutput })
+  @ZodResponse({ status: 200, type: ChecklistTemplateWriteOutput })
   async update(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: Body) {
     return this.checklistService.updateTemplate(req.user.id, id, body);
   }

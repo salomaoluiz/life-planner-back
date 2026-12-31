@@ -22,12 +22,12 @@ import { fromParam, fromResponse } from '@api/activity/descriptors';
 import { ChecklistService } from '@api/travel/v1/checklist.service';
 import {
   ApplyOutput,
+  ChecklistItemWriteOutput,
   ChecklistOutput,
   ChecklistQuerySchema,
+  ChecklistTemplateWriteOutput,
   ItemOnlyOutput,
   ItemsWriteOutput,
-  ItemWriteOutput,
-  TemplateWriteOutput,
 } from '@api/travel/v1/dto/checklist.dto';
 import { JwtPayload } from '@shared/infra/jwt/types';
 import { validate } from '@shared/infra/validation';
@@ -112,7 +112,7 @@ export class ChecklistController {
     entityType: ActivityEntityType.TRIP_CHECKLIST_TEMPLATE,
     idFrom: fromResponse('template.id'),
   })
-  @ZodResponse({ status: 201, type: TemplateWriteOutput })
+  @ZodResponse({ status: 201, type: ChecklistTemplateWriteOutput })
   async saveAsTemplate(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,
@@ -134,7 +134,7 @@ export class ChecklistController {
     entityType: ActivityEntityType.TRIP_CHECKLIST_ITEM,
     idFrom: fromParam('itemId'),
   })
-  @ZodResponse({ status: 200, type: ItemWriteOutput })
+  @ZodResponse({ status: 200, type: ChecklistItemWriteOutput })
   async updateItem(
     @Request() req: Req,
     @Param('itemId', ParseUUIDPipe) itemId: string,
