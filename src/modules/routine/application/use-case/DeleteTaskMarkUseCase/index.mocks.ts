@@ -12,6 +12,7 @@ export const tx = {
   expireOpenRequests: jest.fn(),
   find: jest.fn(),
   findOverride: jest.fn(),
+  latest: jest.fn(),
   upsert: jest.fn(),
 };
 

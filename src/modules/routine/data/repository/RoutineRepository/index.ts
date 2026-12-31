@@ -12,6 +12,7 @@ import {
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   IRoutineRepository,
+  RoomMoveStep,
   RoutineListParams,
   RoutineListRow,
   RoutineTaskUpdate,
@@ -160,8 +161,11 @@ export class RoutineRepository implements IRoutineRepository {
     owner: OwnerType,
     ownerId: string,
     assigneeUserId: string,
+    rooms?: RoomMoveStep[],
   ): Promise<RoutineEntity> {
-    return toRoutineEntity(await this.datasource.moveRoutine(id, owner, ownerId, assigneeUserId));
+    return toRoutineEntity(
+      await this.datasource.moveRoutine(id, owner, ownerId, assigneeUserId, rooms),
+    );
   }
 
   async reanchorRotationsOfMember(

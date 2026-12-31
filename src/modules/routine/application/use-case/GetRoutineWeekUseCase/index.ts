@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { WeekQueryInput, WeekQuerySchema } from '@routine/application/dto/Week';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { DayRoutine } from '@routine/domain/entity/DayTask';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
@@ -15,6 +16,7 @@ import {
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addDays, daysBetween, weekBounds } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { buildWeek, WeekResult } from '@routine/domain/service/WeekOccurrences';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -70,7 +72,7 @@ export class GetRoutineWeekUseCase implements UseCaseWithParams<WeekQueryInput, 
             .map((access) => access.ownerId),
         ),
       ];
-      const tasks = await this.marks.findWeekTasks(owners);
+      const loadedTasks = await this.marks.findWeekTasks(owners);
       // Spec 179: the one marks read (and the overrides read) also covers the 60 days of the turn alerts, which are relative
       // to today whatever week is viewed, so the number of reads does not grow.
       const readFrom = [
@@ -79,11 +81,13 @@ export class GetRoutineWeekUseCase implements UseCaseWithParams<WeekQueryInput, 
       ].sort()[0];
       const readTo = [week.to, clock.today].sort()[1];
       const marks = await this.marks.findMarks({
+        floatingTaskIds: markScope(loadedTasks).floatingTaskIds,
         from: readFrom,
         onceTaskIds: [],
-        taskIds: tasks.map((task) => task.id),
+        taskIds: loadedTasks.map((task) => task.id),
         to: readTo,
       });
+      const tasks = attachFloating(loadedTasks, marks);
       const familyTaskIds = tasks
         .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
         .map((task) => task.id);

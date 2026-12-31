@@ -16,7 +16,11 @@ import {
 } from '@routine/domain/entity/RoutineTemplateEntity';
 import { ROUTINE_LIMITS, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
-import { IRoutineRepository, IRoutineTemplateRepository } from '@routine/domain/repository';
+import {
+  IRoutineRepository,
+  IRoutineRoomRepository,
+  IRoutineTemplateRepository,
+} from '@routine/domain/repository';
 import {
   assertTemplateLimit,
   assertTemplateName,
@@ -34,6 +38,7 @@ export class SaveRoutineAsTemplateUseCase implements UseCaseWithParams<
   constructor(
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineTemplateRepository') private readonly templates: IRoutineTemplateRepository,
+    @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
   ) {}
 
   private async createNew(params: {
@@ -99,7 +104,15 @@ export class SaveRoutineAsTemplateUseCase implements UseCaseWithParams<
       ensureOwnerWritable(input.accessibleOwners, target);
 
       const found = await this.routines.findTasksByRoutine(routine.id, ROUTINE_LIMITS.tasks);
-      const tasks = templateTasksFromRoutine({ ownerType: routine.owner, tasks: found });
+      // Spec 185: the room NAMES of the tasks travel (read only when a task has a room).
+      const roomList = found.some((task) => task.roomId !== null)
+        ? await this.rooms.list(routine.owner, routine.ownerId)
+        : [];
+      const tasks = templateTasksFromRoutine({
+        ownerType: routine.owner,
+        rooms: roomList,
+        tasks: found,
+      });
 
       if (tasks.length === 0) {
         throw new RoutineError(

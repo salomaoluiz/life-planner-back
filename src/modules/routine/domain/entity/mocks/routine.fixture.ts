@@ -5,6 +5,7 @@ import {
   RoutineAssignmentMode,
   RoutineFrequencyKind,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { IRoutineRepository } from '@routine/domain/repository';
@@ -69,11 +70,15 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
       weekdays: [1, 3, 5],
     },
     id: 'task-1',
+    lastDoneBefore: null,
+    maintenance: null,
     name: 'Take out the trash',
     notes: null,
+    roomId: null,
     rotation: null,
     routineId: 'routine-1',
     scheduleChangedOn: null,
+    scheduleMode: RoutineScheduleMode.CALENDAR,
     startDate: '2026-12-21',
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),

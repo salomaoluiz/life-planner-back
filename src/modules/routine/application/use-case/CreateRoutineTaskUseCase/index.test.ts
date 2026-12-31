@@ -1,8 +1,9 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
-import { RoutineRotationUnit } from '@routine/domain/enum';
+import { roomFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
+import { RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { roomSpies, setup, spies } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -284,5 +285,160 @@ describe('CreateRoutineTaskUseCase', () => {
       await expect(setup.execute({ ...base, weight: 2 })).resolves.toBeDefined();
       expect(spies.createTask).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('CreateRoutineTaskUseCase (spec 185)', () => {
+  const monthly = { interval: 3, kind: 'INTERVAL', unit: 'MONTH' };
+  const floating = {
+    ...base,
+    frequency: monthly,
+    scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+    startDate: undefined,
+  };
+
+  it('SHOULD store the room of the owner AND refuse one of another owner (AC 196)', async () => {
+    roomSpies.findById.mockResolvedValue(roomFixture());
+    await setup.execute({ ...base, roomId: 'room-1' });
+    expect(spies.createTask).toHaveBeenCalledWith(
+      'routine-1',
+      expect.objectContaining({ roomId: 'room-1' }),
+      'user-1',
+    );
+    expect(roomSpies.findById).toHaveBeenCalledTimes(1);
+
+    roomSpies.findById.mockResolvedValue(
+      roomFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+    );
+    await expect(setup.execute({ ...base, roomId: 'room-9' })).rejects.toMatchObject(
+      code('ROOM_NOT_IN_OWNER'),
+    );
+
+    roomSpies.findById.mockResolvedValue(null);
+    await expect(setup.execute({ ...base, roomId: 'room-9' })).rejects.toMatchObject(
+      code('ROOM_NOT_IN_OWNER'),
+    );
+  });
+
+  it('SHOULD not read a room when roomId is absent or null', async () => {
+    await setup.execute({ ...base, roomId: null });
+    await setup.execute(base);
+
+    expect(roomSpies.findById).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD default the start date to the last time done (AC 197)', async () => {
+    spies.createTask.mockResolvedValue(
+      taskFixture({ scheduleMode: RoutineScheduleMode.FROM_LAST_DONE }),
+    );
+
+    await setup.execute({ ...floating, lastDoneBefore: '2026-08-12' });
+
+    expect(spies.createTask).toHaveBeenCalledWith(
+      'routine-1',
+      expect.objectContaining({
+        frequency: { interval: 3, kind: 'INTERVAL', unit: 'MONTH' },
+        lastDoneBefore: '2026-08-12',
+        scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        startDate: '2026-08-12',
+      }),
+      'user-1',
+    );
+  });
+
+  it('SHOULD default the start date to today without a last time done AND return the open date', async () => {
+    spies.createTask.mockResolvedValue(
+      taskFixture({
+        frequency: { interval: 3, kind: 'INTERVAL', unit: 'MONTH' } as never,
+        scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+        startDate: '2026-12-23',
+      }),
+    );
+
+    const task = await setup.execute(floating);
+
+    expect(spies.createTask.mock.calls[0][1].startDate).toBe('2026-12-23');
+    expect(task.floating).toEqual({
+      anchor: null,
+      closedSinceRotation: 0,
+      markDates: new Set(),
+    });
+  });
+
+  it('SHOULD accept WEEK x2 without weekdays AND refuse weekdays with the mode (AC 201)', async () => {
+    await setup.execute({
+      ...floating,
+      frequency: { interval: 2, kind: 'INTERVAL', unit: 'WEEK' },
+    });
+    expect(spies.createTask.mock.calls[0][1].frequency).toEqual({
+      interval: 2,
+      kind: 'INTERVAL',
+      unit: 'WEEK',
+      weekdays: [],
+    });
+
+    await expect(
+      setup.execute({
+        ...floating,
+        frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3] },
+      }),
+    ).rejects.toMatchObject(code('FREQUENCY_INVALID'));
+  });
+
+  it('SHOULD refuse TIMES_PER_WEEK and ONCE with the mode', async () => {
+    for (const frequency of [{ kind: 'TIMES_PER_WEEK', timesPerWeek: 2 }, { kind: 'ONCE' }]) {
+      await expect(setup.execute({ ...floating, frequency })).rejects.toMatchObject(
+        code('SCHEDULE_MODE_NOT_ALLOWED'),
+      );
+    }
+  });
+
+  it('SHOULD refuse a last time done in the future, 11 years ago or without the mode', async () => {
+    for (const lastDoneBefore of ['2026-12-24', '2015-12-22']) {
+      await expect(setup.execute({ ...floating, lastDoneBefore })).rejects.toMatchObject(
+        code('LAST_DONE_INVALID'),
+      );
+    }
+
+    await expect(setup.execute({ ...base, lastDoneBefore: '2026-08-12' })).rejects.toMatchObject(
+      code('LAST_DONE_INVALID'),
+    );
+    await expect(
+      setup.execute({ ...floating, lastDoneBefore: '2016-12-23' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('SHOULD require the start date of a calendar task', async () => {
+    await expect(setup.execute({ ...base, startDate: undefined })).rejects.toThrow();
+  });
+
+  it('SHOULD store the maintenance choice only when sent', async () => {
+    await setup.execute({ ...base, maintenance: false });
+    expect(spies.createTask.mock.calls[0][1].maintenance).toBe(false);
+
+    await setup.execute({ ...base, maintenance: null });
+    expect(spies.createTask.mock.calls[1][1].maintenance).toBeNull();
+
+    await setup.execute(base);
+    expect('maintenance' in spies.createTask.mock.calls[2][1]).toBe(false);
+  });
+
+  it('SHOULD refuse a rotation by week or month on a task counting from the last time done', async () => {
+    spies.findRoutineById.mockResolvedValue(family);
+
+    await expect(
+      setup.execute({
+        ...floating,
+        rotation: { memberIds: ['user-1', 'user-2'], unit: RoutineRotationUnit.WEEK },
+      }),
+    ).rejects.toMatchObject(code('ROTATION_UNIT_NOT_ALLOWED'));
+
+    await setup.execute({
+      ...floating,
+      lastDoneBefore: '2026-11-12',
+      rotation: { memberIds: ['user-1', 'user-2'], unit: RoutineRotationUnit.OCCURRENCE },
+    });
+
+    expect(spies.createTask.mock.calls[0][1].rotation.anchorDate).toBe('2027-02-12');
   });
 });

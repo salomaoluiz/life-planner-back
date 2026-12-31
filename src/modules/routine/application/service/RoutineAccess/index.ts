@@ -10,6 +10,7 @@ import { ARCHIVED_FAMILY_MESSAGE } from '@shared/domain/error/FamilyArchived';
 
 // Spec 176-177: a stale write (spec 184: and a template name that exists) (the assignees, a swap request that changed) is a 409, every other rule is a 422.
 const CONFLICT_CODES: RoutineErrorCode[] = [
+  RoutineErrorCode.ROOM_NAME_TAKEN,
   RoutineErrorCode.ROUTINE_TEMPLATE_NAME_TAKEN,
   RoutineErrorCode.SWAP_REQUEST_NOT_OPEN,
   RoutineErrorCode.SWAP_REQUEST_STALE,

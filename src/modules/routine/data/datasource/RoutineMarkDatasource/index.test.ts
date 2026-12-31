@@ -120,35 +120,188 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.taskFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it('SHOULD read the marks of the window OR of the ONCE tasks in ONE query', async () => {
+  describe('findMarks (ONE raw statement)', () => {
+    function markRow(id: string, closed: null | number = null) {
+      return { closed_since_rotation: closed, id, task_id: 't1' };
+    }
+
+    it('SHOULD read the window OR the ONCE tasks plus the latest mark of the floating tasks in ONE statement', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+      await datasource.findMarks({
+        floatingTaskIds: ['t3'],
+        from: '2026-12-14',
+        onceTaskIds: ['t2'],
+        taskIds: ['t1', 't2', 't3'],
+        to: '2026-12-28',
+      });
+
+      expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+      const statement = spies.queryRaw.mock.calls[0][0];
+
+      expect(statement.sql).toContain('DISTINCT ON');
+      expect(statement.sql).toContain('ANY(');
+      expect(statement.sql).toContain('UNION ALL');
+      expect(statement.sql).toContain('closed_since_rotation');
+      expect(statement.sql).toContain('routine_task_rotations');
+      expect(statement.values).toEqual(
+        expect.arrayContaining([['t1', 't2', 't3'], '2026-12-14', '2026-12-28', ['t2'], ['t3']]),
+      );
+    });
+
+    it('SHOULD leave the latest-mark branch out without floating tasks', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+      await datasource.findMarks({
+        from: '2026-12-14',
+        onceTaskIds: [],
+        taskIds: ['t1'],
+        to: '2026-12-28',
+      });
+
+      expect(spies.queryRaw.mock.calls[0][0].sql).not.toContain('DISTINCT ON');
+    });
+
+    it('SHOULD return a mark that is both in the window and the latest once, with its closed count', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([markRow('m1'), markRow('m2'), markRow('m1', 3)]);
+
+      await expect(
+        datasource.findMarks({
+          floatingTaskIds: ['t1'],
+          from: '2026-12-14',
+          onceTaskIds: [],
+          taskIds: ['t1'],
+          to: '2026-12-28',
+        }),
+      ).resolves.toEqual([markRow('m1', 3), markRow('m2')]);
+    });
+
+    it('SHOULD NOT query without tasks', async () => {
+      const datasource = await setup();
+
+      await expect(
+        datasource.findMarks({
+          from: '2026-12-14',
+          onceTaskIds: [],
+          taskIds: [],
+          to: '2026-12-28',
+        }),
+      ).resolves.toEqual([]);
+      expect(spies.queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findMaintenanceMarks (ONE raw statement)', () => {
+    it('SHOULD union the window, the latest and the latest DONE mark in ONE call', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([{ kind: 'LATEST' }]);
+
+      await expect(
+        datasource.findMaintenanceMarks({ from: '2026-10-18', taskIds: ['t1'], to: '2026-12-24' }),
+      ).resolves.toEqual([{ kind: 'LATEST' }]);
+      expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+
+      const statement = spies.queryRaw.mock.calls[0][0];
+
+      expect(statement.sql.match(/DISTINCT ON/g)).toHaveLength(2);
+      expect(statement.sql.match(/UNION ALL/g)).toHaveLength(2);
+      expect(statement.sql).toContain(`'WINDOW'`);
+      expect(statement.sql).toContain(`'LAST_DONE'`);
+      expect(statement.sql).toContain(`'DONE'::"RoutineMarkStatus"`);
+    });
+
+    it('SHOULD NOT query without tasks', async () => {
+      const datasource = await setup();
+
+      await expect(
+        datasource.findMaintenanceMarks({ from: '2026-10-18', taskIds: [], to: '2026-12-24' }),
+      ).resolves.toEqual([]);
+      expect(spies.queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the other mark reads add the latest-mark branch for floating tasks', () => {
+    it('SHOULD keep the findMany path without floating tasks', async () => {
+      const datasource = await setup();
+
+      spies.markFindMany.mockResolvedValue([]);
+      await datasource.findTaskMarks({
+        from: '2026-12-01',
+        once: false,
+        taskId: 't1',
+        to: '2026-12-31',
+      });
+      await datasource.findMarkSummaries({ from: '2026-12-01', routineId: 'r1' });
+      await datasource.findReportMarks({ from: '2026-12-01', taskIds: ['t1'], to: '2026-12-31' });
+
+      expect(spies.markFindMany).toHaveBeenCalledTimes(3);
+      expect(spies.queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD read the history marks with the latest one of a floating task', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+      await datasource.findTaskMarks({
+        floating: true,
+        from: '2026-12-01',
+        once: false,
+        taskId: 't1',
+        to: '2026-12-31',
+      });
+
+      expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+      expect(spies.queryRaw.mock.calls[0][0].sql).toContain('max(x."due_date")');
+      expect(spies.markFindMany).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD read the summaries and the report marks with the latest mark of the floating tasks', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([]);
+      await datasource.findMarkSummaries({
+        floatingTaskIds: ['t1'],
+        from: '2026-12-01',
+        routineId: 'r1',
+      });
+      await datasource.findReportMarks({
+        floatingTaskIds: ['t1'],
+        from: '2026-12-01',
+        taskIds: ['t1', 't2'],
+        to: '2026-12-31',
+      });
+
+      expect(spies.queryRaw).toHaveBeenCalledTimes(2);
+      expect(spies.queryRaw.mock.calls[0][0].sql).toContain('max(x."due_date")');
+      expect(spies.queryRaw.mock.calls[1][0].sql).toContain('max(x."due_date")');
+      expect(spies.markFindMany).not.toHaveBeenCalled();
+    });
+  });
+
+  it('SHOULD read the latest mark with its closed count AND the previous mark inside the lock', async () => {
     const datasource = await setup();
 
-    spies.markFindMany.mockResolvedValue([]);
-    await datasource.findMarks({
-      from: '2026-12-14',
-      onceTaskIds: ['t2'],
-      taskIds: ['t1', 't2'],
-      to: '2026-12-28',
-    });
+    spies.queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'm9' }]);
+    spies.markFindFirst.mockResolvedValue({ id: 'm8' });
 
-    expect(spies.markFindMany).toHaveBeenCalledTimes(1);
-    expect(spies.markFindMany).toHaveBeenCalledWith({
-      where: {
-        OR: [
-          {
-            due_date: {
-              gte: new Date('2026-12-14T00:00:00.000Z'),
-              lte: new Date('2026-12-28T00:00:00.000Z'),
-            },
-          },
-          { task_id: { in: ['t2'] } },
-        ],
-        task_id: { in: ['t1', 't2'] },
-      },
+    const result = await datasource.withTaskLock('t1', async (unit) => ({
+      latest: await unit.latest('t1'),
+      none: await unit.previousTo('t1', '2026-12-24'),
+    }));
+
+    expect(result).toEqual({ latest: { id: 'm9' }, none: { id: 'm8' } });
+    expect(spies.queryRaw.mock.calls[1][0].sql).toContain('closed_since_rotation');
+    expect(spies.queryRaw.mock.calls[1][0].sql).toContain('LIMIT 1');
+    expect(spies.markFindFirst).toHaveBeenCalledWith({
+      orderBy: { due_date: 'desc' },
+      where: { due_date: { lt: new Date('2026-12-24T00:00:00.000Z') }, task_id: 't1' },
     });
-    await expect(
-      datasource.findMarks({ from: '2026-12-14', onceTaskIds: [], taskIds: [], to: '2026-12-28' }),
-    ).resolves.toEqual([]);
   });
 
   it('SHOULD read the marks of one task in the range AND every mark when ONCE', async () => {
@@ -282,6 +435,7 @@ describe('RoutineMarkDatasource', () => {
       done_on: new Date('2026-12-21T00:00:00.000Z'),
       marked_at: write.markedAt,
       marked_by_id: 'u1',
+      note: null,
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',

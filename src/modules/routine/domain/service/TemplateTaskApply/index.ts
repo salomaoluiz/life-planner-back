@@ -1,17 +1,80 @@
-import { RoutineErrorCode } from '@routine/domain/enum';
+import { ROUTINE_ROOM_LIMITS, RoutineErrorCode, RoutineScheduleMode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { RoutineTaskWrite } from '@routine/domain/repository';
-import { assertDates, assertWeight, nameKey } from '@routine/domain/service/RoutineRules';
+import {
+  DEFAULT_ROOM_COLOR,
+  DEFAULT_ROOM_ICON,
+  findRoomPresetByName,
+} from '@routine/domain/service/RoomPresets';
+import { resolveRoomByName } from '@routine/domain/service/RoomRules';
+import {
+  assertDates,
+  assertScheduleMode,
+  assertWeight,
+  nameKey,
+} from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
+export interface RoomToCreate {
+  color: string;
+  icon: string;
+  name: string;
+}
 export interface TemplateTaskInput {
   frequency: Record<string, unknown>;
+  maintenance?: boolean | null;
   name: string;
   notes?: null | string;
+  // Spec 185: the room NAME, resolved by name key in the target owner.
+  room?: null | string;
+  scheduleMode?: RoutineScheduleMode;
   time: Record<string, unknown>;
   weight?: number;
+}
+
+// Spec 185 FR 25: an existing room by name key, else a room to create (the color and icon of the matching suggestion in either
+// language, else the default), once per name; at the limit the task simply has no room.
+function roomFor(
+  name: null | string | undefined,
+  rooms: { id: string; name: string }[],
+  created: Map<string, RoomToCreate>,
+  limit: number,
+): { newRoom: RoomToCreate } | { roomId: string } | Record<string, never> {
+  const wanted = name?.trim() ?? '';
+
+  if (wanted === '') {
+    return {};
+  }
+
+  const existing = resolveRoomByName(rooms, wanted);
+
+  if (existing) {
+    return { roomId: existing.id };
+  }
+
+  const key = nameKey(wanted);
+  const planned = created.get(key);
+
+  if (planned) {
+    return { newRoom: planned };
+  }
+
+  if (rooms.length + created.size >= limit) {
+    return {};
+  }
+
+  const preset = findRoomPresetByName(wanted);
+  const room = {
+    color: preset?.color ?? DEFAULT_ROOM_COLOR,
+    icon: preset?.icon ?? DEFAULT_ROOM_ICON,
+    name: wanted,
+  };
+
+  created.set(key, room);
+
+  return { newRoom: room };
 }
 
 // Spec 184 FR 13/16: the single place that maps a template task to a task write (every task starts TODAY, no end date, no assignees, no
@@ -21,17 +84,29 @@ export function applyTemplateTasks(input: {
   duplicates: 'FAIL' | 'SKIP';
   existingNames: string[];
   ownerType: OwnerType;
+  // Spec 185: the current rooms of the target owner (the use case seeds them first) and the room limit.
+  roomLimit?: number;
+  rooms?: { id: string; name: string }[];
   tasks: TemplateTaskInput[];
   today: string;
-}): { skipped: string[]; writes: RoutineTaskWrite[] } {
+}): { roomsToCreate: RoomToCreate[]; skipped: string[]; writes: RoutineTaskWrite[] } {
   const { capacity, duplicates, existingNames, ownerType, tasks, today } = input;
+  const rooms = input.rooms ?? [];
+  const roomLimit = input.roomLimit ?? ROUTINE_ROOM_LIMITS.rooms;
+  const created = new Map<string, RoomToCreate>();
   const taken = new Set(existingNames.map(nameKey));
   const skipped: string[] = [];
   const writes: RoutineTaskWrite[] = [];
 
   for (const task of tasks) {
     const name = task.name.trim();
-    const frequency = parseTaskFrequency(task.frequency);
+    const mode = task.scheduleMode ?? RoutineScheduleMode.CALENDAR;
+    const frequency = parseTaskFrequency(task.frequency, {
+      floating: mode === RoutineScheduleMode.FROM_LAST_DONE,
+    });
+
+    assertScheduleMode({ frequency, mode });
+
     const time = parseTaskTimeOfDay(task.time);
 
     assertDates(today, null, frequency.kind);
@@ -53,13 +128,17 @@ export function applyTemplateTasks(input: {
     taken.add(key);
 
     const notes = task.notes?.trim() ?? '';
+    const room = roomFor(task.room, rooms, created, roomLimit);
 
     writes.push({
       assigneeIds: [],
       endDate: null,
       frequency,
+      ...(task.maintenance === undefined ? {} : { maintenance: task.maintenance }),
       name,
       notes: notes === '' ? null : notes,
+      ...room,
+      ...(mode === RoutineScheduleMode.CALENDAR ? {} : { scheduleMode: mode }),
       startDate: today,
       time,
       ...(weight === undefined ? {} : { weight }),
@@ -78,5 +157,5 @@ export function applyTemplateTasks(input: {
     });
   }
 
-  return { skipped, writes };
+  return { roomsToCreate: [...created.values()], skipped, writes };
 }

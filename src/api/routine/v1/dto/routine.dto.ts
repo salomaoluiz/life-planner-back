@@ -18,6 +18,7 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineSkipReasonKey,
   RoutineSwapKind,
   RoutineSwapStatus,
@@ -159,6 +160,18 @@ const RotationViewApiSchema = z.strictObject({
   memberIds: z.array(z.string()),
   unit: z.enum(RoutineRotationUnit),
 });
+// Spec 185: a room as the reads carry it (only the rooms in use) and the computed maintenance choice of a task.
+export const RoomRefApiSchema = z.strictObject({
+  color: z.string(),
+  icon: z.string(),
+  id: z.uuid(),
+  name: z.string(),
+  position: z.number().int(),
+});
+export const MaintenanceStateApiSchema = z.strictObject({
+  automatic: z.boolean(),
+  value: z.boolean(),
+});
 export const RoutineApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
@@ -180,10 +193,18 @@ export const TaskApiSchema = z.strictObject({
   endDate: DaySchema.nullable(),
   frequency: FrequencyApiSchema,
   id: z.uuid(),
+  // Spec 185: the "last done before" day of a task counting from the last time done with no mark yet.
+  lastDoneBefore: DaySchema.nullable(),
+  // The computed choice (the stored one wins; without it, automatic).
+  maintenance: MaintenanceStateApiSchema,
   name: z.string(),
+  // Spec 185: the open date of a task counting from the last time done (null for a calendar task).
+  nextDueDate: DaySchema.nullable(),
   notes: z.string().nullable(),
+  roomId: z.uuid().nullable(),
   rotation: RotationViewApiSchema.nullable(),
   routineId: z.uuid(),
+  scheduleMode: z.enum(RoutineScheduleMode),
   // Spec 182: the day the due dates last changed (frequency or start date edit); the history counts from here.
   scheduleChangedOn: DaySchema.nullable(),
   startDate: DaySchema,
@@ -209,6 +230,8 @@ const MarkApiSchema = z.strictObject({
   id: z.uuid(),
   markedAt: z.string(),
   markedById: z.string().nullable(),
+  // Spec 185: the free note of a DONE mark (<= 200 characters).
+  note: z.string().nullable(),
   skipReason: z.string().nullable(),
   skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
   status: z.enum(RoutineMarkStatus),
@@ -235,6 +258,8 @@ const OccurrenceRequestApiSchema = z.strictObject({
 const OccurrenceApiSchema = z.strictObject({
   canRequest: z.boolean(),
   dueDate: DaySchema,
+  // Spec 185: the effective maintenance flag of the task (the Today badge).
+  maintenance: z.boolean(),
   mark: MarkApiSchema.nullable(),
   // Spec 179 (additive): the day the unmarked INTERVAL occurrence turns MISSED, so the client flips it at midnight.
   missedOn: DaySchema.nullable(),
@@ -242,6 +267,8 @@ const OccurrenceApiSchema = z.strictObject({
   // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
   ownerUserId: z.string().nullable(),
   request: OccurrenceRequestApiSchema.nullable(),
+  // Spec 185: the room of the task.
+  roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   state: z.enum(OccurrenceStateValue),
   task: z.strictObject({
@@ -282,12 +309,16 @@ const DayApiSchema = z.strictObject({
   // Spec 179: only OVERDUE, oldest first, at most 5; `previousTotal` counts them all.
   previous: z.array(OccurrenceApiSchema),
   previousTotal: z.number().int(),
+  // Spec 185: the rooms in use by the returned items, ordered by position.
+  rooms: z.array(RoomRefApiSchema),
   routines: z.record(z.string(), RoutineRefApiSchema),
   summary: z.strictObject({
     done: z.number().int(),
     due: z.number().int(),
     // Spec 177: OPEN, not expired requests the viewer can accept or refuse.
     incomingRequests: z.number().int(),
+    // Spec 185: tasks flagged as maintenance with an OVERDUE occurrence in the loaded data (the menu badge).
+    maintenanceOverdue: z.number().int(),
     // Spec 179: the viewer's own OVERDUE occurrences (the badge of the Today item), today's late ones included.
     myOverdue: z.number().int(),
     skipped: z.number().int(),
@@ -308,6 +339,7 @@ const HomeApiSchema = z.strictObject({
       dueDate: DaySchema,
       name: z.string(),
       ownerUserId: z.string().nullable(),
+      roomId: z.uuid().nullable(),
       routineId: z.string(),
       state: z.enum(['PENDING', 'OVERDUE']),
       taskId: z.string(),
@@ -316,6 +348,7 @@ const HomeApiSchema = z.strictObject({
     }),
   ),
   pendingTotal: z.number().int(),
+  rooms: z.array(RoomRefApiSchema),
   routines: z.record(
     z.string(),
     z.strictObject({ color: z.string(), icon: z.string(), name: z.string() }),
@@ -354,6 +387,7 @@ const WeekApiSchema = z.strictObject({
       userId: z.string(),
     }),
   ),
+  rooms: z.array(RoomRefApiSchema),
   routines: z.record(z.string(), RoutineRefApiSchema),
   // True when the selection holds at least one family: the client shows the "No fixed owner" row only then.
   showUnassigned: z.boolean(),
@@ -529,6 +563,7 @@ const OverdueItemApiSchema = z.strictObject({
   missedOn: DaySchema.nullable(),
   override: OccurrenceOverrideApiSchema.nullable(),
   ownerUserId: z.string().nullable(),
+  roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   state: z.enum([OccurrenceStateValue.MISSED, OccurrenceStateValue.OVERDUE]),
   task: z.strictObject({
@@ -561,6 +596,7 @@ const OverdueApiSchema = z.strictObject({
       userId: z.string(),
     }),
   ),
+  rooms: z.array(RoomRefApiSchema),
   routines: z.record(z.string(), RoutineRefApiSchema),
   timeZone: z.string(),
   today: DaySchema,
@@ -632,7 +668,11 @@ const BalanceApiSchema = z.strictObject({
     to: DaySchema,
   }),
 });
-const MarkItemApiSchema = z.strictObject({ item: OccurrenceApiSchema });
+// Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
+const MarkItemApiSchema = z.strictObject({
+  item: OccurrenceApiSchema,
+  nextDueDate: DaySchema.nullable().optional(),
+});
 
 // Spec 177: requests to take or swap one occurrence, their answers and the per-date overrides they write.
 const SwapPersonApiSchema = z.strictObject({ id: z.string(), name: z.string() });
@@ -709,7 +749,11 @@ const RoutinesApiSchema = z.strictObject({
   items: z.array(RoutineApiSchema),
   nextCursor: z.string().nullable(),
 });
-const RoutineItemApiSchema = z.strictObject({ item: RoutineApiSchema });
+// Spec 185: `roomsCleared` only on an owner move (the rooms the family could not take, at its 50 room limit).
+const RoutineItemApiSchema = z.strictObject({
+  item: RoutineApiSchema,
+  roomsCleared: z.number().int().optional(),
+});
 
 // Spec 180: the routine notices modal, the mute switch and the "today you would receive" preview.
 const NoticeTypeApiSchema = z.enum([
@@ -777,6 +821,7 @@ const HistoryMarkApiSchema = z.strictObject({
   doneOn: DaySchema,
   markedAt: z.string(),
   markedById: z.string().nullable(),
+  note: z.string().nullable(),
   skipReason: z.string().nullable(),
   skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
   status: z.enum(RoutineMarkStatus),
@@ -786,6 +831,8 @@ const HistoryDayApiSchema = z.strictObject({
   actions: z.array(z.enum(HistoryAction)).optional(),
   date: DaySchema,
   daysEarly: z.number().int().optional(),
+  // Spec 185: only for a task counting from the last time done (null when on time).
+  daysLate: z.number().int().nullable().optional(),
   kind: z.enum(HistoryDayKind),
   mark: HistoryMarkApiSchema.nullable(),
   ownerUserId: z.string().nullable(),

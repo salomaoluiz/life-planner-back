@@ -13,6 +13,7 @@ import {
   RoutineTemplateEntity,
   RoutineTemplateTaskEntity,
 } from '@routine/domain/entity/RoutineTemplateEntity';
+import { RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 export function templateTaskData(
@@ -22,9 +23,12 @@ export function templateTaskData(
   return tasks.map((task) => ({
     ...frequencyColumns(task.frequency),
     ...timeColumns(task.time),
+    maintenance: task.maintenance,
     name: task.name,
     notes: task.notes,
     position: task.position,
+    room_name: task.room,
+    schedule_mode: task.scheduleMode,
     template_id: templateId,
     weight: task.weight,
   }));
@@ -46,9 +50,12 @@ export function toTemplateEntity(row: TemplateRow): RoutineTemplateEntity {
 export function toTemplateTaskEntity(row: TemplateTaskRow): RoutineTemplateTaskEntity {
   return {
     frequency: toFrequency(row),
+    maintenance: row.maintenance,
     name: row.name,
     notes: row.notes,
     position: row.position,
+    room: row.room_name,
+    scheduleMode: row.schedule_mode as RoutineScheduleMode,
     time: toTime(row),
     weight: row.weight,
   };

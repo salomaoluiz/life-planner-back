@@ -39,11 +39,13 @@ export interface SeriesBucket extends PeriodBucket {
 function tally(units: ReportUnit[]): Overview {
   const done = units.filter((unit) => unit.outcome === 'DONE').length;
   const missed = units.filter((unit) => unit.outcome === 'MISSED').length;
+  // Spec 185: a late done (counting from the last time done) weighs against the rate but is not a miss.
+  const late = units.filter((unit) => unit.outcome === 'DONE' && unit.late === true).length;
 
   return {
     done,
     missed,
-    rate: roundRate(done, missed),
+    rate: roundRate(done - late, missed + late),
     skipped: units.filter((unit) => unit.outcome === 'SKIPPED').length,
   };
 }

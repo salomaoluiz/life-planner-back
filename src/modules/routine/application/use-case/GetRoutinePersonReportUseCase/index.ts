@@ -64,6 +64,7 @@ export class GetRoutinePersonReportUseCase implements UseCaseWithParams<
         period,
         readMarks: async (range) =>
           this.marks.findMarks({
+            floatingTaskIds: range.floatingTaskIds,
             from: range.from,
             onceTaskIds: [],
             taskIds: range.taskIds,

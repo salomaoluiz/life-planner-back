@@ -98,8 +98,11 @@ describe('RoutineTemplateService', () => {
     expect(result.items[1].owner).toEqual({ id: 'user-1', name: '', type: 'USER' });
     expect(result.presets[0].tasks[0]).toEqual({
       frequency: expect.any(Object),
+      maintenance: null,
       name: 'Feed',
       notes: null,
+      room: null,
+      scheduleMode: 'CALENDAR',
       time: { kind: 'ANY' },
       weight: 2,
     });
@@ -119,6 +122,47 @@ describe('RoutineTemplateService', () => {
     const result = await service.list('user-1', { locale: 'en-US' });
 
     expect(result.items[0].owner).toEqual({ id: 'fam-1', name: '', type: 'FAMILY' });
+  });
+
+  it('SHOULD map a preset task room as { key, name } AND a saved template task room as its name', async () => {
+    const service = await setup();
+
+    spies.list.mockResolvedValue({
+      groups: [],
+      items: [],
+      presets: [
+        {
+          color: '#475467',
+          description: 'd',
+          group: 'HOME',
+          icon: 'tools',
+          key: 'HOME_MAINTENANCE',
+          name: 'n',
+          tasks: [
+            {
+              ...routineTemplateTaskFixture(),
+              maintenance: null,
+              room: { key: 'KITCHEN', name: 'Kitchen' },
+              scheduleMode: 'FROM_LAST_DONE',
+            },
+          ],
+        },
+      ],
+    });
+    spies.get.mockResolvedValue({
+      tasks: [routineTemplateTaskFixture({ maintenance: false, room: 'Office' })],
+      template: view(),
+    });
+
+    expect((await service.list('user-1', {})).presets[0].tasks[0]).toMatchObject({
+      maintenance: null,
+      room: { key: 'KITCHEN', name: 'Kitchen' },
+      scheduleMode: 'FROM_LAST_DONE',
+    });
+    expect((await service.get('user-1', 'template-1')).template.tasks[0]).toMatchObject({
+      maintenance: false,
+      room: 'Office',
+    });
   });
 
   it('SHOULD hand an unknown locale to the use case (it falls back) and refuse an unknown query key', async () => {
@@ -209,6 +253,7 @@ describe('RoutineTemplateService', () => {
 
     spies.iconCatalog.mockResolvedValue(['home']);
     spies.create.mockResolvedValue({
+      roomsCreated: ['Garage'],
       routine: {
         ...routineFixture(),
         assigneeIds: [],
@@ -235,7 +280,11 @@ describe('RoutineTemplateService', () => {
       tasks: [{ name: 'A' }],
       userId: 'user-1',
     });
-    expect(result).toMatchObject({ item: { id: 'routine-1' }, taskCount: 2 });
+    expect(result).toMatchObject({
+      item: { id: 'routine-1' },
+      roomsCreated: ['Garage'],
+      taskCount: 2,
+    });
   });
 
   it('SHOULD refuse a templateName over 60 characters', async () => {
@@ -252,14 +301,29 @@ describe('RoutineTemplateService', () => {
 
     spies.add.mockResolvedValue({
       created: [taskFixture({ id: 'a' }), taskFixture({ id: 'b' })],
+      roomsCreated: ['Garage'],
       skipped: ['Dust'],
     });
 
     const result = await service.batchTasks('user-1', 'r-1', {
-      tasks: [{ frequency: { kind: 'ONCE' }, name: 'A', time: { kind: 'ANY' } }],
+      locale: 'pt-BR',
+      tasks: [
+        {
+          frequency: { kind: 'ONCE' },
+          maintenance: null,
+          name: 'A',
+          room: 'Garage',
+          scheduleMode: 'CALENDAR',
+          time: { kind: 'ANY' },
+        },
+      ],
     });
 
-    expect(result).toMatchObject({ created: 2, skipped: ['Dust'] });
+    expect(result).toMatchObject({ created: 2, roomsCreated: ['Garage'], skipped: ['Dust'] });
+    expect(spies.add.mock.calls[0][0]).toMatchObject({
+      locale: 'pt-BR',
+      tasks: [{ maintenance: null, room: 'Garage', scheduleMode: 'CALENDAR' }],
+    });
     expect(result.items.map((item) => item.id)).toEqual(['a', 'b']);
     expect(spies.add.mock.calls[0][0]).toMatchObject({
       clock: { minutes: 600, today: '2026-12-24' },

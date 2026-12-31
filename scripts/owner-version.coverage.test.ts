@@ -37,6 +37,8 @@ const EXEMPT = new Set([
   'investment_review_settings', // not finance: review reads carry no ETag (spec 141)
   'trips', // not finance: travel reads carry no ETag (spec 143: no money data)
   'routine_templates', // not finance: routine reads carry no ETag and a template holds no money data (spec 184)
+  'routine_rooms', // not finance: routine reads carry no ETag and a room holds no money data (spec 185)
+  'routine_room_lists', // not finance: routine reads carry no ETag and the seed record holds no money data (spec 185)
   'routines', // not finance: routine reads carry no ETag and hold no money data (spec 173)
   'trip_checklist_templates', // not finance: travel reads carry no ETag, and a template holds no money data (spec 155)
   'trip_packing_templates', // not finance: travel reads carry no ETag, and a template holds no money data (spec 156)

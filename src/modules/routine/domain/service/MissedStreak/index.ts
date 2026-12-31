@@ -8,6 +8,7 @@ import {
   RoutineAssignmentMode,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
 import { computedOwnerOn, ownerOn } from '@routine/domain/service/OccurrenceOwner';
@@ -48,7 +49,10 @@ export function closedOccurrences(input: {
   if (
     task.routine.ownerType !== OwnerType.FAMILY ||
     task.archivedAt !== null ||
-    task.routine.archived
+    task.routine.archived ||
+    // Spec 185: a task counting from the last time done is never missed.
+    task.floating !== undefined ||
+    task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE
   ) {
     return [];
   }

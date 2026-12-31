@@ -1,12 +1,17 @@
 import {
+  RecurrenceUnit,
+  ROUTINE_LAST_DONE_MAX_YEARS,
   ROUTINE_LIMITS,
   ROUTINE_MAX_DAY,
   ROUTINE_MIN_DAY,
   ROUTINE_TASK_WEIGHT,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineRotationUnit,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
+import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // Accent- and case-insensitive comparison key (the SQL side is `lower(immutable_unaccent(name))`).
@@ -107,4 +112,72 @@ export function assertWeight(input: {
   }
 
   return weight;
+}
+
+// Spec 185 FR 9-10: counting from the last time done needs an interval (a WEEK one without fixed weekdays), and a rotation then
+// advances by occurrence (a week or a month has no fixed period any more).
+export function assertScheduleMode(input: {
+  frequency: TaskFrequency;
+  mode: RoutineScheduleMode;
+  rotationUnit?: RoutineRotationUnit;
+}): void {
+  const { frequency, mode, rotationUnit } = input;
+
+  if (mode !== RoutineScheduleMode.FROM_LAST_DONE) {
+    return;
+  }
+
+  const fixedDays =
+    frequency.kind === RoutineFrequencyKind.INTERVAL &&
+    frequency.unit === RecurrenceUnit.WEEK &&
+    frequency.weekdays.length > 0;
+
+  if (frequency.kind !== RoutineFrequencyKind.INTERVAL || fixedDays) {
+    throw new RoutineError(
+      RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED,
+      'Counting from the last time done needs an interval without fixed weekdays',
+    );
+  }
+
+  if (rotationUnit !== undefined && rotationUnit !== RoutineRotationUnit.OCCURRENCE) {
+    throw new RoutineError(
+      RoutineErrorCode.ROTATION_UNIT_NOT_ALLOWED,
+      'A task counting from the last time done rotates each occurrence',
+    );
+  }
+}
+// Spec 185 FR 14: "last done before" only with the mode, from today back to 10 years ago.
+export function assertLastDoneBefore(
+  value: null | string | undefined,
+  mode: RoutineScheduleMode,
+  today: string,
+): void {
+  if (value === null || value === undefined) {
+    return;
+  }
+
+  const limit = new Date(`${today}T00:00:00.000Z`);
+
+  limit.setUTCFullYear(limit.getUTCFullYear() - ROUTINE_LAST_DONE_MAX_YEARS);
+
+  const invalid =
+    mode !== RoutineScheduleMode.FROM_LAST_DONE ||
+    value > today ||
+    value < limit.toISOString().slice(0, 10);
+
+  if (invalid) {
+    throw new RoutineError(
+      RoutineErrorCode.LAST_DONE_INVALID,
+      'The last time done must be within the last 10 years and not in the future',
+    );
+  }
+}
+// Spec 185 FR 7: the room of a task belongs to the routine's owner (the caller reads it with ONE `findById`, only when sent).
+export function assertTaskRoom(
+  room: { owner: string; ownerId: string } | null,
+  routineOwner: { owner: string; ownerId: string },
+): void {
+  if (!room || room.owner !== routineOwner.owner || room.ownerId !== routineOwner.ownerId) {
+    throw new RoutineError(RoutineErrorCode.ROOM_NOT_IN_OWNER, 'The room belongs to another owner');
+  }
 }

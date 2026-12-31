@@ -1,4 +1,6 @@
 import {
+  FLOATING_DONE_ON_BACK_DAYS,
+  MAINTENANCE_SOON_DAYS,
   PERIOD_END_MINUTES,
   RecurrenceUnit,
   REPORT_HIGHLIGHT_LIMIT,
@@ -9,13 +11,16 @@ import {
   ROUTINE_HOME_PENDING_LIMIT,
   ROUTINE_HOME_WEEK_GOALS_LIMIT,
   ROUTINE_INTERVAL_LIMITS,
+  ROUTINE_LAST_DONE_MAX_YEARS,
   ROUTINE_MARK_NAMESPACE,
+  ROUTINE_MARK_NOTE_MAX,
   ROUTINE_MARK_WINDOW_DAYS,
   ROUTINE_NOTICE_NAMES,
   ROUTINE_NOTICES_DAYS_AHEAD,
   ROUTINE_NOTICES_UPCOMING_MAX,
   ROUTINE_OVERDUE_PUSH_MINUTES,
   ROUTINE_REMINDER_WINDOW_MINUTES,
+  ROUTINE_ROOM_LIMITS,
   ROUTINE_TASK_WEIGHT,
   ROUTINE_TEMPLATE_GROUPS,
   ROUTINE_TEMPLATE_LIMITS,
@@ -25,6 +30,7 @@ import {
   RoutineFrequencyKind,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineScheduleMode,
   RoutineSkipReasonKey,
   RoutineSwapKind,
   RoutineSwapResolution,
@@ -56,14 +62,19 @@ describe('routine enums', () => {
         'ASSIGNEE_NOT_ALLOWED',
         'ASSIGNEE_NOT_MEMBER',
         'DATE_OUT_OF_RANGE',
+        'DONE_ON_INVALID',
         'FREQUENCY_INVALID',
         'ICON_NOT_FOUND',
+        'LAST_DONE_INVALID',
         'MARK_DATE_NOT_DUE',
         'MARK_DATE_OUT_OF_RANGE',
         'MARK_DONE_BY_INVALID',
         'MARK_NOT_ALLOWED',
+        'MARK_NOT_LATEST',
         'MESSAGE_TOO_LONG',
         'MONTH_OUT_OF_RANGE',
+        'NOTE_NOT_ALLOWED',
+        'NOTE_TOO_LONG',
         'OWNER_NOT_MEMBER',
         'PERIOD_OUT_OF_RANGE',
         'PERIOD_START_INVALID',
@@ -73,7 +84,12 @@ describe('routine enums', () => {
         'ROTATION_NOT_ALLOWED',
         'ROTATION_START_INVALID',
         'ROTATION_UNIT_INVALID',
+        'ROTATION_UNIT_NOT_ALLOWED',
         'ROTATION_WITH_ASSIGNEES',
+        'ROOM_LIMIT',
+        'ROOM_NAME_TAKEN',
+        'ROOM_NOT_IN_OWNER',
+        'ROOM_ORDER_INVALID',
         'ROUTINE_ARCHIVED',
         'ROUTINE_LIMIT',
         'ROUTINE_NAME_TAKEN',
@@ -82,6 +98,7 @@ describe('routine enums', () => {
         'ROUTINE_TEMPLATE_LIMIT',
         'ROUTINE_TEMPLATE_NAME_TAKEN',
         'ROUTINE_TEMPLATE_NOTHING_TO_ADD',
+        'SCHEDULE_MODE_NOT_ALLOWED',
         'SKIP_REASON_TOO_LONG',
         'SWAP_COUNTERPART_INVALID',
         'SWAP_NOT_ALLOWED',
@@ -186,5 +203,16 @@ describe('spec 184 template constants', () => {
     });
     expect(ROUTINE_TEMPLATE_GROUPS).toEqual(['HOME', 'PET', 'WORKOUT', 'HEALTH', 'STUDY']);
     expect([...ROUTINE_TEMPLATE_GROUPS].sort()).toEqual(Object.values(RoutineTemplateGroup).sort());
+  });
+});
+
+describe('spec 185 constants', () => {
+  it('SHOULD list the schedule modes AND the room, note and maintenance limits', () => {
+    expect(Object.values(RoutineScheduleMode)).toEqual(['CALENDAR', 'FROM_LAST_DONE']);
+    expect(ROUTINE_ROOM_LIMITS).toEqual({ nameLength: 40, rooms: 50 });
+    expect(ROUTINE_MARK_NOTE_MAX).toBe(200);
+    expect(ROUTINE_LAST_DONE_MAX_YEARS).toBe(10);
+    expect(MAINTENANCE_SOON_DAYS).toBe(30);
+    expect(FLOATING_DONE_ON_BACK_DAYS).toBe(7);
   });
 });

@@ -1,5 +1,5 @@
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
-import { RoutineAssignmentMode } from '@routine/domain/enum';
+import { RoutineAssignmentMode, RoutineScheduleMode } from '@routine/domain/enum';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -14,6 +14,14 @@ export interface ArchivedTaskView {
   startDate: string;
   time: TaskTimeOfDay;
 }
+// Spec 185: what a FROM_LAST_DONE task needs to find its dates, built by `FloatingSchedule.attach` from the loaded marks
+// (never stored): the anchor day (last done, a skip counts its due date, or `lastDoneBefore`), how many marks are on or after
+// the rotation anchor and every loaded mark date.
+export interface FloatingState {
+  anchor: null | string;
+  closedSinceRotation: number;
+  markDates: ReadonlySet<string>;
+}
 export interface RoutineTaskEntity {
   archivedAt: Date | null;
   assigneeIds: string[];
@@ -21,12 +29,20 @@ export interface RoutineTaskEntity {
   createdAt: Date;
   creatorId: null | string;
   endDate: null | string;
+  // Spec 185: only on a FROM_LAST_DONE task that went through `FloatingSchedule.attach` (the schedule functions read it).
+  floating?: FloatingState;
   frequency: TaskFrequency;
   id: string;
+  // Spec 185: the "last done before" day of a FROM_LAST_DONE task with no mark yet.
+  lastDoneBefore: null | string;
+  // Spec 185: the stored maintenance choice (null: automatic, see MaintenanceRule).
+  maintenance: boolean | null;
   name: string;
   notes: null | string;
+  roomId: null | string;
   rotation: null | RoutineRotation;
   routineId: string;
+  scheduleMode: RoutineScheduleMode;
   // Spec 182: the day the due dates last changed; null when they never did.
   scheduleChangedOn: null | string;
   startDate: string;

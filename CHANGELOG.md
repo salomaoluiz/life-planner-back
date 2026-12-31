@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.47.0] - 2026-12-30
+
+### Added
+
+- Rooms per owner (spec 185): `GET|POST /routines/rooms`, `PUT /routines/rooms/order`, `PATCH|DELETE /routines/rooms/:roomId` with 7 suggested rooms seeded on the first read (up to 50 per owner); tasks take an optional `roomId`, and the day, week, overdue and home reads carry `rooms` and `roomId`.
+- Count from the last time done: a task can use `scheduleMode: FROM_LAST_DONE` with `lastDoneBefore`; its next date is the last mark plus the interval and it is never missed.
+- Maintenance list (`GET /routines/maintenance`) with last and next time per task, a `maintenance` flag (automatic for a month or more), `summary.maintenanceOverdue` on the day read, and a `note` and `doneOn` on marks.
+- Templates and presets keep the room name, the mode and the flag; new "Home maintenance" preset (12 presets); moving a routine to a family answers `roomsCleared`, the template batch answers `roomsCreated`.
+- Migrations `20261231101600_routine_rooms_and_maintenance` and `20261231101700_activity_routine_room_type` (additive); perf entries for the new reads written, not run (owner review).
+
 ## [9.46.0] - 2026-12-30
 
 ### Added

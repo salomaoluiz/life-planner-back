@@ -664,6 +664,47 @@ describe('RoutineDatasource', () => {
       });
     });
 
+    it('SHOULD create the rooms the batch asks for once each, after the last position, in the same transaction (spec 185)', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw
+        .mockResolvedValueOnce([{ owner: 'USER', owner_id: 'u1' }])
+        .mockResolvedValueOnce([]);
+      spies.roomAggregate.mockResolvedValue({ _max: { position: 6 } });
+      spies.roomCreateManyAndReturn.mockResolvedValue([{ id: 'room-9', name: 'Garage' }]);
+      spies.taskCreateManyAndReturn.mockResolvedValue([{ id: 't-1' }, { id: 't-2' }]);
+
+      const newRoom = { color: '#475467', icon: 'garage', name: 'Garage' };
+
+      await datasource.createTasksLocked('r-1', 'u1', () => [
+        { ...taskWrite, newRoom },
+        { ...taskWrite, name: 'Walk', newRoom: { ...newRoom, name: 'garage' } },
+      ]);
+
+      expect(spies.roomCreateManyAndReturn.mock.calls[0][0].data).toEqual([
+        { ...newRoom, owner: 'USER', owner_id: 'u1', position: 7 },
+      ]);
+      expect(
+        spies.taskCreateManyAndReturn.mock.calls[0][0].data.map(
+          (row: { room_id: string }) => row.room_id,
+        ),
+      ).toEqual(['room-9', 'room-9']);
+    });
+
+    it('SHOULD map a room name collision of the batch to ROOM_NAME_TAKEN', async () => {
+      const datasource = await setup();
+
+      spies.queryRaw.mockResolvedValue([{ owner: 'USER', owner_id: 'u1' }]);
+      spies.roomAggregate.mockResolvedValue({ _max: { position: null } });
+      spies.roomCreateManyAndReturn.mockRejectedValue(unique);
+
+      await expect(
+        datasource.createTasksLocked('r-1', 'u1', () => [
+          { ...taskWrite, newRoom: { color: '#475467', icon: 'home', name: 'Garage' } },
+        ]),
+      ).rejects.toMatchObject({ code: RoutineErrorCode.ROOM_NAME_TAKEN });
+    });
+
     it('SHOULD lock the routine row BEFORE reading the names, hand them to decide and insert once', async () => {
       const datasource = await setup();
       const decide = jest.fn().mockReturnValue([taskWrite]);
@@ -705,6 +746,110 @@ describe('RoutineDatasource', () => {
         datasource.createTasksLocked('r-1', 'u1', () => [taskWrite]),
       ).rejects.toMatchObject({
         code: RoutineErrorCode.TASK_NAME_TAKEN,
+      });
+    });
+  });
+
+  describe('rooms (spec 185)', () => {
+    it('SHOULD write the room, the mode, the last done day and the maintenance choice of a task', async () => {
+      const datasource = await setup();
+
+      spies.taskCreate.mockResolvedValue({ id: 't-1' });
+      await datasource.createTask(
+        'r-1',
+        {
+          assigneeIds: [],
+          endDate: null,
+          frequency: { interval: 3, kind: 'INTERVAL', unit: 'MONTH' } as never,
+          lastDoneBefore: '2026-08-12',
+          maintenance: true,
+          name: 'Clean the filter',
+          notes: null,
+          roomId: 'room-1',
+          scheduleMode: 'FROM_LAST_DONE' as never,
+          startDate: '2026-08-12',
+          time: { kind: 'ANY' } as never,
+        },
+        'u1',
+      );
+
+      expect(spies.taskCreate.mock.calls[0][0].data).toMatchObject({
+        last_done_before: new Date('2026-08-12T00:00:00.000Z'),
+        maintenance: true,
+        room_id: 'room-1',
+        schedule_mode: 'FROM_LAST_DONE',
+      });
+    });
+
+    it('SHOULD clear the room, the last done day and the maintenance choice with null AND leave absent ones alone', async () => {
+      const datasource = await setup();
+
+      spies.taskUpdate.mockResolvedValue({ id: 't-1' });
+      await datasource.updateTask('t-1', {
+        lastDoneBefore: null,
+        maintenance: null,
+        roomId: null,
+      });
+      await datasource.updateTask('t-1', { name: 'Only the name' });
+
+      expect(spies.taskUpdate.mock.calls[0][0].data).toEqual({
+        last_done_before: null,
+        maintenance: null,
+        room_id: null,
+      });
+      expect(spies.taskUpdate.mock.calls[1][0].data).toEqual({ name: 'Only the name' });
+    });
+
+    it('SHOULD move the tasks to the family rooms in the SAME transaction, then clear the rooms of another owner', async () => {
+      const datasource = await setup();
+
+      spies.routineUpdate.mockResolvedValue({ id: 'r-1' });
+      spies.taskFindMany.mockResolvedValue([{ id: 't-1' }]);
+      spies.roomCreate.mockResolvedValue({ id: 'new-room' });
+
+      await datasource.moveRoutine('r-1', OwnerType.FAMILY, 'fam-1', 'u1', [
+        { fromRoomId: 'p1', to: { kind: 'EXISTING', roomId: 'f1' } },
+        {
+          fromRoomId: 'p2',
+          to: {
+            kind: 'CREATE',
+            room: { color: '#475467', icon: 'home', name: 'Office', position: 4 },
+          },
+        },
+        { fromRoomId: 'p3', to: { kind: 'CLEAR' } },
+      ]);
+
+      expect(spies.roomCreate).toHaveBeenCalledWith({
+        data: {
+          color: '#475467',
+          icon: 'home',
+          name: 'Office',
+          owner: 'FAMILY',
+          owner_id: 'fam-1',
+          position: 4,
+        },
+      });
+
+      const moves = spies.taskUpdateMany.mock.calls.map((call) => call[0]);
+
+      expect(moves).toContainEqual({
+        data: { room_id: 'f1' },
+        where: { room_id: 'p1', routine_id: 'r-1' },
+      });
+      expect(moves).toContainEqual({
+        data: { room_id: 'new-room' },
+        where: { room_id: 'p2', routine_id: 'r-1' },
+      });
+      expect(moves).toContainEqual({
+        data: { room_id: null },
+        where: { room_id: 'p3', routine_id: 'r-1' },
+      });
+      expect(moves[moves.length - 1]).toEqual({
+        data: { room_id: null },
+        where: {
+          room: { OR: [{ owner: { not: 'FAMILY' } }, { owner_id: { not: 'fam-1' } }] },
+          routine_id: 'r-1',
+        },
       });
     });
   });

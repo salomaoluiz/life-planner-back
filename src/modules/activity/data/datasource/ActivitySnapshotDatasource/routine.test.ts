@@ -9,10 +9,12 @@ function reader(
   mark: unknown = null,
   request: unknown = null,
   template: unknown = null,
+  room: unknown = null,
 ) {
   const client = {
     family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
     routine: { findUnique: jest.fn().mockResolvedValue(routine) },
+    routineRoom: { findUnique: jest.fn().mockResolvedValue(room) },
     routineSwapRequest: { findUnique: jest.fn().mockResolvedValue(request) },
     routineTask: { findUnique: jest.fn().mockResolvedValue(task) },
     routineTaskMark: { findUnique: jest.fn().mockResolvedValue(mark) },
@@ -66,9 +68,13 @@ describe('routine snapshots', () => {
       frequency_kind: 'INTERVAL',
       frequency_unit: 'WEEK',
       id: 't-1',
+      last_done_before: new Date('2026-08-12T00:00:00.000Z'),
+      maintenance: true,
       name: 'Trash',
       notes: 'Wednesday',
+      room: { name: 'Kitchen' },
       routine: { name: 'House', owner: 'USER', owner_id: 'u-1' },
+      schedule_mode: 'FROM_LAST_DONE',
       start_date: new Date('2026-12-21T00:00:00.000Z'),
       time_kind: 'EXACT',
       time_of_day: new Date('1970-01-01T20:00:00.000Z'),
@@ -82,7 +88,11 @@ describe('routine snapshots', () => {
       fields: {
         archived: true,
         assignees: ['Ana', 'Zed'],
+        lastDoneBefore: '2026-08-12',
+        maintenance: true,
+        roomName: 'Kitchen',
         routine: 'House',
+        scheduleMode: 'FROM_LAST_DONE',
         time: '20:00',
         weekdays: 21,
         weight: 4,
@@ -168,6 +178,7 @@ describe('routine mark snapshots', () => {
     due_date: new Date('2026-12-24T00:00:00.000Z'),
     id: 'm-1',
     marked_by: { name: 'Ana' },
+    note: 'Changed the filter',
     skip_reason: null,
     skip_reason_key: null,
     status: 'DONE',
@@ -190,6 +201,7 @@ describe('routine mark snapshots', () => {
         doneOn: '2026-12-21',
         dueDate: '2026-12-24',
         markedBy: 'Ana',
+        note: 'Changed the filter',
         routine: 'House',
         status: 'DONE',
         task: 'Trash',
@@ -376,5 +388,29 @@ describe('routine template snapshots', () => {
 
   it('SHOULD answer null for a template that is gone', async () => {
     await expect(reader(null).read(ActivityEntityType.ROUTINE_TEMPLATE, 'x')).resolves.toBeNull();
+  });
+});
+
+describe('routine room snapshots', () => {
+  it('SHOULD describe a room with its look AND owner, AND answer null when it is gone', async () => {
+    const snapshot = await reader(null, null, null, null, null, {
+      color: '#2E7D32',
+      icon: 'silverware-fork-knife',
+      id: 'room-1',
+      name: 'Kitchen',
+      owner: 'FAMILY',
+      owner_id: 'f-1',
+      position: 2,
+    }).read(ActivityEntityType.ROUTINE_ROOM, 'room-1');
+
+    expect(snapshot).toMatchObject({
+      entityId: 'room-1',
+      entityType: 'ROUTINE_ROOM',
+      fields: { color: '#2E7D32', icon: 'silverware-fork-knife', name: 'Kitchen', position: 2 },
+      label: 'Kitchen',
+      modules: [ActivityModule.ROUTINE],
+      owners: [{ ownerId: 'f-1', ownerName: 'Family', ownerType: 'FAMILY' }],
+    });
+    await expect(reader(null).read(ActivityEntityType.ROUTINE_ROOM, 'x')).resolves.toBeNull();
   });
 });

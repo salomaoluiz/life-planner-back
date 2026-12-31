@@ -6,6 +6,7 @@ import {
   RoutineAssignmentMode,
   RoutineMarkStatus,
   RoutineRotationUnit,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -61,6 +62,17 @@ describe('closedOccurrences', () => {
     expect(closed(dailyFamilyTask({ archivedAt: new Date() }))).toEqual([]);
     expect(
       closed(dailyFamilyTask({ routine: { ...dailyFamilyTask().routine, archived: true } })),
+    ).toEqual([]);
+  });
+
+  it('SHOULD give nothing for a task counting from the last time done (spec 185)', () => {
+    expect(
+      closed(
+        dailyFamilyTask({
+          scheduleMode: RoutineScheduleMode.FROM_LAST_DONE,
+          startDate: '2026-12-01',
+        }),
+      ),
     ).toEqual([]);
   });
 

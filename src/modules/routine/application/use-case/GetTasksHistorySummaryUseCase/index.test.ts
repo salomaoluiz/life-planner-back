@@ -66,6 +66,7 @@ describe('GetTasksHistorySummaryUseCase', () => {
 
     expect(spies.findMarkSummaries).toHaveBeenCalledTimes(1);
     expect(spies.findMarkSummaries).toHaveBeenCalledWith({
+      floatingTaskIds: [],
       from: '2026-12-15',
       routineId: 'routine-1',
     });

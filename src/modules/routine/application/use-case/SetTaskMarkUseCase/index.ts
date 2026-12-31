@@ -1,6 +1,7 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { SetMarkInput, SetMarkSchema } from '@routine/application/dto/Mark';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import {
   assertRoutineWritable,
   routineRefusal,
@@ -8,30 +9,46 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   RoutineAssignmentMode,
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineScheduleMode,
 } from '@routine/domain/enum';
-import { IRoutineMarkRepository, RoutineMarkWrite } from '@routine/domain/repository';
+import { IRoutineMarkRepository, MarkTx, RoutineMarkWrite } from '@routine/domain/repository';
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
+import { anchorOf } from '@routine/domain/service/FloatingSchedule';
 import { weekBounds } from '@routine/domain/service/LocalDay';
-import { assertDate, assertDoneBy, markId, normalizeSkip } from '@routine/domain/service/MarkRules';
+import {
+  assertDate,
+  assertDoneBy,
+  assertDoneOn,
+  assertFloatingDate,
+  markId,
+  normalizeNote,
+  normalizeSkip,
+} from '@routine/domain/service/MarkRules';
+import { isOpenOlderAllowed } from '@routine/domain/service/MarkScope';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
-import { isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
+import { isDueOn, openDateOf, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 
 // Spec 174 FR 2-4, 10-12, 15-16: an idempotent upsert of the mark of one occurrence. The task row is locked first, so
 // two members ticking the same TIMES_PER_WEEK task cannot both pass the target.
-export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, OccurrenceData> {
+// Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
+export type MarkedOccurrence = { nextDueDate?: null | string } & OccurrenceData;
+
+export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, MarkedOccurrence> {
   constructor(@Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository) {}
 
-  async execute(params: SetMarkInput): Promise<OccurrenceData> {
+  async execute(params: SetMarkInput): Promise<MarkedOccurrence> {
     const input = validate(SetMarkSchema, params);
 
     return withRoutineErrors(async () => {
@@ -49,17 +66,29 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         throw routineRefusal(RoutineErrorCode.TASK_ARCHIVED, 'The task is archived');
       }
 
+      const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
+
       assertDate({
         clock: input.clock,
         dueDate: input.dueDate,
         endDate: task.endDate,
         frequencyKind: task.frequency.kind,
-        isDue: isDueOn(task, input.dueDate),
+        // A task counting from the last time done checks its date inside the lock (it needs the latest mark).
+        isDue: floating || isDueOn(task, input.dueDate),
+        openOlderAllowed: isOpenOlderAllowed(task),
         startDate: task.startDate,
       });
 
+      if (!floating && input.status === RoutineMarkStatus.DONE && input.doneOn !== undefined) {
+        throw routineRefusal(
+          RoutineErrorCode.DONE_ON_INVALID,
+          'Only a task counting from the last time done takes a done day',
+        );
+      }
+
       const done = input.status === RoutineMarkStatus.DONE;
-      const doneById = done ? (input.doneById ?? input.userId) : null;
+      const explicitDoneBy = input.status === RoutineMarkStatus.DONE ? input.doneById : undefined;
+      const doneById = done ? (explicitDoneBy ?? input.userId) : null;
 
       if (doneById !== null) {
         assertDoneBy({
@@ -75,6 +104,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         input.status === RoutineMarkStatus.SKIPPED
           ? normalizeSkip(input.skipReasonKey, input.skipReason)
           : { key: null, text: null };
+      const note = input.note === undefined ? undefined : normalizeNote(input.note, input.status);
       const write: RoutineMarkWrite = {
         doneById,
         doneOn: input.clock.today,
@@ -82,6 +112,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         id: markId(task.id, input.dueDate),
         markedAt: new Date(),
         markedById: input.userId,
+        note: note ?? null,
         skipReason: skip.text,
         skipReasonKey: skip.key,
         status: input.status as RoutineMarkStatus,
@@ -105,28 +136,68 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
 
         // Spec 175 FR 12 and spec 177 FR 5: a rotation task, or any occurrence with an override, stores its owner (spec 178: also a single assignee); a replace
         // keeps the one stored at the first write.
-        const existing = await tx.find(task.id, input.dueDate);
+        const existing = (await tx.find(task.id, input.dueDate)) ?? null;
         const override = await tx.findOverride(task.id, input.dueDate);
         const rotation =
           task.assignmentMode === RoutineAssignmentMode.ROTATION ? task.rotation : null;
         const overrides = new Map<string, RoutineTurnOverride>(
           override ? [[ownerKey(task.id, input.dueDate), override]] : [],
         );
+        // Spec 185: a task counting from the last time done reads its latest mark under the lock; the open date comes from it.
+        const latest = floating ? ((await tx.latest(task.id)) ?? null) : null;
+        const scheduled = floating ? attachFloating([task], latest ? [latest] : [])[0] : task;
+        const sameDone = existing !== null && existing.status === RoutineMarkStatus.DONE && done;
+        const doneOn = floating
+          ? await this.floatingDoneOn({ existing: sameDone ? existing : null, input, task, tx })
+          : input.clock.today;
+
+        if (floating) {
+          assertFloatingDate({
+            changesMark:
+              existing !== null &&
+              (existing.status !== input.status || (done && doneOn !== existing.doneOn)),
+            dueDate: input.dueDate,
+            existing: existing !== null,
+            latestDate: latest?.dueDate ?? null,
+            openDate: openDateOf(scheduled),
+          });
+        }
+
         // Spec 178 FR 5: every family task that has an owner (rotation, override or single assignee) stores it.
         const turnUserId =
           existing?.turnUserId ??
           (routine.owner === OwnerType.FAMILY && (hasOwner(task, rotation) || override !== null)
-            ? ownerOn(task, rotation, overrides, input.dueDate)
+            ? ownerOn(scheduled, rotation, overrides, input.dueDate)
             : null);
-        const mark = await tx.upsert({ ...write, turnUserId });
+        // Spec 185: a re-PUT of the same DONE keeps its note unless the body sends one; a re-PUT with no new done day or marker
+        // (a note edit) keeps who and when.
+        const keptNote = done ? (existing?.note ?? null) : null;
+        const kept = floating && sameDone && input.doneOn === undefined ? existing : null;
+        const mark = await tx.upsert({
+          ...write,
+          doneById: kept && explicitDoneBy === undefined ? kept.doneById : write.doneById,
+          doneOn,
+          note: note === undefined ? keptNote : note,
+          turnUserId,
+        });
 
         // Spec 177 FR 10: marking (or skipping) closes the OPEN requests that hold this occurrence.
         await tx.expireOpenRequests(task.id, input.dueDate);
 
-        return { mark, others, overrides };
+        // The latest mark after the write: the new one unless it is older than the latest (a note edit).
+        const after = latest !== null && latest.dueDate > mark.dueDate ? latest : mark;
+
+        return {
+          mark,
+          others,
+          overrides,
+          scheduledAfter: floating ? attachFloating([task], [after])[0] : null,
+        };
       });
       const dayTask: DayTask = {
         ...task,
+        // Spec 185: the write paths build the day task without a room (the reads carry it).
+        room: null,
         routine: {
           archived: routine.archivedAt !== null,
           color: routine.color,
@@ -152,8 +223,38 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Occur
         }),
         task: dayTask,
         ...ownerFields(task, input.dueDate, result.mark, result.overrides),
+        ...(result.scheduledAfter ? { nextDueDate: openDateOf(result.scheduledAfter) } : {}),
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });
+  }
+
+  // Spec 185 FR 11: the day a floating DONE counts from: the body's `doneOn` (checked against the mark before), the stored one on
+  // an edit that sends none, else today.
+  private async floatingDoneOn(args: {
+    existing: null | RoutineTaskMarkEntity;
+    input: SetMarkInput;
+    task: RoutineTaskEntity;
+    tx: MarkTx;
+  }): Promise<string> {
+    const { existing, input, task, tx } = args;
+
+    if (input.status !== RoutineMarkStatus.DONE) {
+      return input.clock.today;
+    }
+
+    if (input.doneOn === undefined) {
+      return existing?.doneOn ?? input.clock.today;
+    }
+
+    const previous = await tx.previousTo(task.id, input.dueDate);
+
+    assertDoneOn({
+      doneOn: input.doneOn,
+      previousAnchor: anchorOf(previous, task.lastDoneBefore),
+      today: input.clock.today,
+    });
+
+    return input.doneOn;
   }
 }

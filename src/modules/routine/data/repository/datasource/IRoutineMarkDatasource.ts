@@ -16,6 +16,8 @@ export const DAY_TASK_INCLUDE = {
       owner_id: true,
     },
   },
+  // Spec 185: the room of the task in the same join.
+  room: { select: { color: true, icon: true, id: true, name: true, position: true } },
 } satisfies Prisma.RoutineTaskInclude;
 
 export type DayTaskRow = Prisma.RoutineTaskGetPayload<{ include: typeof DAY_TASK_INCLUDE }>;
@@ -40,22 +42,40 @@ export interface IMarkUnitDatasource {
     taskId: string,
     dueDates: string[],
   ): Promise<Prisma.RoutineTaskTurnOverrideGetPayload<object>[]>;
+  latest(taskId: string): Promise<FloatingMarkRow | null>;
+  previousTo(taskId: string, dueDate: string): Promise<MarkRow | null>;
   upsert(write: RoutineMarkWrite): Promise<MarkRow>;
 }
 export interface IRoutineMarkDatasource {
   countByRoutine(routineId: string): Promise<number>;
   countByTasks(routineId: string): Promise<{ count: number; taskId: string }[]>;
   findDayTasks(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Promise<DayTaskRow[]>;
+  findMaintenanceMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<MaintenanceMarkRow[]>;
   findMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     onceTaskIds: string[];
     taskIds: string[];
     to: string;
-  }): Promise<MarkRow[]>;
-  findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkSummaryRow[]>;
-  findReportMarks(input: { from: string; taskIds: string[]; to: string }): Promise<ReportMarkRow[]>;
+  }): Promise<FloatingMarkRow[]>;
+  findMarkSummaries(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    routineId: string;
+  }): Promise<MarkSummaryRow[]>;
+  findReportMarks(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<ReportMarkRow[]>;
   findTaskForMark(taskId: string): Promise<null | TaskWithRoutineRow>;
   findTaskMarks(input: {
+    floating?: boolean;
     from: string;
     once: boolean;
     taskId: string;
@@ -71,6 +91,10 @@ export interface IRoutineMarkDatasource {
   sumDoneWeights(input: { familyId: string; from: string; to: string }): Promise<DoneWeightRow[]>;
   withTaskLock<T>(taskId: string, work: (unit: IMarkUnitDatasource) => Promise<T>): Promise<T>;
 }
+// Spec 185: a row of the raw statements; `closed_since_rotation` is null on rows that are not a latest mark.
+export type FloatingMarkRow = { closed_since_rotation: null | number } & MarkRow;
+export type MaintenanceMarkKind = 'LAST_DONE' | 'LATEST' | 'WINDOW';
+export type MaintenanceMarkRow = { kind: MaintenanceMarkKind } & FloatingMarkRow;
 export type MarkRow = Prisma.RoutineTaskMarkGetPayload<object>;
 export type MarkSummaryRow = Pick<MarkRow, 'done_on' | 'due_date' | 'status' | 'task_id'>;
 export type ReportMarkRow = Pick<

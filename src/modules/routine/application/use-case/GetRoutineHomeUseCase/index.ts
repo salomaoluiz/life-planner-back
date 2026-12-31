@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { HomeQueryInput, HomeQuerySchema } from '@routine/application/dto/Home';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
@@ -9,7 +10,6 @@ import {
   ROUTINE_HOME_PENDING_LIMIT,
   ROUTINE_HOME_WEEK_GOALS_LIMIT,
   ROUTINE_MARK_WINDOW_DAYS,
-  RoutineFrequencyKind,
   RoutineMarkStatus,
   SWAP_FEEDBACK_HOURS,
 } from '@routine/domain/enum';
@@ -21,6 +21,7 @@ import {
   OccurrenceData,
 } from '@routine/domain/service/DayOccurrences';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { isMine } from '@routine/domain/service/OnlyMine';
 import { comparePending, compareWeekGoals } from '@routine/domain/service/RoutineHomeOrder';
@@ -100,17 +101,16 @@ export class GetRoutineHomeUseCase implements UseCaseWithParams<HomeQueryInput, 
       const now = input.now ?? new Date();
       const today = clock.today;
       const tomorrow = addDays(today, 1);
-      const tasks = await this.marks.findDayTasks(owners);
+      const loadedTasks = await this.marks.findDayTasks(owners);
       const from = addDays(today, -ROUTINE_MARK_WINDOW_DAYS);
       const to = addDays(tomorrow, ROUTINE_MARK_WINDOW_DAYS);
       const marks = await this.marks.findMarks({
         from,
-        onceTaskIds: tasks
-          .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-          .map((task) => task.id),
-        taskIds: tasks.map((task) => task.id),
+        ...markScope(loadedTasks),
+        taskIds: loadedTasks.map((task) => task.id),
         to,
       });
+      const tasks = attachFloating(loadedTasks, marks);
       const familyTaskIds = tasks
         .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
         .map((task) => task.id);

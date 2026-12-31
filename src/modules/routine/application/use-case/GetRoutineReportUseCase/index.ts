@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 
 import { GetRoutineReportInput, GetRoutineReportSchema } from '@routine/application/dto/Report';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { loadReport } from '@routine/application/service/ReportLoad';
 import { formerKeyOf, resolveScope } from '@routine/application/service/ReportScope';
 import { withRoutineErrors } from '@routine/application/service/RoutineAccess';
@@ -10,6 +11,7 @@ import { ReportMark } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { REPORT_LOOKBACK_MONTHS, RoutineFrequencyKind } from '@routine/domain/enum';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { addMonths } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { PersonCard, summarizePeople, UnownedSummary } from '@routine/domain/service/PersonSummary';
 import {
   AlertRun,
@@ -105,10 +107,16 @@ export class GetRoutineReportUseCase implements UseCaseWithParams<
         candidates.length === 0
           ? []
           : await this.marks.findReportMarks({
+              floatingTaskIds: markScope(candidates).floatingTaskIds,
               from: addMonths(period.countUntil, -REPORT_LOOKBACK_MONTHS),
               taskIds: candidates.map((task) => task.id),
               to: period.countUntil,
             });
+      // Spec 185: the streaks of a task counting from the last time done read its whole look-back, so its state is rebuilt.
+      const streakTasks = attachFloating(
+        candidates.map((task) => ({ ...task, floating: undefined })),
+        history,
+      );
       const taskNames = new Map(
         loaded.tasks.map((task) => [task.id, { name: task.name, routineId: task.routine.id }]),
       );
@@ -127,7 +135,7 @@ export class GetRoutineReportUseCase implements UseCaseWithParams<
             memberIds: new Set(memberIds),
             overrides: loaded.overrides,
             periodStart: period.start,
-            tasks: candidates,
+            tasks: streakTasks,
           }),
           mostMissed: mostMissed(loaded.units, taskNames),
           streaks: topStreaks({
@@ -135,7 +143,7 @@ export class GetRoutineReportUseCase implements UseCaseWithParams<
             countUntil: period.countUntil,
             current: period.current,
             marks: history,
-            tasks: candidates,
+            tasks: streakTasks,
             timeZone: input.timeZone,
           }),
         },

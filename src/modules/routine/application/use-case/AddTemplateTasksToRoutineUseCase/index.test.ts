@@ -1,8 +1,9 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { roomViewFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { RoutineTaskWrite } from '@routine/domain/repository';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { roomSpies, setup, spies } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -131,5 +132,43 @@ describe('AddTemplateTasksToRoutineUseCase', () => {
 
     expect(result.created).toHaveLength(1);
     expect(result.skipped).toEqual(['mop']);
+  });
+});
+
+describe('AddTemplateTasksToRoutineUseCase rooms (spec 185)', () => {
+  it('SHOULD create the missing rooms in the same lock call AND list their names', async () => {
+    spies.findRoutineById.mockResolvedValue(
+      routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+    );
+    roomSpies.list.mockResolvedValue([roomViewFixture({ id: 'room-k', name: 'Kitchen' })]);
+
+    let written: RoutineTaskWrite[] = [];
+
+    spies.createTasksLocked.mockImplementation(
+      async (
+        _id: string,
+        _creator: string,
+        decide: (state: { count: number; names: string[] }) => RoutineTaskWrite[],
+      ) => {
+        written = decide({ count: 0, names: ['Skipped'] });
+
+        return written.map((write, index) => taskFixture({ id: `t${index}`, name: write.name }));
+      },
+    );
+
+    const result = await setup.execute({
+      ...base,
+      tasks: [
+        task('Skipped', { room: 'Yard' }),
+        task('Filter', { room: 'kitchen' }),
+        task('Gutters', { room: 'Balcony/Yard' }),
+      ],
+    });
+
+    expect(roomSpies.findSeed).toHaveBeenCalledTimes(1);
+    expect(result.roomsCreated).toEqual(['Balcony/Yard']);
+    expect(result.skipped).toEqual(['Skipped']);
+    expect(written[0]).toMatchObject({ roomId: 'room-k' });
+    expect(written[1].newRoom).toMatchObject({ icon: 'flower', name: 'Balcony/Yard' });
   });
 });

@@ -21,6 +21,7 @@ import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineAssignmentMode, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import {
+  RoomMoveStep,
   RoutineRotationWrite,
   RoutineTaskUpdate,
   RoutineTaskWrite,
@@ -28,6 +29,7 @@ import {
   RoutineWrite,
 } from '@routine/domain/repository';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
+import { nameKey } from '@routine/domain/service/RoutineRules';
 import { Database } from '@shared/infra/db/Database';
 
 function ownersSql(owners: Pick<OwnerAccess, 'owner' | 'ownerId'>[]): Prisma.Sql {
@@ -75,23 +77,77 @@ function nameTaken(error: unknown, code: RoutineErrorCode): unknown {
 
   return error;
 }
+// Spec 185: the rooms the batch asks for (`newRoom`), created last in the order of the owner in ONE insert; returns the ids by name key.
+async function createBatchRooms(
+  tx: Prisma.TransactionClient,
+  owner: { owner: OwnerType; ownerId: string } | undefined,
+  tasks: RoutineTaskWrite[],
+): Promise<Map<string, string>> {
+  const wanted = new Map<string, { color: string; icon: string; name: string }>();
+
+  for (const task of tasks) {
+    if (task.newRoom && !wanted.has(nameKey(task.newRoom.name))) {
+      wanted.set(nameKey(task.newRoom.name), task.newRoom);
+    }
+  }
+
+  if (wanted.size === 0) {
+    return new Map();
+  }
+
+  if (!owner) {
+    throw new Error('The routine was not found to create its rooms');
+  }
+
+  const last = await tx.routineRoom.aggregate({
+    _max: { position: true },
+    where: { owner: owner.owner, owner_id: owner.ownerId },
+  });
+  const first = (last._max.position ?? -1) + 1;
+  let created: { id: string; name: string }[];
+
+  try {
+    created = await tx.routineRoom.createManyAndReturn({
+      data: [...wanted.values()].map((room, index) => ({
+        color: room.color,
+        icon: room.icon,
+        name: room.name,
+        owner: owner.owner,
+        owner_id: owner.ownerId,
+        position: first + index,
+      })),
+      select: { id: true, name: true },
+    });
+  } catch (error) {
+    throw nameTaken(error, RoutineErrorCode.ROOM_NAME_TAKEN);
+  }
+
+  return new Map(created.map((room) => [nameKey(room.name), room.id]));
+}
 // One `createManyAndReturn` (no assignees, no rotation: the rows come back with empty relations).
 async function insertTasks(
   tx: Prisma.TransactionClient,
   routineId: string,
   creatorId: string,
   tasks: RoutineTaskWrite[],
+  owner: { owner: OwnerType; ownerId: string } | undefined,
 ): Promise<RoutineTaskRow[]> {
   if (tasks.length === 0) {
     return [];
   }
 
   try {
+    const roomIds = await createBatchRooms(tx, owner, tasks);
     const rows = await tx.routineTask.createManyAndReturn({
       data: tasks.map(
         (write) =>
           ({
-            ...taskData(write),
+            ...taskData({
+              ...write,
+              ...(write.newRoom
+                ? { roomId: roomIds.get(nameKey(write.newRoom.name)) ?? null }
+                : {}),
+            }),
             creator_id: creatorId,
             routine_id: routineId,
           }) as Prisma.RoutineTaskCreateManyInput,
@@ -129,6 +185,12 @@ function taskData(
       : { schedule_changed_on: toDay(write.scheduleChangedOn) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
     ...(write.weight === undefined ? {} : { weight: write.weight }),
+    ...(write.roomId === undefined ? {} : { room_id: write.roomId }),
+    ...(write.scheduleMode === undefined ? {} : { schedule_mode: write.scheduleMode }),
+    ...(write.lastDoneBefore === undefined
+      ? {}
+      : { last_done_before: write.lastDoneBefore === null ? null : toDay(write.lastDoneBefore) }),
+    ...(write.maintenance === undefined ? {} : { maintenance: write.maintenance }),
     ...(write.rotation === undefined
       ? {}
       : {
@@ -138,6 +200,47 @@ function taskData(
               : RoutineAssignmentMode.ROTATION,
         }),
   };
+}
+
+// Spec 185: the tasks of the moved routine follow their rooms (one statement per old room), then any room still owned by another
+// owner is cleared. A new room takes the position the caller computed; the unique name key answers a twin as P2002.
+async function moveRooms(
+  tx: Prisma.TransactionClient,
+  input: { id: string; owner: OwnerType; ownerId: string; steps: RoomMoveStep[] },
+): Promise<void> {
+  for (const step of input.steps) {
+    let target: null | string = null;
+
+    if (step.to.kind === 'EXISTING') {
+      target = step.to.roomId;
+    } else if (step.to.kind === 'CREATE') {
+      const created = await tx.routineRoom.create({
+        data: {
+          color: step.to.room.color,
+          icon: step.to.room.icon,
+          name: step.to.room.name,
+          owner: input.owner,
+          owner_id: input.ownerId,
+          position: step.to.room.position,
+        },
+      });
+
+      target = created.id;
+    }
+
+    await tx.routineTask.updateMany({
+      data: { room_id: target },
+      where: { room_id: step.fromRoomId, routine_id: input.id },
+    });
+  }
+
+  await tx.routineTask.updateMany({
+    data: { room_id: null },
+    where: {
+      room: { OR: [{ owner: { not: input.owner } }, { owner_id: { not: input.ownerId } }] },
+      routine_id: input.id,
+    },
+  });
 }
 
 @Injectable()
@@ -209,7 +312,13 @@ export class RoutineDatasource implements IRoutineDatasource {
         throw nameTaken(error, RoutineErrorCode.ROUTINE_NAME_TAKEN);
       }
 
-      return { routine, tasks: await insertTasks(tx, routine.id, creatorId, tasks) };
+      return {
+        routine,
+        tasks: await insertTasks(tx, routine.id, creatorId, tasks, {
+          owner: write.owner,
+          ownerId: write.ownerId,
+        }),
+      };
     });
   }
 
@@ -242,7 +351,8 @@ export class RoutineDatasource implements IRoutineDatasource {
     decide: (current: { count: number; names: string[] }) => RoutineTaskWrite[],
   ): Promise<RoutineTaskRow[]> {
     return this.db.client.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "routines" WHERE "id" = ${routineId} FOR UPDATE`;
+      const locked = await tx.$queryRaw<{ owner: OwnerType; owner_id: string }[]>`
+        SELECT "owner", "owner_id" FROM "routines" WHERE "id" = ${routineId} FOR UPDATE`;
 
       const rows = await tx.$queryRaw<{ name: string }[]>`
         SELECT "name" FROM "routine_tasks"
@@ -250,7 +360,13 @@ export class RoutineDatasource implements IRoutineDatasource {
       const names = rows.map((row) => row.name);
       const writes = decide({ count: names.length, names });
 
-      return insertTasks(tx, routineId, creatorId, writes);
+      return insertTasks(
+        tx,
+        routineId,
+        creatorId,
+        writes,
+        locked[0] ? { owner: locked[0].owner, ownerId: locked[0].owner_id } : undefined,
+      );
     });
   }
 
@@ -407,6 +523,7 @@ export class RoutineDatasource implements IRoutineDatasource {
     owner: OwnerType,
     ownerId: string,
     assigneeUserId: string,
+    rooms: RoomMoveStep[] = [],
   ): Promise<RoutineRow> {
     try {
       return await this.db.client.$transaction(async (tx) => {
@@ -430,6 +547,7 @@ export class RoutineDatasource implements IRoutineDatasource {
         await tx.routineTaskAssignee.createMany({
           data: taskIds.map((task_id) => ({ task_id, user_id: assigneeUserId })),
         });
+        await moveRooms(tx, { id, owner, ownerId, steps: rooms });
 
         return routine;
       });

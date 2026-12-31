@@ -7,6 +7,10 @@ import {
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 
+export interface ParseFrequencyOptions {
+  // Spec 185: the task counts from the last time done (INTERVAL only; a WEEK interval carries no weekdays).
+  floating?: boolean;
+}
 export type TaskFrequency =
   | {
       interval: number;
@@ -17,6 +21,7 @@ export type TaskFrequency =
       interval: number;
       kind: RoutineFrequencyKind.INTERVAL;
       unit: RecurrenceUnit.WEEK;
+      // ISO weekdays 1-7; [] = no fixed days (only a FROM_LAST_DONE task, spec 185).
       weekdays: number[];
     }
   | { kind: RoutineFrequencyKind.ONCE }
@@ -32,7 +37,7 @@ function onlyKeys(raw: Record<string, unknown>, allowed: string[]): void {
     throw invalid(`Unexpected fields: ${extra.join(', ')}`);
   }
 }
-function parseInterval(raw: Record<string, unknown>): TaskFrequency {
+function parseInterval(raw: Record<string, unknown>, floating: boolean): TaskFrequency {
   const unit = raw.unit;
   const interval = raw.interval;
 
@@ -55,6 +60,18 @@ function parseInterval(raw: Record<string, unknown>): TaskFrequency {
     onlyKeys(raw, ['interval', 'kind', 'unit']);
 
     return { interval, kind: RoutineFrequencyKind.INTERVAL, unit: checkedUnit };
+  }
+
+  if (floating) {
+    // Spec 185: counting from the last time done has no fixed weekdays.
+    onlyKeys(raw, ['interval', 'kind', 'unit']);
+
+    return {
+      interval,
+      kind: RoutineFrequencyKind.INTERVAL,
+      unit: RecurrenceUnit.WEEK,
+      weekdays: [],
+    };
   }
 
   onlyKeys(raw, ['interval', 'kind', 'unit', 'weekdays']);
@@ -90,16 +107,28 @@ function parseWeekdays(raw: unknown): number[] {
 }
 
 // Spec 173 FR 6-7: the shape of `frequency`; anything else is FREQUENCY_INVALID.
-export function parseTaskFrequency(raw: unknown): TaskFrequency {
+export function parseTaskFrequency(
+  raw: unknown,
+  options: ParseFrequencyOptions = {},
+): TaskFrequency {
+  const floating = options.floating === true;
+
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw invalid('Frequency must be an object');
   }
 
   const value = raw as Record<string, unknown>;
 
+  if (floating && value.kind !== RoutineFrequencyKind.INTERVAL) {
+    throw new RoutineError(
+      RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED,
+      'Counting from the last time done needs an interval frequency',
+    );
+  }
+
   switch (value.kind) {
     case RoutineFrequencyKind.INTERVAL:
-      return parseInterval(value);
+      return parseInterval(value, floating);
     case RoutineFrequencyKind.ONCE:
       onlyKeys(value, ['kind']);
 

@@ -69,6 +69,8 @@ export function summarizePeople(input: {
     const own = units.filter((unit) => userId !== null && unit.ownerUserId === userId);
     const ownDone = count(own, (unit) => unit.outcome === 'DONE');
     const missed = count(own, (unit) => unit.outcome === 'MISSED');
+    // Spec 185: a late done (counting from the last time done) weighs against the rate but is not a miss.
+    const ownLate = count(own, (unit) => unit.outcome === 'DONE' && unit.late === true);
     const tracked = familyInScope;
 
     return {
@@ -87,7 +89,7 @@ export function summarizePeople(input: {
       load: tracked ? sumLoad(doneEntries) : null,
       missed,
       ownDone,
-      rate: roundRate(ownDone, missed),
+      rate: roundRate(ownDone - ownLate, missed + ownLate),
       skipped: count(own, (unit) => unit.outcome === 'SKIPPED'),
       userId: kind === ReportPersonKind.FORMER_MEMBER ? null : userId,
     };

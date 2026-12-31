@@ -8,6 +8,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093).",
     "scenario": ""
   },
+  "DELETE /api/v1/routines/rooms/:roomId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 185: delete = room read + delete (tasks keep existing, FK SET NULL) + the history entry.",
+    "scenario": ""
+  },
   "DELETE /api/v1/routines/tasks/:taskId": {
     "indexes": null,
     "kind": "unmeasured",
@@ -75,7 +84,7 @@
     "maxBytes": 1024,
     "maxQueries": 6,
     "p50Ms": 40,
-    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests.",
+    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
     "scenario": ""
   },
   "GET /api/v1/routines/home": {
@@ -84,7 +93,16 @@
     "maxBytes": 16384,
     "maxQueries": 7,
     "p50Ms": 40,
-    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner).",
+    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner). Spec 185: the latest mark of floating tasks rides in the same marks statement.",
+    "scenario": ""
+  },
+  "GET /api/v1/routines/maintenance": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 65536,
+    "maxQueries": 5,
+    "p50Ms": 80,
+    "reason": "Spec 185 (the spec budget is 6): access (1) + the viewer's time zone preferences (1) + the maintenance tasks with routine, room and assignees in ONE joined read (1) + the marks in ONE raw statement (67 day window for calendar tasks, the latest mark and the latest DONE per task) (1) + FindUsersByIdsUseCase for the done-by names (1) = 5; the sixth is headroom for the family names. The perf seed holds no routine or maintenance task; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Payload: about 350 bytes per item, under 64 KB below 150 maintenance tasks; not paginated. Spec 185 phase 2: measured with the perf account: 5 queries, 540 B (wire 303 B), p50 13 ms (no routine in the seed); queries budget lowered from 6 to 5 (the 6 is the spec limit).",
     "scenario": ""
   },
   "GET /api/v1/routines/notices/today": {
@@ -102,7 +120,7 @@
     "maxBytes": 4096,
     "maxQueries": 9,
     "p50Ms": 50,
-    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged.",
+    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
     "scenario": "ownerId={familyId}"
   },
   "GET /api/v1/routines/report": {
@@ -125,6 +143,15 @@
     },
     "reason": "Spec 183: what one person did in the period. Access (families), preferences, accepted members per family, user names, tasks (archived included), the full-column marks of the period (one statement: the skip reasons are listed) and the overrides = 7 for a user with one family (the spec asked <= 7: met), 5 for a personal-only user. At most 500 rows (65536 bytes). Measured against the perf seed, which holds no routine (the task and mark volumes are not exercised). Spec 183 phase 2 raise 7 -> 15: measured 15 with the perf account (three families, userKey = the viewer, no routines), same per-family members cost as the summary report (flagged for owner review, rule 18).",
     "scenario": "period=WEEK"
+  },
+  "GET /api/v1/routines/rooms": {
+    "indexes": null,
+    "kind": "read",
+    "maxBytes": 1406,
+    "maxQueries": 4,
+    "p50Ms": 40,
+    "reason": "Spec 185: access (1) + rooms with the grouped count of active tasks (1) + the seed record (1) = 3; the first read of an owner also seeds the 7 suggested rooms (one transaction, not measured); the perf seed holds no routine or room; reasoned, not measured, written not run (flagged for owner review, rules 17 and 18). Spec 185 phase 2: measured with the perf account (ownerId = the viewer, first read, 7 suggested rooms seeded): 4 queries, 1406 B (wire 505 B), p50 7 ms; queries RAISED 3 -> 4 to the measured value (the seed on first use costs one more statement; flagged for owner review, rule 18); bytes lowered 8192 -> 1406.",
+    "scenario": "ownerId={userId}"
   },
   "GET /api/v1/routines/swap-options": {
     "indexes": null,
@@ -165,10 +192,10 @@
   "GET /api/v1/routines/templates": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 8905,
+    "maxBytes": 13439,
     "maxQueries": 3,
     "p50Ms": 60,
-    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here).",
+    "reason": "Spec 184: the presets cost no query (code); family access (1) + the templates of every readable owner with their task count and first 3 task names in ONE read (1) = 2 queries expected. Spec 184 phase 2: measured with the perf account (locale=en-US, three families, no saved template): 3 queries, 8905 B (wire 1535 B), p50 6 ms; budgets lowered from 4 queries and 24576 B to the measured values (the per-family access cost is the same as GET /routines/week). The perf seed holds no saved template, so a user with saved templates reads more bytes (the 11 presets are about all of it here). Spec 185 phase 2 raise 8905 -> 13439 B (measured 13439 B, wire 1918 B; flagged for owner review): the new Home maintenance preset (12 presets) and the room, mode and maintenance fields of every preset task.",
     "scenario": "locale=en-US"
   },
   "GET /api/v1/routines/templates/:id": {
@@ -186,7 +213,7 @@
     "maxBytes": 4096,
     "maxQueries": 10,
     "p50Ms": 60,
-    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same.",
+    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same. Spec 185: the latest mark of floating tasks rides in the same marks statement.",
     "scenario": "ownerId={familyId}"
   },
   "PATCH /api/v1/routines/:id": {
@@ -196,6 +223,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093).",
+    "scenario": ""
+  },
+  "PATCH /api/v1/routines/rooms/:roomId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 185: update = room read + name check + update + the history entry.",
     "scenario": ""
   },
   "PATCH /api/v1/routines/tasks/:taskId": {
@@ -252,6 +288,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 184: access (1), time zone (1), routine (1), then in one transaction the routine row lock (1), the active task names (1) and ONE multi-row insert (1) = 6 (spec <= 6, met), plus the activity recorder (group read before and after, entry insert). Flagged for owner review.",
     "scenario": ""
   },
+  "POST /api/v1/routines/rooms": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 185: create = access + icon catalog + seed check + count + insert (+ the seed on first use) + the history entry.",
+    "scenario": ""
+  },
   "POST /api/v1/routines/swap-requests": {
     "indexes": null,
     "kind": "unmeasured",
@@ -304,6 +349,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Spec 180: writes are not measured (spec 093). Worst case 11 queries: access, the routine read of the use case, the mute write, then the same reads as the GET (up to 7 for a family routine); flagged for owner review (rule 18). Written, not run.",
+    "scenario": ""
+  },
+  "PUT /api/v1/routines/rooms/order": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 185: reorder = access + rooms + ONE UPDATE ... FROM (VALUES ...) + the history entry.",
     "scenario": ""
   },
   "PUT /api/v1/routines/tasks/:taskId/marks/:dueDate": {

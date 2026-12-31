@@ -28,6 +28,9 @@ export interface ReportUnit {
   // Who did it (the mark of an occurrence; null on a week and on a missed or skipped one).
   doneById: null | string;
   kind: 'OCCURRENCE' | 'WEEK';
+  // Spec 185: a DONE of a task counting from the last time done that came after its due date. It is a done time that weighs
+  // against the rate like a miss does, but it is never counted as missed.
+  late?: boolean;
   outcome: ReportOutcome;
   ownerUserId: null | string;
   routineId: string;
@@ -180,6 +183,7 @@ export function buildReportUnits(input: {
         daysEarly: early ?? null,
         doneById: done ? (mark?.doneById ?? null) : null,
         kind: 'OCCURRENCE',
+        ...(done && outcome.late ? { late: true } : {}),
         outcome: state,
         ownerUserId,
       });

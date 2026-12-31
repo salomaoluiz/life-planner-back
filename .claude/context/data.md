@@ -166,3 +166,7 @@ Purchase rows order (spec 135): `PurchaseRepository.findRows` orders by `checked
 ## Savings goals (spec 168)
 
 `FinanceGoalDatasource`/`FinanceGoalRepository`/`GoalMapper` (goals with sources written by one nested statement group that keeps the ids of the sources that stay; `finance_goal_months` upsert/freeze/skip). Inbox datasource/repository gain `findGoalItems`, `deleteOpenGoalItemsBefore` and the goal columns; the account repository gains `findPaidTransferInflows` (paid transfer-in rows grouped by destination and origin); the trip savings goal repository gains `findByOwners` (planned trips not started).
+
+## Routine rooms and maintenance (spec 185)
+
+`RoutineRoomDatasource`/`RoutineRoomRepository`/`RoutineRoomMapper` (tokens `IRoutineRoomDatasource`/`IRoutineRoomRepository` in `RoutineModule`). `RoutineMarkDatasource.findMarks` is ONE `$queryRaw`: the window rows plus the rows of the ONCE tasks plus (for `floatingTaskIds`) the latest mark per task with a scalar `closed_since_rotation`; the datasource deduplicates by mark id. `findTaskMarks({ floating })`, `findMarkSummaries({ floatingTaskIds })` and `findReportMarks({ floatingTaskIds })` add the latest-mark branch only when asked (otherwise the `findMany` path is unchanged); `findMaintenanceMarks` unions the window, the latest and the latest DONE mark in one statement. Day/week/timed task reads join `room` in the same query. `moveRoutine` moves the task rooms in the same transaction (`RoomMoveStep`: EXISTING / CREATE / CLEAR) and then clears any room that belongs to another owner.

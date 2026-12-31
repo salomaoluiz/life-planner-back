@@ -4,6 +4,7 @@ import { DeferredJson } from '@api/activity/ActivityRecorder';
 import {
   BatchTasksApiType,
   BatchTasksBodyApiSchema,
+  PresetTaskApiType,
   RoutineCreatedApiType,
   SaveAsTemplateBodyApiSchema,
   TemplateItemApiType,
@@ -28,6 +29,7 @@ import {
   RoutineTemplateTaskEntity,
   RoutineTemplateView,
 } from '@routine/domain/entity/RoutineTemplateEntity';
+import { PresetTask } from '@routine/domain/service/RoutineTemplatePresets';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 
@@ -53,14 +55,27 @@ function toTemplateItem(
     taskPreview: view.taskPreview,
   };
 }
-function toTemplateTask(task: RoutineTemplateTaskEntity): TemplateTaskApiType {
+// Spec 185: a saved template task carries its room NAME, the mode and the stored maintenance choice.
+function toTemplateTask(
+  task: Pick<
+    RoutineTemplateTaskEntity,
+    'frequency' | 'maintenance' | 'name' | 'notes' | 'room' | 'scheduleMode' | 'time' | 'weight'
+  >,
+): TemplateTaskApiType {
   return {
     frequency: task.frequency,
+    maintenance: task.maintenance,
     name: task.name,
     notes: task.notes,
+    room: task.room,
+    scheduleMode: task.scheduleMode,
     time: task.time,
     weight: task.weight,
   };
+}
+// A preset task carries its room as `{ key, name }` (the name localized at read).
+function toPresetTask(task: PresetTask): PresetTaskApiType {
+  return { ...toTemplateTask({ ...task, room: null }), room: task.room };
 }
 
 // Spec 184: the API resolves the caller, the owners they read, the clock and the icon catalog; the rules live in the use cases.
@@ -82,15 +97,16 @@ export class RoutineTemplateService {
     const input = validate(BatchTasksBodyApiSchema, body);
     const { accessibleOwners } = await this.context.access(userId);
     const { minutes, today } = await this.context.clock(userId);
-    const { created, skipped } = await this.addTemplateTasksToRoutineUseCase.execute({
+    const { created, roomsCreated, skipped } = await this.addTemplateTasksToRoutineUseCase.execute({
       accessibleOwners,
       clock: { minutes, today },
+      locale: input.locale,
       routineId,
       tasks: input.tasks,
       userId,
     });
 
-    return { created: created.length, items: created.map(toTaskOutput), skipped };
+    return { created: created.length, items: created.map(toTaskOutput), roomsCreated, skipped };
   }
 
   // POST /routines with `tasks`: `templateName` only feeds the history entry, so it is not part of the use case input.
@@ -109,7 +125,11 @@ export class RoutineTemplateService {
       userId,
     } as never);
 
-    return { item: toRoutineOutput(result.routine, familyNames), taskCount: result.taskCount };
+    return {
+      item: toRoutineOutput(result.routine, familyNames),
+      roomsCreated: result.roomsCreated,
+      taskCount: result.taskCount,
+    };
   }
 
   async delete(userId: string, id: string): Promise<void> {
@@ -147,7 +167,7 @@ export class RoutineTemplateService {
         icon: preset.icon,
         key: preset.key,
         name: preset.name,
-        tasks: preset.tasks.map(toTemplateTask),
+        tasks: preset.tasks.map(toPresetTask),
       })),
     };
   }

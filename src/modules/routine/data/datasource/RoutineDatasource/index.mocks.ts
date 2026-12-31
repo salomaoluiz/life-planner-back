@@ -8,6 +8,9 @@ export const spies = {
   assigneeCreateMany: jest.fn(),
   assigneeDeleteMany: jest.fn(),
   queryRaw: jest.fn(),
+  roomAggregate: jest.fn(),
+  roomCreate: jest.fn(),
+  roomCreateManyAndReturn: jest.fn(),
   rotationDeleteMany: jest.fn(),
   rotationMemberDeleteMany: jest.fn(),
   rotationUpdate: jest.fn(),
@@ -38,6 +41,11 @@ const client = {
     deleteMany: spies.routineDeleteMany,
     findUnique: spies.routineFindUnique,
     update: spies.routineUpdate,
+  },
+  routineRoom: {
+    aggregate: spies.roomAggregate,
+    create: spies.roomCreate,
+    createManyAndReturn: spies.roomCreateManyAndReturn,
   },
   routineTask: {
     count: spies.taskCount,

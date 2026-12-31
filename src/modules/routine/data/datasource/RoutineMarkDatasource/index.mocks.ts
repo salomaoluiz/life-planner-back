@@ -10,6 +10,7 @@ export const spies = {
   markCount: jest.fn(),
   markCreateMany: jest.fn(),
   markDeleteMany: jest.fn(),
+  markFindFirst: jest.fn(),
   markFindMany: jest.fn(),
   markFindUnique: jest.fn(),
   markGroupBy: jest.fn(),
@@ -43,6 +44,7 @@ const client = {
       return spies.markCreateMany(...args);
     },
     deleteMany: spies.markDeleteMany,
+    findFirst: spies.markFindFirst,
     findMany: spies.markFindMany,
     findUnique: spies.markFindUnique,
     groupBy: spies.markGroupBy,

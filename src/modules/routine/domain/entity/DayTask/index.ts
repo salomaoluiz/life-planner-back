@@ -1,3 +1,4 @@
+import { RoomRef } from '@routine/domain/entity/RoutineRoomEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
@@ -13,4 +14,5 @@ export interface DayRoutine {
   ownerId: string;
   ownerType: OwnerType;
 }
-export type DayTask = { routine: DayRoutine } & RoutineTaskEntity;
+// Spec 185: `room` is the room of the task (null: no room).
+export type DayTask = { room: null | RoomRef; routine: DayRoutine } & RoutineTaskEntity;

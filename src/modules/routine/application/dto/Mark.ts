@@ -68,10 +68,19 @@ export const DayQuerySchema = z.strictObject({
   userId: IdSchema.optional(),
 });
 export type DayQueryInput = z.input<typeof DayQuerySchema>;
+// Spec 185: the note and `doneOn` are business rules (422 NOTE_TOO_LONG, NOTE_NOT_ALLOWED, DONE_ON_INVALID), so only their
+// types are checked here. A SKIPPED body takes `note` only to answer NOTE_NOT_ALLOWED.
+const NoteShape = { note: z.string().nullable().optional() };
 // `status` decides which fields exist: extra fields are refused.
 export const SetMarkSchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...WriteContext, doneById: IdSchema.optional(), status: z.literal('DONE') }),
-  z.strictObject({ ...WriteContext, ...SkipShape, status: z.literal('SKIPPED') }),
+  z.strictObject({
+    ...WriteContext,
+    ...NoteShape,
+    doneById: IdSchema.optional(),
+    doneOn: DueDateParamSchema.optional(),
+    status: z.literal('DONE'),
+  }),
+  z.strictObject({ ...WriteContext, ...NoteShape, ...SkipShape, status: z.literal('SKIPPED') }),
 ]);
 export type SetMarkInput = z.input<typeof SetMarkSchema>;
 export const CountMarksSchema = z.strictObject({ routineId: IdSchema });

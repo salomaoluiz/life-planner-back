@@ -20,12 +20,18 @@ import {
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { addDays, LocalClock, weekBounds } from '@routine/domain/service/LocalDay';
+import { isMaintenance } from '@routine/domain/service/MaintenanceRule';
 import { missedDay } from '@routine/domain/service/MissedRule';
 import { ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
 import { nextAfter } from '@routine/domain/service/RotationTurn';
 import { nameKey } from '@routine/domain/service/RoutineRules';
-import { dueDatesBetween, isDueOn, weekTarget } from '@routine/domain/service/RoutineSchedule';
+import {
+  dueDatesBetween,
+  isDueOn,
+  openDateOf,
+  weekTarget,
+} from '@routine/domain/service/RoutineSchedule';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { assertRequestable } from '@routine/domain/service/SwapRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -36,7 +42,14 @@ export interface DayResult {
   // before the cap.
   previous: OccurrenceData[];
   previousTotal: number;
-  summary: { done: number; due: number; myOverdue: number; skipped: number };
+  // Spec 185: `maintenanceOverdue` = tasks flagged as maintenance with an OVERDUE unmarked occurrence in the loaded data.
+  summary: {
+    done: number;
+    due: number;
+    maintenanceOverdue: number;
+    myOverdue: number;
+    skipped: number;
+  };
   upcoming: OccurrenceData[];
   weekGoals: OccurrenceData[];
 }
@@ -294,6 +307,24 @@ export function myOverdueCount(
       (item.task.routine.ownerType === OwnerType.USER || item.ownerUserId === viewerId),
   ).length;
 }
+
+// Spec 185 FR 19: the tasks flagged as maintenance (stored choice or default) that have an OVERDUE unmarked occurrence; a task
+// counts once however many dates are late.
+export function maintenanceOverdueCount(items: OccurrenceData[]): number {
+  return new Set(
+    items
+      .filter(
+        (item) => item.state === OccurrenceStateValue.OVERDUE && isMaintenance(item.task).value,
+      )
+      .map((item) => item.task.id),
+  ).size;
+}
+
+function openPast(task: DayTask, today: string): string[] {
+  const open = openDateOf(task);
+
+  return open !== null && open <= today ? [open] : [];
+}
 // Spec 179: the unmarked INTERVAL and ONCE occurrences up to today that are OVERDUE (today's late ones included) or MISSED
 // (dueDate >= today - 7), oldest first. TIMES_PER_WEEK has no fixed day and never shows here.
 export function listOpenPast(input: {
@@ -316,9 +347,13 @@ export function listOpenPast(input: {
       continue;
     }
 
+    // Spec 185: a task counting from the last time done has ONE open occurrence, however old (no window, never missed).
     const from = kind === RoutineFrequencyKind.ONCE ? task.startDate : windowStart;
+    const dates = task.floating
+      ? openPast(task, clock.today)
+      : dueDatesBetween(task, from, clock.today);
 
-    for (const dueDate of dueDatesBetween(task, from, clock.today)) {
+    for (const dueDate of dates) {
       if (marked.has(keyOf(task.id, dueDate))) {
         continue;
       }
@@ -476,6 +511,7 @@ export function build(input: {
     summary: {
       done: items.filter((item) => item.state === OccurrenceStateValue.DONE).length,
       due: items.length - skipped,
+      maintenanceOverdue: maintenanceOverdueCount(open),
       myOverdue: myOverdueCount(open, viewerId),
       skipped,
     },

@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { DayQueryInput, DayQuerySchema } from '@routine/application/dto/Mark';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { DayRoutine } from '@routine/domain/entity/DayTask';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
@@ -8,7 +9,6 @@ import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride'
 import {
   ROUTINE_MARK_WINDOW_DAYS,
   RoutineErrorCode,
-  RoutineFrequencyKind,
   RoutineSwapStatus,
   SWAP_FEEDBACK_HOURS,
 } from '@routine/domain/enum';
@@ -16,6 +16,7 @@ import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { build, DayResult } from '@routine/domain/service/DayOccurrences';
 import { addDays } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { countIncoming, nobodyLeft } from '@routine/domain/service/SwapView';
@@ -62,7 +63,7 @@ export class GetRoutineDayUseCase implements UseCaseWithParams<DayQueryInput, Da
         throw new ForbiddenException();
       }
 
-      const tasks = await this.marks.findDayTasks(owners);
+      const loadedTasks = await this.marks.findDayTasks(owners);
       // The week of a TIMES_PER_WEEK task reaches 6 days beyond the window, hence the extra week on each side.
       const first = date < clock.today ? date : clock.today;
       const last = date > clock.today ? date : clock.today;
@@ -70,12 +71,11 @@ export class GetRoutineDayUseCase implements UseCaseWithParams<DayQueryInput, Da
       const to = addDays(last, ROUTINE_MARK_WINDOW_DAYS);
       const marks = await this.marks.findMarks({
         from,
-        onceTaskIds: tasks
-          .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-          .map((task) => task.id),
-        taskIds: tasks.map((task) => task.id),
+        ...markScope(loadedTasks),
+        taskIds: loadedTasks.map((task) => task.id),
         to,
       });
+      const tasks = attachFloating(loadedTasks, marks);
       const now = input.now ?? new Date();
       // Overrides only exist on family tasks, so a personal-only day skips both reads.
       const familyTaskIds = tasks

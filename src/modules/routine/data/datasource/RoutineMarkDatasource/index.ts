@@ -7,8 +7,10 @@ import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDataso
 import {
   DAY_TASK_INCLUDE,
   DayTaskRow,
+  FloatingMarkRow,
   IMarkUnitDatasource,
   IRoutineMarkDatasource,
+  MaintenanceMarkRow,
   MarkRow,
   MarkSummaryRow,
   ReportMarkRow,
@@ -26,6 +28,26 @@ import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 import { Database } from '@shared/infra/db/Database';
 
 type Tx = Prisma.TransactionClient;
+
+// Spec 185: the raw statements list the columns of `routine_task_marks` explicitly so the UNION branches line up.
+const MARK_COLUMNS = Prisma.raw(
+  'm."id", m."task_id", m."due_date", m."status", m."done_by_id", m."marked_by_id", m."turn_user_id", m."marked_at", m."done_on", m."skip_reason_key", m."skip_reason", m."weight", m."note", m."created_at", m."updated_at"',
+);
+// The marks of the task on or after its rotation anchor (0 without a rotation): what `RotationTurn` needs for a floating task.
+function closedSinceRotation(alias: string): Prisma.Sql {
+  return Prisma.sql`(SELECT count(*)::int FROM "routine_task_marks" x
+      JOIN "routine_task_rotations" r ON r."task_id" = x."task_id"
+      WHERE x."task_id" = ${Prisma.raw(alias)}."task_id" AND x."due_date" >= r."anchor_date")`;
+}
+// The latest mark (by due date) of each task of `ids`: one row per task, `DISTINCT ON`.
+function latestPerTask(ids: string[], onlyDone = false): Prisma.Sql {
+  return Prisma.sql`(SELECT DISTINCT ON (m."task_id") ${MARK_COLUMNS} FROM "routine_task_marks" m
+      WHERE m."task_id" = ANY(${ids}::text[])
+      ${onlyDone ? Prisma.sql`AND m."status" = 'DONE'::"RoutineMarkStatus"` : Prisma.empty}
+      ORDER BY m."task_id", ${onlyDone ? Prisma.sql`m."done_on" DESC, ` : Prisma.empty}m."due_date" DESC)`;
+}
+// `due_date` is the latest of the task of the row `m`.
+const IS_LATEST = Prisma.sql`m."due_date" = (SELECT max(x."due_date") FROM "routine_task_marks" x WHERE x."task_id" = m."task_id")`;
 
 function unitOf(tx: Tx): IMarkUnitDatasource {
   return {
@@ -110,6 +132,22 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
       tx.routineTaskTurnOverride.findMany({
         where: { due_date: { in: dueDates.map(toDay) }, task_id: taskId },
       }),
+    // Spec 185: the latest mark of the task (ONE statement) with the marks closed since the rotation anchor.
+    latest: async (taskId) => {
+      const rows = await tx.$queryRaw<FloatingMarkRow[]>(Prisma.sql`
+        SELECT ${MARK_COLUMNS}, ${closedSinceRotation('m')} AS "closed_since_rotation"
+        FROM "routine_task_marks" m
+        WHERE m."task_id" = ${taskId}
+        ORDER BY m."due_date" DESC
+        LIMIT 1`);
+
+      return rows[0] ?? null;
+    },
+    previousTo: async (taskId, dueDate) =>
+      tx.routineTaskMark.findFirst({
+        orderBy: { due_date: 'desc' },
+        where: { due_date: { lt: toDay(dueDate) }, task_id: taskId },
+      }),
     upsert: async (write: RoutineMarkWrite) =>
       tx.routineTaskMark.upsert({
         create: {
@@ -166,30 +204,88 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
     });
   }
 
-  // Spec 178: the same read as `findDayTasks` without the archived filters (an archived task keeps its marked occurrences).
+  // ONE statement: the window rows + every row of the ONCE tasks (as before) + the latest mark of every floating task (spec 185,
+  // `DISTINCT ON`), which carries `closed_since_rotation`. A mark that is both in the window and the latest comes back once.
   async findMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     onceTaskIds: string[];
     taskIds: string[];
     to: string;
-  }): Promise<MarkRow[]> {
+  }): Promise<FloatingMarkRow[]> {
     if (input.taskIds.length === 0) {
       return [];
     }
 
-    return this.db.client.routineTaskMark.findMany({
-      where: {
-        OR: [
-          { due_date: { gte: toDay(input.from), lte: toDay(input.to) } },
-          { task_id: { in: input.onceTaskIds } },
-        ],
-        task_id: { in: input.taskIds },
-      },
-    });
+    const floating = input.floatingTaskIds ?? [];
+    const latest =
+      floating.length === 0
+        ? Prisma.empty
+        : Prisma.sql`UNION ALL
+          SELECT ${MARK_COLUMNS}, ${closedSinceRotation('m')} AS "closed_since_rotation"
+          FROM ${latestPerTask(floating)} m`;
+    const rows = await this.db.client.$queryRaw<FloatingMarkRow[]>(Prisma.sql`
+      SELECT ${MARK_COLUMNS}, NULL::int AS "closed_since_rotation"
+      FROM "routine_task_marks" m
+      WHERE m."task_id" = ANY(${input.taskIds}::text[])
+        AND (m."due_date" BETWEEN ${input.from}::date AND ${input.to}::date
+          OR m."task_id" = ANY(${input.onceTaskIds}::text[]))
+      ${latest}`);
+    const byId = new Map<string, FloatingMarkRow>();
+
+    for (const row of rows) {
+      const seen = byId.get(row.id);
+
+      if (!seen || (seen.closed_since_rotation === null && row.closed_since_rotation !== null)) {
+        byId.set(row.id, row);
+      }
+    }
+
+    return [...byId.values()];
+  }
+
+  // Spec 185: the window rows, the latest mark and the latest DONE mark of every task, in ONE statement.
+  async findMaintenanceMarks(input: {
+    from: string;
+    taskIds: string[];
+    to: string;
+  }): Promise<MaintenanceMarkRow[]> {
+    if (input.taskIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.$queryRaw<MaintenanceMarkRow[]>(Prisma.sql`
+      SELECT 'WINDOW'::text AS "kind", ${MARK_COLUMNS}, NULL::int AS "closed_since_rotation"
+      FROM "routine_task_marks" m
+      WHERE m."task_id" = ANY(${input.taskIds}::text[])
+        AND m."due_date" BETWEEN ${input.from}::date AND ${input.to}::date
+      UNION ALL
+      SELECT 'LATEST'::text AS "kind", ${MARK_COLUMNS}, ${closedSinceRotation('m')} AS "closed_since_rotation"
+      FROM ${latestPerTask(input.taskIds)} m
+      UNION ALL
+      SELECT 'LAST_DONE'::text AS "kind", ${MARK_COLUMNS}, NULL::int AS "closed_since_rotation"
+      FROM ${latestPerTask(input.taskIds, true)} m`);
   }
 
   // Spec 182: ONE statement for every task of the routine, four scalar columns (no skip reason, no joins).
-  async findMarkSummaries(input: { from: string; routineId: string }): Promise<MarkSummaryRow[]> {
+  async findMarkSummaries(input: {
+    floatingTaskIds?: string[];
+    from: string;
+    routineId: string;
+  }): Promise<MarkSummaryRow[]> {
+    const floating = input.floatingTaskIds ?? [];
+
+    if (floating.length > 0) {
+      return this.db.client.$queryRaw<MarkSummaryRow[]>(Prisma.sql`
+        SELECT m."done_on", m."due_date", m."status", m."task_id"
+        FROM "routine_task_marks" m
+        JOIN "routine_tasks" t ON t."id" = m."task_id"
+        WHERE t."routine_id" = ${input.routineId}
+          AND (m."due_date" >= ${input.from}::date
+            OR (m."task_id" = ANY(${floating}::text[]) AND ${IS_LATEST}))
+        ORDER BY m."task_id", m."due_date"`);
+    }
+
     return this.db.client.routineTaskMark.findMany({
       orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
       select: { done_on: true, due_date: true, status: true, task_id: true },
@@ -199,10 +295,23 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
 
   // Spec 183: ONE statement, seven scalar columns, ordered by task then due date.
   async findReportMarks(input: {
+    floatingTaskIds?: string[];
     from: string;
     taskIds: string[];
     to: string;
   }): Promise<ReportMarkRow[]> {
+    const floating = input.floatingTaskIds ?? [];
+
+    if (floating.length > 0) {
+      return this.db.client.$queryRaw<ReportMarkRow[]>(Prisma.sql`
+        SELECT m."done_by_id", m."done_on", m."due_date", m."status", m."task_id", m."turn_user_id", m."weight"
+        FROM "routine_task_marks" m
+        WHERE m."task_id" = ANY(${input.taskIds}::text[])
+          AND (m."due_date" BETWEEN ${input.from}::date AND ${input.to}::date
+            OR (m."task_id" = ANY(${floating}::text[]) AND ${IS_LATEST}))
+        ORDER BY m."task_id", m."due_date"`);
+    }
+
     return this.db.client.routineTaskMark.findMany({
       orderBy: [{ task_id: 'asc' }, { due_date: 'asc' }],
       select: {
@@ -230,11 +339,21 @@ export class RoutineMarkDatasource implements IRoutineMarkDatasource {
 
   // Spec 182: the marks of one task in the range plus, for a ONCE task, all of its marks.
   async findTaskMarks(input: {
+    floating?: boolean;
     from: string;
     once: boolean;
     taskId: string;
     to: string;
   }): Promise<MarkRow[]> {
+    if (input.floating === true && !input.once) {
+      return this.db.client.$queryRaw<MarkRow[]>(Prisma.sql`
+        SELECT ${MARK_COLUMNS}
+        FROM "routine_task_marks" m
+        WHERE m."task_id" = ${input.taskId}
+          AND (m."due_date" BETWEEN ${input.from}::date AND ${input.to}::date OR ${IS_LATEST})
+        ORDER BY m."due_date"`);
+    }
+
     return this.db.client.routineTaskMark.findMany({
       orderBy: { due_date: 'asc' },
       where: {

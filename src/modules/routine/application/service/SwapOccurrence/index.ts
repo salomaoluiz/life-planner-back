@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { hasOwnerAccess, OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
@@ -9,6 +10,7 @@ import {
   OccurrenceStateValue,
   RoutineAssignmentMode,
   RoutineErrorCode,
+  RoutineScheduleMode,
   RoutineTurnOverrideSource,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
@@ -16,7 +18,7 @@ import { IRoutineMarkRepository, SwapTx } from '@routine/domain/repository';
 import { LocalClock } from '@routine/domain/service/LocalDay';
 import { computedOwnerOn, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
-import { isDueOn } from '@routine/domain/service/RoutineSchedule';
+import { isDueOn, openDateOf } from '@routine/domain/service/RoutineSchedule';
 import { assertRequestable } from '@routine/domain/service/SwapRules';
 import { RoutineRotation } from '@routine/domain/value-object/RoutineRotation';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -63,15 +65,31 @@ export async function readFacts(
   }
 
   const { routine, task } = found;
+  // Spec 185: a task counting from the last time done changes hands only on its open occurrence, read from its latest mark.
+  const scheduled =
+    task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE
+      ? attachFloating(
+          [task],
+          await marks.findMarks({
+            floatingTaskIds: [task.id],
+            from: input.dueDate,
+            onceTaskIds: [],
+            taskIds: [task.id],
+            to: input.dueDate,
+          }),
+        )[0]
+      : task;
   const mark = await tx.markState(task.id, input.dueDate);
   const override = await tx.findOverride(task.id, input.dueDate);
   const overrides = new Map<string, RoutineTurnOverride>(
     override ? [[ownerKey(task.id, input.dueDate), override]] : [],
   );
-  const owner = mark?.turnUserId ?? ownerOn(task, rotationOf(task), overrides, input.dueDate);
+  const owner = mark?.turnUserId ?? ownerOn(scheduled, rotationOf(task), overrides, input.dueDate);
 
   return {
-    due: isDueOn(task, input.dueDate),
+    due: scheduled.floating
+      ? openDateOf(scheduled) === input.dueDate
+      : isDueOn(task, input.dueDate),
     dueDate: input.dueDate,
     mark,
     override,
@@ -81,9 +99,10 @@ export async function readFacts(
       clock: input.clock,
       dueDate: input.dueDate,
       mark,
-      task,
+      task: scheduled,
     }),
-    task,
+    // Spec 185: the attached task, so `writeOwner` compares against the owner of the open date of a floating task.
+    task: scheduled,
   };
 }
 // Runs `assertRequestable` for `requesterId` against facts read under the lock.

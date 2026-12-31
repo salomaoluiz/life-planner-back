@@ -117,3 +117,82 @@ describe('applyTemplateTasks', () => {
     ).toHaveLength(2);
   });
 });
+
+describe('applyTemplateTasks rooms (spec 185)', () => {
+  const rooms = [{ id: 'room-cozinha', name: 'Cozinha' }];
+
+  it('SHOULD reuse a room by name key AND create the missing ones once, with the suggestion color and icon', () => {
+    const { roomsToCreate, writes } = applyTemplateTasks({
+      ...base,
+      rooms,
+      tasks: [
+        input('A', { room: 'cozinha' }),
+        input('B', { room: 'Garage' }),
+        input('C', { room: 'Garagem' }),
+        input('D', { room: 'garage' }),
+        input('E', { room: 'Escritório' }),
+        input('F'),
+      ],
+    });
+
+    expect(writes[0]).toMatchObject({ roomId: 'room-cozinha' });
+    expect(writes[1].newRoom).toEqual({ color: '#475467', icon: 'garage', name: 'Garage' });
+    expect(writes[3].newRoom).toBe(writes[1].newRoom);
+    expect(writes[4].newRoom).toEqual({ color: '#475467', icon: 'home', name: 'Escritório' });
+    expect(writes[5]).not.toHaveProperty('roomId');
+    expect(roomsToCreate.map((room) => room.name)).toEqual(['Garage', 'Garagem', 'Escritório']);
+  });
+
+  it('SHOULD leave the task with no room at the limit AND not throw', () => {
+    const full = Array.from({ length: 50 }, (_, index) => ({ id: `r${index}`, name: `R${index}` }));
+    const { roomsToCreate, writes } = applyTemplateTasks({
+      ...base,
+      rooms: full,
+      tasks: [input('A', { room: 'New' }), input('B', { room: 'R3' })],
+    });
+
+    expect(roomsToCreate).toEqual([]);
+    expect(writes[0]).not.toHaveProperty('newRoom');
+    expect(writes[0]).not.toHaveProperty('roomId');
+    expect(writes[1]).toMatchObject({ roomId: 'r3' });
+  });
+
+  it('SHOULD not create the room of a skipped duplicate', () => {
+    const { roomsToCreate } = applyTemplateTasks({
+      ...base,
+      duplicates: 'SKIP',
+      existingNames: ['A'],
+      tasks: [input('A', { room: 'Garage' }), input('B')],
+    });
+
+    expect(roomsToCreate).toEqual([]);
+  });
+
+  it('SHOULD carry the mode and the maintenance choice AND parse the floating frequency', () => {
+    const { writes } = applyTemplateTasks({
+      ...base,
+      tasks: [
+        input('A', {
+          frequency: { interval: 2, kind: 'INTERVAL', unit: 'WEEK' },
+          maintenance: false,
+          scheduleMode: 'FROM_LAST_DONE' as never,
+        }),
+      ],
+    });
+
+    expect(writes[0]).toMatchObject({
+      frequency: { interval: 2, unit: 'WEEK', weekdays: [] },
+      maintenance: false,
+      scheduleMode: 'FROM_LAST_DONE',
+      startDate: '2026-12-24',
+    });
+    expect(() =>
+      applyTemplateTasks({
+        ...base,
+        tasks: [
+          input('B', { frequency: { kind: 'ONCE' }, scheduleMode: 'FROM_LAST_DONE' as never }),
+        ],
+      }),
+    ).toThrow(expect.objectContaining({ code: RoutineErrorCode.SCHEDULE_MODE_NOT_ALLOWED }));
+  });
+});

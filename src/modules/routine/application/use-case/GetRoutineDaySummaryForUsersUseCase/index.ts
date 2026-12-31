@@ -1,9 +1,10 @@
 import { Inject } from '@nestjs/common';
 
 import { DaySummaryForUsersInput, DaySummaryForUsersSchema } from '@routine/application/dto/Notice';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { ROUTINE_MARK_WINDOW_DAYS, RoutineFrequencyKind } from '@routine/domain/enum';
+import { ROUTINE_MARK_WINDOW_DAYS } from '@routine/domain/enum';
 import {
   IRoutineMarkRepository,
   IRoutineNoticeRepository,
@@ -11,6 +12,7 @@ import {
   muteKey,
 } from '@routine/domain/repository';
 import { addDays, clockIn } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import { buildDayLines, DayLines } from '@routine/domain/service/RoutineDayLines';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -50,9 +52,9 @@ export class GetRoutineDaySummaryForUsersUseCase implements UseCaseWithParams<
       }
     }
 
-    const tasks = await this.marks.findDayTasks([...owners.values()]);
+    const loadedTasks = await this.marks.findDayTasks([...owners.values()]);
 
-    if (tasks.length === 0) {
+    if (loadedTasks.length === 0) {
       return result;
     }
 
@@ -61,12 +63,11 @@ export class GetRoutineDaySummaryForUsersUseCase implements UseCaseWithParams<
     const to = addDays(todays[todays.length - 1], ROUTINE_MARK_WINDOW_DAYS);
     const marks = await this.marks.findMarks({
       from,
-      onceTaskIds: tasks
-        .filter((task) => task.frequency.kind === RoutineFrequencyKind.ONCE)
-        .map((task) => task.id),
-      taskIds: tasks.map((task) => task.id),
+      ...markScope(loadedTasks),
+      taskIds: loadedTasks.map((task) => task.id),
       to,
     });
+    const tasks = attachFloating(loadedTasks, marks);
     const familyTaskIds = tasks
       .filter((task) => task.routine.ownerType === OwnerType.FAMILY)
       .map((task) => task.id);

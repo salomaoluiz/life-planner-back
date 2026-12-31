@@ -1,4 +1,4 @@
-import { toTemplateEntity, toTemplateTaskEntity } from './index';
+import { templateTaskData, toTemplateEntity, toTemplateTaskEntity } from './index';
 
 const at = new Date('2026-12-24T10:00:00.000Z');
 
@@ -38,9 +38,12 @@ describe('RoutineTemplateMapper', () => {
       frequency_kind: 'ONCE',
       frequency_unit: null,
       id: 'k-1',
+      maintenance: null,
       name: 'Feed',
       notes: null,
       position: 2,
+      room_name: null,
+      schedule_mode: 'CALENDAR',
       template_id: 'tpl-1',
       time_kind: 'ANY',
       time_of_day: null,
@@ -51,9 +54,12 @@ describe('RoutineTemplateMapper', () => {
 
     expect(toTemplateTaskEntity(base)).toEqual({
       frequency: { kind: 'ONCE' },
+      maintenance: null,
       name: 'Feed',
       notes: null,
       position: 2,
+      room: null,
+      scheduleMode: 'CALENDAR',
       time: { kind: 'ANY' },
       weight: 3,
     });
@@ -71,6 +77,39 @@ describe('RoutineTemplateMapper', () => {
     ).toMatchObject({
       frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3] },
       time: { kind: 'EXACT', time: '20:30' },
+    });
+  });
+
+  it('SHOULD map the room name, the mode and the maintenance choice both ways (spec 185)', () => {
+    const task = toTemplateTaskEntity({
+      day_period: null,
+      frequency_interval: 6,
+      frequency_kind: 'INTERVAL',
+      frequency_unit: 'MONTH',
+      id: 'k-2',
+      maintenance: false,
+      name: 'Change the refill',
+      notes: null,
+      position: 0,
+      room_name: 'Kitchen',
+      schedule_mode: 'FROM_LAST_DONE',
+      template_id: 'tpl-1',
+      time_kind: 'ANY',
+      time_of_day: null,
+      times_per_week: null,
+      weekdays: null,
+      weight: 2,
+    });
+
+    expect(task).toMatchObject({
+      maintenance: false,
+      room: 'Kitchen',
+      scheduleMode: 'FROM_LAST_DONE',
+    });
+    expect(templateTaskData([task], 'tpl-1')[0]).toMatchObject({
+      maintenance: false,
+      room_name: 'Kitchen',
+      schedule_mode: 'FROM_LAST_DONE',
     });
   });
 });

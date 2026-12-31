@@ -5,10 +5,12 @@ import { AddTemplateTasksToRoutineUseCase } from '@routine/application/use-case/
 import { CancelSwapRequestUseCase } from '@routine/application/use-case/CancelSwapRequestUseCase';
 import { CleanupSwapRequestsUseCase } from '@routine/application/use-case/CleanupSwapRequestsUseCase';
 import { CountMarksUseCase } from '@routine/application/use-case/CountMarksUseCase';
+import { CreateRoutineRoomUseCase } from '@routine/application/use-case/CreateRoutineRoomUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
 import { CreateRoutineWithTasksUseCase } from '@routine/application/use-case/CreateRoutineWithTasksUseCase';
 import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSwapRequestUseCase';
+import { DeleteRoutineRoomUseCase } from '@routine/application/use-case/DeleteRoutineRoomUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
@@ -17,6 +19,7 @@ import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutin
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
 import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/FilterOpenSwapRequestsUseCase';
 import { GetDueTimedOccurrencesUseCase } from '@routine/application/use-case/GetDueTimedOccurrencesUseCase';
+import { GetMaintenanceListUseCase } from '@routine/application/use-case/GetMaintenanceListUseCase';
 import { GetMissedStreaksUseCase } from '@routine/application/use-case/GetMissedStreaksUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
@@ -38,30 +41,41 @@ import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTas
 import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
 import { GetTasksHistorySummaryUseCase } from '@routine/application/use-case/GetTasksHistorySummaryUseCase';
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
+import { ListRoutineRoomsUseCase } from '@routine/application/use-case/ListRoutineRoomsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { ListRoutineTemplatesUseCase } from '@routine/application/use-case/ListRoutineTemplatesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
+import { ReorderRoutineRoomsUseCase } from '@routine/application/use-case/ReorderRoutineRoomsUseCase';
 import { SaveRoutineAsTemplateUseCase } from '@routine/application/use-case/SaveRoutineAsTemplateUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
+import { UpdateRoutineRoomUseCase } from '@routine/application/use-case/UpdateRoutineRoomUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineTemplateUseCase } from '@routine/application/use-case/UpdateRoutineTemplateUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
 import { RoutineNoticeDatasource } from '@routine/data/datasource/RoutineNoticeDatasource';
+import { RoutineRoomDatasource } from '@routine/data/datasource/RoutineRoomDatasource';
 import { RoutineSwapDatasource } from '@routine/data/datasource/RoutineSwapDatasource';
 import { RoutineTemplateDatasource } from '@routine/data/datasource/RoutineTemplateDatasource';
 import { RoutineMarkRepository } from '@routine/data/repository/RoutineMarkRepository';
 import { RoutineNoticeRepository } from '@routine/data/repository/RoutineNoticeRepository';
 import { RoutineRepository } from '@routine/data/repository/RoutineRepository';
+import { RoutineRoomRepository } from '@routine/data/repository/RoutineRoomRepository';
 import { RoutineSwapRepository } from '@routine/data/repository/RoutineSwapRepository';
 import { RoutineTemplateRepository } from '@routine/data/repository/RoutineTemplateRepository';
 
 const USE_CASES = [
+  CreateRoutineRoomUseCase,
+  DeleteRoutineRoomUseCase,
+  GetMaintenanceListUseCase,
+  ListRoutineRoomsUseCase,
+  ReorderRoutineRoomsUseCase,
+  UpdateRoutineRoomUseCase,
   AddTemplateTasksToRoutineUseCase,
   CreateRoutineWithTasksUseCase,
   DeleteRoutineTemplatesByOwnerUseCase,
@@ -128,6 +142,8 @@ const USE_CASES = [
     { provide: 'IRoutineRepository', useClass: RoutineRepository },
     { provide: 'IRoutineSwapDatasource', useClass: RoutineSwapDatasource },
     { provide: 'IRoutineSwapRepository', useClass: RoutineSwapRepository },
+    { provide: 'IRoutineRoomDatasource', useClass: RoutineRoomDatasource },
+    { provide: 'IRoutineRoomRepository', useClass: RoutineRoomRepository },
     { provide: 'IRoutineTemplateDatasource', useClass: RoutineTemplateDatasource },
     { provide: 'IRoutineTemplateRepository', useClass: RoutineTemplateRepository },
   ],

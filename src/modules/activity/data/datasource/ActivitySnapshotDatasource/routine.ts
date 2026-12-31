@@ -65,6 +65,7 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
   const row = await client.routineTask.findUnique({
     include: {
       assignees: { include: { user: { select: { name: true } } } },
+      room: { select: { name: true } },
       rotation: {
         include: {
           members: { include: { user: { select: { name: true } } }, orderBy: { position: 'asc' } },
@@ -95,14 +96,18 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       frequencyInterval: row.frequency_interval,
       frequencyKind: row.frequency_kind,
       frequencyUnit: row.frequency_unit,
+      lastDoneBefore: day(row.last_done_before),
+      maintenance: row.maintenance,
       name: row.name,
       notes: row.notes,
       period: row.day_period,
+      roomName: row.room?.name ?? null,
       rotationMembers: memberNames,
       rotationStart: row.rotation ? (memberNames[row.rotation.anchor_position] ?? null) : null,
       rotationUnit: row.rotation?.unit ?? null,
       routine: row.routine.name,
       scheduleChangedOn: day(row.schedule_changed_on),
+      scheduleMode: row.schedule_mode,
       startDate: day(row.start_date),
       time: row.time_of_day ? row.time_of_day.toISOString().slice(11, 16) : null,
       timeKind: row.time_kind,
@@ -145,6 +150,7 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
       doneOn: day(row.done_on),
       dueDate: day(row.due_date),
       markedBy: row.marked_by?.name ?? null,
+      note: row.note,
       routine: row.task.routine.name,
       skipReason: row.skip_reason,
       skipReasonKey: row.skip_reason_key,
@@ -156,6 +162,30 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
     label: row.task.name,
     modules: ROUTINE,
     owners: [await ownerRef(client, row.task.routine.owner, row.task.routine.owner_id)],
+  };
+}
+
+// Spec 185 FR 3: name, color, icon, position and owner of a room.
+async function routineRoom(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routineRoom.findUnique({ where: { id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_ROOM,
+    fields: {
+      color: row.color,
+      icon: row.icon,
+      name: row.name,
+      owner: row.owner,
+      position: row.position,
+    },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.owner, row.owner_id)],
   };
 }
 
@@ -258,6 +288,7 @@ async function routineTurnOverride(
 
 export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ROUTINE]: routine,
+  [ActivityEntityType.ROUTINE_ROOM]: routineRoom,
   [ActivityEntityType.ROUTINE_SWAP_REQUEST]: routineSwapRequest,
   [ActivityEntityType.ROUTINE_TASK]: routineTask,
   [ActivityEntityType.ROUTINE_TASK_MARK]: routineTaskMark,

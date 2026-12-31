@@ -52,6 +52,8 @@ export const PURGED_MODELS: Record<string, string[]> = {
   routine: ['Routine'],
   // Spec 184: the template tasks (`RoutineTemplateTask`) cascade from `RoutineTemplate` by foreign key.
   'routine-templates': ['RoutineTemplate'],
+  // Spec 185: the rooms and the record that says the default rooms were seeded (both owner/owner_id; tasks keep no FK to purge).
+  'routine-rooms': ['RoutineRoom', 'RoutineRoomList'],
   stock: [
     'StockBrandBarcode',
     'StockCategory',

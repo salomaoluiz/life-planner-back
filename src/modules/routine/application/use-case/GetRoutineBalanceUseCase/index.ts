@@ -1,12 +1,14 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 
 import { BalanceQueryInput, BalanceQuerySchema } from '@routine/application/dto/Balance';
+import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { ROUTINE_BALANCE_WEEKS, RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { IRoutineMarkRepository, IRoutineSwapRepository } from '@routine/domain/repository';
 import { daysBetween, weekBounds } from '@routine/domain/service/LocalDay';
+import { markScope } from '@routine/domain/service/MarkScope';
 import { ownerKey } from '@routine/domain/service/OccurrenceOwner';
 import {
   balance,
@@ -100,7 +102,21 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
           a.userId.localeCompare(b.userId),
       );
       const memberIds = ordered.map((item) => item.userId);
-      const familyTasks = await this.marks.findFamilyTasks(familyId);
+      const loadedTasks = await this.marks.findFamilyTasks(familyId);
+      // Spec 185: a task counting from the last time done needs its latest mark (read only when such a task exists).
+      const floatingTaskIds = markScope(loadedTasks).floatingTaskIds;
+      const familyTasks = attachFloating(
+        loadedTasks,
+        floatingTaskIds.length === 0
+          ? []
+          : await this.marks.findMarks({
+              floatingTaskIds,
+              from: week.from,
+              onceTaskIds: [],
+              taskIds: floatingTaskIds,
+              to: week.to,
+            }),
+      );
       const doneRows = await this.marks.sumDoneWeights({
         familyId,
         from: week.from,
@@ -119,6 +135,7 @@ export class GetRoutineBalanceUseCase implements UseCaseWithParams<BalanceQueryI
         assigneeIds: task.assigneeIds,
         assignmentMode: task.assignmentMode,
         endDate: task.endDate,
+        floating: task.floating,
         frequency: task.frequency,
         id: task.id,
         name: task.name,

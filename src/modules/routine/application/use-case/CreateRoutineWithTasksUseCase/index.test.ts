@@ -1,7 +1,8 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { roomViewFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { setup, spies } from './index.mocks';
+import { roomSpies, setup, spies } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -134,5 +135,65 @@ describe('CreateRoutineWithTasksUseCase', () => {
     spies.createRoutineWithTasks.mockRejectedValue(new Error('boom'));
 
     await expect(setup.execute(base)).rejects.toThrow('boom');
+  });
+});
+
+describe('CreateRoutineWithTasksUseCase rooms (spec 185, AC 206)', () => {
+  const family = { owner: OwnerType.FAMILY, ownerId: 'fam-1' };
+  const preset = {
+    ...base,
+    tasks: [
+      task('Check the fire extinguisher', { room: 'Garage', scheduleMode: 'FROM_LAST_DONE' }),
+      task('Clean the air conditioner filter', { room: 'Cozinha' }),
+      task('Pest control'),
+    ],
+  };
+
+  beforeEach(() => {
+    spies.createRoutineWithTasks.mockResolvedValue({
+      routine: routineFixture(family),
+      tasks: [taskFixture()],
+    });
+  });
+
+  it('SHOULD seed first, create the missing suggestion with its color and reuse an existing room', async () => {
+    roomSpies.findSeed.mockResolvedValue(null);
+    roomSpies.seed.mockResolvedValue([
+      roomViewFixture({ id: 'room-k', name: 'Cozinha', ...family }),
+    ]);
+
+    const result = await setup.execute({ ...preset, locale: 'pt-BR' });
+
+    expect(roomSpies.seed).toHaveBeenCalledWith('FAMILY', 'fam-1', expect.any(Array));
+    expect(result.roomsCreated).toEqual(['Garage']);
+
+    const writes = spies.createRoutineWithTasks.mock.calls[0][1];
+
+    expect(writes[0]).toMatchObject({
+      newRoom: { color: '#475467', icon: 'garage', name: 'Garage' },
+      scheduleMode: 'FROM_LAST_DONE',
+    });
+    expect(writes[1]).toMatchObject({ roomId: 'room-k' });
+  });
+
+  it('SHOULD not read or seed rooms when no task names one', async () => {
+    const result = await setup.execute(base);
+
+    expect(result.roomsCreated).toEqual([]);
+    expect(roomSpies.findSeed).not.toHaveBeenCalled();
+    expect(roomSpies.list).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD leave the task with no room at 50 rooms', async () => {
+    roomSpies.list.mockResolvedValue(
+      Array.from({ length: 50 }, (_, index) =>
+        roomViewFixture({ id: `r${index}`, name: `R${index}` }),
+      ),
+    );
+
+    const result = await setup.execute({ ...base, tasks: [task('A', { room: 'Garage' })] });
+
+    expect(result.roomsCreated).toEqual([]);
+    expect(spies.createRoutineWithTasks.mock.calls[0][1][0]).not.toHaveProperty('newRoom');
   });
 });
