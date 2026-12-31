@@ -59,10 +59,17 @@ describe('buildMaintenanceList', () => {
       id: 'weekly',
       startDate: '2026-12-01',
     });
-    const late = (id: string, name: string) =>
-      dayTaskFixture({ frequency: yearly, id, name, startDate: '2025-12-20' });
-    const ended = (id: string) =>
-      dayTaskFixture({ endDate: '2026-06-01', frequency: yearly, id, startDate: '2026-01-01' });
+    function late(id: string, name: string) {
+      return dayTaskFixture({ frequency: yearly, id, name, startDate: '2025-12-20' });
+    }
+    function ended(id: string) {
+      return dayTaskFixture({
+        endDate: '2026-06-01',
+        frequency: yearly,
+        id,
+        startDate: '2026-01-01',
+      });
+    }
     const result = buildMaintenanceList({
       lastDoneByTask: new Map(),
       tasks: [
