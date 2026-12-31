@@ -40,17 +40,17 @@
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The perf seed holds no routine yet (spec 173 ships the base only); the detail reads at most 6 queries: access, routine, tasks with assignees and the rotation with its ordered members (one joined read, spec 175), archived tasks, and the grouped mark counts (spec 174: one count per level). Spec 180 adds the viewer's mute of the routine (one indexed read, 5 -> 6; flagged for owner review, rule 18); written, not run.",
+    "reason": "The perf seed holds no routine yet (spec 173 ships the base only); the detail reads at most 8 queries: access, the viewer's time zone (spec 182), routine, tasks with assignees and the rotation with its ordered members (one joined read, spec 175), archived tasks, the grouped mark counts (spec 174: one count per level), the grouped 12-month mark summary of every task (spec 182: one statement, four scalar columns, skipped for a routine with only ONCE tasks) and the viewer's mute of the routine (spec 180). Spec 182 raise 6 -> 8 (the time zone read and the mark summary; flagged for owner review, rules 17 and 18); reasoned, not measured, written not run.",
     "scenario": ""
   },
   "GET /api/v1/routines/:id/notices": {
     "indexes": null,
-    "kind": "read",
-    "maxBytes": 4096,
-    "maxQueries": 7,
-    "p50Ms": 40,
-    "reason": "Spec 180: family access, the readable routine, preferences (with the family switches), the exact-time tasks of the routine, the marks and the overrides of the next 7 days (family only), the viewer's mute and, only for a SWAPPED_AWAY row, the name of the taker: 7 for a family routine, 5 for a personal one; the spec asked <= 6, registered at 7 (flagged for owner review, rule 18). The perf seed holds no routine: written, not run.",
-    "scenario": "default (one family)"
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 180: family access, the readable routine, preferences (with the family switches), the exact-time tasks of the routine, the marks and the overrides of the next 7 days (family only), the viewer's mute and, only for a SWAPPED_AWAY row, the name of the taker: 7 for a family routine, 5 for a personal one; the spec asked <= 6, would register as maxQueries 7, maxBytes 4096, p50Ms 40 (flagged for owner review, rule 18). The perf seed holds no routine, so the :id fixture does not exist and the jest perf test threw 'fixture id missing': kept unmeasured until the seed has a routine (fixed in spec 182 phase 2, inherited from spec 180).",
+    "scenario": ""
   },
   "GET /api/v1/routines/balance": {
     "indexes": null,
@@ -112,6 +112,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "The perf seed holds no routine or swap request yet (spec 177 ships the tables only). Reasoned count, not measured: empty list = 3 queries (access, one UPDATE for the lazy expiry, one joined read of the requests with their dismissals); with requests +2 (task refs, user names) = 5, and +1 member list per open-to-family request of the viewer. The spec asks <= 4: flagged for owner review.",
+    "scenario": ""
+  },
+  "GET /api/v1/routines/tasks/:taskId/history": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "The perf seed holds no routine yet. Reasoned count, not measured (spec 182): access (families), the viewer's time zone, the task with its routine, assignees and rotation (one joined read), the marks of the task over the 12-month range (one read, every mark for a ONCE task), the overrides of the month (family tasks with an owner only) and the user names = 6 for a family routine, 5 for a personal one; the spec asked <= 6: met. Would register as maxQueries 6, maxBytes 32768, p50Ms 60. Written, not run; owner review.",
     "scenario": ""
   },
   "GET /api/v1/routines/tasks/:taskId/turns": {

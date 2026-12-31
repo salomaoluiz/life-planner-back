@@ -56,6 +56,7 @@ describe('routine enums', () => {
         'MARK_DONE_BY_INVALID',
         'MARK_NOT_ALLOWED',
         'MESSAGE_TOO_LONG',
+        'MONTH_OUT_OF_RANGE',
         'OWNER_NOT_MEMBER',
         'ROTATION_MEMBER_DUPLICATED',
         'ROTATION_MEMBER_NOT_MEMBER',

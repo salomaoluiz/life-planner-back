@@ -34,6 +34,7 @@ export enum RoutineErrorCode {
   MARK_DONE_BY_INVALID = 'MARK_DONE_BY_INVALID',
   MARK_NOT_ALLOWED = 'MARK_NOT_ALLOWED',
   MESSAGE_TOO_LONG = 'MESSAGE_TOO_LONG',
+  MONTH_OUT_OF_RANGE = 'MONTH_OUT_OF_RANGE',
   OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
   ROTATION_MEMBER_DUPLICATED = 'ROTATION_MEMBER_DUPLICATED',
   ROTATION_MEMBER_NOT_MEMBER = 'ROTATION_MEMBER_NOT_MEMBER',
@@ -111,6 +112,25 @@ export enum MarkNotAllowedReason {
   NOT_OPEN = 'NOT_OPEN',
   OUT_OF_WINDOW = 'OUT_OF_WINDOW',
 }
+// Spec 182: what a day of the task history offers, what it is, why an off-schedule day is off, and the periods of the numbers.
+export enum HistoryAction {
+  MARK_DONE = 'MARK_DONE',
+  SKIP = 'SKIP',
+  UNDO = 'UNDO',
+}
+export enum HistoryDayKind {
+  DUE = 'DUE',
+  OFF_SCHEDULE = 'OFF_SCHEDULE',
+}
+export enum HistoryOffScheduleReason {
+  BEFORE_SCHEDULE_CHANGE = 'BEFORE_SCHEDULE_CHANGE',
+  NOT_DUE = 'NOT_DUE',
+}
+export enum HistoryPeriod {
+  D30 = '30D',
+  D90 = '90D',
+  M12 = '12M',
+}
 // Spec 179: which rule made an occurrence missed (the next due date or the 7 days limit).
 export enum MissedBy {
   DAYS_LIMIT = 'DAYS_LIMIT',
@@ -177,6 +197,12 @@ export const MISSED_AFTER_DAYS = 7;
 // Spec 179: the turn alert looks at the last 60 days and fires at 3 missed turns in a row.
 export const MISSED_STREAK_LOOKBACK_DAYS = 60;
 export const MISSED_STREAK_THRESHOLD = 3;
+// Spec 182: the history looks back 12 months; the period keys are 30 days, 90 days and the whole lookback.
+export const HISTORY_LOOKBACK_MONTHS = 12;
+export const HISTORY_PERIOD_DAYS: Record<Exclude<HistoryPeriod, HistoryPeriod.M12>, number> = {
+  [HistoryPeriod.D30]: 30,
+  [HistoryPeriod.D90]: 90,
+};
 // Spec 179: the most dates one skip batch takes.
 export const SKIP_BATCH_MAX = 14;
 // Spec 179: the most due dates an alert returns (the count stays the real one).

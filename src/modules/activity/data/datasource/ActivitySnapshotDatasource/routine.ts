@@ -77,6 +77,7 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       rotationStart: row.rotation ? (memberNames[row.rotation.anchor_position] ?? null) : null,
       rotationUnit: row.rotation?.unit ?? null,
       routine: row.routine.name,
+      scheduleChangedOn: day(row.schedule_changed_on),
       startDate: day(row.start_date),
       time: row.time_of_day ? row.time_of_day.toISOString().slice(11, 16) : null,
       timeKind: row.time_kind,

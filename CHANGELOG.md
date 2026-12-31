@@ -3,6 +3,14 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.44.0] - 2026-12-30
+
+### Added
+
+- Routines task history (spec 182): `GET /routines/tasks/:taskId/history?month=&period=` answers a month calendar of every due date's outcome (done, ahead, skipped, missed, planned, off schedule), the current streak, the record, the completion rate (30 days, 90 days, 12 months), the counts, who did it and what each day offers (undo, mark done, skip). The streak and the rate follow the missed rule of spec 179; archived tasks are frozen at their archive date and the lookback is 12 months.
+- `GET /routines/:id` adds `history` (streak and 30 day rate) to every task and archived task, and `scheduleChangedOn` to the task views; editing the frequency or the start date of a task sets it, so the numbers count from the change.
+- Migration `20261231101100_routine_task_schedule_changed_on` (additive: one nullable date column); perf registry entries written, not run (the detail goes from 6 to 8 queries, the history route is 6 for a family routine; owner review).
+
 ## [9.43.0] - 2026-12-30
 
 ### Added

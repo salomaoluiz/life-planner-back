@@ -118,13 +118,17 @@ export const ListRoutinesSchema = z.object({
 });
 export type ListRoutinesInput = z.input<typeof ListRoutinesSchema>;
 
-export const GetRoutineSchema = z.object({
+export const DeleteRoutineSchema = z.object({
   accessibleOwners: AccessibleOwnersSchema,
   id: IdSchema,
 });
+export type DeleteRoutineInput = z.input<typeof DeleteRoutineSchema>;
+// Spec 182: the detail also reads the viewer's clock and time zone (the streak and the 30 day rate need today).
+export const GetRoutineSchema = DeleteRoutineSchema.extend({
+  clock: ClockSchema,
+  timeZone: z.string().min(1),
+});
 export type GetRoutineInput = z.input<typeof GetRoutineSchema>;
-export const DeleteRoutineSchema = GetRoutineSchema;
-export type DeleteRoutineInput = GetRoutineInput;
 
 export const CreateTaskSchema = z.strictObject({
   ...ContextShape,

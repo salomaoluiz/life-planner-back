@@ -5,6 +5,7 @@ import {
   fromDay,
   fromTimeColumn,
   timeColumns,
+  toArchivedView,
   toDay,
   toTaskEntity,
   toTimeColumn,
@@ -29,6 +30,7 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     notes: null,
     rotation: null,
     routine_id: 'r-1',
+    schedule_changed_on: null,
     start_date: new Date('2026-12-21T00:00:00.000Z'),
     time_kind: 'EXACT',
     time_of_day: new Date('1970-01-01T20:00:00.000Z'),
@@ -71,6 +73,32 @@ describe('RoutineTaskMapper', () => {
         memberIds: ['u1', 'u2', 'u3'],
         unit: 'WEEK',
       },
+    });
+  });
+
+  it('SHOULD map scheduleChangedOn to a day or null', () => {
+    expect(toTaskEntity(row()).scheduleChangedOn).toBeNull();
+    expect(
+      toTaskEntity(row({ schedule_changed_on: new Date('2026-12-10T00:00:00.000Z') }))
+        .scheduleChangedOn,
+    ).toBe('2026-12-10');
+  });
+
+  it('SHOULD map an archived task view with frequency, time and dates', () => {
+    expect(
+      toArchivedView({
+        ...row({ schedule_changed_on: new Date('2026-12-10T00:00:00.000Z') }),
+        archived_at: at,
+      }),
+    ).toEqual({
+      archivedAt: at,
+      endDate: null,
+      frequency: { interval: 1, kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
+      id: 't-1',
+      name: 'Trash',
+      scheduleChangedOn: '2026-12-10',
+      startDate: '2026-12-21',
+      time: { kind: 'EXACT', time: '20:00' },
     });
   });
 

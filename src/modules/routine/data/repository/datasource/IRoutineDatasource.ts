@@ -15,6 +15,23 @@ export const TASK_INCLUDE = {
   rotation: { include: { members: { orderBy: { position: 'asc' } } } },
 } satisfies Prisma.RoutineTaskInclude;
 
+export type ArchivedTaskRow = { archived_at: Date } & Pick<
+  RoutineTaskRow,
+  | 'archived_at'
+  | 'day_period'
+  | 'end_date'
+  | 'frequency_interval'
+  | 'frequency_kind'
+  | 'frequency_unit'
+  | 'id'
+  | 'name'
+  | 'schedule_changed_on'
+  | 'start_date'
+  | 'time_kind'
+  | 'time_of_day'
+  | 'times_per_week'
+  | 'weekdays'
+>;
 export interface IRoutineDatasource {
   countActiveRoutines(owner: OwnerType, ownerId: string): Promise<number>;
   countActiveTasks(routineId: string): Promise<number>;
@@ -36,10 +53,7 @@ export interface IRoutineDatasource {
     exceptId?: string,
   ): Promise<boolean>;
   existsTaskName(routineId: string, name: string, exceptId?: string): Promise<boolean>;
-  findArchivedTasks(
-    routineId: string,
-    limit: number,
-  ): Promise<{ archived_at: Date; id: string; name: string }[]>;
+  findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskRow[]>;
   findRoutineById(id: string): Promise<null | RoutineRow>;
   findSummaries(routineIds: string[]): Promise<RoutineSummaryRow[]>;
   findTaskById(taskId: string): Promise<null | RoutineTaskRow>;

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
-import { toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
+import { toArchivedView, toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import { IRoutineDatasource } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import {
@@ -88,7 +88,7 @@ export class RoutineRepository implements IRoutineRepository {
   async findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskView[]> {
     const rows = await this.datasource.findArchivedTasks(routineId, limit);
 
-    return rows.map((row) => ({ archivedAt: row.archived_at, id: row.id, name: row.name }));
+    return rows.map(toArchivedView);
   }
 
   async findRoutineById(id: string): Promise<null | RoutineEntity> {

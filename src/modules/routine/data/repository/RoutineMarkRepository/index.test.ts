@@ -9,7 +9,9 @@ const datasource = {
   countByTasks: jest.fn(),
   findDayTasks: jest.fn(),
   findMarks: jest.fn(),
+  findMarkSummaries: jest.fn(),
   findTaskForMark: jest.fn(),
+  findTaskMarks: jest.fn(),
   findTimedTasks: jest.fn(),
   findWeekTasks: jest.fn(),
   sumDoneWeights: jest.fn(),
@@ -152,6 +154,27 @@ describe('RoutineMarkRepository', () => {
       task: { id: 't-1' },
     });
     await expect(repository.findTaskForMark('x')).resolves.toBeNull();
+  });
+
+  it('SHOULD map the history reads (summaries to days, task marks to entities)', async () => {
+    const repository = await setup();
+
+    datasource.findMarkSummaries.mockResolvedValue([
+      {
+        done_on: new Date('2026-12-21T00:00:00.000Z'),
+        due_date: new Date('2026-12-22T00:00:00.000Z'),
+        status: 'DONE',
+        task_id: 't-1',
+      },
+    ]);
+    datasource.findTaskMarks.mockResolvedValue([markRow]);
+
+    await expect(repository.findMarkSummaries({ from: 'a', routineId: 'r-1' })).resolves.toEqual([
+      { doneOn: '2026-12-21', dueDate: '2026-12-22', status: 'DONE', taskId: 't-1' },
+    ]);
+    await expect(
+      repository.findTaskMarks({ from: 'a', once: false, taskId: 't-1', to: 'b' }),
+    ).resolves.toMatchObject([{ id: 'm-1' }]);
   });
 
   it('SHOULD hand the work a transaction that maps rows to entities', async () => {

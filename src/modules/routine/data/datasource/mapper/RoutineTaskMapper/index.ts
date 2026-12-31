@@ -1,6 +1,9 @@
 import { Prisma } from '@db/client';
-import { RoutineTaskRow } from '@routine/data/repository/datasource/IRoutineDatasource';
-import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
+import {
+  ArchivedTaskRow,
+  RoutineTaskRow,
+} from '@routine/data/repository/datasource/IRoutineDatasource';
+import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   RecurrenceUnit,
   RoutineAssignmentMode,
@@ -21,6 +24,11 @@ export function toDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 // `@db.Time(0)` travels as a Date on 1970-01-01 (UTC).
+type FrequencyColumns = Pick<
+  RoutineTaskRow,
+  'frequency_interval' | 'frequency_kind' | 'frequency_unit' | 'times_per_week' | 'weekdays'
+>;
+
 export function frequencyColumns(
   frequency: TaskFrequency,
 ): Pick<
@@ -70,6 +78,18 @@ export function timeColumns(
       return { day_period: time.period, time_kind: time.kind, time_of_day: null };
   }
 }
+export function toArchivedView(row: ArchivedTaskRow): ArchivedTaskView {
+  return {
+    archivedAt: row.archived_at,
+    endDate: row.end_date ? fromDay(row.end_date) : null,
+    frequency: toFrequency(row),
+    id: row.id,
+    name: row.name,
+    scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
+    startDate: fromDay(row.start_date),
+    time: toTime(row),
+  };
+}
 export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
   return {
     archivedAt: row.archived_at,
@@ -84,6 +104,7 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     notes: row.notes,
     rotation: toRotation(row),
     routineId: row.routine_id,
+    scheduleChangedOn: row.schedule_changed_on ? fromDay(row.schedule_changed_on) : null,
     startDate: fromDay(row.start_date),
     time: toTime(row),
     updatedAt: row.updated_at,
@@ -94,7 +115,7 @@ export function toTimeColumn(time: string): Date {
   return new Date(`1970-01-01T${time}:00.000Z`);
 }
 
-function toFrequency(row: RoutineTaskRow): TaskFrequency {
+function toFrequency(row: FrequencyColumns): TaskFrequency {
   if (row.frequency_kind === RoutineFrequencyKind.TIMES_PER_WEEK) {
     return {
       kind: RoutineFrequencyKind.TIMES_PER_WEEK,

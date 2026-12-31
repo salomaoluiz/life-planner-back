@@ -37,6 +37,69 @@ beforeEach(() => {
 });
 
 describe('UpdateRoutineTaskUseCase', () => {
+  describe('scheduleChangedOn (spec 182)', () => {
+    function sentKeys(): Record<string, unknown> {
+      return spies.updateTask.mock.calls[0][1] as Record<string, unknown>;
+    }
+
+    it('SHOULD set today when the frequency moves the due dates', async () => {
+      await setup.execute({
+        ...base,
+        frequency: {
+          interval: 1,
+          kind: RoutineFrequencyKind.INTERVAL,
+          unit: RecurrenceUnit.WEEK,
+          weekdays: [2, 4],
+        },
+      });
+
+      expect(sentKeys().scheduleChangedOn).toBe('2026-12-23');
+    });
+
+    it('SHOULD set today when the start date changes', async () => {
+      await setup.execute({ ...base, startDate: '2026-12-22' });
+
+      expect(sentKeys().scheduleChangedOn).toBe('2026-12-23');
+    });
+
+    it.each([
+      ['name', { name: 'Other' }],
+      ['notes', { notes: 'x' }],
+      ['end date', { endDate: '2027-02-01' }],
+      ['time', { time: { kind: 'ANY' } }],
+      [
+        'same frequency',
+        {
+          frequency: {
+            interval: 1,
+            kind: RoutineFrequencyKind.INTERVAL,
+            unit: RecurrenceUnit.WEEK,
+            weekdays: [5, 3, 1],
+          },
+        },
+      ],
+    ])('SHOULD NOT set it for %s', async (_name, change) => {
+      await setup.execute({ ...base, ...change } as never);
+
+      expect(sentKeys()).not.toHaveProperty('scheduleChangedOn');
+    });
+
+    it('SHOULD NOT set it for a weight change on a family routine', async () => {
+      spies.findRoutineById.mockResolvedValue(
+        routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' }),
+      );
+      await setup.execute({ ...base, weight: 3 });
+
+      expect(sentKeys()).not.toHaveProperty('scheduleChangedOn');
+    });
+
+    it('SHOULD NOT set it when archiving', async () => {
+      await setup.execute({ ...base, archived: true });
+
+      expect(spies.updateTask).toHaveBeenCalledWith('task-1', { archivedAt: expect.any(Date) });
+    });
+  });
+
   it('SHOULD send only the fields that came (partial update keeps the rest)', async () => {
     await setup.execute({ ...base, name: 'New name' });
 

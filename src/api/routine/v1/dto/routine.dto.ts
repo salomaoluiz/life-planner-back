@@ -2,6 +2,10 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import {
+  HistoryAction,
+  HistoryDayKind,
+  HistoryOffScheduleReason,
+  HistoryPeriod,
   MissedBy,
   OccurrenceStateValue,
   RecurrenceUnit,
@@ -40,6 +44,14 @@ export const DayQueryApiSchema = z.object({
   ownerId: z.uuid().optional(),
 });
 
+// Spec 182: `GET /routines/tasks/:taskId/history?month=YYYY-MM&period=30D|90D|12M`.
+export const TaskHistoryQueryApiSchema = z.strictObject({
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  period: z.enum(HistoryPeriod).optional(),
+});
 // Spec 179: `GET /routines/overdue`.
 export const OverdueQueryApiSchema = z.strictObject({ ownerId: z.uuid().optional() });
 // Spec 181: `GET /routines/home?ownerIds=<uuid>,<uuid>`: comma separated, trimmed, duplicates removed, 1 to 50 uuids.
@@ -155,13 +167,25 @@ const TaskApiSchema = z.strictObject({
   notes: z.string().nullable(),
   rotation: RotationViewApiSchema.nullable(),
   routineId: z.uuid(),
+  // Spec 182: the day the due dates last changed (frequency or start date edit); the history counts from here.
+  scheduleChangedOn: DaySchema.nullable(),
   startDate: DaySchema,
   time: TimeApiSchema,
   // Spec 176: effort 1-5 (default 2).
   weight: z.number().int(),
 });
 // Spec 174: tasks of the detail carry the marks a delete would take with them.
-const TaskDetailApiSchema = TaskApiSchema.extend({ markCount: z.number().int() });
+// Spec 182: the streak and the 30 day rate chips (null for a ONCE task).
+const TaskDetailApiSchema = TaskApiSchema.extend({
+  history: z
+    .strictObject({
+      rate30: z.number().int().nullable(),
+      streak: z.number().int(),
+      streakCapped: z.boolean(),
+    })
+    .nullable(),
+  markCount: z.number().int(),
+});
 const MarkApiSchema = z.strictObject({
   doneById: z.string().nullable(),
   doneOn: DaySchema,
@@ -568,7 +592,15 @@ const RoutineNoticesTodayApiSchema = z.strictObject({
 });
 const RoutineDetailApiSchema = z.strictObject({
   archivedTasks: z.array(
-    z.strictObject({ archivedAt: z.string(), id: z.uuid(), name: z.string() }),
+    z.strictObject({
+      archivedAt: z.string(),
+      // Spec 182: frozen at the archive date (null for a ONCE task).
+      history: z
+        .strictObject({ rate30: z.number().int().nullable(), streak: z.number().int() })
+        .nullable(),
+      id: z.uuid(),
+      name: z.string(),
+    }),
   ),
   item: RoutineApiSchema.extend({ markCount: z.number().int() }),
   // Spec 180: the viewer muted the routine notices (the header bell shows `bell-off-outline`).
@@ -576,6 +608,86 @@ const RoutineDetailApiSchema = z.strictObject({
   tasks: z.array(TaskDetailApiSchema),
 });
 const TaskItemApiSchema = z.strictObject({ item: TaskApiSchema });
+// Spec 182: the history of one task. The people map holds names only (never e-mails); an id with no entry is a deleted account.
+const HistoryMarkApiSchema = z.strictObject({
+  doneById: z.string().nullable(),
+  doneOn: DaySchema,
+  markedAt: z.string(),
+  markedById: z.string().nullable(),
+  skipReason: z.string().nullable(),
+  skipReasonKey: z.enum(RoutineSkipReasonKey).nullable(),
+  status: z.enum(RoutineMarkStatus),
+  turnUserId: z.string().nullable(),
+});
+const HistoryDayApiSchema = z.strictObject({
+  actions: z.array(z.enum(HistoryAction)).optional(),
+  date: DaySchema,
+  daysEarly: z.number().int().optional(),
+  kind: z.enum(HistoryDayKind),
+  mark: HistoryMarkApiSchema.nullable(),
+  ownerUserId: z.string().nullable(),
+  reason: z.enum(HistoryOffScheduleReason).optional(),
+  state: z.enum(OccurrenceStateValue),
+});
+const HistoryStatsApiSchema = z.strictObject({
+  closedInLookback: z.number().int(),
+  coveredCount: z.number().int().nullable(),
+  doers: z
+    .array(
+      z.strictObject({
+        count: z.number().int(),
+        former: z.boolean(),
+        name: z.string(),
+        userId: z.string().nullable(),
+      }),
+    )
+    .nullable(),
+  period: z.strictObject({
+    cutByCountFrom: z.boolean(),
+    done: z.number().int(),
+    from: DaySchema,
+    key: z.enum(HistoryPeriod),
+    missed: z.number().int(),
+    rate: z.number().int().nullable(),
+    skipped: z.number().int(),
+    to: DaySchema,
+    unit: z.enum(['OCCURRENCE', 'WEEK']),
+  }),
+  record: z.strictObject({
+    capped: z.boolean(),
+    from: DaySchema.nullable(),
+    length: z.number().int(),
+    to: DaySchema.nullable(),
+  }),
+  streak: z.strictObject({
+    brokenOn: DaySchema.nullable(),
+    capped: z.boolean(),
+    current: z.number().int(),
+    since: DaySchema.nullable(),
+  }),
+});
+const TaskHistoryApiSchema = z.strictObject({
+  countFrom: DaySchema,
+  days: z.array(HistoryDayApiSchema),
+  month: z.string(),
+  people: z.record(
+    z.string(),
+    z.strictObject({ kind: z.enum(['MEMBER', 'VIEWER']), name: z.string() }),
+  ),
+  range: z.strictObject({ firstMonth: z.string(), lastMonth: z.string() }),
+  routine: z.strictObject({
+    color: z.string(),
+    icon: z.string(),
+    id: z.uuid(),
+    name: z.string(),
+    owner: z.strictObject({ id: z.string(), name: z.string(), type: z.enum(OwnerType) }),
+    readOnly: z.boolean(),
+  }),
+  stats: HistoryStatsApiSchema.nullable(),
+  task: TaskApiSchema.extend({ archivedOn: DaySchema.nullable() }),
+  timeZone: z.string(),
+  today: DaySchema,
+});
 
 export type AlertApiType = z.infer<typeof AlertApiSchema>;
 export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
@@ -595,6 +707,7 @@ export type SkipBatchApiType = z.infer<typeof SkipBatchApiSchema>;
 export type SwapOccurrenceApiType = z.infer<typeof SwapOccurrenceApiSchema>;
 export type SwapRequestApiType = z.infer<typeof SwapRequestApiSchema>;
 export type TaskApiType = z.infer<typeof TaskApiSchema>;
+export type TaskHistoryApiType = z.infer<typeof TaskHistoryApiSchema>;
 export type TaskItemApiType = z.infer<typeof TaskItemApiSchema>;
 export type TaskTurnsApiType = z.infer<typeof TaskTurnsApiSchema>;
 export type WeekApiType = z.infer<typeof WeekApiSchema>;
@@ -615,6 +728,7 @@ export class SwapAcceptOutput extends createZodDto(SwapAcceptApiSchema) {}
 export class SwapOptionsOutput extends createZodDto(SwapOptionsApiSchema) {}
 export class SwapRequestItemOutput extends createZodDto(SwapRequestItemApiSchema) {}
 export class SwapRequestsOutput extends createZodDto(SwapRequestsApiSchema) {}
+export class TaskHistoryOutput extends createZodDto(TaskHistoryApiSchema) {}
 export class TaskItemOutput extends createZodDto(TaskItemApiSchema) {}
 export class TaskTurnsOutput extends createZodDto(TaskTurnsApiSchema) {}
 export class WeekOutput extends createZodDto(WeekApiSchema) {}

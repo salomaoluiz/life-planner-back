@@ -24,6 +24,7 @@ const service = {
   deleteTask: jest.fn(),
   get: jest.fn(),
   list: jest.fn(),
+  taskHistory: jest.fn(),
   update: jest.fn(),
   updateTask: jest.fn(),
 };
@@ -104,5 +105,39 @@ describe('RoutineTaskController', () => {
   it('SHOULD route PATCH routines/tasks/<uuid> to the task controller (path metadata)', () => {
     expect(Reflect.getMetadata('path', RoutineTaskController)).toBe('routines/tasks');
     expect(Reflect.getMetadata('path', RoutineController)).toBe('routines');
+  });
+
+  describe('task history (spec 182)', () => {
+    it('SHOULD read the history with the validated query (period AND month optional)', async () => {
+      expect(await tasks.history(request, taskId, {})).toBe(result);
+      await tasks.history(request, taskId, { month: '2026-11', period: '90D' });
+
+      expect(service.taskHistory).toHaveBeenNthCalledWith(1, userId, taskId, {});
+      expect(service.taskHistory).toHaveBeenNthCalledWith(2, userId, taskId, {
+        month: '2026-11',
+        period: '90D',
+      });
+    });
+
+    it('SHOULD refuse a bad month, a bad period AND an unknown key with 400', async () => {
+      await expect(tasks.history(request, taskId, { month: '2026-13' })).rejects.toThrow(
+        ValidationError,
+      );
+      await expect(tasks.history(request, taskId, { period: '7D' })).rejects.toThrow(
+        ValidationError,
+      );
+      await expect(tasks.history(request, taskId, { extra: '1' })).rejects.toThrow(ValidationError);
+      expect(service.taskHistory).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD register GET routines/tasks/:taskId/history before routines/:id, with no-cache validation', () => {
+      expect(Reflect.getMetadata('path', RoutineTaskController)).toBe('routines/tasks');
+      expect(Reflect.getMetadata('path', RoutineTaskController.prototype.history)).toBe(
+        ':taskId/history',
+      );
+      expect(Reflect.getMetadata('__headers__', RoutineTaskController.prototype.history)).toEqual([
+        { name: 'Cache-Control', value: 'private, no-cache' },
+      ]);
+    });
   });
 });

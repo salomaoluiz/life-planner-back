@@ -143,7 +143,24 @@ describe('RoutineRepository', () => {
     datasource.createTask.mockResolvedValue(taskRow);
     datasource.updateTask.mockResolvedValue(taskRow);
     datasource.findTasksByRoutine.mockResolvedValue([taskRow]);
-    datasource.findArchivedTasks.mockResolvedValue([{ archived_at: at, id: 't-9', name: 'Old' }]);
+    datasource.findArchivedTasks.mockResolvedValue([
+      {
+        archived_at: at,
+        day_period: null,
+        end_date: null,
+        frequency_interval: null,
+        frequency_kind: 'ONCE',
+        frequency_unit: null,
+        id: 't-9',
+        name: 'Old',
+        schedule_changed_on: null,
+        start_date: new Date('2026-12-01T00:00:00.000Z'),
+        time_kind: 'ANY',
+        time_of_day: null,
+        times_per_week: null,
+        weekdays: null,
+      },
+    ]);
 
     await expect(repository.findRoutineById('r-1')).resolves.toMatchObject({ id: 'r-1' });
     await expect(repository.findRoutineById('r-2')).resolves.toBeNull();
@@ -184,7 +201,16 @@ describe('RoutineRepository', () => {
     await expect(repository.updateTask('t-1', {})).resolves.toMatchObject({ id: 't-1' });
     await expect(repository.findTasksByRoutine('r-1', 100)).resolves.toHaveLength(1);
     await expect(repository.findArchivedTasks('r-1', 50)).resolves.toEqual([
-      { archivedAt: at, id: 't-9', name: 'Old' },
+      {
+        archivedAt: at,
+        endDate: null,
+        frequency: { kind: 'ONCE' },
+        id: 't-9',
+        name: 'Old',
+        scheduleChangedOn: null,
+        startDate: '2026-12-01',
+        time: { kind: 'ANY' },
+      },
     ]);
   });
 

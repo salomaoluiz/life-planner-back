@@ -34,6 +34,7 @@ import {
   assertDates,
   assertWeight,
 } from '@routine/domain/service/RoutineRules';
+import { changesDueDates } from '@routine/domain/service/ScheduleChange';
 import { overrideStillValid, ownershipChanged } from '@routine/domain/service/SwapCascade';
 import { parseTaskFrequency, TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -137,6 +138,12 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       await this.assertNameFree(task.routineId, input.name, task.id);
     }
 
+    // Spec 182 FR 26: a frequency or start date edit that moves the due dates restarts the history count today.
+    const scheduleChanged = changesDueDates(task, {
+      frequency: frequency ?? task.frequency,
+      startDate: input.startDate ?? task.startDate,
+    });
+
     return {
       assigneeIds,
       endDate,
@@ -145,6 +152,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       name: input.name,
       notes: input.notes,
       ...(rotationChange.rotation === undefined ? {} : { rotation: rotationChange.rotation }),
+      ...(scheduleChanged ? { scheduleChangedOn: input.clock.today } : {}),
       startDate: input.startDate,
       time,
       weight,

@@ -71,6 +71,7 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
     notes: null,
     rotation: null,
     routineId: 'routine-1',
+    scheduleChangedOn: null,
     startDate: '2026-12-21',
     time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     updatedAt: new Date('2026-12-21T10:00:00.000Z'),

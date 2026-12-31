@@ -56,6 +56,32 @@ export function resolveTimeZone(timeZone: string): string {
   }
 }
 
+// Spec 182: `YYYY-MM-DD` plus whole months; the day is clamped to the end of the target month (31 Mar - 1 month = 28 Feb).
+export function addMonths(date: string, months: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const index = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(index / 12);
+  const targetMonth = (index % 12) + 1;
+  const last = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
+}
+// Spec 182: the calendar date of an instant in a time zone (the zone falls back to the default when unknown).
+export function dayIn(timeZone: string, instant: Date): string {
+  return clockIn(timeZone, instant).today;
+}
+// Spec 182: first and last day of a `YYYY-MM` month.
+export function monthBounds(month: string): { from: string; to: string } {
+  const [year, value] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(year, value, 0)).getUTCDate();
+
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+// Spec 182: the `YYYY-MM` month of a day.
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
 // Days between two `YYYY-MM-DD` dates (`to - from`).
 export function daysBetween(from: string, to: string): number {
   return Math.round((toMs(to) - toMs(from)) / DAY_MS);

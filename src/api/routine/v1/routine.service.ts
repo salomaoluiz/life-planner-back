@@ -19,6 +19,7 @@ import {
   SwapOccurrenceApiType,
   SwapRequestApiType,
   TaskApiType,
+  TaskHistoryApiType,
   TaskItemApiType,
   TaskTurnsApiType,
   WeekApiType,
@@ -56,6 +57,7 @@ import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineW
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
@@ -73,6 +75,7 @@ import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEnt
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   ALERT_DUE_DATES_MAX,
+  HistoryPeriod,
   OccurrenceStateValue,
   RoutineFrequencyKind,
   RoutineSkipReasonKey,
@@ -272,6 +275,7 @@ function toTaskOutput(task: RoutineTaskEntity): TaskApiType {
         }
       : null,
     routineId: task.routineId,
+    scheduleChangedOn: task.scheduleChangedOn,
     startDate: task.startDate,
     time: task.time,
     weight: task.weight,
@@ -316,6 +320,7 @@ export class RoutineService {
     private readonly getSwapOptionsUseCase: GetSwapOptionsUseCase,
     private readonly getSwapRequestsUseCase: GetSwapRequestsUseCase,
     private readonly getSwapTaskRefsUseCase: GetSwapTaskRefsUseCase,
+    private readonly getTaskHistoryUseCase: GetTaskHistoryUseCase,
     private readonly getTaskTurnsUseCase: GetTaskTurnsUseCase,
     private readonly refuseSwapRequestUseCase: RefuseSwapRequestUseCase,
     private readonly setOccurrenceOwnerUseCase: SetOccurrenceOwnerUseCase,
@@ -436,19 +441,31 @@ export class RoutineService {
 
   async get(userId: string, id: string): Promise<RoutineDetailApiType> {
     const { accessibleOwners, familyNames } = await this.access(userId);
-    const detail = await this.getRoutineByIdUseCase.execute({ accessibleOwners, id });
+    // Spec 182: the streak and the 30 day rate chips need the viewer's today (one more read: the time zone).
+    const { timeZone, ...clock } = await this.clock(userId);
+    const detail = await this.getRoutineByIdUseCase.execute({
+      accessibleOwners,
+      clock,
+      id,
+      timeZone,
+    });
     // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
     const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
 
     return {
       archivedTasks: detail.archivedTasks.map((task) => ({
         archivedAt: task.archivedAt.toISOString(),
+        history: task.history ? { rate30: task.history.rate30, streak: task.history.streak } : null,
         id: task.id,
         name: task.name,
       })),
       item: { ...toRoutineOutput(detail.item, familyNames), markCount: detail.item.markCount },
       muted: mutes.has(muteKey(id, userId)),
-      tasks: detail.tasks.map((task) => ({ ...toTaskOutput(task), markCount: task.markCount })),
+      tasks: detail.tasks.map((task) => ({
+        ...toTaskOutput(task),
+        history: task.history,
+        markCount: task.markCount,
+      })),
     };
   }
 
@@ -1058,6 +1075,82 @@ export class RoutineService {
     });
 
     return { items: items.map((item) => toOccurrenceOutput(item)) };
+  }
+
+  // Spec 182: the history of one task (month calendar, streak, record, completion, doers). Names come from the user records
+  // (id and name only, never the e-mail); an id with no name is a deleted account ("Former member").
+  async taskHistory(
+    userId: string,
+    taskId: string,
+    query: { month?: string; period?: HistoryPeriod },
+  ): Promise<TaskHistoryApiType> {
+    const { accessibleOwners, familyNames } = await this.access(userId);
+    const { timeZone, ...clock } = await this.clock(userId);
+    const data = await this.getTaskHistoryUseCase.execute({
+      ...query,
+      accessibleOwners,
+      clock,
+      taskId,
+      timeZone,
+      userId,
+    });
+    const names = await this.userNames([userId, ...data.userIds]);
+    const people: TaskHistoryApiType['people'] = {};
+
+    for (const [id, name] of names) {
+      people[id] = { kind: id === userId ? 'VIEWER' : 'MEMBER', name };
+    }
+
+    return {
+      countFrom: data.countFrom,
+      days: data.days.map((day) => ({
+        ...day,
+        mark: day.mark ? { ...day.mark, markedAt: day.mark.markedAt.toISOString() } : null,
+      })),
+      month: data.month,
+      people,
+      range: data.range,
+      routine: {
+        color: data.routine.color,
+        icon: data.routine.icon,
+        id: data.routine.id,
+        name: data.routine.name,
+        owner: {
+          id: data.routine.ownerId,
+          name:
+            data.routine.owner === OwnerType.FAMILY
+              ? (familyNames.get(data.routine.ownerId) ?? '')
+              : '',
+          type: data.routine.owner,
+        },
+        readOnly: data.readOnly,
+      },
+      stats: data.stats
+        ? {
+            ...data.stats,
+            doers: data.stats.doers
+              ? data.stats.doers
+                  .map((doer) => {
+                    const name = doer.userId === null ? undefined : names.get(doer.userId);
+
+                    return {
+                      count: doer.count,
+                      former: name === undefined,
+                      name: name ?? '',
+                      userId: doer.userId,
+                    };
+                  })
+                  .sort(
+                    (left, right) =>
+                      right.count - left.count || left.name.localeCompare(right.name),
+                  )
+              : null,
+          }
+        : null,
+      task: { ...toTaskOutput(data.task), archivedOn: data.window.archivedOn },
+      timeZone,
+      today: clock.today,
+    };
   }
 
   async taskTurns(

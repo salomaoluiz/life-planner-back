@@ -27,6 +27,8 @@ import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineW
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
+import { GetTasksHistorySummaryUseCase } from '@routine/application/use-case/GetTasksHistorySummaryUseCase';
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
@@ -77,6 +79,8 @@ const USE_CASES = [
   GetRoutineOverdueUseCase,
   GetRoutineUpcomingRemindersUseCase,
   GetRoutineWeekUseCase,
+  GetTaskHistoryUseCase,
+  GetTasksHistorySummaryUseCase,
   ListRoutinesUseCase,
   RemoveRoutineAssigneesByMemberUseCase,
   SetRoutineMuteUseCase,

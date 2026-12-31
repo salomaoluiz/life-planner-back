@@ -7,6 +7,7 @@ import {
   toDay,
 } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import {
+  ArchivedTaskRow,
   IRoutineDatasource,
   RoutineCountRow,
   RoutineListQuery,
@@ -95,6 +96,9 @@ function taskData(
     ...(write.endDate === undefined
       ? {}
       : { end_date: write.endDate === null ? null : toDay(write.endDate) }),
+    ...(write.scheduleChangedOn === undefined
+      ? {}
+      : { schedule_changed_on: toDay(write.scheduleChangedOn) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
     ...(write.weight === undefined ? {} : { weight: write.weight }),
     ...(write.rotation === undefined
@@ -231,18 +235,30 @@ export class RoutineDatasource implements IRoutineDatasource {
     return rows.length > 0;
   }
 
-  async findArchivedTasks(
-    routineId: string,
-    limit: number,
-  ): Promise<{ archived_at: Date; id: string; name: string }[]> {
+  async findArchivedTasks(routineId: string, limit: number): Promise<ArchivedTaskRow[]> {
     const rows = await this.db.client.routineTask.findMany({
       orderBy: [{ archived_at: 'desc' }, { id: 'asc' }],
-      select: { archived_at: true, id: true, name: true },
+      select: {
+        archived_at: true,
+        day_period: true,
+        end_date: true,
+        frequency_interval: true,
+        frequency_kind: true,
+        frequency_unit: true,
+        id: true,
+        name: true,
+        schedule_changed_on: true,
+        start_date: true,
+        time_kind: true,
+        time_of_day: true,
+        times_per_week: true,
+        weekdays: true,
+      },
       take: limit,
       where: { archived_at: { not: null }, routine_id: routineId },
     });
 
-    return rows as { archived_at: Date; id: string; name: string }[];
+    return rows as ArchivedTaskRow[];
   }
 
   async findRoutineById(id: string): Promise<null | RoutineRow> {

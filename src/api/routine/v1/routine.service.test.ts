@@ -27,6 +27,7 @@ import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineW
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
@@ -88,6 +89,7 @@ const spies = {
   setOwner: jest.fn(),
   skipBatch: jest.fn(),
   swapRequests: jest.fn(),
+  taskHistory: jest.fn(),
   turns: jest.fn(),
   updateRoutine: jest.fn(),
   updateTask: jest.fn(),
@@ -143,6 +145,7 @@ async function setup(): Promise<RoutineService> {
       { provide: GetSwapOptionsUseCase, useValue: { execute: spies.options } },
       { provide: GetSwapRequestsUseCase, useValue: { execute: spies.swapRequests } },
       { provide: GetSwapTaskRefsUseCase, useValue: { execute: spies.refs } },
+      { provide: GetTaskHistoryUseCase, useValue: { execute: spies.taskHistory } },
       { provide: GetTaskTurnsUseCase, useValue: { execute: spies.turns } },
       { provide: RefuseSwapRequestUseCase, useValue: { execute: spies.refuse } },
       { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
@@ -191,21 +194,49 @@ describe('RoutineService', () => {
     const archivedAt = new Date('2026-12-01T00:00:00.000Z');
 
     spies.getRoutine.mockResolvedValue({
-      archivedTasks: [{ archivedAt, id: 't-9', name: 'Old' }],
+      archivedTasks: [
+        {
+          archivedAt,
+          history: { rate30: 75, streak: 3, streakCapped: false },
+          id: 't-9',
+          name: 'Old',
+        },
+      ],
       item: { ...summary(), markCount: 6 },
-      tasks: [{ ...taskFixture({ archivedAt }), markCount: 6 }],
+      tasks: [
+        {
+          ...taskFixture({ archivedAt, scheduleChangedOn: '2026-12-10' }),
+          history: { rate30: 80, streak: 4, streakCapped: true },
+          markCount: 6,
+        },
+      ],
     });
 
     const detail = await service.get('user-1', 'routine-1');
 
     expect(detail.archivedTasks).toEqual([
-      { archivedAt: '2026-12-01T00:00:00.000Z', id: 't-9', name: 'Old' },
+      {
+        archivedAt: '2026-12-01T00:00:00.000Z',
+        history: { rate30: 75, streak: 3 },
+        id: 't-9',
+        name: 'Old',
+      },
     ]);
     expect(detail.tasks[0]).toMatchObject({
       archivedAt: '2026-12-01T00:00:00.000Z',
       frequency: { kind: 'INTERVAL', unit: 'WEEK', weekdays: [1, 3, 5] },
+      history: { rate30: 80, streak: 4, streakCapped: true },
+      scheduleChangedOn: '2026-12-10',
       time: { kind: RoutineTimeKind.EXACT, time: '20:00' },
     });
+    // The time zone of the viewer feeds the streak and the 30 day rate.
+    expect(spies.getRoutine).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clock: { minutes: expect.any(Number), today: expect.any(String) },
+        id: 'routine-1',
+        timeZone: 'Asia/Tokyo',
+      }),
+    );
     expect(detail.item).toMatchObject({ archivedAt: null, markCount: 6 });
     expect(detail.tasks[0].markCount).toBe(6);
     expect(detail.muted).toBe(false);
@@ -1961,6 +1992,142 @@ describe('RoutineService notices (spec 180)', () => {
       const result = await service.home('user-1', {});
 
       expect(result.weekGoals[0]).toEqual(expect.objectContaining({ done: 0, target: 0 }));
+    });
+  });
+
+  describe('task history (spec 182)', () => {
+    const taskId = '33333333-3333-4333-8333-333333333333';
+    const routineId = '22222222-2222-4222-8222-222222222222';
+    const viewer = 'user-1';
+
+    function data(overrides: Record<string, unknown> = {}) {
+      const period = {
+        cutByCountFrom: false,
+        done: 4,
+        from: '2026-11-25',
+        key: '30D',
+        missed: 1,
+        rate: 80,
+        skipped: 0,
+        to: '2026-12-24',
+        unit: 'OCCURRENCE',
+      };
+
+      return {
+        countFrom: '2026-12-10',
+        days: [
+          {
+            actions: ['UNDO'],
+            date: '2026-12-23',
+            kind: 'DUE',
+            mark: {
+              doneById: 'user-2',
+              doneOn: '2026-12-23',
+              markedAt: new Date('2026-12-23T22:00:00.000Z'),
+              markedById: viewer,
+              skipReason: null,
+              skipReasonKey: null,
+              status: 'DONE',
+              turnUserId: 'user-3',
+            },
+            ownerUserId: 'user-3',
+            state: 'DONE',
+          },
+        ],
+        month: '2026-12',
+        period: '30D',
+        range: { firstMonth: '2026-11', lastMonth: '2026-12' },
+        readOnly: false,
+        routine: routineFixture({ id: routineId, owner: 'FAMILY' as never, ownerId: 'fam-1' }),
+        stats: {
+          closedInLookback: 5,
+          coveredCount: 1,
+          doers: [
+            { count: 1, userId: 'user-2' },
+            { count: 1, userId: null },
+            { count: 3, userId: 'user-9' },
+            { count: 1, userId: viewer },
+          ],
+          period,
+          record: { capped: false, from: '2026-12-11', length: 4, to: '2026-12-23' },
+          streak: { brokenOn: null, capped: false, current: 4, since: '2026-12-11' },
+        },
+        task: taskFixture({ id: taskId, scheduleChangedOn: '2026-12-10' }),
+        today: '2026-12-24',
+        userIds: ['user-2', 'user-3', 'user-9'],
+        window: { archivedOn: null },
+        ...overrides,
+      };
+    }
+
+    it('SHOULD map the contract: people with names only, doers named, former members flagged', async () => {
+      const service = await setup();
+
+      spies.taskHistory.mockResolvedValue(data());
+      spies.users.mockResolvedValue([
+        { email: 'a@example.com', id: viewer, name: 'Alex' },
+        { email: 'b@example.com', id: 'user-2', name: 'Bia' },
+        { email: 'c@example.com', id: 'user-3', name: 'Caio' },
+      ]);
+
+      const result = await service.taskHistory(viewer, taskId, { period: '30D' as never });
+
+      expect(result.people).toEqual({
+        'user-1': { kind: 'VIEWER', name: 'Alex' },
+        'user-2': { kind: 'MEMBER', name: 'Bia' },
+        'user-3': { kind: 'MEMBER', name: 'Caio' },
+      });
+      expect(JSON.stringify(result)).not.toContain('@example.com');
+      expect(result.stats?.doers).toEqual([
+        { count: 3, former: true, name: '', userId: 'user-9' },
+        { count: 1, former: true, name: '', userId: null },
+        { count: 1, former: false, name: 'Alex', userId: viewer },
+        { count: 1, former: false, name: 'Bia', userId: 'user-2' },
+      ]);
+      expect(result.days[0].mark?.markedAt).toBe('2026-12-23T22:00:00.000Z');
+      expect(result).toMatchObject({
+        countFrom: '2026-12-10',
+        month: '2026-12',
+        routine: { owner: { id: 'fam-1', name: 'Family One', type: 'FAMILY' }, readOnly: false },
+        task: { archivedOn: null, scheduleChangedOn: '2026-12-10' },
+        timeZone: 'Asia/Tokyo',
+        today: expect.any(String),
+      });
+      expect(result.stats?.period.key).toBe('30D');
+    });
+
+    it('SHOULD pass the owners, the clock AND the time zone, and resolve the names in ONE read', async () => {
+      const service = await setup();
+
+      spies.taskHistory.mockResolvedValue(data({ stats: null }));
+      spies.users.mockResolvedValue([]);
+      await service.taskHistory(viewer, taskId, { month: '2026-11' });
+
+      expect(spies.taskHistory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accessibleOwners: owners,
+          month: '2026-11',
+          taskId,
+          timeZone: 'Asia/Tokyo',
+          userId: viewer,
+        }),
+      );
+      expect(spies.users).toHaveBeenCalledTimes(1);
+      expect(spies.users).toHaveBeenCalledWith({ ids: expect.arrayContaining([viewer, 'user-2']) });
+    });
+
+    it('SHOULD give a personal routine an empty owner name AND let the errors through', async () => {
+      const service = await setup();
+
+      spies.taskHistory.mockResolvedValue(
+        data({ routine: routineFixture({ id: routineId }), stats: null }),
+      );
+      spies.users.mockResolvedValue([]);
+
+      expect((await service.taskHistory(viewer, taskId, {})).routine.owner.name).toBe('');
+
+      spies.taskHistory.mockRejectedValue(new Error('MONTH_OUT_OF_RANGE'));
+      await expect(service.taskHistory(viewer, taskId, {})).rejects.toThrow('MONTH_OUT_OF_RANGE');
     });
   });
 });
