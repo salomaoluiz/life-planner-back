@@ -8,7 +8,16 @@ import {
 } from '@routine/domain/service/RoutineSchedule';
 
 import { doneMark, floatingFrequency, floatingTask, skippedMark } from './fixtures';
-import { anchorOf, attach, nextAfterMark, openDate, openDateOf, projectedDates } from './index';
+import {
+  anchorOf,
+  asCalendar,
+  attach,
+  nextAfterMark,
+  onlyOpenDate,
+  openDate,
+  openDateOf,
+  projectedDates,
+} from './index';
 
 const MONTH_X3 = floatingFrequency(RecurrenceUnit.MONTH, 3);
 
@@ -210,5 +219,39 @@ describe('schedule functions on a floating task', () => {
         expect(firstDueOnOrAfter(subject, first)).toBe(dates[0]);
       }
     }
+  });
+});
+
+describe('asCalendar, onlyOpenDate and projectedDates', () => {
+  it('SHOULD keep the weekday of the open date for a week interval AND leave other frequencies as they are', () => {
+    const week = floatingFrequency(RecurrenceUnit.WEEK, 2);
+
+    expect(asCalendar(week, '2026-12-24')).toEqual({ ...week, weekdays: [4] });
+    expect(asCalendar(MONTH_X3, '2026-12-24')).toBe(MONTH_X3);
+  });
+
+  it('SHOULD keep every date of a task that is not attached AND only the open date of an attached one', () => {
+    const calendar = floatingTask({ scheduleMode: RoutineScheduleMode.CALENDAR });
+    const attached = attach(floatingTask({ lastDoneBefore: '2026-08-12' }), []);
+
+    expect(onlyOpenDate(calendar, ['2026-11-12', '2027-02-12'])).toEqual([
+      '2026-11-12',
+      '2027-02-12',
+    ]);
+    expect(onlyOpenDate(attached, ['2026-11-12', '2027-02-12'])).toEqual(['2026-11-12']);
+  });
+
+  it('SHOULD answer no dates WHEN there is no open date AND skip dates before `from`', () => {
+    const ended = attach(floatingTask({ endDate: '2026-08-01', lastDoneBefore: '2026-08-12' }), []);
+    const task = attach(floatingTask({ lastDoneBefore: '2026-08-12' }), []);
+
+    expect(projectedDates(ended, 3)).toEqual([]);
+    expect(projectedDates(task, 2, '2027-01-01')).toEqual(['2027-02-12', '2027-05-12']);
+    expect(
+      projectedDates(
+        attach(floatingTask({ endDate: '2027-03-01', lastDoneBefore: '2026-08-12' }), []),
+        5,
+      ),
+    ).toEqual(['2026-11-12', '2027-02-12']);
   });
 });

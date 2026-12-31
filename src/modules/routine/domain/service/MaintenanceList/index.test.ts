@@ -47,4 +47,38 @@ describe('buildMaintenanceList', () => {
 
     expect(item).toMatchObject({ lastDone: null, lastDoneBefore: '2026-12-01' });
   });
+
+  it('SHOULD leave out a task that is not maintenance AND order ties by days late, name then id', () => {
+    const weekly = dayTaskFixture({
+      frequency: {
+        interval: 1,
+        kind: RoutineFrequencyKind.INTERVAL,
+        unit: RecurrenceUnit.WEEK,
+        weekdays: [],
+      },
+      id: 'weekly',
+      startDate: '2026-12-01',
+    });
+    const late = (id: string, name: string) =>
+      dayTaskFixture({ frequency: yearly, id, name, startDate: '2025-12-20' });
+    const ended = (id: string) =>
+      dayTaskFixture({ endDate: '2026-06-01', frequency: yearly, id, startDate: '2026-01-01' });
+    const result = buildMaintenanceList({
+      lastDoneByTask: new Map(),
+      tasks: [
+        weekly,
+        late('b', 'Same'),
+        late('a', 'Same'),
+        late('c', 'Other'),
+        ended('e2'),
+        ended('e1'),
+      ],
+      today: '2026-12-24',
+      windowMarks: [],
+    });
+
+    expect(result.sections.overdue.map((item) => item.taskId)).toEqual(['c', 'a', 'b']);
+    expect(result.sections.later.map((item) => item.taskId)).toEqual(['e1', 'e2']);
+    expect(result.counts.overdue + result.counts.later + result.counts.soon).toBe(5);
+  });
 });

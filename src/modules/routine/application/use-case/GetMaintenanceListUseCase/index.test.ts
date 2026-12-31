@@ -204,4 +204,34 @@ describe('GetMaintenanceListUseCase', () => {
       status: 403,
     });
   });
+
+  it('SHOULD answer a null name WHEN nobody is recorded or the name is unknown AND order rooms by position then id', async () => {
+    const other = { ...room, id: 'room-0', name: 'Garage' };
+    const unknown = dayTaskFixture({ ...filter, id: 'unknown', room: other, roomId: 'room-0' });
+    const nobody = dayTaskFixture({ ...filter, id: 'nobody' });
+    const mark = (taskId: string, doneById: null | string) =>
+      markFixture({ doneById, doneOn: '2026-12-20', dueDate: '2026-11-12', taskId });
+
+    spies.findDayTasks.mockResolvedValue([filter, unknown, nobody]);
+    spies.findMaintenanceMarks.mockResolvedValue(
+      marks({
+        lastDone: new Map([
+          ['unknown', mark('unknown', 'user-9')],
+          ['nobody', mark('nobody', null)],
+        ]),
+        latest: new Map(),
+      }),
+    );
+
+    const result = await setup.execute(base);
+    const names = Object.fromEntries(
+      [...result.sections.overdue, ...result.sections.soon, ...result.sections.later].map(
+        (item) => [item.taskId, item.lastDone?.doneByName],
+      ),
+    );
+
+    expect(names.unknown).toBeNull();
+    expect(names.nobody).toBeNull();
+    expect(result.rooms.map((entry) => entry.id)).toEqual(['room-0', 'room-1']);
+  });
 });

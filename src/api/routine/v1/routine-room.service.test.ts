@@ -247,4 +247,22 @@ describe('RoutineRoomService', () => {
     );
     expect(spies.maintenance).not.toHaveBeenCalled();
   });
+
+  it('SHOULD name a family owner with an empty string WHEN the family name is unknown', async () => {
+    const service = await setup();
+
+    spies.access.mockResolvedValue({ accessibleOwners: owners, familyNames: new Map() });
+    spies.maintenance.mockResolvedValue({
+      counts: { later: 0, overdue: 0, soon: 0 },
+      owners: [{ id: 'fam-1', readOnly: false, type: 'FAMILY' }],
+      rooms: [],
+      routines: [],
+      sections: { later: [], overdue: [], soon: [] },
+      today: '2026-12-24',
+    });
+
+    const result = await service.maintenance('user-1', {});
+
+    expect(result.owners).toEqual([{ id: 'fam-1', name: '', readOnly: false, type: 'FAMILY' }]);
+  });
 });
