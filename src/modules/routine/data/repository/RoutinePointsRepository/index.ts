@@ -94,14 +94,26 @@ export class RoutinePointsRepository implements IRoutinePointsRepository {
     }));
   }
 
-  // The settings, ONE marks statement (per member and per month), ONE sums statement, the rewards and the open requests.
+  // The settings first; when on, ONE marks statement (per member and per month), ONE sums statement, the rewards and the open requests.
   async readOverview(input: {
     familyId: string;
     month: string;
     months: string[];
   }): Promise<PointsOverviewData> {
-    const [settings, marks, sums, rewards, requests] = await Promise.all([
-      this.datasource.findSettingsByFamilies([input.familyId]),
+    const settings = await this.datasource.findSettingsByFamilies([input.familyId]);
+
+    // Points off (or never turned on): nothing else is read (the overview answers only the switch state).
+    if (!settings[0]?.enabled) {
+      return {
+        monthTotals: [],
+        requests: [],
+        rewards: [],
+        settings: settings[0] ? toSettingsEntity(settings[0]) : null,
+        totals: new Map(),
+      };
+    }
+
+    const [marks, sums, rewards, requests] = await Promise.all([
       this.datasource.readMarksTotals(input),
       this.datasource.readRedemptionSums(input.familyId),
       this.datasource.readRewards(input.familyId),

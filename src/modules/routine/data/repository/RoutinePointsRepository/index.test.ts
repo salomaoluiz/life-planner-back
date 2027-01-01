@@ -85,6 +85,23 @@ describe('RoutinePointsRepository', () => {
     expect(datasource.readRedemptionSums).toHaveBeenCalledTimes(1);
   });
 
+  it('SHOULD read only the settings WHEN points are off', async () => {
+    const repository = await setup();
+
+    datasource.findSettingsByFamilies.mockResolvedValue([{ ...settingsRow, enabled: false }]);
+    datasource.readMarksTotals.mockClear();
+
+    const overview = await repository.readOverview({
+      familyId: 'f1',
+      month: '2026-12',
+      months: [],
+    });
+
+    expect(overview.settings?.enabled).toBe(false);
+    expect(overview.requests).toEqual([]);
+    expect(datasource.readMarksTotals).not.toHaveBeenCalled();
+  });
+
   it('SHOULD order the ledger by newest day, EARNED first, AND cut a page with a cursor', async () => {
     const repository = await setup();
 

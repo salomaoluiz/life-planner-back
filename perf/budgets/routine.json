@@ -172,18 +172,18 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 4096,
-    "maxQueries": 6,
+    "maxQueries": 9,
     "p50Ms": 50,
-    "reason": "Spec 189 (ESTIMATED, not measured; written not run; flagged for owner review, rule 18): access and members (family access, members), the settings with the month and 3 closed months folded by ONE `GROUPING SETS` marks statement, ONE grouped redemption-sums statement, the rewards and the open requests; a family with points off answers after the family reads. The perf account holds no points data, so the measured count is the off state.",
+    "reason": "Spec 189 (ESTIMATED, not measured; written not run; flagged for owner review, rule 18): access and members (family access, members), the settings with the month and 3 closed months folded by ONE `GROUPING SETS` marks statement, ONE grouped redemption-sums statement, the rewards and the open requests; a family with points off answers after the family reads. The perf account holds no points data, so the measured count is the off state. Spec 189 phase 2 raise 6 -> 9 (measured 9; flagged for owner review, rule 18): the overview reads the settings first and stops when points are off (the 4 data statements are skipped), but the cost around it was under-estimated: family access, the preferences (time zone), the accepted members (about three statements for the perf account with three families, as GET /routines/week) and the user names, 5 statements; the points on path adds the marks GROUPING SETS, sums, rewards and open requests statements (4) after the settings, in parallel.",
     "scenario": "familyId={familyId}"
   },
   "GET /api/v1/routines/points/ledger": {
     "indexes": null,
     "kind": "read",
     "maxBytes": 8192,
-    "maxQueries": 4,
+    "maxQueries": 7,
     "p50Ms": 50,
-    "reason": "Spec 189 (ESTIMATED, not measured; written not run; flagged for owner review, rule 18): access, the earned lines, the redemption lines and (first page only) the month summary; the two ordered statements are merged in memory (keyset cursor date|kind|id, pages of 50).",
+    "reason": "Spec 189 (ESTIMATED, not measured; written not run; flagged for owner review, rule 18): access, the earned lines, the redemption lines and (first page only) the month summary; the two ordered statements are merged in memory (keyset cursor date|kind|id, pages of 50). Spec 189 phase 2 raise 4 -> 7 (measured 7; flagged for owner review, rule 18): family access is about three statements for the perf account with three families and the preferences (time zone) read adds one, on top of the 3 data statements (earned, redemptions, summary, run in parallel).",
     "scenario": "familyId={familyId}"
   },
   "GET /api/v1/routines/report": {
