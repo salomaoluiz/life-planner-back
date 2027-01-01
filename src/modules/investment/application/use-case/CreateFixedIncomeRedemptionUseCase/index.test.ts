@@ -1,5 +1,3 @@
-import { UnprocessableEntityException } from '@nestjs/common';
-
 import {
   fixedIncomeDataFixture,
   fixedIncomeDetailFixture,
@@ -98,8 +96,11 @@ it('SHOULD warn WHEN before the grace period date AND not after it', async () =>
 it('SHOULD refuse a redemption dated before the first contribution', async () => {
   seed();
 
-  await expect(setup.execute({ ...input, date: '2025-12-01' })).rejects.toThrow(
-    UnprocessableEntityException,
-  );
+  await expect(setup.execute({ ...input, date: '2025-12-01' })).rejects.toMatchObject({
+    response: {
+      code: 'REDEMPTION_BEFORE_FIRST_CONTRIBUTION',
+      details: { firstContribution: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+    },
+  });
   expect(spies.writeOperation).not.toHaveBeenCalled();
 });

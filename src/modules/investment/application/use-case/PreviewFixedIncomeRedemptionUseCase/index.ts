@@ -4,7 +4,12 @@ import {
   PreviewFixedIncomeRedemptionInput,
   PreviewFixedIncomeRedemptionSchema,
 } from '@investment/application/dto/FixedIncome';
-import { liquidityWarningOf } from '@investment/application/service/FixedIncomeRules';
+import {
+  fixedIncomeRefusal,
+  liquidityWarningOf,
+  NOT_CALCULATED_MESSAGE,
+  REDEMPTION_TOO_LARGE_MESSAGE,
+} from '@investment/application/service/FixedIncomeRules';
 import { toCalcInput } from '@investment/application/service/FixedIncomeView';
 import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLoader';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
@@ -48,7 +53,7 @@ export class PreviewFixedIncomeRedemptionUseCase implements UseCaseWithParams<
     const data = (await this.repository.findFixedIncomeByAssetIds([asset.id])).get(asset.id);
 
     if (!data?.terms) {
-      throw new UnprocessableEntityException('This asset is not a calculated title');
+      throw fixedIncomeRefusal('NOT_CALCULATED_TITLE', NOT_CALCULATED_MESSAGE);
     }
 
     const first = [...data.rates].map((rate) => rate.startDate).sort()[0] ?? input.date;
@@ -70,6 +75,7 @@ export class PreviewFixedIncomeRedemptionUseCase implements UseCaseWithParams<
       const { availableNet, date } = result.error;
 
       throw new UnprocessableEntityException({
+        code: 'REDEMPTION_TOO_LARGE',
         details: { availableNet },
         message: `This is more than the title is worth on ${date} (${(availableNet / 100).toFixed(2)}). Use a total redemption.`,
       });
@@ -78,9 +84,7 @@ export class PreviewFixedIncomeRedemptionUseCase implements UseCaseWithParams<
     const redemption = result.redemptions.get(PREVIEW_ID);
 
     if (!redemption) {
-      throw new UnprocessableEntityException(
-        'This change makes a redemption larger than the title',
-      );
+      throw fixedIncomeRefusal('REDEMPTION_TOO_LARGE', REDEMPTION_TOO_LARGE_MESSAGE);
     }
 
     return {

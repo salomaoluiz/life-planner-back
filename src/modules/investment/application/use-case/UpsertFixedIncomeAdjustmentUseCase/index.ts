@@ -1,4 +1,4 @@
-import { Inject, UnprocessableEntityException } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import {
   UpsertFixedIncomeAdjustmentInput,
@@ -6,8 +6,10 @@ import {
 } from '@investment/application/dto/FixedIncome';
 import { AssetDetailView } from '@investment/application/service/AssetView';
 import {
+  ADJUSTMENT_OUT_OF_RANGE_MESSAGE,
   contributionDatesOf,
   detailViewOf,
+  fixedIncomeRefusal,
   loadCalculatedTitle,
   mapFixedIncomeErrors,
 } from '@investment/application/service/FixedIncomeRules';
@@ -50,9 +52,10 @@ export class UpsertFixedIncomeAdjustmentUseCase implements UseCaseWithParams<
     const first = contributionDatesOf(asset).sort()[0];
 
     if (!first || input.date < first || input.date > data.terms.maturityDate) {
-      throw new UnprocessableEntityException(
-        'The adjustment date must be between the first contribution and the maturity',
-      );
+      throw fixedIncomeRefusal('ADJUSTMENT_OUT_OF_RANGE', ADJUSTMENT_OUT_OF_RANGE_MESSAGE, {
+        firstContribution: first ?? null,
+        maturityDate: data.terms.maturityDate,
+      });
     }
 
     const others = {

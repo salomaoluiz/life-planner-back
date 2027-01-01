@@ -384,3 +384,7 @@ Contract for the front (details in `api.md`; additive, ship both repos together)
 ## Fix 14: language kept per user
 
 `GET /api/v1/user/me` returns `language: 'en-US' | 'pt-BR' | null` and the new `PATCH /api/v1/user/me` (`{ language }`, strict, token user only) saves it; the user row is the source of truth for the app language on every device (the device value only fills a `null`, decided by the frontend at login). Notification locale rule: when `users.language` is set it is the push locale (`PATCH /user/me` also writes `notification_preferences.locale`; `POST /notifications/devices` and `PATCH /notifications/devices/:id/seen` still save `timeZone` but save `locale` only when the user has no language). Request and response of the device routes are unchanged. Additive: the shipped app ignores the field.
+
+## Fixed income refusal codes (fix 18)
+
+Every 422/409 of the calculated fixed income routes carries a stable top-level `code` (and `details` when useful) next to the unchanged English `message`; the app maps the code to its own translated text and falls back to the message against an older API. Table in `api.md` ("Fixed income error codes"). The grace date refusal of `PUT .../fixed-income/terms` changed from 400 to 422 (`GRACE_DATE_OUT_OF_RANGE`). Terms with a `rate` on an already calculated title now answers 409 `RATE_EXISTS` (was 422). No schema, route, payload or success-response change.

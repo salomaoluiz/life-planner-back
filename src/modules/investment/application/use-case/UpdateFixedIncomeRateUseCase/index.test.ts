@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import {
   fixedIncomeDataFixture,
@@ -44,7 +44,10 @@ it('SHOULD answer 404 for an unknown entry', async () => {
 it('SHOULD answer 409 WHEN moving onto the date of another entry', async () => {
   await expect(
     setup.execute({ ...input, rate: { ...input.rate, startDate: '2026-01-02' } }),
-  ).rejects.toThrow(ConflictException);
+  ).rejects.toMatchObject({
+    response: { code: 'RATE_EXISTS', details: { date: '2026-01-02' } },
+    status: 409,
+  });
 });
 
 it('SHOULD refuse moving the first entry after the first contribution', async () => {

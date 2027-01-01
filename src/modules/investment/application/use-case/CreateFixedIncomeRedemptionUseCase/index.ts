@@ -1,4 +1,4 @@
-import { Inject, UnprocessableEntityException } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import {
   CreateFixedIncomeRedemptionInput,
@@ -6,6 +6,7 @@ import {
 } from '@investment/application/dto/FixedIncome';
 import {
   contributionDatesOf,
+  fixedIncomeRefusal,
   FixedIncomeWriteResult,
   liquidityWarningOf,
   loadCalculatedTitle,
@@ -45,8 +46,12 @@ export class CreateFixedIncomeRedemptionUseCase implements UseCaseWithParams<
       input.accessibleOwners,
     );
 
-    if (input.date < (contributionDatesOf(asset).sort()[0] ?? input.date)) {
-      throw new UnprocessableEntityException(BEFORE_FIRST_MESSAGE);
+    const firstContribution = contributionDatesOf(asset).sort()[0] ?? input.date;
+
+    if (input.date < firstContribution) {
+      throw fixedIncomeRefusal('REDEMPTION_BEFORE_FIRST_CONTRIBUTION', BEFORE_FIRST_MESSAGE, {
+        firstContribution,
+      });
     }
 
     if (input.generateTransaction && input.accountId) {

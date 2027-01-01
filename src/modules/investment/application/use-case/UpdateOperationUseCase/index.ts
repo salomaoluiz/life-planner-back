@@ -13,6 +13,7 @@ import {
   contributionDatesOf,
   detailViewOf,
   findCalculatedData,
+  fixedIncomeRefusal,
   mapFixedIncomeErrors,
   principalOf,
 } from '@investment/application/service/FixedIncomeRules';
@@ -24,6 +25,7 @@ import {
   resolveOperationAccount,
 } from '@investment/application/service/OperationRules';
 import { QuoteContextLoader } from '@investment/application/service/QuoteContext';
+import { AFTER_MATURITY_MESSAGE } from '@investment/application/use-case/CreateFixedIncomeContributionUseCase';
 import { AssetDetail } from '@investment/domain/entity/AssetEntity';
 import { OperationEntity } from '@investment/domain/entity/OperationEntity';
 import { hasOwnerAccess } from '@investment/domain/entity/OwnerAccess';
@@ -260,7 +262,9 @@ export class UpdateOperationUseCase implements UseCaseWithParams<
 
     if (isBuy) {
       if (date > calculated.terms.maturityDate) {
-        throw new UnprocessableEntityException('A contribution cannot be dated after the maturity');
+        throw fixedIncomeRefusal('CONTRIBUTION_AFTER_MATURITY', AFTER_MATURITY_MESSAGE, {
+          maturityDate: calculated.terms.maturityDate,
+        });
       }
 
       assertRatesCoverContributions(

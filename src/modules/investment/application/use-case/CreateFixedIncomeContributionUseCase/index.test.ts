@@ -73,7 +73,13 @@ it('SHOULD refuse a contribution after the maturity', async () => {
     ]),
   );
 
-  await expect(setup.execute(input)).rejects.toThrow(UnprocessableEntityException);
+  await expect(setup.execute(input)).rejects.toMatchObject({
+    response: {
+      code: 'CONTRIBUTION_AFTER_MATURITY',
+      details: { maturityDate: '2026-10-01' },
+      message: 'A contribution cannot be dated after the maturity',
+    },
+  });
   expect(spies.writeOperation).not.toHaveBeenCalled();
 });
 

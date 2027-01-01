@@ -206,6 +206,29 @@ describe('on a calculated title (spec 105)', () => {
     ).rejects.toThrow(UnprocessableEntityException);
   });
 
+  it('SHOULD answer CONTRIBUTION_AFTER_MATURITY WHEN a contribution is moved after the maturity', async () => {
+    spies.findFixedIncomeByAssetIds.mockResolvedValue(
+      new Map([
+        [
+          'asset-fi',
+          fixedIncomeDataFixture({
+            terms: { ...fixedIncomeDataFixture().terms, maturityDate: '2026-06-01' },
+          }),
+        ],
+      ]),
+    );
+
+    await expect(
+      setup.execute({ accessibleOwners: owners, date: '2026-08-01', id: lot.id }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'CONTRIBUTION_AFTER_MATURITY',
+        details: { maturityDate: '2026-06-01' },
+        message: 'A contribution cannot be dated after the maturity',
+      },
+    });
+  });
+
   it('SHOULD answer 422 with the redemption WHEN the edit makes it larger than the title', async () => {
     spies.writeOperation.mockRejectedValue(
       new FixedIncomeRedemptionTooLargeError('2026-11-04', 'sell-1'),

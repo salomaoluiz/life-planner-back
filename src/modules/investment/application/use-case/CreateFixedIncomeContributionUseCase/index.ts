@@ -1,4 +1,4 @@
-import { Inject, UnprocessableEntityException } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import {
   CreateFixedIncomeContributionInput,
@@ -7,6 +7,7 @@ import {
 import {
   assertRatesCoverContributions,
   contributionDatesOf,
+  fixedIncomeRefusal,
   FixedIncomeWriteResult,
   loadCalculatedTitle,
   mapFixedIncomeErrors,
@@ -43,7 +44,9 @@ export class CreateFixedIncomeContributionUseCase implements UseCaseWithParams<
     );
 
     if (input.date > data.terms.maturityDate) {
-      throw new UnprocessableEntityException(AFTER_MATURITY_MESSAGE);
+      throw fixedIncomeRefusal('CONTRIBUTION_AFTER_MATURITY', AFTER_MATURITY_MESSAGE, {
+        maturityDate: data.terms.maturityDate,
+      });
     }
 
     assertRatesCoverContributions(

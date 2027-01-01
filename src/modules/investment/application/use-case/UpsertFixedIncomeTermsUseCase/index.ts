@@ -1,4 +1,4 @@
-import { Inject, UnprocessableEntityException } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import {
   UpsertFixedIncomeTermsInput,
@@ -10,6 +10,8 @@ import {
   assertTermsConsistent,
   contributionDatesOf,
   detailViewOf,
+  fixedIncomeConflict,
+  fixedIncomeRefusal,
   mapFixedIncomeErrors,
   RATE_EXISTS_MESSAGE,
   toRateWrite,
@@ -42,10 +44,10 @@ export class UpsertFixedIncomeTermsUseCase implements UseCaseWithParams<
     const asset = await loadWritableAsset(this.repository, input.assetId, input.accessibleOwners);
 
     if (asset.assetClass !== InvestmentAssetClass.FIXED_INCOME) {
-      throw new UnprocessableEntityException(NOT_FIXED_INCOME_MESSAGE);
+      throw fixedIncomeRefusal('NOT_FIXED_INCOME', NOT_FIXED_INCOME_MESSAGE);
     }
     if (asset.currency !== 'BRL') {
-      throw new UnprocessableEntityException(BRL_ONLY_MESSAGE);
+      throw fixedIncomeRefusal('BRL_ONLY', BRL_ONLY_MESSAGE);
     }
 
     const existing = (await this.repository.findFixedIncomeByAssetIds([asset.id])).get(asset.id);
@@ -54,10 +56,10 @@ export class UpsertFixedIncomeTermsUseCase implements UseCaseWithParams<
     const terms = { ...input.terms, liquidityDate: input.terms.liquidityDate ?? null };
 
     if (convert && !input.rate) {
-      throw new UnprocessableEntityException(RATE_REQUIRED_MESSAGE);
+      throw fixedIncomeRefusal('RATE_REQUIRED', RATE_REQUIRED_MESSAGE);
     }
     if (convert && contributions.length === 0) {
-      throw new UnprocessableEntityException(NO_CONTRIBUTION_MESSAGE);
+      throw fixedIncomeRefusal('CONTRIBUTION_REQUIRED', NO_CONTRIBUTION_MESSAGE);
     }
     assertTermsConsistent(terms, contributions[0] ?? terms.maturityDate);
 
@@ -67,7 +69,7 @@ export class UpsertFixedIncomeTermsUseCase implements UseCaseWithParams<
       assertRatesCoverContributions([rate.startDate], contributions);
     }
     if (!convert && input.rate) {
-      throw new UnprocessableEntityException(RATE_EXISTS_MESSAGE);
+      throw fixedIncomeConflict('RATE_EXISTS', RATE_EXISTS_MESSAGE, { date: input.rate.startDate });
     }
 
     await mapFixedIncomeErrors(async () =>

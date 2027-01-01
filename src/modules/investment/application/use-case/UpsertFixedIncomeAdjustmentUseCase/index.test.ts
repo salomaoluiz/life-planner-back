@@ -1,5 +1,3 @@
-import { UnprocessableEntityException } from '@nestjs/common';
-
 import { emptyContext } from '@investment/application/service/QuoteContext';
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 import {
@@ -54,8 +52,11 @@ it('SHOULD save the adjustment AND return the gross the curve gave before it', a
 });
 
 it('SHOULD refuse a date before the first contribution OR after the maturity', async () => {
-  await expect(setup.execute({ ...input, date: '2025-12-31' })).rejects.toThrow(
-    UnprocessableEntityException,
-  );
+  await expect(setup.execute({ ...input, date: '2025-12-31' })).rejects.toMatchObject({
+    response: {
+      code: 'ADJUSTMENT_OUT_OF_RANGE',
+      details: { firstContribution: expect.any(String), maturityDate: expect.any(String) },
+    },
+  });
   expect(spies.upsertFixedIncomeAdjustment).not.toHaveBeenCalled();
 });
