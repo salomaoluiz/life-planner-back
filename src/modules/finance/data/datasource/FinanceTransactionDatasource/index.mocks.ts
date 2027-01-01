@@ -107,6 +107,7 @@ const includeMock = {
       first_number: true,
       frequency_interval: true,
       frequency_unit: true,
+      routine_managed: true,
       start_date: true,
     },
   },

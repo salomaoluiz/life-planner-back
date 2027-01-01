@@ -122,10 +122,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // A 422 only carries the per-row `errors` of an import (spec 047) and the `details` of a never-negative
     // position (spec 102: the date and operation where it breaks), nothing else.
     if (httpStatus === HttpStatus.UNPROCESSABLE_ENTITY) {
-      const { code, details, errors, items, limitBytes, max, usedBytes } = response as Record<
-        string,
-        unknown
-      >;
+      const {
+        code,
+        details,
+        errors,
+        items,
+        limitBytes,
+        max,
+        reason,
+        routineId,
+        taskId,
+        usedBytes,
+      } = response as Record<string, unknown>;
 
       return {
         ...(code === undefined ? {} : { code }),
@@ -137,6 +145,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ...(details === undefined ? {} : { details }),
         // Spec 187: the groups a routine link was refused for, `{ groupId, reason }` each.
         ...(code === 'ROUTINE_LINK_NOT_ALLOWED' && items !== undefined ? { items } : {}),
+        // Spec 188: the plan refusal names why, and a managed series names the routine and the task to open.
+        ...(code === 'EXPENSE_PLAN_NOT_ALLOWED' && reason !== undefined ? { reason } : {}),
+        ...(code === 'SERIES_MANAGED_BY_ROUTINE' ? { routineId, taskId } : {}),
       };
     }
 

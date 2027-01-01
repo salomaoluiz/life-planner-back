@@ -18,6 +18,7 @@ jest.mock('@finance/data/datasource/cardInvoiceTotals', () => ({
 // region Spies
 
 const accountUpdateSpy = jest.fn();
+const aggregateSpy = jest.fn();
 const executeRawSpy = jest.fn();
 const paymentFindFirstSpy = jest.fn();
 const paymentFindManySpy = jest.fn();
@@ -70,6 +71,7 @@ const clientMock = {
   },
   financialTag: { create: tagCreateSpy, findMany: tagFindManySpy },
   financialTransaction: {
+    aggregate: aggregateSpy,
     create: rowCreateSpy,
     createMany: rowCreateManySpy,
     deleteMany: rowDeleteManySpy,
@@ -141,6 +143,7 @@ const mocks = {
 };
 const spies = {
   accountUpdate: accountUpdateSpy,
+  aggregate: aggregateSpy,
   executeRaw: executeRawSpy,
   invoiceTotalsKeysWhere: jest.mocked(invoiceTotalsKeysWhere),
   paymentFindFirst: paymentFindFirstSpy,

@@ -6,6 +6,7 @@ import { FinanceTransactionMapper } from '@finance/data/datasource/mapper/Financ
 import { toFrequency } from '@finance/data/datasource/mapper/Frequency';
 import {
   IFinanceRecurrenceDatasource,
+  ManagedSeriesPatchDatasourceParams,
   NewSeriesDatasourceParams,
   OccurrenceRowDatasourceParams,
   SeriesPatchDatasourceParams,
@@ -18,12 +19,15 @@ import {
   CreateOccurrenceRepositoryParams,
   CreateRecurrenceRepositoryParams,
   DueRecurrence,
+  EndManagedRepositoryParams,
   FindRecurrencesFilter,
   FutureOccurrenceNumber,
   IFinanceRecurrenceRepository,
+  ManagedSeriesPatchRepositoryParams,
   MaterializeRecurrenceRepositoryParams,
   NewSeriesRepositoryParams,
   OccurrenceRow,
+  RealOccurrenceStats,
   RemoveRecurrenceRepositoryParams,
   RemoveRecurrenceResult,
   SeriesPatchRepositoryParams,
@@ -78,6 +82,7 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
       currency: params.currency,
       description: params.description,
       end_date: params.endDate ? fromCalendarDate(params.endDate) : null,
+      first_number: params.firstNumber,
       frequency_interval: params.frequency.interval,
       frequency_unit: params.frequency.unit,
       last_generated_number: params.lastGeneratedNumber,
@@ -86,7 +91,11 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
       owner: params.owner,
       owner_id: params.ownerId,
       projected: params.projected,
+      routine_id: params.routineId,
+      routine_managed: params.routineManaged,
+      routine_task_id: params.routineTaskId,
       rows: params.rows.map(toRow),
+      skipped_numbers: params.skippedNumbers,
       start_date: fromCalendarDate(params.startDate),
       status: params.status,
       tag_names: params.tags,
@@ -106,6 +115,7 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
       notes: params.notes,
       number: params.number,
       paid: params.paid,
+      projected: params.projected,
       recurrence_id: params.recurrenceId,
       tag_names: params.tags,
       value: params.value,
@@ -114,8 +124,25 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
     return FinanceTransactionMapper.toDomain(row);
   }
 
+  async endManaged(
+    params: EndManagedRepositoryParams,
+  ): Promise<{ ended: number; ownerIds: string[] }> {
+    return this.recurrenceDatasource.endManaged({
+      reason: params.reason,
+      release: params.release,
+      routine_ids: params.routineIds,
+      task_ids: params.taskIds,
+    });
+  }
+
   async existsByOwner(access: OwnerAccess): Promise<boolean> {
     return this.recurrenceDatasource.exists({ owner: access.owner, owner_id: access.ownerId });
+  }
+
+  async findActiveManagedByTaskId(taskId: string): Promise<RecurrenceEntity | undefined> {
+    const row = await this.recurrenceDatasource.findActiveManagedByTaskId(taskId);
+
+    return row ? FinanceRecurrenceMapper.toDomain(row) : undefined;
   }
 
   async findActiveTransferSeriesInto(
@@ -150,6 +177,7 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
     const result = await this.recurrenceDatasource.findByOwners(owners, {
       account_id: filter.accountId,
       credit_card_id: filter.creditCardId,
+      managed: filter.managed,
       status: filter.status,
       transfers: filter.transfers,
     });
@@ -186,10 +214,25 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
     }));
   }
 
+  async findManagedByTaskIds(taskIds: string[]): Promise<RecurrenceEntity[]> {
+    const rows = await this.recurrenceDatasource.findManagedByTaskIds(taskIds);
+
+    return rows.map((row) => FinanceRecurrenceMapper.toDomain(row));
+  }
+
   async findOccurrences(recurrenceId: string): Promise<TransactionEntity[]> {
     const rows = await this.recurrenceDatasource.findOccurrences(recurrenceId);
 
     return rows.map((row) => FinanceTransactionMapper.toDomain(row));
+  }
+
+  async findRealStats(recurrenceId: string): Promise<RealOccurrenceStats> {
+    const stats = await this.recurrenceDatasource.findRealStats(recurrenceId);
+
+    return {
+      highestNumber: stats.highest_number,
+      lastDate: stats.last_date ? toCalendarDate(stats.last_date) : null,
+    };
   }
 
   async materialize(params: MaterializeRecurrenceRepositoryParams): Promise<void> {
@@ -217,9 +260,46 @@ export class FinanceRecurrenceRepository implements IFinanceRecurrenceRepository
   async skipNumber(id: string, occurrenceNumber: number): Promise<void> {
     await this.recurrenceDatasource.skipNumber(id, occurrenceNumber);
   }
+
+  async updateManaged(params: {
+    id: string;
+    patch: ManagedSeriesPatchRepositoryParams;
+    tags?: string[];
+  }): Promise<void> {
+    await this.recurrenceDatasource.updateManaged({
+      id: params.id,
+      patch: toManagedPatch(params.patch),
+      tag_names: params.tags,
+    });
+  }
 }
 
 // `undefined` leaves the column alone, `null` clears it.
+function toManagedPatch(
+  patch: ManagedSeriesPatchRepositoryParams,
+): ManagedSeriesPatchDatasourceParams {
+  return {
+    account_id: patch.accountId,
+    category_id: patch.categoryId,
+    credit_card_id: patch.creditCardId,
+    currency: patch.currency,
+    description: patch.description,
+    end_date: toOptionalDate(patch.endDate),
+    first_number: patch.firstNumber,
+    frequency_interval: patch.frequency?.interval,
+    frequency_unit: patch.frequency?.unit,
+    last_generated_number: patch.lastGeneratedNumber,
+    next_occurrence_date: toOptionalDate(patch.nextOccurrenceDate),
+    notes: patch.notes,
+    projected: patch.projected,
+    routine_ended_reason: patch.routineEndedReason,
+    routine_managed: patch.routineManaged,
+    skipped_numbers: patch.skippedNumbers,
+    start_date: patch.startDate ? fromCalendarDate(patch.startDate) : undefined,
+    status: patch.status,
+    value: patch.value,
+  };
+}
 function toNewSeries(series: NewSeriesRepositoryParams): NewSeriesDatasourceParams {
   return {
     account_id: series.accountId,
@@ -270,6 +350,7 @@ function toSeriesPatch(patch: SeriesPatchRepositoryParams): SeriesPatchDatasourc
     last_generated_number: patch.lastGeneratedNumber,
     next_occurrence_date: toOptionalDate(patch.nextOccurrenceDate),
     notes: patch.notes,
+    routine_ended_reason: patch.routineEndedReason,
     skipped_numbers: patch.skippedNumbers,
     status: patch.status,
     value: patch.value,

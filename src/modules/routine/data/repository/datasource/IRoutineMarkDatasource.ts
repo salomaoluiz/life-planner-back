@@ -44,6 +44,8 @@ export interface IMarkUnitDatasource {
   ): Promise<Prisma.RoutineTaskTurnOverrideGetPayload<object>[]>;
   latest(taskId: string): Promise<FloatingMarkRow | null>;
   previousTo(taskId: string, dueDate: string): Promise<MarkRow | null>;
+  // Spec 188: the row a DONE mark created (null clears it).
+  setExpenseRow(taskId: string, dueDate: string, expenseRowId: null | string): Promise<void>;
   upsert(write: RoutineMarkWrite): Promise<MarkRow>;
 }
 export interface IRoutineMarkDatasource {

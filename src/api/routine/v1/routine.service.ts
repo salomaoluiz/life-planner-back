@@ -5,6 +5,8 @@ import {
   AlertApiType,
   BalanceApiType,
   DayApiType,
+  ExpensePlanBodyApiSchema,
+  ExpensePlanSummaryApiType,
   HomeApiType,
   MarkItemApiType,
   OccurrenceApiType,
@@ -38,6 +40,11 @@ import {
   toTaskOutput,
 } from '@api/routine/v1/routine-output';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
+import {
+  ExpensePlanBody,
+  RoutineTaskExpenseService,
+  toPlanSummary,
+} from '@api/routine/v1/routine-task-expense.service';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
 import { GetUserFamilyAccessUseCase } from '@family/application/use-case/GetUserFamilyAccessUseCase';
@@ -113,10 +120,22 @@ import { eligibleRecipients } from '@routine/domain/service/SwapRules';
 import { orderPeople } from '@routine/domain/service/WeekOccurrences';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
+import { validate } from '@shared/infra/validation';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 type Body = Record<string, unknown>;
 
+// Spec 188: `expensePlan` is validated here and peeled off the body the task use cases read (they refuse unknown fields).
+// `undefined` = keep, `null` = remove, an object = set.
+function splitExpensePlan(body: Body): { plan: ExpensePlanBody | null | undefined; rest: Body } {
+  const { expensePlan, ...rest } = body;
+
+  if (expensePlan === undefined || expensePlan === null) {
+    return { plan: expensePlan, rest };
+  }
+
+  return { plan: validate(ExpensePlanBodyApiSchema, expensePlan), rest };
+}
 function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['mark'] {
   return mark
     ? {
@@ -139,12 +158,14 @@ function toOccurrenceOutput(
   nobodyLeft: ReadonlySet<string> = new Set(),
   now: Date = new Date(),
   snapshots: StockSnapshots = new Map(),
+  plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
 ): OccurrenceApiType {
   const { request, task } = occurrence;
 
   return {
     canRequest: occurrence.canRequest,
     dueDate: occurrence.dueDate,
+    expensePlan: plans.get(task.id) ?? null,
     maintenance: toMaintenanceOutput(task).value,
     mark: toMarkOutput(occurrence.mark),
     missedOn: occurrence.missedOn,
@@ -204,11 +225,13 @@ function toOverdueItemOutput(
   entry: OverdueEntry,
   ownerUserId: null | string,
   snapshots: StockSnapshots,
+  plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
 ): OverdueApiType['overdue'][number] {
   const { override, task } = entry;
 
   return {
     dueDate: entry.dueDate,
+    expensePlan: plans.get(task.id) ?? null,
     missedBy: entry.missedBy,
     missedOn: entry.missedOn,
     override: override
@@ -312,6 +335,7 @@ export class RoutineService {
     private readonly stock: RoutineStockService,
     private readonly templateService: RoutineTemplateService,
     private readonly countRoutineRowsUseCase: CountRoutineRowsUseCase,
+    private readonly expense: RoutineTaskExpenseService,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -356,11 +380,12 @@ export class RoutineService {
   async createTask(userId: string, routineId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const stockFacts = await this.stock.facts(body, accessibleOwners);
+    const { plan, rest } = splitExpensePlan(body);
+    const stockFacts = await this.stock.facts(rest, accessibleOwners);
 
     return this.db.runInTransaction(async () => {
       const task = await this.createRoutineTaskUseCase.execute({
-        ...body,
+        ...rest,
         accessibleOwners,
         clock: { minutes, today },
         loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
@@ -371,9 +396,26 @@ export class RoutineService {
 
       await this.stock.syncDemands(task.stockLinks.length > 0 ? [task.id] : [], today);
 
-      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+      // Spec 188: the plan is written in the transaction of the task; a refusal rolls the task back.
+      if (plan) {
+        await this.expense.applyPlan({
+          accessibleOwners,
+          clock: { minutes, today },
+          plan,
+          taskId: task.id,
+        });
+      }
 
-      return { item: toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)) };
+      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+      const plans = plan ? await this.expense.plansForTasks([task.id]) : new Map();
+
+      return {
+        item: toTaskOutput(
+          task,
+          toLinksOutput(task.stockLinks, snapshots),
+          plans.get(task.id) ?? null,
+        ),
+      };
     });
   }
 
@@ -382,6 +424,9 @@ export class RoutineService {
     const { today } = await this.clock(userId);
 
     await this.db.runInTransaction(async () => {
+      // Spec 188: the series its tasks drive are released first (ended, real rows stay linked), so the delete never meets the CHECK.
+      await this.expense.endForRoutine(id, 'PLAN_REMOVED', true);
+
       const { taskIds } = await this.deleteRoutineUseCase.execute({ accessibleOwners, id });
 
       await this.stock.syncDemands(taskIds, today);
@@ -391,9 +436,10 @@ export class RoutineService {
   // Spec 186 FR 14: undoing a mark gives back what it took out, in the same transaction (still `204`).
   async deleteMark(userId: string, taskId: string, dueDate: string): Promise<void> {
     const { accessibleOwners } = await this.access(userId);
+    const { minutes, today } = await this.clock(userId);
 
     await this.db.runInTransaction(async () => {
-      const { revertGestureId } = await this.deleteTaskMarkUseCase.execute({
+      const { expenseRowId, revertGestureId } = await this.deleteTaskMarkUseCase.execute({
         accessibleOwners,
         dueDate,
         taskId,
@@ -402,6 +448,14 @@ export class RoutineService {
       if (revertGestureId !== null) {
         await this.stock.revert(revertGestureId, accessibleOwners);
       }
+
+      // Spec 188 FR 10: the row this mark created goes with it (409 EXPENSE_ROW_PAID rolls the whole undo back).
+      await this.expense.applyUndo({
+        accessibleOwners,
+        clock: { minutes, today },
+        expenseRowId,
+        taskId,
+      });
     });
   }
 
@@ -410,6 +464,9 @@ export class RoutineService {
     const { today } = await this.clock(userId);
 
     await this.db.runInTransaction(async () => {
+      // Spec 188: the series the task drives is released first (ended, real rows stay linked).
+      await this.expense.endForTask([taskId], 'PLAN_REMOVED', true);
+
       const { taskIds } = await this.deleteRoutineTaskUseCase.execute({ accessibleOwners, taskId });
 
       await this.stock.syncDemands(taskIds, today);
@@ -431,6 +488,12 @@ export class RoutineService {
       [...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals].map((item) => item.task),
       accessibleOwners,
     );
+    // Spec 188 FR 13: the planned value of every task on screen in ONE read (none without tasks).
+    const plans = await this.planSummaries(
+      [...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals].map(
+        (item) => item.task.id,
+      ),
+    );
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -451,10 +514,10 @@ export class RoutineService {
     return {
       date: day.date,
       items: day.items.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
       ),
       previous: day.previous.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
       ),
       previousTotal: day.previousTotal,
       rooms: roomsInUse([...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals]),
@@ -463,10 +526,10 @@ export class RoutineService {
       timeZone,
       today: clock.today,
       upcoming: day.upcoming.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
       ),
       weekGoals: day.weekGoals.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
       ),
     };
   }
@@ -484,6 +547,8 @@ export class RoutineService {
     // Spec 180 decision 10: the header bell shows whether the viewer muted the routine (one more read).
     const mutes = await this.getRoutineMutesUseCase.execute({ routineIds: [id] });
     const snapshots = await this.stock.snapshots(detail.tasks, accessibleOwners);
+    // Spec 188: the full plan of each task (the task form edits it), one read.
+    const plans = await this.expense.plansForTasks(detail.tasks.map((task) => task.id));
     // Spec 187: ONE grouped statement gives the routine count and the count of each task (the delete confirmations).
     const linked = await this.countRoutineRowsUseCase.execute({ routineId: id });
 
@@ -501,7 +566,11 @@ export class RoutineService {
       },
       muted: mutes.has(muteKey(id, userId)),
       tasks: detail.tasks.map((task) => ({
-        ...toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)),
+        ...toTaskOutput(
+          task,
+          toLinksOutput(task.stockLinks, snapshots),
+          plans.get(task.id) ?? null,
+        ),
         history: task.history,
         linkedExpenseCount: linked.byTask[task.id] ?? 0,
         markCount: task.markCount,
@@ -523,6 +592,7 @@ export class RoutineService {
       data.pending.map((item) => item.task),
       accessibleOwners,
     );
+    const plans = await this.planSummaries(data.pending.map((item) => item.task.id));
     const routines: HomeApiType['routines'] = {};
 
     for (const item of [...data.pending, ...data.weekGoals]) {
@@ -540,6 +610,7 @@ export class RoutineService {
           anyMember: item.task.routine.ownerType === OwnerType.FAMILY && item.ownerUserId === null,
           dayPeriod: time.kind === RoutineTimeKind.PERIOD ? time.period : null,
           dueDate: data.today,
+          expensePlan: plans.get(item.task.id) ?? null,
           name: item.task.name,
           ownerUserId: item.ownerUserId,
           roomId: item.task.room?.id ?? null,
@@ -676,6 +747,7 @@ export class RoutineService {
       week.items.map((item) => item.task),
       accessibleOwners,
     );
+    const plans = await this.planSummaries(week.items.map((item) => item.task.id));
     const routines: WeekApiType['routines'] = {};
 
     for (const [id, routine] of week.routines) {
@@ -697,7 +769,7 @@ export class RoutineService {
       alerts: week.alerts.map(toAlertOutput),
       days: week.days,
       items: week.items.map((item) => ({
-        ...toOccurrenceOutput(item, undefined, undefined, snapshots),
+        ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans),
         rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
       })),
       people: people.map((person) => ({
@@ -896,6 +968,7 @@ export class RoutineService {
       listed.map((entry) => entry.task),
       accessibleOwners,
     );
+    const plans = await this.planSummaries(listed.map((entry) => entry.task.id));
     const routines: OverdueApiType['routines'] = {};
 
     for (const [id, routine] of data.routines) {
@@ -917,8 +990,12 @@ export class RoutineService {
       alerts: data.alerts.map(toAlertOutput),
       counts: { ...data.counts, byUser, unassigned },
       markWindowStart: data.markWindowStart,
-      missed: data.missed.map((entry) => toOverdueItemOutput(entry, owner(entry), snapshots)),
-      overdue: data.overdue.map((entry) => toOverdueItemOutput(entry, owner(entry), snapshots)),
+      missed: data.missed.map((entry) =>
+        toOverdueItemOutput(entry, owner(entry), snapshots, plans),
+      ),
+      overdue: data.overdue.map((entry) =>
+        toOverdueItemOutput(entry, owner(entry), snapshots, plans),
+      ),
       people: people.map((person) => ({
         kind: person.kind as RoutineWeekPersonKind.MEMBER | RoutineWeekPersonKind.VIEWER,
         name: names.get(person.userId) ?? '',
@@ -1199,7 +1276,13 @@ export class RoutineService {
     const { minutes, today } = await this.clock(userId);
 
     // Spec 186: the mark, what it takes out of the stock and what it gives back commit or roll back together.
+    // Spec 188: and so does the expense a DONE mark makes of the open occurrence (or gives back).
     return this.db.runInTransaction(async () => {
+      const before = await this.expense.beforeMark({
+        accessibleOwners,
+        clock: { minutes, today },
+        taskId,
+      });
       const occurrence = await this.setTaskMarkUseCase.execute({
         ...body,
         accessibleOwners,
@@ -1218,11 +1301,22 @@ export class RoutineService {
         today,
         userId,
       });
+      const { expense } = await this.expense.applyMark({
+        accessibleOwners,
+        active: before.active,
+        clock: { minutes, today },
+        dueDate,
+        mark: occurrence.mark,
+        openDate: before.openDate,
+        previous: occurrence.previousMark,
+        taskId,
+      });
       // A task without links makes no stock read.
       const snapshots = await this.stock.snapshots(
         occurrence.task.stockLinks.length > 0 ? [occurrence.task] : [],
         accessibleOwners,
       );
+      const plans = before.active ? await this.planSummaries([taskId]) : undefined;
 
       return {
         consumption: toConsumptionOutput({
@@ -1231,7 +1325,8 @@ export class RoutineService {
           skipped: stock.skipped,
           snapshots,
         }),
-        item: toOccurrenceOutput(occurrence, undefined, undefined, snapshots),
+        ...(expense ? { expense } : {}),
+        item: toOccurrenceOutput(occurrence, undefined, undefined, snapshots, plans),
         ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
         ...(applied.restored === null ? {} : { restored: toRestoredOutput(applied.restored) }),
       };
@@ -1250,23 +1345,35 @@ export class RoutineService {
   ): Promise<SkipBatchApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const items = await this.skipTaskMarksBatchUseCase.execute({
-      accessibleOwners,
-      clock: { minutes, today },
-      dueDates: body.dueDates,
-      skipReason: body.reason ?? undefined,
-      skipReasonKey: body.reasonKey ?? undefined,
-      taskId,
-      userId,
-    });
+    // Spec 188 FR 9: skipped dates create no expense; the series follows the task (the open date moved).
+    const items = await this.db.runInTransaction(async () => {
+      const skipped = await this.skipTaskMarksBatchUseCase.execute({
+        accessibleOwners,
+        clock: { minutes, today },
+        dueDates: body.dueDates,
+        skipReason: body.reason ?? undefined,
+        skipReasonKey: body.reasonKey ?? undefined,
+        taskId,
+        userId,
+      });
 
+      await this.expense.syncAfterTaskWrite({
+        accessibleOwners,
+        clock: { minutes, today },
+        strict: false,
+        taskId,
+      });
+
+      return skipped;
+    });
     const snapshots = await this.stock.snapshots(
       items.map((item) => item.task),
       accessibleOwners,
     );
+    const plans = await this.planSummaries([taskId]);
 
     return {
-      items: items.map((item) => toOccurrenceOutput(item, undefined, undefined, snapshots)),
+      items: items.map((item) => toOccurrenceOutput(item, undefined, undefined, snapshots, plans)),
     };
   }
 
@@ -1406,9 +1513,20 @@ export class RoutineService {
 
       await this.stock.syncDemands(taskIds ?? [], today);
 
+      // Spec 188: archiving the routine ends the plans of its tasks; an owner move ends them too (the accounts and cards belong to the
+      // old owner) and the answer says how many.
+      const expensePlansEnded =
+        body.ownerType === undefined ? 0 : await this.expense.endForRoutine(id, 'OWNER_MOVED');
+
+      if (body.archived === true) {
+        await this.expense.endForRoutine(id, 'ROUTINE_ARCHIVED');
+      }
+
       return {
         item: toRoutineOutput(summary, familyNames),
-        ...(body.ownerType === undefined ? {} : { roomsCleared, stockLinksCleared }),
+        ...(body.ownerType === undefined
+          ? {}
+          : { expensePlansEnded, roomsCleared, stockLinksCleared }),
       };
     });
   }
@@ -1416,27 +1534,53 @@ export class RoutineService {
   async updateTask(userId: string, taskId: string, body: Body): Promise<TaskItemApiType> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
-    const stockFacts = await this.stock.facts(body, accessibleOwners);
+    const { plan, rest } = splitExpensePlan(body);
+    const stockFacts = await this.stock.facts(rest, accessibleOwners);
+    const clock = { minutes, today };
+    // A body with only `expensePlan` changes the plan and nothing else (the task use case refuses an empty update).
+    const planOnly = plan !== undefined && Object.keys(rest).length === 0;
 
     return this.db.runInTransaction(async () => {
-      const task = await this.updateRoutineTaskUseCase.execute({
-        ...body,
-        accessibleOwners,
-        clock: { minutes, today },
-        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
-        stockFacts,
-        taskId,
-        userId,
-      } as never);
+      const task = planOnly
+        ? await this.expense.writableTask({ accessibleOwners, clock, taskId })
+        : await this.updateRoutineTaskUseCase.execute({
+            ...rest,
+            accessibleOwners,
+            clock,
+            loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+            stockFacts,
+            taskId,
+            userId,
+          } as never);
 
       await this.stock.syncDemands(
-        body.stockItems !== undefined || task.stockLinks.length > 0 ? [task.id] : [],
+        rest.stockItems !== undefined || task.stockLinks.length > 0 ? [task.id] : [],
         today,
       );
 
-      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+      // Spec 188 FR 4, 5, 11: the plan follows the task write in the same transaction (archive and a removal end it, a plan
+      // sets it, any other edit re-syncs it; an edit that makes the task ineligible is refused while the plan exists).
+      if (rest.archived === true || plan === null) {
+        await this.expense.endForTask(
+          [taskId],
+          rest.archived === true ? 'TASK_ARCHIVED' : 'PLAN_REMOVED',
+        );
+      } else if (plan) {
+        await this.expense.applyPlan({ accessibleOwners, clock, plan, taskId });
+      } else if (rest.archived === undefined) {
+        await this.expense.syncAfterTaskWrite({ accessibleOwners, clock, taskId });
+      }
 
-      return { item: toTaskOutput(task, toLinksOutput(task.stockLinks, snapshots)) };
+      const snapshots = await this.stock.snapshots([task], accessibleOwners);
+      const plans = await this.expense.plansForTasks([task.id]);
+
+      return {
+        item: toTaskOutput(
+          task,
+          toLinksOutput(task.stockLinks, snapshots),
+          plans.get(task.id) ?? null,
+        ),
+      };
     });
   }
 
@@ -1591,6 +1735,13 @@ export class RoutineService {
   }
 
   // The display name of one user (never the e-mail); empty when the user is gone.
+  // Spec 188: the chip of the tasks on screen in ONE batched read (none without tasks).
+  private async planSummaries(taskIds: string[]): Promise<Map<string, ExpensePlanSummaryApiType>> {
+    const plans = await this.expense.plansForTasks([...new Set(taskIds)]);
+
+    return new Map([...plans].map(([id, plan]) => [id, toPlanSummary(plan)]));
+  }
+
   private async userName(id: string): Promise<string> {
     return (await this.userNames([id])).get(id) ?? '';
   }

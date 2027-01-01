@@ -226,11 +226,63 @@ export const RoutineApiSchema = z.strictObject({
   taskCount: z.number().int(),
   taskPreview: z.array(z.string()),
 });
+// Spec 188: the expense plan of a task (a finance recurrence the task drives). Write bodies are validated here (`expensePlan` is
+// peeled off the task body before the task use cases see it).
+const EXPENSE_VALUE_MAX = 2147483647;
+export const ExpensePlanBodyApiSchema = z
+  .strictObject({
+    accountId: z.uuid().optional(),
+    categoryId: z.uuid(),
+    creditCardId: z.uuid().optional(),
+    description: z.string().trim().min(1).max(120).optional(),
+    notes: z.string().max(1000).nullable().optional(),
+    tagIds: z.array(z.uuid()).max(10).optional(),
+    value: z.number().int().min(1).max(EXPENSE_VALUE_MAX),
+  })
+  .refine((plan) => (plan.accountId === undefined) !== (plan.creditCardId === undefined), {
+    message: 'Send either accountId or creditCardId',
+  });
+export const EXPENSE_ENDED_REASONS = [
+  'SOURCE_ARCHIVED',
+  'OWNER_MOVED',
+  'PLAN_REMOVED',
+  'TASK_ARCHIVED',
+  'ROUTINE_ARCHIVED',
+] as const;
+const ExpensePlanApiSchema = z.strictObject({
+  accountId: z.uuid().nullable(),
+  categoryId: z.uuid(),
+  creditCardId: z.uuid().nullable(),
+  currency: z.string(),
+  description: z.string(),
+  endedReason: z.enum(EXPENSE_ENDED_REASONS).optional(),
+  nextDate: DaySchema.nullable(),
+  notes: z.string().nullable(),
+  recurrenceId: z.uuid(),
+  status: z.enum(['ACTIVE', 'ENDED']),
+  tagIds: z.array(z.uuid()),
+  value: z.number().int(),
+});
+// What the reads carry on each task view (no new query param, no extra payload beyond the chip).
+const ExpensePlanSummaryApiSchema = z.strictObject({
+  currency: z.string(),
+  status: z.enum(['ACTIVE', 'ENDED']),
+  value: z.number().int(),
+});
+// What a DONE mark created (absent when none was created or an already real row was reused).
+const ExpenseCreatedApiSchema = z.strictObject({
+  currency: z.string(),
+  date: DaySchema,
+  rowId: z.uuid(),
+  value: z.number().int(),
+});
 export const TaskApiSchema = z.strictObject({
   archivedAt: z.string().nullable(),
   assigneeIds: z.array(z.string()),
   assignmentMode: z.enum(RoutineAssignmentMode),
   endDate: DaySchema.nullable(),
+  // Spec 188: the plan the task drives (null without one).
+  expensePlan: ExpensePlanApiSchema.nullable(),
   frequency: FrequencyApiSchema,
   id: z.uuid(),
   // Spec 185: the "last done before" day of a task counting from the last time done with no mark yet.
@@ -303,6 +355,8 @@ const OccurrenceRequestApiSchema = z.strictObject({
 const OccurrenceApiSchema = z.strictObject({
   canRequest: z.boolean(),
   dueDate: DaySchema,
+  // Spec 188: the planned value chip (null without a plan).
+  expensePlan: ExpensePlanSummaryApiSchema.nullable(),
   // Spec 185: the effective maintenance flag of the task (the Today badge).
   maintenance: z.boolean(),
   mark: MarkApiSchema.nullable(),
@@ -385,6 +439,8 @@ const HomeApiSchema = z.strictObject({
       anyMember: z.boolean(),
       dayPeriod: z.enum(RoutineDayPeriod).nullable(),
       dueDate: DaySchema,
+      // Spec 188: the planned value chip (the Home row may hide it).
+      expensePlan: ExpensePlanSummaryApiSchema.nullable(),
       name: z.string(),
       ownerUserId: z.string().nullable(),
       roomId: z.uuid().nullable(),
@@ -610,6 +666,7 @@ const PersonReportApiSchema = z.strictObject({
 // Spec 179: the Overdue read. Items are occurrences (never marked); `ownerUserId` is the person the item is listed under.
 const OverdueItemApiSchema = z.strictObject({
   dueDate: DaySchema,
+  expensePlan: ExpensePlanSummaryApiSchema.nullable(),
   missedBy: z.enum(MissedBy).nullable(),
   missedOn: DaySchema.nullable(),
   override: OccurrenceOverrideApiSchema.nullable(),
@@ -726,6 +783,8 @@ const BalanceApiSchema = z.strictObject({
 // `restored` is what DONE -> SKIPPED gave back.
 const MarkItemApiSchema = z.strictObject({
   consumption: z.array(StockConsumptionApiSchema),
+  // Spec 188: the unpaid expense a DONE mark made of the open occurrence.
+  expense: ExpenseCreatedApiSchema.optional(),
   item: OccurrenceApiSchema,
   nextDueDate: DaySchema.nullable().optional(),
   restored: z.array(StockRestoredApiSchema).optional(),
@@ -809,6 +868,8 @@ const RoutinesApiSchema = z.strictObject({
 // Spec 185: `roomsCleared` only on an owner move (the rooms the family could not take, at its 50 room limit).
 // Spec 186: `stockLinksCleared` only on an owner move (the links no item of the new owner could take over).
 const RoutineItemApiSchema = z.strictObject({
+  // Spec 188: only on an owner move, the expense plans it ended.
+  expensePlansEnded: z.number().int().optional(),
   item: RoutineApiSchema,
   roomsCleared: z.number().int().optional(),
   stockLinksCleared: z
@@ -967,6 +1028,8 @@ const TaskHistoryApiSchema = z.strictObject({
 export type AlertApiType = z.infer<typeof AlertApiSchema>;
 export type BalanceApiType = z.infer<typeof BalanceApiSchema>;
 export type DayApiType = z.infer<typeof DayApiSchema>;
+export type ExpensePlanApiType = z.infer<typeof ExpensePlanApiSchema>;
+export type ExpensePlanSummaryApiType = z.infer<typeof ExpensePlanSummaryApiSchema>;
 export type HomeApiType = z.infer<typeof HomeApiSchema>;
 export type MarkItemApiType = z.infer<typeof MarkItemApiSchema>;
 export type OccurrenceApiType = z.infer<typeof OccurrenceApiSchema>;

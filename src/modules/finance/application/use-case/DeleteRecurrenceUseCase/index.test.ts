@@ -76,3 +76,19 @@ it('SHOULD answer NotFound for a transfer series (spec 098): it changes only thr
     setup.execute({ accessibleOwners: mocks.accessibleOwners, id: 'series-1' } as never),
   ).rejects.toThrow(NotFoundException);
 });
+
+it('SHOULD refuse to delete a series a routine task drives (spec 188)', async () => {
+  mocks.recurrenceRepository.findById.mockResolvedValue({
+    ...mocks.series,
+    routineId: 'routine-1',
+    routineManaged: true,
+    routineTaskId: 'task-1',
+  });
+
+  await expect(
+    setup.execute({ accessibleOwners: mocks.accessibleOwners, id: 'series-1' }),
+  ).rejects.toMatchObject({
+    response: { code: 'SERIES_MANAGED_BY_ROUTINE', routineId: 'routine-1', taskId: 'task-1' },
+  });
+  expect(mocks.recurrenceRepository.removeFrom).not.toHaveBeenCalled();
+});

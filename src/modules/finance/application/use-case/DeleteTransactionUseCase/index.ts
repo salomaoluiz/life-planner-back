@@ -4,6 +4,7 @@ import {
   DeleteTransactionInput,
   DeleteTransactionSchema,
 } from '@finance/application/dto/DeleteTransaction';
+import { assertNotManaged } from '@finance/application/service/ManagedSeries';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
@@ -59,6 +60,13 @@ export class DeleteTransactionUseCase implements UseCaseWithParams<DeleteTransac
       throw new UnprocessableEntityException('Choose the delete scope');
     }
     if (transaction.recurrenceId && input.scope !== InstallmentEditScope.ONLY_THIS) {
+      // Spec 188 FR 14: a managed series answers with its own code.
+      const series = await this.recurrenceRepository.findById(transaction.recurrenceId);
+
+      if (series) {
+        assertNotManaged(series);
+      }
+
       throw new UnprocessableEntityException('Use the recurrence to delete more occurrences');
     }
 

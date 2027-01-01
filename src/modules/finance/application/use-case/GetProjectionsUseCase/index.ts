@@ -73,9 +73,11 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
       return [];
     }
 
-    // Only dates after the horizon are projected: everything up to it is (or will be) a real row.
+    // Only dates after the horizon are projected: everything up to it is (or will be) a real row. Spec 188: the open
+    // occurrence of a series a routine task drives is projected in any month (it is never materialized by the calendar).
     const horizon = lastDayOfMonth(input.today);
-    const from = max(`${input.from}-01`, addDays(horizon, 1));
+    const windowFrom = `${input.from}-01`;
+    const from = max(windowFrom, addDays(horizon, 1));
     const to = lastDayOfMonth(`${input.to}-01`);
     const filter = input.filter ?? {};
     const categories =
@@ -105,19 +107,23 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
     );
     const series = (
       await this.recurrenceRepository.findByOwners(owners, {
+        managed: input.managedOnly ? true : undefined,
         status: RecurrenceStatus.ACTIVE,
         transfers: 'ALL',
       })
     ).filter((item) => matchesSeries(item, filter, categoryIds, searchCategoryIds));
+    const toWindow = lastDayOfMonth(`${input.to}-01`);
+    const external =
+      from > to || input.managedOnly
+        ? []
+        : await this.findExternal(owners, from, to, input.today, filter, {
+            categoryIds,
+            searchCategoryIds,
+          });
 
-    if (from > to) {
+    if (from > to && !series.some((item) => item.routineManaged)) {
       return [];
     }
-
-    const external = await this.findExternal(owners, from, to, input.today, filter, {
-      categoryIds,
-      searchCategoryIds,
-    });
 
     if (series.length === 0) {
       return this.sortAndFilter(external, filter.currency);
@@ -135,9 +141,21 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
           ...item.skippedNumbers,
           ...real.filter((row) => row.recurrenceId === item.id).map((row) => row.occurrenceNumber),
         ]);
-        const scheduled = occurrencesBetween(item, from, to).filter(
-          (occurrence) => !hidden.has(item.firstNumber - 1 + occurrence.k),
-        );
+        const scheduled = [
+          ...(item.routineManaged ? openOccurrence(item, windowFrom, toWindow) : []),
+          ...(from > to
+            ? []
+            : occurrencesBetween(item, from, to).filter(
+                // Spec 188: what passed before the open occurrence (missed, skipped) is never projected.
+                (occurrence) => !item.routineManaged || occurrence.k > item.lastGeneratedNumber,
+              )),
+        ]
+          // The open occurrence may also be in the standard window (a later month): once.
+          .filter(
+            (occurrence, index, all) =>
+              all.findIndex((other) => other.k === occurrence.k) === index,
+          )
+          .filter((occurrence) => !hidden.has(item.firstNumber - 1 + occurrence.k));
 
         return { item, scheduled };
       })
@@ -355,6 +373,7 @@ export class GetProjectionsUseCase implements UseCaseWithParams<
         projected: series.projected,
         recurrenceId: series.id,
         routineId: series.routineId,
+        routineManaged: series.routineManaged,
         routineTaskId: series.routineTaskId,
         tags: series.tags,
         tripId: series.tripId,
@@ -403,8 +422,19 @@ function matchesSeries(
       ))
   );
 }
+// Spec 188 FR 6: the open occurrence (the one at `nextOccurrenceDate`) of a managed series, when it is in the window.
 function max(a: string, b: string): string {
   return a > b ? a : b;
+}
+function openOccurrence(series: RecurrenceEntity, from: string, to: string): ScheduledOccurrence[] {
+  const k = series.lastGeneratedNumber + 1;
+  const date = series.nextOccurrenceDate;
+
+  if (date === null || date < from || date > to || (series.endDate && date > series.endDate)) {
+    return [];
+  }
+
+  return [{ date, k }];
 }
 // Inclusive count of calendar months from `YYYY-MM` to `YYYY-MM`.
 function monthsBetween(from: string, to: string): number {

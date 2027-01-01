@@ -135,6 +135,7 @@ export class FinanceRoutineRepository implements IFinanceRoutineRepository {
       externallyLocked: record.external_lock,
       groupId: record.group_id,
       groupType: RoutineGroupType[record.group_type as keyof typeof RoutineGroupType],
+      managed: record.managed,
       owner: OwnerType[record.owner],
       ownerId: record.owner_id,
       routineId: record.routine_id,

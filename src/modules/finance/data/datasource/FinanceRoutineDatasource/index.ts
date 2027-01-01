@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 
 import { OwnerType, Prisma } from '@db/client';
 import {
@@ -45,6 +45,7 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
         external_lock: false,
         group_id: row.id,
         group_type,
+        managed: false,
         owner: row.owner,
         owner_id: row.owner_id,
         routine_id: row.routine_id,
@@ -95,7 +96,7 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
         : [],
       series.length
         ? client.financialRecurrence.findMany({
-            select: { ...headerSelect, to_account_id: true },
+            select: { ...headerSelect, routine_managed: true, to_account_id: true },
             where: { id: { in: series } },
           })
         : [],
@@ -123,6 +124,8 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
       ...seriesRows.map(
         (row): RoutineGroupRecord => ({
           ...header('RECURRENCE', row),
+          // Spec 188: a series a routine task drives is never offered, linked or re-tasked from here.
+          managed: row.routine_managed,
           transfer: row.to_account_id !== null,
         }),
       ),
@@ -304,6 +307,19 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
       }
       if (row.recurrence_id && row.occurrence_number !== null) {
         const seriesId = row.recurrence_id;
+        const managed = await tx.financialRecurrence.findFirst({
+          select: { id: true },
+          where: { id: seriesId, routine_managed: true },
+        });
+
+        if (managed) {
+          throw new UnprocessableEntityException({
+            code: 'ROUTINE_LINK_NOT_ALLOWED',
+            items: [{ groupId: seriesId, reason: 'MANAGED_BY_ROUTINE' }],
+            message: 'A series a routine task drives cannot be changed here',
+            statusCode: 422,
+          });
+        }
 
         if (scope === 'ALL') {
           await tx.financialRecurrence.updateMany({ data, where: { id: seriesId, ...own } });
@@ -354,7 +370,7 @@ export class FinanceRoutineDatasource implements IFinanceRoutineDatasource {
 
     return this.db.client.$transaction(async (tx) => {
       await tx.financialInstallmentPlan.updateMany({ data, where: mine });
-      await tx.financialRecurrence.updateMany({ data, where: mine });
+      await tx.financialRecurrence.updateMany({ data, where: { ...mine, routine_managed: false } });
       await tx.financialSplit.updateMany({ data, where: mine });
 
       return (await tx.financialTransaction.updateMany({ data, where: mine })).count;

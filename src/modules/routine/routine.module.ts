@@ -42,6 +42,7 @@ import { GetRoutineWeekUseCase } from '@routine/application/use-case/GetRoutineW
 import { GetSwapOptionsUseCase } from '@routine/application/use-case/GetSwapOptionsUseCase';
 import { GetSwapRequestsUseCase } from '@routine/application/use-case/GetSwapRequestsUseCase';
 import { GetSwapTaskRefsUseCase } from '@routine/application/use-case/GetSwapTaskRefsUseCase';
+import { GetTaskExpenseContextUseCase } from '@routine/application/use-case/GetTaskExpenseContextUseCase';
 import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHistoryUseCase';
 import { GetTasksHistorySummaryUseCase } from '@routine/application/use-case/GetTasksHistorySummaryUseCase';
 import { GetTasksStockDemandsUseCase } from '@routine/application/use-case/GetTasksStockDemandsUseCase';
@@ -57,6 +58,7 @@ import { ReorderRoutineRoomsUseCase } from '@routine/application/use-case/Reorde
 import { SaveRoutineAsTemplateUseCase } from '@routine/application/use-case/SaveRoutineAsTemplateUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
+import { SetTaskMarkExpenseRowUseCase } from '@routine/application/use-case/SetTaskMarkExpenseRowUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineRoomUseCase } from '@routine/application/use-case/UpdateRoutineRoomUseCase';
@@ -134,6 +136,9 @@ const USE_CASES = [
   RemoveRoutineAssigneesByMemberUseCase,
   SetRoutineMuteUseCase,
   SetTaskMarkUseCase,
+  // Spec 188: the open date of a task with an expense plan and the finance row a DONE mark created.
+  GetTaskExpenseContextUseCase,
+  SetTaskMarkExpenseRowUseCase,
   SkipTaskMarksBatchUseCase,
   UpdateRoutineTaskUseCase,
   UpdateRoutineUseCase,

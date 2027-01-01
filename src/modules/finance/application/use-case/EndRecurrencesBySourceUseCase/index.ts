@@ -33,7 +33,19 @@ export class EndRecurrencesBySourceUseCase implements UseCaseWithParams<
       transfers: 'ALL',
     });
 
-    for (const series of active) {
+    // Spec 188 FR 3: a series a routine task drives ends on its last real row and remembers why (the task shows it).
+    const managed = active.filter((series) => series.routineManaged && series.routineTaskId);
+
+    if (managed.length > 0) {
+      await this.recurrenceRepository.endManaged({
+        reason: 'SOURCE_ARCHIVED',
+        release: false,
+        routineIds: [],
+        taskIds: managed.map((series) => series.routineTaskId as string),
+      });
+    }
+
+    for (const series of active.filter((item) => !managed.includes(item))) {
       await this.recurrenceRepository.applyChange({
         // Past the last generated row: no row is touched, only the series.
         fromNumber: series.firstNumber + series.lastGeneratedNumber,

@@ -101,6 +101,8 @@ interface ITransactionEntity {
   financingId?: null | string;
   // Spec 187: the routine (and optional task) the row is linked to.
   routineId?: null | string;
+  // Spec 188: the row belongs to a series a routine task drives.
+  routineManaged?: boolean;
   routineTaskId?: null | string;
   tripId?: null | string;
   // Set by the export read only.
@@ -160,6 +162,7 @@ class TransactionEntity {
   refundedPlanId: null | string;
   refundedTransactionId: null | string;
   routineId: null | string;
+  routineManaged: boolean;
   routineTaskId: null | string;
   splitId: null | string;
   splitPosition: null | number;
@@ -219,6 +222,7 @@ class TransactionEntity {
     this.transferId = params.transferId ?? null;
     this.financingId = params.financingId ?? null;
     this.routineId = params.routineId ?? null;
+    this.routineManaged = params.routineManaged ?? false;
     this.routineTaskId = params.routineTaskId ?? null;
     this.tripId = params.tripId ?? null;
     this.tripName = params.tripName ?? null;

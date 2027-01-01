@@ -64,6 +64,16 @@ describe('routine snapshots', () => {
       assignees: [{ user: { name: 'Zed' } }, { user: { name: 'Ana' } }],
       day_period: null,
       end_date: null,
+      finance_recurrences: [
+        {
+          account: { name: 'Checking' },
+          credit_card: null,
+          next_occurrence_date: new Date('2027-09-12T00:00:00.000Z'),
+          routine_ended_reason: null,
+          status: 'ACTIVE',
+          value: 35000,
+        },
+      ],
       frequency_interval: 1,
       frequency_kind: 'INTERVAL',
       frequency_unit: 'WEEK',
@@ -97,6 +107,13 @@ describe('routine snapshots', () => {
       fields: {
         archived: true,
         assignees: ['Ana', 'Zed'],
+        expensePlan: {
+          endedReason: null,
+          nextDate: '2027-09-12',
+          source: 'Checking',
+          status: 'ACTIVE',
+          value: 35000,
+        },
         lastDoneBefore: '2026-08-12',
         maintenance: true,
         roomName: 'Kitchen',
@@ -121,6 +138,7 @@ describe('routine snapshots', () => {
       archived_at: null,
       assignees: [],
       assignment_mode: 'ROTATION',
+      finance_recurrences: [],
       id: 't-3',
       name: 'Dishes',
       rotation: {
@@ -148,6 +166,7 @@ describe('routine snapshots', () => {
       archived_at: null,
       assignees: [],
       assignment_mode: 'ASSIGNEES',
+      finance_recurrences: [],
       id: 't-4',
       name: 'Trash',
       rotation: null,
@@ -170,6 +189,7 @@ describe('routine snapshots', () => {
       archived_at: null,
       assignees: [],
       end_date: new Date('2027-01-01T00:00:00.000Z'),
+      finance_recurrences: [],
       id: 't-2',
       name: 'Walk',
       routine: { name: 'Dogs', owner: 'USER', owner_id: 'u-1' },
@@ -196,6 +216,7 @@ describe('routine mark snapshots', () => {
     done_by: { name: 'Marina' },
     done_on: new Date('2026-12-21T00:00:00.000Z'),
     due_date: new Date('2026-12-24T00:00:00.000Z'),
+    expense_row: { date: new Date('2027-03-12T00:00:00.000Z'), value: 35000 },
     id: 'm-1',
     marked_by: { name: 'Ana' },
     note: 'Changed the filter',
@@ -220,6 +241,7 @@ describe('routine mark snapshots', () => {
         doneBy: 'Marina',
         doneOn: '2026-12-21',
         dueDate: '2026-12-24',
+        expense: { date: '2027-03-12', value: 35000 },
         markedBy: 'Ana',
         note: 'Changed the filter',
         routine: 'House',
@@ -238,6 +260,7 @@ describe('routine mark snapshots', () => {
     const snapshot = await reader(null, null, {
       ...row,
       done_by: null,
+      expense_row: null,
       marked_by: null,
       skip_reason: 'No time',
       skip_reason_key: 'NO_TIME',
@@ -248,6 +271,7 @@ describe('routine mark snapshots', () => {
 
     expect(snapshot?.fields).toMatchObject({
       doneBy: null,
+      expense: null,
       markedBy: null,
       skipReason: 'No time',
       skipReasonKey: 'NO_TIME',

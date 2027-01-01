@@ -131,6 +131,7 @@ class TransactionEntityFixture {
       refundedPlanId: null,
       refundedTransactionId: null,
       routineId: null,
+      routineManaged: false,
       routineTaskId: null,
       splitId: null,
       splitPosition: null,

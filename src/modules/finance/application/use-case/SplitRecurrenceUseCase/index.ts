@@ -10,6 +10,7 @@ import {
   SplitRecurrenceSchema,
 } from '@finance/application/dto/UpdateRecurrence';
 import { assertFrequencyAllowed } from '@finance/application/service/FrequencyGuard';
+import { assertNotManaged } from '@finance/application/service/ManagedSeries';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
@@ -68,6 +69,8 @@ export class SplitRecurrenceUseCase implements UseCaseWithParams<
     }
 
     ensureOwnerWritable(input.accessibleOwners, series);
+    // Spec 188 FR 14: a series a routine task drives changes through the task.
+    assertNotManaged(series);
 
     if (
       (input.accountId !== undefined && series.accountId === null) ||

@@ -18,6 +18,7 @@ describe('DeleteTaskMarkUseCase', () => {
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      expenseRowId: null,
       nextDueDate: null,
       revertGestureId: null,
     });
@@ -44,6 +45,7 @@ describe('DeleteTaskMarkUseCase', () => {
 
     await expect(setup.execute({ ...input, dueDate: '2020-01-01' })).resolves.toEqual({
       deleted: false,
+      expenseRowId: null,
       nextDueDate: null,
       revertGestureId: null,
     });
@@ -97,6 +99,7 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      expenseRowId: null,
       nextDueDate: '2026-11-12',
       revertGestureId: null,
     });
@@ -112,8 +115,30 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      expenseRowId: null,
       nextDueDate: '2027-02-20',
       revertGestureId: null,
     });
+  });
+});
+
+describe('the expense row of the mark (spec 188)', () => {
+  it('SHOULD report the finance row the deleted mark created, for the API layer to delete', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
+    tx.find.mockResolvedValue(markFixture({ expenseRowId: 'row-1' }));
+    tx.delete.mockResolvedValue(true);
+
+    await expect(setup.execute(input)).resolves.toMatchObject({
+      deleted: true,
+      expenseRowId: 'row-1',
+    });
+  });
+
+  it('SHOULD report no row for a mark that has none (it was made real by hand or there is no plan)', async () => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
+    tx.find.mockResolvedValue(markFixture({ expenseRowId: null }));
+    tx.delete.mockResolvedValue(true);
+
+    await expect(setup.execute(input)).resolves.toMatchObject({ expenseRowId: null });
   });
 });

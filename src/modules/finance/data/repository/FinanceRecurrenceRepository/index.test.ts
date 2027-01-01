@@ -406,3 +406,99 @@ describe('tags (spec 043)', () => {
     );
   });
 });
+
+// Spec 188: the series a routine task drives.
+describe('managed series (spec 188)', () => {
+  it('SHOULD translate the managed patch to columns (dates to UTC-midnight, null clears, undefined keeps)', async () => {
+    await setup.updateManaged({
+      id: 'recurrence-1',
+      patch: {
+        accountId: null,
+        creditCardId: 'card-1',
+        frequency: { interval: 6, unit: RecurrenceUnit.MONTH },
+        nextOccurrenceDate: null,
+        projected: true,
+        startDate: '2027-09-12',
+      },
+      tags: ['home'],
+    });
+
+    expect(mocks.datasource.updateManaged).toHaveBeenCalledWith({
+      id: 'recurrence-1',
+      patch: expect.objectContaining({
+        account_id: null,
+        credit_card_id: 'card-1',
+        frequency_interval: 6,
+        frequency_unit: 'MONTH',
+        next_occurrence_date: null,
+        projected: true,
+        start_date: new Date('2027-09-12T00:00:00.000Z'),
+      }),
+      tag_names: ['home'],
+    });
+  });
+
+  it('SHOULD map the real stats, the series reads AND the end to the domain', async () => {
+    await expect(setup.findRealStats('recurrence-1')).resolves.toEqual({
+      highestNumber: 4,
+      lastDate: '2027-03-12',
+    });
+    await expect(setup.findActiveManagedByTaskId('task-1')).resolves.toEqual({
+      id: 'recurrence-1',
+    });
+    await expect(setup.findManagedByTaskIds(['task-1'])).resolves.toEqual([{ id: 'recurrence-1' }]);
+    await expect(
+      setup.endManaged({
+        reason: 'PLAN_REMOVED',
+        release: true,
+        routineIds: [],
+        taskIds: ['task-1'],
+      }),
+    ).resolves.toEqual({ ended: 1, ownerIds: ['owner-1'] });
+    expect(mocks.datasource.endManaged).toHaveBeenCalledWith({
+      reason: 'PLAN_REMOVED',
+      release: true,
+      routine_ids: [],
+      task_ids: ['task-1'],
+    });
+  });
+
+  it('SHOULD answer undefined for a task without an active plan', async () => {
+    mocks.datasource.findActiveManagedByTaskId.mockResolvedValueOnce(null);
+
+    await expect(setup.findActiveManagedByTaskId('task-2')).resolves.toBeUndefined();
+  });
+
+  it('SHOULD send the routine link AND the open position on create', async () => {
+    await setup.create({
+      categoryId: 'cat-1',
+      currency: 'BRL',
+      description: 'Pest control',
+      firstNumber: 3,
+      frequency: { interval: 6, unit: RecurrenceUnit.MONTH },
+      lastGeneratedNumber: 0,
+      nextOccurrenceDate: '2027-09-12',
+      owner: OwnerType.USER,
+      ownerId: 'owner-1',
+      routineId: 'routine-1',
+      routineManaged: true,
+      routineTaskId: 'task-1',
+      rows: [],
+      skippedNumbers: [2],
+      startDate: '2027-09-12',
+      status: RecurrenceStatus.ACTIVE,
+      type: TransactionType.EXPENSE,
+      value: 35000,
+    });
+
+    expect(mocks.datasource.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        first_number: 3,
+        routine_id: 'routine-1',
+        routine_managed: true,
+        routine_task_id: 'task-1',
+        skipped_numbers: [2],
+      }),
+    );
+  });
+});

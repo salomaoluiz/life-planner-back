@@ -14,6 +14,7 @@ export const spies = {
   markFindMany: jest.fn(),
   markFindUnique: jest.fn(),
   markGroupBy: jest.fn(),
+  markUpdateMany: jest.fn(),
   markUpsert: jest.fn(),
   overrideFindMany: jest.fn(),
   overrideFindUnique: jest.fn(),
@@ -48,6 +49,7 @@ const client = {
     findMany: spies.markFindMany,
     findUnique: spies.markFindUnique,
     groupBy: spies.markGroupBy,
+    updateMany: spies.markUpdateMany,
     upsert: (...args: unknown[]) => {
       order.push('upsert');
 

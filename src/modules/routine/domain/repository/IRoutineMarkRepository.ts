@@ -117,12 +117,16 @@ export interface MarkTx {
   findOverride(taskId: string, dueDate: string): Promise<null | RoutineTurnOverride>;
   // Spec 179: the overrides of the task on those dates, ONE read.
   findOverrides(taskId: string, dueDates: string[]): Promise<RoutineTurnOverride[]>;
+  // Spec 188: stores (or clears) the finance row a DONE mark created.
+  setExpenseRow(taskId: string, dueDate: string, expenseRowId: null | string): Promise<void>;
   upsert(write: RoutineMarkWrite): Promise<RoutineTaskMarkEntity>;
 }
 export interface RoutineMarkWrite {
   doneById: null | string;
   doneOn: string;
   dueDate: string;
+  // Spec 188: undefined leaves the stored row alone, null clears it.
+  expenseRowId?: null | string;
   id: string;
   markedAt: Date;
   markedById: string;

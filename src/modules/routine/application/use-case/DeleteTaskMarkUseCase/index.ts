@@ -14,8 +14,11 @@ import { validate } from '@shared/infra/validation';
 // is no longer due can still be removed); an archived family is still a write and is refused.
 // Spec 185: the new open date of a task counting from the last time done (null for the others), for the undo toast.
 // Spec 186: `revertGestureId` is the stock gesture the deleted mark had (null when none): the API layer reverts it in the same transaction.
+// Spec 188: `expenseRowId` is the finance row the deleted mark had created (null when none): the API layer deletes it in the same
+// transaction, or refuses with 409 when it was paid.
 export interface DeletedMark {
   deleted: boolean;
+  expenseRowId: null | string;
   nextDueDate: null | string;
   revertGestureId: null | string;
 }
@@ -37,11 +40,13 @@ export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput,
     const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
 
     return this.marks.withTaskLock(task.id, async (tx) => {
-      const revertGestureId = (await tx.find(task.id, input.dueDate))?.stockGestureId ?? null;
+      const existing = await tx.find(task.id, input.dueDate);
+      const revertGestureId = existing?.stockGestureId ?? null;
+      const expenseRowId = existing?.expenseRowId ?? null;
       const deleted = await tx.delete(task.id, input.dueDate);
 
       if (!floating) {
-        return { deleted, nextDueDate: null, revertGestureId };
+        return { deleted, expenseRowId, nextDueDate: null, revertGestureId };
       }
 
       // Nothing is stored: deleting the latest mark brings the anchor back, so the open date is re-read from the new latest one.
@@ -49,6 +54,7 @@ export class DeleteTaskMarkUseCase implements UseCaseWithParams<DeleteMarkInput,
 
       return {
         deleted,
+        expenseRowId,
         nextDueDate: openDateOf(attachFloating([task], latest ? [latest] : [])[0]),
         revertGestureId,
       };

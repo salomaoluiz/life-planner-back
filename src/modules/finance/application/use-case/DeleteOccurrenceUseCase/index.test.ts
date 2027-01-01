@@ -159,3 +159,47 @@ it('SHOULD answer NotFound for a transfer series (spec 098): it changes only thr
 
   await expect(setup.execute(base as never)).rejects.toThrow(NotFoundException);
 });
+
+describe('a series a routine task drives (spec 188 FR 14)', () => {
+  const managed = {
+    ...mocks.series,
+    routineId: 'routine-1',
+    routineManaged: true,
+    routineTaskId: 'task-1',
+  };
+
+  beforeEach(() => {
+    mocks.recurrenceRepository.findById.mockResolvedValue(managed);
+  });
+
+  it('SHOULD refuse THIS_AND_NEXT with SERIES_MANAGED_BY_ROUTINE and the routine and task ids', async () => {
+    await expect(
+      setup.execute({ ...base, scope: InstallmentEditScope.THIS_AND_NEXT }),
+    ).rejects.toMatchObject({
+      response: { code: 'SERIES_MANAGED_BY_ROUTINE', routineId: 'routine-1', taskId: 'task-1' },
+      status: 422,
+    });
+    expect(mocks.recurrenceRepository.removeFrom).not.toHaveBeenCalled();
+    expect(mocks.deleteRecurrence.execute).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse to delete the OPEN occurrence AND allow a later projected one', async () => {
+    const open = managed.lastGeneratedNumber + 1;
+
+    await expect(setup.execute({ ...base, occurrenceNumber: open })).rejects.toMatchObject({
+      response: { code: 'SERIES_MANAGED_BY_ROUTINE' },
+    });
+    expect(mocks.recurrenceRepository.skipNumber).not.toHaveBeenCalled();
+
+    await setup.execute({ ...base, occurrenceNumber: 12 });
+    expect(mocks.recurrenceRepository.skipNumber).toHaveBeenCalledWith('series-1', 12);
+  });
+
+  it('SHOULD delete a real row of a managed series like any real row', async () => {
+    await setup.execute(base);
+
+    expect(mocks.deleteTransaction.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'row-4' }),
+    );
+  });
+});

@@ -52,8 +52,11 @@ import { validate } from '@shared/infra/validation';
 // Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
 // Spec 186: `stock` is what the API layer does to the stock after this write (plain data: this use case never calls stock). `consumes`
 // are taken out under `gestureId`, `revertGestureId` is given back, `links` are the task links the answer reports on.
+// Spec 188: `previousMark` is the mark the write replaced (its status, done day and the finance row it created): the API layer
+// reverts that row when the write changes what the mark means (DONE -> SKIPPED, another done day). Null on a first write.
 export type MarkedOccurrence = {
   nextDueDate?: null | string;
+  previousMark: null | PreviousMark;
   stock: MarkStockOutcome;
 } & OccurrenceData;
 export interface MarkStockOutcome extends Omit<MarkConsumptionResult, 'gestureId'> {
@@ -61,6 +64,11 @@ export interface MarkStockOutcome extends Omit<MarkConsumptionResult, 'gestureId
   gestureId: null | string;
   links: RoutineTaskStockLink[];
   mode: RoutineStockMode;
+}
+export interface PreviousMark {
+  doneOn: string;
+  expenseRowId: null | string;
+  status: RoutineMarkStatus;
 }
 
 export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, MarkedOccurrence> {
@@ -221,6 +229,13 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
           mark,
           others,
           overrides,
+          previousMark: existing
+            ? {
+                doneOn: existing.doneOn,
+                expenseRowId: existing.expenseRowId,
+                status: existing.status,
+              }
+            : null,
           scheduledAfter: floating ? attachFloating([task], [after])[0] : null,
         };
       });
@@ -244,6 +259,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         dueDate: input.dueDate,
         mark: result.mark,
         missedOn: null,
+        previousMark: result.previousMark,
         request: null,
         state: occurrenceState({
           clock: input.clock,

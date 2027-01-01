@@ -21,6 +21,8 @@ export interface RoutineTaskMarkEntity {
   note: null | string;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
+  // Spec 188: the finance row this DONE created from the task expense plan (null: none), undo deletes only it.
+  expenseRowId: null | string;
   // Spec 186: gesture of the stock movements the mark wrote (null: none), revert deletes by it.
   status: RoutineMarkStatus;
   stockGestureId: null | string;

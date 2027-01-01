@@ -11,6 +11,7 @@ import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
 import { RoutineRoomService } from '@api/routine/v1/routine-room.service';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
+import { RoutineTaskExpenseService } from '@api/routine/v1/routine-task-expense.service';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineTemplateController } from '@api/routine/v1/routine-template.controller';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
@@ -59,6 +60,7 @@ import { UserModule } from '@user/user.module';
     RoutineRoomService,
     RoutineService,
     RoutineStockService,
+    RoutineTaskExpenseService,
     RoutineTemplateService,
   ],
 })

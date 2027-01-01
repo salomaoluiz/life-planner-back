@@ -106,7 +106,7 @@ function candidatesSql(filters: CandidateFilters): Prisma.Sql {
     LEFT JOIN "financial_accounts" a ON a."id" = r."account_id"
     LEFT JOIN "financial_credit_cards" cc ON cc."id" = r."credit_card_id"
     WHERE r."routine_id" IS DISTINCT FROM ${filters.routineId} AND r."to_account_id" IS NULL
-      AND (r."owner", r."owner_id") ${owners}
+      AND NOT r."routine_managed" AND (r."owner", r."owner_id") ${owners}
       ${period(Prisma.sql`COALESCE(r."next_occurrence_date", r."end_date", r."start_date")`)}
       ${text(Prisma.sql`r."description"`, Prisma.sql`r."notes"`, 'category')}
     UNION ALL

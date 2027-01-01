@@ -315,6 +315,37 @@ describe('GIVEN a coded error (spec 104)', () => {
     ).toMatchObject({ code: 'ROUTINE_LINK_NOT_ALLOWED', items, statusCode: 422 });
   });
 
+  it('SHOULD reply with the reason of a refused expense plan AND the routine and task of a managed series (spec 188)', () => {
+    expect(
+      replied(
+        new UnprocessableEntityException({
+          code: 'EXPENSE_PLAN_NOT_ALLOWED',
+          message: 'No',
+          reason: 'WEEKDAYS',
+        }),
+      ),
+    ).toMatchObject({ code: 'EXPENSE_PLAN_NOT_ALLOWED', reason: 'WEEKDAYS', statusCode: 422 });
+    expect(
+      replied(
+        new UnprocessableEntityException({
+          code: 'SERIES_MANAGED_BY_ROUTINE',
+          message: 'No',
+          routineId: 'routine-1',
+          taskId: 'task-1',
+        }),
+      ),
+    ).toMatchObject({
+      code: 'SERIES_MANAGED_BY_ROUTINE',
+      routineId: 'routine-1',
+      statusCode: 422,
+      taskId: 'task-1',
+    });
+    // A 409 already carries its fields (EXPENSE_ROW_PAID { rowId }).
+    expect(
+      replied(new ConflictException({ code: 'EXPENSE_ROW_PAID', message: 'No', rowId: 'row-1' })),
+    ).toMatchObject({ code: 'EXPENSE_ROW_PAID', rowId: 'row-1', statusCode: 409 });
+  });
+
   it('SHOULD reply with the code AND the wait of a 429', () => {
     expect(
       replied(

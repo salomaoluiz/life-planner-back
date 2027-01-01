@@ -4,6 +4,7 @@ import {
   DeleteRecurrenceInput,
   DeleteRecurrenceSchema,
 } from '@finance/application/dto/DeleteRecurrence';
+import { assertNotManaged } from '@finance/application/service/ManagedSeries';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
 import { hasOwnerAccess } from '@finance/domain/entity/OwnerAccess';
@@ -34,6 +35,8 @@ export class DeleteRecurrenceUseCase implements UseCaseWithParams<
     }
 
     ensureOwnerWritable(input.accessibleOwners, series);
+    // Spec 188 FR 14: a series a routine task drives changes through the task.
+    assertNotManaged(series);
 
     const result = await this.recurrenceRepository.removeFrom({
       confirmPaid: input.confirmPaid ?? false,

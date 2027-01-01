@@ -155,7 +155,7 @@ describe('reads', () => {
     expect(spies.recurrenceFindMany.mock.calls[0][0].where).toEqual({
       AND: [
         { OR: [{ owner: 'USER', owner_id: 'owner-1' }] },
-        { next_occurrence_date: { lte: horizon }, status: 'ACTIVE' },
+        { next_occurrence_date: { lte: horizon }, routine_managed: false, status: 'ACTIVE' },
       ],
     });
   });
@@ -1076,6 +1076,168 @@ describe('tags (spec 043)', () => {
         data: [{ position: 0, tag_id: 'tag-1', transaction_id: 'new-row' }],
         skipDuplicates: true,
       });
+    });
+  });
+});
+
+// Spec 188: the series a routine task drives.
+describe('managed series (spec 188)', () => {
+  it('SHOULD never hand a managed series to the materialization (findDue filters routine_managed)', async () => {
+    spies.recurrenceFindMany.mockResolvedValue([]);
+
+    await setup.findDue(owners, new Date('2026-10-31T00:00:00.000Z'));
+
+    expect(JSON.stringify(spies.recurrenceFindMany.mock.calls[0][0].where)).toContain(
+      '"routine_managed":false',
+    );
+  });
+
+  it('SHOULD read the managed series of the tasks with ONE query AND none without tasks', async () => {
+    spies.recurrenceFindMany.mockResolvedValue([{ id: 'series-1' }]);
+
+    await expect(setup.findManagedByTaskIds([])).resolves.toEqual([]);
+    expect(spies.recurrenceFindMany).not.toHaveBeenCalled();
+
+    await setup.findManagedByTaskIds(['task-1', 'task-2']);
+
+    expect(spies.recurrenceFindMany).toHaveBeenCalledTimes(1);
+    expect(spies.recurrenceFindMany.mock.calls[0][0].where).toEqual({
+      routine_managed: true,
+      routine_task_id: { in: ['task-1', 'task-2'] },
+    });
+    expect(spies.recurrenceFindMany.mock.calls[0][0].orderBy).toEqual([
+      { created_at: 'desc' },
+      { id: 'asc' },
+    ]);
+  });
+
+  it('SHOULD read the ACTIVE managed series of one task', async () => {
+    spies.recurrenceFindFirst.mockResolvedValue({ id: 'series-1' });
+
+    await setup.findActiveManagedByTaskId('task-1');
+
+    expect(spies.recurrenceFindFirst.mock.calls[0][0].where).toEqual({
+      routine_managed: true,
+      routine_task_id: 'task-1',
+      status: 'ACTIVE',
+    });
+  });
+
+  it('SHOULD answer the highest real number AND the last real date of a series (0 and null without rows)', async () => {
+    spies.aggregate.mockResolvedValue({
+      _max: { date: new Date('2027-03-12T00:00:00.000Z'), occurrence_number: 4 },
+    });
+    await expect(setup.findRealStats('series-1')).resolves.toEqual({
+      highest_number: 4,
+      last_date: new Date('2027-03-12T00:00:00.000Z'),
+    });
+
+    spies.aggregate.mockResolvedValue({ _max: { date: null, occurrence_number: null } });
+    await expect(setup.findRealStats('series-1')).resolves.toEqual({
+      highest_number: 0,
+      last_date: null,
+    });
+  });
+
+  it('SHOULD update the series in place under its lock AND set the tags only WHEN named', async () => {
+    spies.recurrenceUpdate.mockResolvedValue({ owner: 'USER', owner_id: 'owner-1' });
+
+    await setup.updateManaged({
+      id: 'series-1',
+      patch: { first_number: 3, next_occurrence_date: new Date('2027-09-12T00:00:00.000Z') },
+    });
+
+    expect(spies.queryRaw).toHaveBeenCalledTimes(1);
+    expect(spies.recurrenceUpdate).toHaveBeenCalledWith({
+      data: { first_number: 3, next_occurrence_date: new Date('2027-09-12T00:00:00.000Z') },
+      select: { owner: true, owner_id: true },
+      where: { id: 'series-1' },
+    });
+    expect(spies.recTagDeleteMany).not.toHaveBeenCalled();
+
+    await setup.updateManaged({ id: 'series-1', patch: {}, tag_names: [] });
+
+    expect(spies.recTagDeleteMany).toHaveBeenCalled();
+  });
+
+  it('SHOULD end the ACTIVE series on the date of their last real row, with the reason, AND release them on demand', async () => {
+    spies.recurrenceFindMany.mockResolvedValue([
+      { id: 'a', owner_id: 'owner-1', routine_ended_reason: null, status: 'ACTIVE' },
+      { id: 'b', owner_id: 'owner-1', routine_ended_reason: 'PLAN_REMOVED', status: 'ENDED' },
+    ]);
+    spies.aggregate.mockResolvedValue({ _max: { date: new Date('2027-03-12T00:00:00.000Z') } });
+
+    const result = await setup.endManaged({
+      reason: 'TASK_ARCHIVED',
+      release: true,
+      routine_ids: [],
+      task_ids: ['task-1'],
+    });
+
+    expect(spies.recurrenceFindMany.mock.calls[0][0].where).toEqual({
+      OR: [{ routine_task_id: { in: ['task-1'] } }],
+      routine_managed: true,
+    });
+    expect(spies.recurrenceUpdate).toHaveBeenNthCalledWith(1, {
+      data: {
+        end_date: new Date('2027-03-12T00:00:00.000Z'),
+        next_occurrence_date: null,
+        routine_ended_reason: 'TASK_ARCHIVED',
+        routine_managed: false,
+        status: 'ENDED',
+      },
+      where: { id: 'a' },
+    });
+    expect(spies.recurrenceUpdate).toHaveBeenNthCalledWith(2, {
+      data: { routine_managed: false },
+      where: { id: 'b' },
+    });
+    expect(result).toEqual({ ended: 1, ownerIds: ['owner-1'] });
+  });
+
+  it('SHOULD keep the dates of a series with no real row AND touch nothing without tasks or routines', async () => {
+    spies.recurrenceFindMany.mockResolvedValue([
+      { id: 'a', owner_id: 'owner-1', routine_ended_reason: null, status: 'ACTIVE' },
+    ]);
+    spies.aggregate.mockResolvedValue({ _max: { date: null } });
+
+    await setup.endManaged({
+      reason: 'PLAN_REMOVED',
+      release: false,
+      routine_ids: ['r-1'],
+      task_ids: [],
+    });
+
+    expect(spies.recurrenceUpdate.mock.calls[0][0].data).toEqual({
+      next_occurrence_date: null,
+      routine_ended_reason: 'PLAN_REMOVED',
+      status: 'ENDED',
+    });
+
+    spies.recurrenceFindMany.mockClear();
+    await expect(
+      setup.endManaged({ reason: 'PLAN_REMOVED', release: false, routine_ids: [], task_ids: [] }),
+    ).resolves.toEqual({ ended: 0, ownerIds: [] });
+    expect(spies.recurrenceFindMany).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD create the series at its open position WITH the routine link', async () => {
+    await setup.create({
+      ...mocks.accountParams,
+      first_number: 4,
+      routine_id: 'routine-1',
+      routine_managed: true,
+      routine_task_id: 'task-1',
+      rows: [],
+      skipped_numbers: [9],
+    });
+
+    expect(spies.recurrenceCreate.mock.calls[0][0].data).toMatchObject({
+      first_number: 4,
+      routine_id: 'routine-1',
+      routine_managed: true,
+      routine_task_id: 'task-1',
+      skipped_numbers: [9],
     });
   });
 });

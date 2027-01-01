@@ -2,7 +2,7 @@ import { toCalendarDate } from '@finance/data/datasource/mapper/CalendarDate';
 import { toFrequency } from '@finance/data/datasource/mapper/Frequency';
 import { toTagRefs } from '@finance/data/datasource/tags';
 import { FinancialRecurrenceWithRelations } from '@finance/data/repository/datasource/IFinanceRecurrenceDatasource';
-import RecurrenceEntity from '@finance/domain/entity/RecurrenceEntity';
+import RecurrenceEntity, { RoutineEndedReason } from '@finance/domain/entity/RecurrenceEntity';
 import { RecurrenceStatus, SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import { CurrencyCode } from '@finance/domain/enum/Currency';
 import { totalOccurrences } from '@finance/domain/service/RecurrenceSchedule';
@@ -54,7 +54,9 @@ export class FinanceRecurrenceMapper {
       owner: OwnerType[raw.owner],
       ownerId: raw.owner_id,
       projected: raw.projected,
+      routineEndedReason: raw.routine_ended_reason as null | RoutineEndedReason,
       routineId: raw.routine_id,
+      routineManaged: raw.routine_managed,
       routineTaskId: raw.routine_task_id,
       skippedNumbers: raw.skipped_numbers,
       startDate,

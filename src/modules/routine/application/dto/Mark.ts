@@ -100,3 +100,18 @@ export const SetMarkSchema = z.discriminatedUnion('status', [
 export type SetMarkInput = z.input<typeof SetMarkSchema>;
 export const CountMarksSchema = z.strictObject({ routineId: IdSchema });
 export type CountMarksInput = z.input<typeof CountMarksSchema>;
+
+// Spec 188: the open date of a task with an expense plan, read under the task lock (the write context of the API layer).
+export const TaskExpenseContextSchema = z.strictObject({
+  accessibleOwners: AccessibleOwnersSchema,
+  clock: ClockSchema,
+  taskId: IdSchema,
+});
+export type TaskExpenseContextInput = z.input<typeof TaskExpenseContextSchema>;
+export const SetMarkExpenseRowSchema = z.strictObject({
+  accessibleOwners: AccessibleOwnersSchema,
+  dueDate: DueDateParamSchema,
+  expenseRowId: IdSchema.nullable(),
+  taskId: IdSchema,
+});
+export type SetMarkExpenseRowInput = z.input<typeof SetMarkExpenseRowSchema>;

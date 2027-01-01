@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
@@ -10,6 +11,7 @@ import {
   UpdateTransactionInput,
   UpdateTransactionSchema,
 } from '@finance/application/dto/UpdateTransaction';
+import { assertNotManaged } from '@finance/application/service/ManagedSeries';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { TransactionWithLimit } from '@finance/application/use-case/CreateTransactionUseCase';
@@ -30,6 +32,7 @@ import TransactionEntity from '@finance/domain/entity/TransactionEntity';
 import { InstallmentEditScope, SystemCategoryKey, TransactionType } from '@finance/domain/enum';
 import {
   IFinanceInstallmentPlanRepository,
+  IFinanceRecurrenceRepository,
   IFinanceTransactionRepository,
   TransactionScalars,
 } from '@finance/domain/repository';
@@ -59,6 +62,10 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
     private readonly ensureTransactionConsistencyUseCase: EnsureTransactionConsistencyUseCase,
     @Inject('IFinanceInstallmentPlanRepository')
     private readonly installmentPlanRepository: IFinanceInstallmentPlanRepository,
+    // Spec 188: names a managed series in the scope refusal.
+    @Optional()
+    @Inject('IFinanceRecurrenceRepository')
+    private readonly recurrenceRepository: IFinanceRecurrenceRepository | undefined,
     @Inject('IFinanceTransactionRepository')
     private readonly transactionRepository: IFinanceTransactionRepository,
   ) {}
@@ -168,6 +175,15 @@ export class UpdateTransactionUseCase implements UseCaseWithParams<
       if (input.invoiceMonth !== undefined && !canMoveToNextInvoice(input, transaction)) {
         throw new UnprocessableEntityException('Recurring transactions follow the date');
       }
+      if (input.scope === InstallmentEditScope.THIS_AND_NEXT && this.recurrenceRepository) {
+        // Spec 188 FR 14: a managed series answers with its own code.
+        const series = await this.recurrenceRepository.findById(transaction.recurrenceId);
+
+        if (series) {
+          assertNotManaged(series);
+        }
+      }
+
       assertRecurringEdit(input);
     } else if (input.scope !== undefined) {
       throw new BadRequestException(

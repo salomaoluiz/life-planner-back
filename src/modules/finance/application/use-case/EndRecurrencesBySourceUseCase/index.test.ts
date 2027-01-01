@@ -60,3 +60,20 @@ it('SHOULD not invalidate WHEN no series was ended (spec 081)', async () => {
 
   expect(mocks.gate.invalidate).not.toHaveBeenCalled();
 });
+
+it('SHOULD end a series a routine task drives through the managed end, with the reason SOURCE_ARCHIVED (spec 188)', async () => {
+  mocks.recurrenceRepository.findByOwners.mockResolvedValue([
+    { ...mocks.series, routineId: 'routine-1', routineManaged: true, routineTaskId: 'task-1' },
+    { ...mocks.series, id: 'series-2' },
+  ]);
+
+  expect(await setup.execute(base)).toBe(2);
+  expect(mocks.recurrenceRepository.endManaged).toHaveBeenCalledWith({
+    reason: 'SOURCE_ARCHIVED',
+    release: false,
+    routineIds: [],
+    taskIds: ['task-1'],
+  });
+  expect(mocks.recurrenceRepository.applyChange).toHaveBeenCalledTimes(1);
+  expect(mocks.recurrenceRepository.applyChange.mock.calls[0][0].sourceId).toBe('series-2');
+});

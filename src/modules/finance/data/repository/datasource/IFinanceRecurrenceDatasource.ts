@@ -32,6 +32,8 @@ export interface CreateOccurrenceDatasourceParams {
   notes?: null | string;
   number: number;
   paid?: boolean;
+  // Spec 188: overrides the series' `projected` (a managed card series confirms its row as effective).
+  projected?: boolean;
   recurrence_id: string;
   // Replaces the tags the occurrence would get from the series.
   tag_names?: string[];
@@ -44,6 +46,8 @@ export interface CreateRecurrenceDatasourceParams {
   currency: CurrencyCode;
   description: string;
   end_date: Date | null;
+  // Spec 188: the numbering of a series born mid-way and the routine link of a managed series.
+  first_number?: number;
   frequency_interval: number;
   frequency_unit: RecurrenceUnit;
   last_generated_number: number;
@@ -52,7 +56,11 @@ export interface CreateRecurrenceDatasourceParams {
   owner: OwnerType;
   owner_id: string;
   projected?: boolean;
+  routine_id?: null | string;
+  routine_managed?: boolean;
+  routine_task_id?: null | string;
   rows: OccurrenceRowDatasourceParams[];
+  skipped_numbers?: number[];
   start_date: Date;
   status: RecurrenceStatus;
   tag_names?: string[];
@@ -89,6 +97,8 @@ export interface FindRecurrencesDatasourceFilter {
   // For a transfer series it matches the origin OR the destination.
   account_id?: string;
   credit_card_id?: string;
+  // Spec 188: true = only the series routine tasks drive.
+  managed?: boolean;
   status?: RecurrenceStatus;
   // Spec 098: transfer series (`to_account_id` set) are left out unless asked: ALL keeps both, ONLY just them.
   transfers?: 'ALL' | 'EXCLUDE' | 'ONLY';
@@ -97,14 +107,53 @@ export interface FutureOccurrenceNumberRow {
   occurrence_number: number;
   recurrence_id: string;
 }
+// Spec 188: what `endManaged` reports (the ended series and their owners, for the materialization gate).
+export interface EndManagedDatasourceParams {
+  reason: string;
+  release: boolean;
+  routine_ids: string[];
+  task_ids: string[];
+}
+export interface EndManagedDatasourceResult {
+  ended: number;
+  ownerIds: string[];
+}
+// Spec 188: the in-place write of a managed series (`undefined` leaves a column alone, `null` clears a nullable one).
+export interface ManagedSeriesPatchDatasourceParams {
+  account_id?: null | string;
+  category_id?: string;
+  credit_card_id?: null | string;
+  currency?: string;
+  description?: string;
+  end_date?: Date | null;
+  first_number?: number;
+  frequency_interval?: number;
+  frequency_unit?: RecurrenceUnit;
+  last_generated_number?: number;
+  next_occurrence_date?: Date | null;
+  notes?: null | string;
+  projected?: boolean;
+  routine_ended_reason?: null | string;
+  routine_managed?: boolean;
+  skipped_numbers?: number[];
+  start_date?: Date;
+  status?: RecurrenceStatus;
+  value?: number;
+}
+// Spec 188: the real rows of a series (highest occurrence number, date of the last one).
 export interface IFinanceRecurrenceDatasource {
   apply(params: ApplyRecurrenceChangeDatasourceParams): Promise<string>;
+  // Spec 188: ends every ACTIVE managed series of the tasks or routines on the date of its last real row; `release` also
+  // clears the flag of every managed series of them (ended ones included) so a task delete never meets the CHECK.
+  endManaged(params: EndManagedDatasourceParams): Promise<EndManagedDatasourceResult>;
+  // Spec 188: ONE query, the managed series of the tasks (every status), newest first.
   countBySource(source: { account_id?: string; credit_card_id?: string }): Promise<number>;
   create(params: CreateRecurrenceDatasourceParams): Promise<string>;
   createOccurrence(
     params: CreateOccurrenceDatasourceParams,
   ): Promise<FinancialTransactionWithRelations>;
   exists(access: { owner: OwnerType; owner_id: string }): Promise<boolean>;
+  findActiveManagedByTaskId(taskId: string): Promise<FinancialRecurrenceWithRelations | null>;
   findActiveTransferSeriesInto(
     owners: OwnerAccess[],
     accountIds: string[],
@@ -118,10 +167,17 @@ export interface IFinanceRecurrenceDatasource {
   findFutureNumbers(
     series: { after_number: number; recurrence_id: string }[],
   ): Promise<FutureOccurrenceNumberRow[]>;
+  findManagedByTaskIds(taskIds: string[]): Promise<FinancialRecurrenceWithRelations[]>;
   findOccurrences(recurrenceId: string): Promise<FinancialTransactionWithRelations[]>;
+  findRealStats(recurrenceId: string): Promise<RealOccurrenceStatsRow>;
   materialize(params: MaterializeRecurrenceDatasourceParams): Promise<void>;
   removeFrom(params: RemoveRecurrenceDatasourceParams): Promise<RemoveRecurrenceDatasourceResult>;
   skipNumber(id: string, occurrenceNumber: number): Promise<void>;
+  updateManaged(params: {
+    id: string;
+    patch: ManagedSeriesPatchDatasourceParams;
+    tag_names?: string[];
+  }): Promise<void>;
 }
 export interface MaterializeRecurrenceDatasourceParams {
   expected_last: number;
@@ -159,6 +215,10 @@ export interface OccurrenceRowDatasourceParams {
   number: number;
   paid?: boolean;
 }
+export interface RealOccurrenceStatsRow {
+  highest_number: number;
+  last_date: Date | null;
+}
 export interface RemoveRecurrenceDatasourceParams {
   confirm_paid: boolean;
   delete_series: boolean;
@@ -191,6 +251,8 @@ export interface SeriesPatchDatasourceParams {
   last_generated_number?: number;
   next_occurrence_date?: Date | null;
   notes?: null | string;
+  // Spec 188: why a managed series ended (the source was archived).
+  routine_ended_reason?: null | string;
   skipped_numbers?: number[];
   status?: RecurrenceStatus;
   value?: number;

@@ -37,6 +37,8 @@ export interface ProjectedOccurrence {
   tags: TagRef[];
   // Spec 187: the routine and task of the series.
   routineId?: null | string;
+  // Spec 188: the series is driven by the task (series-wide edits go through it).
+  routineManaged?: boolean;
   routineTaskId?: null | string;
   // Spec 144: the trip of the series.
   tripId?: null | string;

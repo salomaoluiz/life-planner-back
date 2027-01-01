@@ -76,6 +76,8 @@ export const TRANSACTION_RELATIONS = {
       first_number: true,
       frequency_interval: true,
       frequency_unit: true,
+      // Spec 188: the row belongs to a series a routine task drives.
+      routine_managed: true,
       start_date: true,
     },
   },

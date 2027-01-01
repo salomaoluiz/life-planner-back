@@ -56,10 +56,16 @@ export class GetRecurrenceUseCase implements UseCaseWithParams<
 
     const horizon = lastDayOfMonth(input.today);
     const real = new Set(occurrences.map((row) => row.occurrenceNumber));
-    const scheduled = upcomingOccurrences(
-      recurrence,
-      addDays(horizon, 1),
-      UPCOMING_LIMIT + recurrence.skippedNumbers.length + occurrences.length,
+    // Spec 188 FR 6: a series a routine task drives lists from its open occurrence, whatever month it is in.
+    const from = recurrence.routineManaged ? recurrence.nextOccurrenceDate : addDays(horizon, 1);
+    const scheduled = (
+      from === null
+        ? []
+        : upcomingOccurrences(
+            recurrence,
+            from,
+            UPCOMING_LIMIT + recurrence.skippedNumbers.length + occurrences.length,
+          )
     )
       .filter((item) => {
         const number = recurrence.firstNumber - 1 + item.k;
