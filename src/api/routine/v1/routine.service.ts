@@ -39,6 +39,7 @@ import {
   toRoutineOutput,
   toTaskOutput,
 } from '@api/routine/v1/routine-output';
+import { RoutinePointsService } from '@api/routine/v1/routine-points.service';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import {
   ExpensePlanBody,
@@ -69,6 +70,10 @@ import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSw
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import {
+  GetPointsRequestsToAnswerUseCase,
+  PointsContext,
+} from '@routine/application/use-case/GetPointsRequestsToAnswerUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
@@ -93,6 +98,7 @@ import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUse
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
+import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
@@ -115,6 +121,7 @@ import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
 import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { markId } from '@routine/domain/service/MarkRules';
 import { OverdueAlert, OverdueEntry } from '@routine/domain/service/OverdueList';
+import { forWeight } from '@routine/domain/service/RoutinePoints';
 import { effectiveStatus } from '@routine/domain/service/SwapExpiry';
 import { eligibleRecipients } from '@routine/domain/service/SwapRules';
 import { orderPeople } from '@routine/domain/service/WeekOccurrences';
@@ -153,14 +160,29 @@ function toMarkOutput(mark: null | RoutineTaskMarkEntity): OccurrenceApiType['ma
       }
     : null;
 }
+// Spec 189 FR 9: the points of an occurrence, only for a family routine whose family has points on: the stored points of a marked
+// one (absent when null), else what the mark would earn (the table of the task weight).
+function pointsOf(
+  task: DayTask,
+  mark: null | RoutineTaskMarkEntity,
+  families: ReadonlySet<string>,
+): number | undefined {
+  if (task.routine.ownerType !== OwnerType.FAMILY || !families.has(task.routine.ownerId)) {
+    return undefined;
+  }
+
+  return mark ? (mark.points ?? undefined) : forWeight(task.weight, task.weight);
+}
 function toOccurrenceOutput(
   occurrence: OccurrenceData,
   nobodyLeft: ReadonlySet<string> = new Set(),
   now: Date = new Date(),
   snapshots: StockSnapshots = new Map(),
   plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
+  pointsFamilies: ReadonlySet<string> = new Set(),
 ): OccurrenceApiType {
   const { request, task } = occurrence;
+  const points = pointsOf(task, occurrence.mark, pointsFamilies);
 
   return {
     canRequest: occurrence.canRequest,
@@ -178,6 +200,7 @@ function toOccurrenceOutput(
         }
       : null,
     ownerUserId: occurrence.ownerUserId,
+    ...(points === undefined ? {} : { points }),
     request: request
       ? {
           expiresAt: request.expiresAt.toISOString(),
@@ -226,8 +249,10 @@ function toOverdueItemOutput(
   ownerUserId: null | string,
   snapshots: StockSnapshots,
   plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
+  pointsFamilies: ReadonlySet<string> = new Set(),
 ): OverdueApiType['overdue'][number] {
   const { override, task } = entry;
+  const points = pointsOf(task, null, pointsFamilies);
 
   return {
     dueDate: entry.dueDate,
@@ -243,6 +268,7 @@ function toOverdueItemOutput(
         }
       : null,
     ownerUserId,
+    ...(points === undefined ? {} : { points }),
     roomId: task.room?.id ?? null,
     routineId: task.routineId,
     state: entry.state === OccurrenceStateValue.MISSED ? entry.state : OccurrenceStateValue.OVERDUE,
@@ -336,6 +362,8 @@ export class RoutineService {
     private readonly templateService: RoutineTemplateService,
     private readonly countRoutineRowsUseCase: CountRoutineRowsUseCase,
     private readonly expense: RoutineTaskExpenseService,
+    private readonly pointsService: RoutinePointsService,
+    private readonly getPointsRequestsToAnswerUseCase: GetPointsRequestsToAnswerUseCase,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -494,6 +522,8 @@ export class RoutineService {
         (item) => item.task.id,
       ),
     );
+    // Spec 189 FR 9, 22: ONE read for the families with points on and the requests the viewer can answer (none without a family).
+    const points = await this.pointsContext(userId, accessibleOwners, clock.today);
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -514,22 +544,28 @@ export class RoutineService {
     return {
       date: day.date,
       items: day.items.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
       ),
       previous: day.previous.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
       ),
       previousTotal: day.previousTotal,
       rooms: roomsInUse([...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals]),
       routines,
-      summary: { ...day.summary, incomingRequests: day.incomingRequests },
+      summary: {
+        ...day.summary,
+        incomingRequests: day.incomingRequests,
+        ...(points.enabled.size === 0
+          ? {}
+          : { pointsRequestsToAnswer: points.context.requestsToAnswer }),
+      },
       timeZone,
       today: clock.today,
       upcoming: day.upcoming.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
       ),
       weekGoals: day.weekGoals.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans),
+        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
       ),
     };
   }
@@ -593,6 +629,7 @@ export class RoutineService {
       accessibleOwners,
     );
     const plans = await this.planSummaries(data.pending.map((item) => item.task.id));
+    const points = await this.pointsContext(userId, accessibleOwners, data.today);
     const routines: HomeApiType['routines'] = {};
 
     for (const item of [...data.pending, ...data.weekGoals]) {
@@ -605,6 +642,7 @@ export class RoutineService {
       hasRoutines: data.hasRoutines,
       pending: data.pending.map((item) => {
         const time = item.task.time;
+        const itemPoints = pointsOf(item.task, null, points.enabled);
 
         return {
           anyMember: item.task.routine.ownerType === OwnerType.FAMILY && item.ownerUserId === null,
@@ -613,6 +651,7 @@ export class RoutineService {
           expensePlan: plans.get(item.task.id) ?? null,
           name: item.task.name,
           ownerUserId: item.ownerUserId,
+          ...(itemPoints === undefined ? {} : { points: itemPoints }),
           roomId: item.task.room?.id ?? null,
           routineId: item.task.routineId,
           state: item.state === OccurrenceStateValue.OVERDUE ? 'OVERDUE' : 'PENDING',
@@ -624,6 +663,15 @@ export class RoutineService {
         };
       }),
       pendingTotal: data.pendingTotal,
+      // Spec 189 FR 24: absent when no readable family has points on.
+      ...(points.enabled.size === 0
+        ? {}
+        : {
+            points: {
+              families: points.context.families,
+              requestsToAnswer: points.context.requestsToAnswer,
+            },
+          }),
       rooms: roomsInUse([...data.pending, ...data.weekGoals]),
       routines,
       summary: data.summary,
@@ -748,6 +796,7 @@ export class RoutineService {
       accessibleOwners,
     );
     const plans = await this.planSummaries(week.items.map((item) => item.task.id));
+    const points = await this.pointsContext(userId, accessibleOwners, clock.today);
     const routines: WeekApiType['routines'] = {};
 
     for (const [id, routine] of week.routines) {
@@ -769,7 +818,7 @@ export class RoutineService {
       alerts: week.alerts.map(toAlertOutput),
       days: week.days,
       items: week.items.map((item) => ({
-        ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans),
+        ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans, points.enabled),
         rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
       })),
       people: people.map((person) => ({
@@ -969,6 +1018,7 @@ export class RoutineService {
       accessibleOwners,
     );
     const plans = await this.planSummaries(listed.map((entry) => entry.task.id));
+    const points = await this.pointsContext(userId, accessibleOwners, clock.today);
     const routines: OverdueApiType['routines'] = {};
 
     for (const [id, routine] of data.routines) {
@@ -991,10 +1041,10 @@ export class RoutineService {
       counts: { ...data.counts, byUser, unassigned },
       markWindowStart: data.markWindowStart,
       missed: data.missed.map((entry) =>
-        toOverdueItemOutput(entry, owner(entry), snapshots, plans),
+        toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
       ),
       overdue: data.overdue.map((entry) =>
-        toOverdueItemOutput(entry, owner(entry), snapshots, plans),
+        toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
       ),
       people: people.map((person) => ({
         kind: person.kind as RoutineWeekPersonKind.MEMBER | RoutineWeekPersonKind.VIEWER,
@@ -1292,6 +1342,11 @@ export class RoutineService {
         taskId,
         userId,
       } as never);
+      // Spec 189 FR 19: the write that crossed the goal tells every member, once, in this transaction.
+      if (occurrence.goalReached) {
+        await this.pointsService.notifyGoalReached(userId, occurrence.goalReached, new Date());
+      }
+
       const { stock } = occurrence;
       const applied = await this.stock.applyMark({
         accessibleOwners,
@@ -1326,7 +1381,15 @@ export class RoutineService {
           snapshots,
         }),
         ...(expense ? { expense } : {}),
-        item: toOccurrenceOutput(occurrence, undefined, undefined, snapshots, plans),
+        // The stored points of the mark (a family task; absent when none).
+        item: toOccurrenceOutput(
+          occurrence,
+          undefined,
+          undefined,
+          snapshots,
+          plans,
+          new Set([occurrence.task.routine.ownerId]),
+        ),
         ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
         ...(applied.restored === null ? {} : { restored: toRestoredOutput(applied.restored) }),
       };
@@ -1629,8 +1692,10 @@ export class RoutineService {
       },
       timeZone: preferences.timeZone,
       // Spec 183: the report push belongs to the owner, not to one routine: the routine modal never lists it.
+      // Spec 189: the points push belongs to the family, not to one routine: the routine modal never lists it either.
       types: NOTIFICATION_TYPE_GROUPS.ROUTINE.filter(
-        (type): type is Exclude<typeof type, 'ROUTINE_REPORT'> => type !== 'ROUTINE_REPORT',
+        (type): type is Exclude<typeof type, 'ROUTINE_POINTS' | 'ROUTINE_REPORT'> =>
+          type !== 'ROUTINE_REPORT' && type !== 'ROUTINE_POINTS',
       ).map((type) => ({
         enabled: !disabledTypes.includes(type),
         type,
@@ -1732,6 +1797,21 @@ export class RoutineService {
     }
 
     await this.createEventNoticesUseCase.execute({ events: items, now });
+  }
+
+  // Spec 189 FR 9, 22, 24: the families with points on (the user's readable ones) and the requests the viewer can answer, in ONE read.
+  private async pointsContext(
+    userId: string,
+    accessibleOwners: OwnerAccess[],
+    today: string,
+  ): Promise<{ context: PointsContext; enabled: ReadonlySet<string> }> {
+    const context = await this.getPointsRequestsToAnswerUseCase.execute({
+      accessibleOwners,
+      today,
+      userId,
+    });
+
+    return { context, enabled: new Set(context.families.map((family) => family.familyId)) };
   }
 
   // The display name of one user (never the e-mail); empty when the user is gone.

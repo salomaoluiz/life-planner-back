@@ -25,6 +25,7 @@ import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-ca
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { DeleteRoutinePointsByFamilyUseCase } from '@routine/application/use-case/DeleteRoutinePointsByFamilyUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
 import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -57,6 +58,7 @@ export class FamilyService {
     private readonly deleteFinanceDataByOwnerUseCase: DeleteFinanceDataByOwnerUseCase,
     private readonly deleteTripsByOwnerUseCase: DeleteTripsByOwnerUseCase,
     private readonly deleteRoutinesByOwnerUseCase: DeleteRoutinesByOwnerUseCase,
+    private readonly deleteRoutinePointsByFamilyUseCase: DeleteRoutinePointsByFamilyUseCase,
     private readonly deleteRoutineTemplatesByOwnerUseCase: DeleteRoutineTemplatesByOwnerUseCase,
     private readonly triggerTripAttachmentSweepUseCase: TriggerTripAttachmentSweepUseCase,
     private readonly deletePlaceCategoriesByOwnerUseCase: DeletePlaceCategoriesByOwnerUseCase,
@@ -157,6 +159,8 @@ export class FamilyService {
     await this.purgeActivityByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
     // Spec 143 section 4: the trips of the deleted family go with it (they never block the delete).
     await this.deleteTripsByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
+    // Spec 189 section 4: its rewards, redemptions and points settings go before the routines.
+    await this.deleteRoutinePointsByFamilyUseCase.execute({ familyId });
     // Spec 173 section 4: its routines (tasks and assignees cascade) go with it and never block the delete.
     await this.deleteRoutinesByOwnerUseCase.execute({ owner: OwnerType.FAMILY, ownerId: familyId });
     // Spec 184: its routine templates (tasks cascade) go with it.

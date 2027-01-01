@@ -192,6 +192,7 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
         : null,
       markedBy: row.marked_by?.name ?? null,
       note: row.note,
+      points: row.points,
       routine: row.task.routine.name,
       skipReason: row.skip_reason,
       skipReasonKey: row.skip_reason_key,
@@ -327,8 +328,89 @@ async function routineTurnOverride(
   };
 }
 
+// Spec 189 FR 26: the switch and the monthly goal of a family (the id is the family id).
+async function routinePointsSettings(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.routinePointsSettings.findUnique({
+    include: { family: { select: { name: true } } },
+    where: { family_id: id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.family_id,
+    entityType: ActivityEntityType.ROUTINE_POINTS_SETTINGS,
+    fields: {
+      enabled: row.enabled,
+      goalPoints: row.goal_points,
+      goalReward: row.goal_reward,
+    },
+    label: row.family.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, 'FAMILY', row.family_id)],
+  };
+}
+// Spec 189 FR 26: name, points, description and whether a reward is archived.
+async function routineReward(client: PrismaClient, id: string): Promise<ActivitySnapshot | null> {
+  const row = await client.routineReward.findUnique({ where: { id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_REWARD,
+    fields: {
+      archived: row.archived_at !== null,
+      description: row.description,
+      name: row.name,
+      points: row.points,
+    },
+    label: row.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, 'FAMILY', row.family_id)],
+  };
+}
+// Spec 189 FR 26: the reward, its points, the status and who asked and answered (snapshot names, never e-mails).
+async function routineRewardRedemption(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.routineRewardRedemption.findUnique({ where: { id } });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_REWARD_REDEMPTION,
+    fields: {
+      note: row.note,
+      points: row.points,
+      refuseReason: row.refuse_reason,
+      requestedBy: row.requested_by_name,
+      resolvedBy: row.resolved_by_name,
+      reward: row.reward_name,
+      status: row.status,
+    },
+    label: row.reward_name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, 'FAMILY', row.family_id)],
+  };
+}
+
 export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ROUTINE]: routine,
+  [ActivityEntityType.ROUTINE_POINTS_SETTINGS]: routinePointsSettings,
+  [ActivityEntityType.ROUTINE_REWARD]: routineReward,
+  [ActivityEntityType.ROUTINE_REWARD_REDEMPTION]: routineRewardRedemption,
   [ActivityEntityType.ROUTINE_ROOM]: routineRoom,
   [ActivityEntityType.ROUTINE_SWAP_REQUEST]: routineSwapRequest,
   [ActivityEntityType.ROUTINE_TASK]: routineTask,

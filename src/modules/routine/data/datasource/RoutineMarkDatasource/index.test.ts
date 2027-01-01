@@ -436,6 +436,7 @@ describe('RoutineMarkDatasource', () => {
       marked_at: write.markedAt,
       marked_by_id: 'u1',
       note: null,
+      points: null,
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',

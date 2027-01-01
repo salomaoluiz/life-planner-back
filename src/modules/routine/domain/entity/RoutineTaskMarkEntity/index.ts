@@ -19,6 +19,8 @@ export interface RoutineTaskMarkEntity {
   markedById: null | string;
   // Spec 185: optional note of a DONE mark.
   note: null | string;
+  // Spec 189: the points this DONE mark earned its done_by (null: none).
+  points: null | number;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
   // Spec 188: the finance row this DONE created from the task expense plan (null: none), undo deletes only it.

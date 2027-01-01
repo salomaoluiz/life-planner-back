@@ -15,8 +15,11 @@ export const tx = {
   expireOpenRequests: jest.fn(),
   find: jest.fn(),
   findOverride: jest.fn(),
+  findPointsSettings: jest.fn(),
   latest: jest.fn(),
+  markGoalReached: jest.fn(),
   previousTo: jest.fn(),
+  sumFamilyPointsInMonth: jest.fn(),
   upsert: jest.fn(),
 };
 // The order in which the lock and the transaction calls happen.
@@ -34,6 +37,9 @@ beforeEach(async () => {
     return 0;
   });
   tx.findOverride.mockResolvedValue(null);
+  tx.findPointsSettings.mockResolvedValue(null);
+  tx.markGoalReached.mockResolvedValue(true);
+  tx.sumFamilyPointsInMonth.mockResolvedValue(0);
   tx.expireOpenRequests.mockResolvedValue(0);
   tx.upsert.mockImplementation(async (write: RoutineMarkWrite) => {
     calls.push('upsert');

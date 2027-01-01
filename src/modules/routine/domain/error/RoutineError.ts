@@ -6,7 +6,7 @@ export class RoutineError extends Error {
   constructor(
     readonly code: RoutineErrorCode,
     message: string = code,
-    readonly details?: Record<string, string>,
+    readonly details?: Record<string, number | string>,
   ) {
     super(message);
     this.name = 'RoutineError';

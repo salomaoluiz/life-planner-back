@@ -21,7 +21,12 @@ import {
   RoutineScheduleMode,
   RoutineStockMode,
 } from '@routine/domain/enum';
-import { IRoutineMarkRepository, MarkTx, RoutineMarkWrite } from '@routine/domain/repository';
+import {
+  GoalReached,
+  IRoutineMarkRepository,
+  MarkTx,
+  RoutineMarkWrite,
+} from '@routine/domain/repository';
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { anchorOf } from '@routine/domain/service/FloatingSchedule';
 import { weekBounds } from '@routine/domain/service/LocalDay';
@@ -41,6 +46,8 @@ import {
 import { isOpenOlderAllowed } from '@routine/domain/service/MarkScope';
 import { hasOwner, ownerKey, ownerOn } from '@routine/domain/service/OccurrenceOwner';
 import { occurrenceState } from '@routine/domain/service/OccurrenceState';
+import { forWeight } from '@routine/domain/service/RoutinePoints';
+import { crossed, monthOf } from '@routine/domain/service/RoutinePointsGoal';
 import { isDueOn, openDateOf, weekTarget } from '@routine/domain/service/RoutineSchedule';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -55,6 +62,7 @@ import { validate } from '@shared/infra/validation';
 // Spec 188: `previousMark` is the mark the write replaced (its status, done day and the finance row it created): the API layer
 // reverts that row when the write changes what the mark means (DONE -> SKIPPED, another done day). Null on a first write.
 export type MarkedOccurrence = {
+  goalReached?: GoalReached;
   nextDueDate?: null | string;
   previousMark: null | PreviousMark;
   stock: MarkStockOutcome;
@@ -209,11 +217,27 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
           stockMode: task.stockMode,
         });
         const kept = floating && sameDone && input.doneOn === undefined ? existing : null;
+        // Spec 189 FR 5: only a DONE of a family task earns points, and only while the family's points are on at write time. A DONE
+        // written again keeps what the mark already earned (a note edit or another doer: the points follow `done_by_id`, they are
+        // never recomputed, so a weight change later and a switch turned on later change nothing).
+        const settings =
+          done && routine.owner === OwnerType.FAMILY
+            ? await tx.findPointsSettings(routine.ownerId)
+            : null;
+        let points: null | number = null;
+
+        if (done && sameDone) {
+          points = existing.points;
+        } else if (done && settings?.enabled) {
+          points = forWeight(write.weight, task.weight);
+        }
+
         const mark = await tx.upsert({
           ...write,
           doneById: kept && explicitDoneBy === undefined ? kept.doneById : write.doneById,
           doneOn,
           note: note === undefined ? keptNote : note,
+          points,
           stockGestureId: consumption.gestureId,
           turnUserId,
         });
@@ -221,11 +245,22 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         // Spec 177 FR 10: marking (or skipping) closes the OPEN requests that hold this occurrence.
         await tx.expireOpenRequests(task.id, input.dueDate);
 
+        // Spec 189 FR 19: the write that crosses the goal stores the month reached (once, a conditional UPDATE) and reports it.
+        const goalReached = await this.goalCrossed({
+          doneOn: mark.doneOn,
+          dueDate: input.dueDate,
+          familyId: routine.ownerId,
+          points,
+          settings,
+          taskId: task.id,
+          tx,
+        });
         // The latest mark after the write: the new one unless it is older than the latest (a note edit).
         const after = latest !== null && latest.dueDate > mark.dueDate ? latest : mark;
 
         return {
           consumption,
+          goalReached,
           mark,
           others,
           overrides,
@@ -257,6 +292,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
       return {
         canRequest: false,
         dueDate: input.dueDate,
+        ...(result.goalReached ? { goalReached: result.goalReached } : {}),
         mark: result.mark,
         missedOn: null,
         previousMark: result.previousMark,
@@ -281,6 +317,61 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });
+  }
+
+  // Spec 189 FR 19: the month total before this mark's points and after; crossing the goal (once per month) is reported.
+  private async goalCrossed(args: {
+    doneOn: string;
+    dueDate: string;
+    familyId: string;
+    points: null | number;
+    settings: {
+      enabled: boolean;
+      goalPoints: null | number;
+      goalReachedMonth: null | string;
+      goalReward: null | string;
+    } | null;
+    taskId: string;
+    tx: MarkTx;
+  }): Promise<GoalReached | undefined> {
+    const { points, settings, tx } = args;
+
+    if (
+      points === null ||
+      !settings?.enabled ||
+      settings.goalPoints === null ||
+      settings.goalReward === null
+    ) {
+      return undefined;
+    }
+
+    const month = monthOf(args.doneOn);
+    const before = await tx.sumFamilyPointsInMonth(args.familyId, month, {
+      dueDate: args.dueDate,
+      taskId: args.taskId,
+    });
+    const earned = before + points;
+
+    if (
+      !crossed({
+        after: earned,
+        before,
+        goalPoints: settings.goalPoints,
+        month,
+        reachedMonth: settings.goalReachedMonth,
+      }) ||
+      !(await tx.markGoalReached(args.familyId, month))
+    ) {
+      return undefined;
+    }
+
+    return {
+      earned,
+      familyId: args.familyId,
+      goalPoints: settings.goalPoints,
+      month,
+      reward: settings.goalReward,
+    };
   }
 
   // Spec 185 FR 11: the day a floating DONE counts from: the body's `doneOn` (checked against the mark before), the stored one on

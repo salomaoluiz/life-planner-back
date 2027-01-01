@@ -23,6 +23,32 @@ const owners = [
 ];
 
 describe('RoutineAccess', () => {
+  it('SHOULD answer 403 for an own reward request AND 409 for a taken name OR a closed request (spec 189)', async () => {
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.NOT_ALLOWED_OWN_REQUEST);
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.REWARD_NAME_TAKEN);
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.REDEMPTION_NOT_OPEN);
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      withRoutineErrors(async () => {
+        throw new RoutineError(RoutineErrorCode.NOT_ENOUGH_POINTS, 'no', { available: 220 });
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ details: { available: 220 } }),
+      status: 422,
+    });
+  });
+
   it('SHOULD turn a RoutineError into a 422 with its code AND pass other errors', async () => {
     await expect(
       withRoutineErrors(async () => {

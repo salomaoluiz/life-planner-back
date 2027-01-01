@@ -217,11 +217,24 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
         },
         findOverrides: async (id, dueDates) =>
           (await unit.findOverrides(id, dueDates)).map(toOverrideEntity),
+        findPointsSettings: async (familyId) => {
+          const row = await unit.findPointsSettings(familyId);
+
+          return row
+            ? {
+                enabled: row.enabled,
+                goalPoints: row.goal_points,
+                goalReachedMonth: row.goal_reached_month,
+                goalReward: row.goal_reward,
+              }
+            : null;
+        },
         latest: async (id) => {
           const row = await unit.latest(id);
 
           return row ? toFloatingMark(row) : null;
         },
+        markGoalReached: async (familyId, month) => unit.markGoalReached(familyId, month),
         previousTo: async (id, dueDate) => {
           const row = await unit.previousTo(id, dueDate);
 
@@ -229,6 +242,8 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
         },
         setExpenseRow: async (id, dueDate, expenseRowId) =>
           unit.setExpenseRow(id, dueDate, expenseRowId),
+        sumFamilyPointsInMonth: async (familyId, month, except) =>
+          unit.sumFamilyPointsInMonth(familyId, month, except),
         upsert: async (write) => toMarkEntity(await unit.upsert(write)),
       }),
     );

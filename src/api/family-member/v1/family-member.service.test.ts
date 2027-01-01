@@ -218,6 +218,18 @@ describe('delete', () => {
     });
   });
 
+  it('SHOULD cancel the open reward requests of the removed user in the same transaction (spec 189)', async () => {
+    await setup.delete(mocks.userId, 'member-id');
+
+    expect(mocks.cancelMemberRedemptions.execute).toHaveBeenCalledWith({
+      familyId: mocks.familyId,
+      userId: mocks.otherUserId,
+    });
+    expect(mocks.runInTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.cancelMemberRedemptions.execute.mock.invocationCallOrder[0],
+    );
+  });
+
   it('SHOULD run the routine cleanup of the leaver inside ONE transaction (spec 177)', async () => {
     await setup.delete(mocks.userId, 'member-id');
 

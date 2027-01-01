@@ -16,6 +16,7 @@ import { UnlinkUserRowsFromFamilyRoutinesUseCase } from '@finance/application/us
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { CancelMemberRedemptionsUseCase } from '@routine/application/use-case/CancelMemberRedemptionsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { Database } from '@shared/infra/db/Database';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
@@ -72,6 +73,7 @@ const convertTravelersMock = { execute: jest.fn().mockResolvedValue(0) };
 const unlinkTripRowsMock = { execute: jest.fn().mockResolvedValue(0) };
 const unlinkRoutineRowsMock = { execute: jest.fn().mockResolvedValue({ unlinked: 0 }) };
 const removeRoutineAssigneesMock = { execute: jest.fn().mockResolvedValue(0) };
+const cancelMemberRedemptionsMock = { execute: jest.fn().mockResolvedValue(0) };
 const runInTransactionMock = jest.fn(async (work: () => Promise<unknown>) => work());
 const detachTagCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFamilyMemberUseCaseMock = { execute: jest.fn() };
@@ -122,6 +124,7 @@ beforeEach(async () => {
       { provide: UnlinkUserRowsFromFamilyTripsUseCase, useValue: unlinkTripRowsMock },
       { provide: UnlinkUserRowsFromFamilyRoutinesUseCase, useValue: unlinkRoutineRowsMock },
       { provide: RemoveRoutineAssigneesByMemberUseCase, useValue: removeRoutineAssigneesMock },
+      { provide: CancelMemberRedemptionsUseCase, useValue: cancelMemberRedemptionsMock },
       {
         provide: RemoveFamilyAccountFavoritesUseCase,
         useValue: removeFamilyAccountFavoritesMock,
@@ -150,6 +153,7 @@ const mocks = {
   addFamilyToCategoryScopes: addFamilyToCategoryScopesMock,
   addFamilyToTagScopes: addFamilyToTagScopesMock,
   caller: callerMock,
+  cancelMemberRedemptions: cancelMemberRedemptionsMock,
   convertTravelers: convertTravelersMock,
   deleteFamilyMemberUseCase: deleteFamilyMemberUseCaseMock,
   detachCategoryCreator: detachCategoryCreatorMock,

@@ -186,6 +186,18 @@ it('SHOULD re-anchor their rotations in EVERY family before the purge AND before
   expect(lastRoutine).toBeLessThan(mocks.deleteUser.execute.mock.invocationCallOrder[0]);
 });
 
+it('SHOULD drop their open reward requests before the purge AND the user row (spec 189)', async () => {
+  await setup.deleteAccount(mocks.userId, input);
+
+  expect(mocks.deleteUserRedemptions.execute).toHaveBeenCalledWith({ userId: mocks.userId });
+  expect(mocks.deleteUserRedemptions.execute.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.purges.finance.execute.mock.invocationCallOrder[0],
+  );
+  expect(mocks.deleteUserRedemptions.execute.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.deleteUser.execute.mock.invocationCallOrder[0],
+  );
+});
+
 it('SHOULD run the routine cleanup of every family inside its own transaction (spec 177)', async () => {
   await setup.deleteAccount(mocks.userId, input);
 

@@ -119,6 +119,7 @@ const TypesApiSchema = z.object({
   MARKET_DATA_SOURCE: z.boolean(),
   ROUTINE_ALERT: z.boolean(),
   ROUTINE_DAY: z.boolean(),
+  ROUTINE_POINTS: z.boolean(),
   ROUTINE_REMINDER: z.boolean(),
   ROUTINE_REPORT: z.boolean(),
   ROUTINE_SWAP: z.boolean(),

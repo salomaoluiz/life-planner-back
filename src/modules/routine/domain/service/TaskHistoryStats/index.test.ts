@@ -23,6 +23,7 @@ function entity(
     markedAt: new Date('2026-12-20T10:00:00.000Z'),
     markedById: 'u1',
     note: null,
+    points: null,
     skipReason: null,
     skipReasonKey: null,
     status: RoutineMarkStatus.DONE,

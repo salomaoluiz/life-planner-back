@@ -58,6 +58,11 @@ model User {
   routine_swaps_targeted          RoutineSwapRequest[]           @relation("RoutineSwapTarget")
   routine_swaps_resolved          RoutineSwapRequest[]           @relation("RoutineSwapResolver")
   routine_swap_dismissals         RoutineSwapRequestDismissal[]
+  routine_points_enabled          RoutinePointsSettings[]        @relation("RoutinePointsEnabledBy")
+  routine_points_goals            RoutinePointsSettings[]        @relation("RoutinePointsGoalBy")
+  routine_rewards_created         RoutineReward[]
+  routine_redemptions_requested   RoutineRewardRedemption[]     @relation("RoutineRedemptionRequester")
+  routine_redemptions_resolved    RoutineRewardRedemption[]      @relation("RoutineRedemptionResolver")
   routine_overrides_owned         RoutineTaskTurnOverride[]      @relation("RoutineOverrideUser")
   routine_overrides_previous      RoutineTaskTurnOverride[]      @relation("RoutineOverridePrevious")
   routine_notice_mutes            RoutineNoticeMute[]
@@ -100,6 +105,9 @@ model Family {
   members                  FamilyMember[]
   notification_preferences NotificationFamilyPreference[]
   routine_swap_requests    RoutineSwapRequest[]
+  routine_points_settings  RoutinePointsSettings?
+  routine_rewards          RoutineReward[]
+  routine_redemptions      RoutineRewardRedemption[]
 
   @@index([owner_id])
   @@map("families")
@@ -2077,6 +2085,7 @@ enum NotificationType {
   ROUTINE_DAY
   ROUTINE_ALERT
   ROUTINE_REPORT
+  ROUTINE_POINTS
 }
 
 enum NotificationKind {
@@ -2303,6 +2312,9 @@ enum ActivityEntityType {
   ROUTINE_TURN_OVERRIDE
   ROUTINE_TEMPLATE
   ROUTINE_ROOM
+  ROUTINE_POINTS_SETTINGS
+  ROUTINE_REWARD
+  ROUTINE_REWARD_REDEMPTION
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3841,6 +3853,8 @@ model RoutineTaskMark {
   stock_gesture_id String?           @db.Uuid
   // Spec 188: the finance row this DONE mark created from the task expense plan (undo deletes only that row).
   expense_row_id  String?
+  // Spec 189: the points this DONE mark earned its done_by (5/10/20/35/50, CHECK in the migration); null when points were off.
+  points          Int?               @db.SmallInt
   created_at      DateTime           @default(now()) @db.Timestamptz(6)
   updated_at      DateTime           @updatedAt @db.Timestamptz(6)
 
@@ -3855,6 +3869,7 @@ model RoutineTaskMark {
   @@index([done_by_id])
   @@index([marked_by_id])
   @@index([turn_user_id])
+  // Spec 189: partial index in the migration: (done_by_id, done_on) WHERE points IS NOT NULL.
   @@map("routine_task_marks")
 }
 
@@ -4025,4 +4040,82 @@ model RoutineNoticeMute {
   @@id([routine_id, user_id])
   @@index([user_id])
   @@map("routine_notice_mutes")
+}
+
+// Spec 189: the states of a reward request.
+enum RoutineRedemptionStatus {
+  REQUESTED
+  CONFIRMED
+  REFUSED
+  CANCELLED
+}
+
+// Spec 189: the per-family points switch and monthly goal (no row = off). CHECKs in the migration.
+model RoutinePointsSettings {
+  family_id           String    @id
+  enabled             Boolean   @default(false)
+  enabled_at          DateTime? @db.Timestamptz(6)
+  enabled_by_id       String?
+  goal_points         Int?
+  goal_reward         String?   @db.VarChar(80)
+  goal_updated_by_id  String?
+  goal_updated_at     DateTime? @db.Timestamptz(6)
+  goal_reached_month  String?   @db.Char(7)
+  updated_at          DateTime  @updatedAt @db.Timestamptz(6)
+
+  family          Family @relation(fields: [family_id], references: [id], onDelete: Cascade)
+  enabled_by      User?  @relation("RoutinePointsEnabledBy", fields: [enabled_by_id], references: [id], onDelete: SetNull)
+  goal_updated_by User?  @relation("RoutinePointsGoalBy", fields: [goal_updated_by_id], references: [id], onDelete: SetNull)
+
+  @@map("routine_points_settings")
+}
+
+// Spec 189: a reward the family agreed on; delete = archive. Partial unique (family_id, name_key) WHERE archived_at IS NULL in the migration.
+model RoutineReward {
+  id            String    @id @default(uuid())
+  family_id     String
+  name          String    @db.VarChar(60)
+  name_key      String    @db.VarChar(60)
+  points        Int
+  description   String?   @db.VarChar(200)
+  position      Int
+  created_by_id String?
+  archived_at   DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+
+  family      Family                    @relation(fields: [family_id], references: [id], onDelete: Cascade)
+  created_by  User?                     @relation(fields: [created_by_id], references: [id], onDelete: SetNull)
+  redemptions RoutineRewardRedemption[]
+
+  @@index([family_id, archived_at])
+  @@map("routine_rewards")
+}
+
+// Spec 189: a request for a reward (points reserved while REQUESTED, spent when CONFIRMED). Snapshots survive edits and user deletion.
+model RoutineRewardRedemption {
+  id                String                  @id @default(uuid())
+  family_id         String
+  reward_id         String?
+  reward_name       String                  @db.VarChar(60)
+  points            Int
+  requested_by_id   String?
+  requested_by_name String                  @db.VarChar(120)
+  note              String?                 @db.VarChar(200)
+  status            RoutineRedemptionStatus
+  resolution        String?                 @db.VarChar(20)
+  resolved_by_id    String?
+  resolved_by_name  String?                 @db.VarChar(120)
+  refuse_reason     String?                 @db.VarChar(200)
+  resolved_at       DateTime?               @db.Timestamptz(6)
+  created_at        DateTime                @default(now()) @db.Timestamptz(6)
+
+  family       Family         @relation(fields: [family_id], references: [id], onDelete: Cascade)
+  reward       RoutineReward? @relation(fields: [reward_id], references: [id], onDelete: SetNull)
+  requested_by User?          @relation("RoutineRedemptionRequester", fields: [requested_by_id], references: [id], onDelete: SetNull)
+  resolved_by  User?          @relation("RoutineRedemptionResolver", fields: [resolved_by_id], references: [id], onDelete: SetNull)
+
+  @@index([family_id, status, created_at(sort: Desc)])
+  @@index([requested_by_id, created_at(sort: Desc), id])
+  @@map("routine_reward_redemptions")
 }

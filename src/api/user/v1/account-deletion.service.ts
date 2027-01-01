@@ -8,6 +8,7 @@ import { RemoveUserFromFamiliesUseCase } from '@family/application/use-case/Remo
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
+import { DeleteUserRedemptionsUseCase } from '@routine/application/use-case/DeleteUserRedemptionsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -25,6 +26,7 @@ export class AccountDeletionService {
     private readonly db: Database,
     private readonly convertMemberTravelersToGuestsUseCase: ConvertMemberTravelersToGuestsUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
+    private readonly deleteUserRedemptionsUseCase: DeleteUserRedemptionsUseCase,
     private readonly detachCategoryCreatorFromFamilyUseCase: DetachCategoryCreatorFromFamilyUseCase,
     private readonly detachTagCreatorFromFamilyUseCase: DetachTagCreatorFromFamilyUseCase,
     private readonly getNotificationPreferencesUseCase: GetNotificationPreferencesUseCase,
@@ -53,6 +55,8 @@ export class AccountDeletionService {
     // Spec 175 FR 15: the day of the leaving user (their preferences still exist: the user row goes last).
     const { preferences } = await this.getNotificationPreferencesUseCase.execute({ userId });
     const today = clockIn(resolveTimeZone(preferences.timeZone), new Date()).today;
+    // Spec 189 section 4: their open reward requests go first, so the closed ones keep their snapshot names with null ids.
+    await this.deleteUserRedemptionsUseCase.execute({ userId });
     for (const familyId of memberFamilyIds) {
       await this.detachCategoryCreatorFromFamilyUseCase.execute({ familyId, userId });
       // Spec 043 §4: same for their All tags.

@@ -26,6 +26,8 @@ export function toMarkData(write: RoutineMarkWrite) {
     // Spec 188: undefined leaves the stored row alone, null clears it.
     ...(write.expenseRowId === undefined ? {} : { expense_row_id: write.expenseRowId }),
     ...(write.stockGestureId === undefined ? {} : { stock_gesture_id: write.stockGestureId }),
+    // Spec 189: a replace always writes the points (null for SKIPPED, personal and switch-off marks).
+    points: write.points ?? null,
     weight: write.weight,
   };
 }
@@ -43,6 +45,7 @@ export function toMarkEntity(row: MarkRow): RoutineTaskMarkEntity {
     markedAt: row.marked_at,
     markedById: row.marked_by_id,
     note: row.note,
+    points: row.points,
     skipReason: row.skip_reason,
     skipReasonKey: row.skip_reason_key as null | RoutineSkipReasonKey,
     status: row.status as RoutineMarkStatus,

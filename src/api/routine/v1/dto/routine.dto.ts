@@ -365,6 +365,8 @@ const OccurrenceApiSchema = z.strictObject({
   override: OccurrenceOverrideApiSchema.nullable(),
   // Spec 177 FR 1: the stored turn of a mark first, else the override, the rotation turn or the single assignee.
   ownerUserId: z.string().nullable(),
+  // Spec 189: the points of a family occurrence with points on (the stored ones when marked); absent otherwise.
+  points: z.number().int().optional(),
   request: OccurrenceRequestApiSchema.nullable(),
   // Spec 185: the room of the task.
   roomId: z.uuid().nullable(),
@@ -419,6 +421,8 @@ const DayApiSchema = z.strictObject({
     due: z.number().int(),
     // Spec 177: OPEN, not expired requests the viewer can accept or refuse.
     incomingRequests: z.number().int(),
+    // Spec 189 FR 22: open reward requests of other members of families with points on (absent when none has points on).
+    pointsRequestsToAnswer: z.number().int().optional(),
     // Spec 185: tasks flagged as maintenance with an OVERDUE occurrence in the loaded data (the menu badge).
     maintenanceOverdue: z.number().int(),
     // Spec 179: the viewer's own OVERDUE occurrences (the badge of the Today item), today's late ones included.
@@ -443,6 +447,8 @@ const HomeApiSchema = z.strictObject({
       expensePlan: ExpensePlanSummaryApiSchema.nullable(),
       name: z.string(),
       ownerUserId: z.string().nullable(),
+      // Spec 189: what marking the row earns (a family task with points on).
+      points: z.number().int().optional(),
       roomId: z.uuid().nullable(),
       routineId: z.string(),
       state: z.enum(['PENDING', 'OVERDUE']),
@@ -455,6 +461,25 @@ const HomeApiSchema = z.strictObject({
     }),
   ),
   pendingTotal: z.number().int(),
+  // Spec 189 FR 24: the goal line and the requests to answer; absent when no readable family has points on.
+  points: z
+    .strictObject({
+      families: z.array(
+        z.strictObject({
+          familyId: z.string(),
+          goal: z
+            .strictObject({
+              earned: z.number().int(),
+              points: z.number().int(),
+              reached: z.boolean(),
+              reward: z.string(),
+            })
+            .optional(),
+        }),
+      ),
+      requestsToAnswer: z.number().int(),
+    })
+    .optional(),
   rooms: z.array(RoomRefApiSchema),
   routines: z.record(
     z.string(),
@@ -671,6 +696,8 @@ const OverdueItemApiSchema = z.strictObject({
   missedOn: DaySchema.nullable(),
   override: OccurrenceOverrideApiSchema.nullable(),
   ownerUserId: z.string().nullable(),
+  // Spec 189: what marking the item earns (a family task with points on).
+  points: z.number().int().optional(),
   roomId: z.uuid().nullable(),
   routineId: z.uuid(),
   state: z.enum([OccurrenceStateValue.MISSED, OccurrenceStateValue.OVERDUE]),

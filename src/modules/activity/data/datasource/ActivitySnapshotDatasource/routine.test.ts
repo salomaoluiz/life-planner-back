@@ -220,6 +220,7 @@ describe('routine mark snapshots', () => {
     id: 'm-1',
     marked_by: { name: 'Ana' },
     note: 'Changed the filter',
+    points: 20,
     skip_reason: null,
     skip_reason_key: null,
     status: 'DONE',
@@ -244,6 +245,7 @@ describe('routine mark snapshots', () => {
         expense: { date: '2027-03-12', value: 35000 },
         markedBy: 'Ana',
         note: 'Changed the filter',
+        points: 20,
         routine: 'House',
         status: 'DONE',
         task: 'Trash',
@@ -456,5 +458,93 @@ describe('routine room snapshots', () => {
       owners: [{ ownerId: 'f-1', ownerName: 'Family', ownerType: 'FAMILY' }],
     });
     await expect(reader(null).read(ActivityEntityType.ROUTINE_ROOM, 'x')).resolves.toBeNull();
+  });
+});
+
+describe('routine points snapshots (spec 189)', () => {
+  function pointsReader(client: Record<string, unknown>) {
+    return new ActivitySnapshotDatasource({
+      client: {
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+        ...client,
+      },
+    } as unknown as Database);
+  }
+
+  it('SHOULD describe the points settings of a family AND answer null when there is no row', async () => {
+    const found = pointsReader({
+      routinePointsSettings: {
+        findUnique: jest.fn().mockResolvedValue({
+          enabled: true,
+          family: { name: 'Family' },
+          family_id: 'f-1',
+          goal_points: 1500,
+          goal_reward: 'Dinner out',
+        }),
+      },
+    });
+
+    await expect(
+      found.read(ActivityEntityType.ROUTINE_POINTS_SETTINGS, 'f-1'),
+    ).resolves.toMatchObject({
+      entityId: 'f-1',
+      fields: { enabled: true, goalPoints: 1500, goalReward: 'Dinner out' },
+      label: 'Family',
+      owners: [{ ownerId: 'f-1', ownerType: 'FAMILY' }],
+    });
+    await expect(
+      pointsReader({
+        routinePointsSettings: { findUnique: jest.fn().mockResolvedValue(null) },
+      }).read(ActivityEntityType.ROUTINE_POINTS_SETTINGS, 'x'),
+    ).resolves.toBeNull();
+  });
+
+  it('SHOULD describe a reward AND a redemption with names only', async () => {
+    const reader2 = pointsReader({
+      routineReward: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            archived_at: new Date('2027-01-02T00:00:00.000Z'),
+            description: null,
+            family_id: 'f-1',
+            id: 'w-1',
+            name: 'Movie',
+            points: 30,
+          })
+          .mockResolvedValueOnce(null),
+      },
+      routineRewardRedemption: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            family_id: 'f-1',
+            id: 'q-1',
+            note: null,
+            points: 30,
+            refuse_reason: null,
+            requested_by_name: 'Ana',
+            resolved_by_name: null,
+            reward_name: 'Movie',
+            status: 'REQUESTED',
+          })
+          .mockResolvedValueOnce(null),
+      },
+    });
+
+    await expect(reader2.read(ActivityEntityType.ROUTINE_REWARD, 'w-1')).resolves.toMatchObject({
+      fields: { archived: true, name: 'Movie', points: 30 },
+      label: 'Movie',
+    });
+    await expect(reader2.read(ActivityEntityType.ROUTINE_REWARD, 'x')).resolves.toBeNull();
+    await expect(
+      reader2.read(ActivityEntityType.ROUTINE_REWARD_REDEMPTION, 'q-1'),
+    ).resolves.toMatchObject({
+      fields: { points: 30, requestedBy: 'Ana', reward: 'Movie', status: 'REQUESTED' },
+      label: 'Movie',
+    });
+    await expect(
+      reader2.read(ActivityEntityType.ROUTINE_REWARD_REDEMPTION, 'x'),
+    ).resolves.toBeNull();
   });
 });

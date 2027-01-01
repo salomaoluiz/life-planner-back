@@ -148,6 +148,15 @@ describe('create', () => {
     });
   });
 
+  it('SHOULD purge the points data of the deleted family before its routines (spec 189)', async () => {
+    await setup.delete(mocks.userId, mocks.familyId);
+
+    expect(mocks.deleteRoutinePoints.execute).toHaveBeenCalledWith({ familyId: mocks.familyId });
+    expect(mocks.deleteRoutinePoints.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteRoutines.execute.mock.invocationCallOrder[0],
+    );
+  });
+
   it('SHOULD delete the routine templates of the deleted family once, after the routines (spec 184)', async () => {
     await setup.delete(mocks.userId, mocks.familyId);
 
