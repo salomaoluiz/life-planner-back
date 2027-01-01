@@ -655,3 +655,23 @@ describe('RoutineMarkDatasource', () => {
     expect(spies.overrideFindMany).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the expense row of a mark (spec 188)', () => {
+  it('SHOULD store and clear the row a DONE mark created by the unique key of the mark', async () => {
+    const datasource = await setup();
+
+    await datasource.withTaskLock('t1', async (unit) => {
+      await unit.setExpenseRow('t1', '2026-12-21', 'row-1');
+      await unit.setExpenseRow('t1', '2026-12-21', null);
+    });
+
+    expect(spies.markUpdateMany).toHaveBeenNthCalledWith(1, {
+      data: { expense_row_id: 'row-1' },
+      where: { due_date: new Date('2026-12-21T00:00:00.000Z'), task_id: 't1' },
+    });
+    expect(spies.markUpdateMany).toHaveBeenNthCalledWith(2, {
+      data: { expense_row_id: null },
+      where: { due_date: new Date('2026-12-21T00:00:00.000Z'), task_id: 't1' },
+    });
+  });
+});

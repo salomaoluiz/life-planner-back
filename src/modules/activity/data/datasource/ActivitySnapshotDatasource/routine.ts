@@ -71,6 +71,20 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
           members: { include: { user: { select: { name: true } } }, orderBy: { position: 'asc' } },
         },
       },
+      // Spec 188: the latest expense plan of the task (a managed series), joined with the task read.
+      finance_recurrences: {
+        orderBy: { created_at: 'desc' },
+        select: {
+          account: { select: { name: true } },
+          credit_card: { select: { title: true } },
+          next_occurrence_date: true,
+          routine_ended_reason: true,
+          status: true,
+          value: true,
+        },
+        take: 1,
+        where: { routine_managed: true },
+      },
       routine: { select: { name: true, owner: true, owner_id: true } },
       // Spec 186: the linked items by name (joined with the task read, no extra statement).
       stock_items: {
@@ -88,6 +102,7 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
 
   // Spec 175 FR 28: the order of the rotation and who starts it, as names.
   const memberNames = (row.rotation?.members ?? []).map((member) => member.user.name);
+  const plan = row.finance_recurrences[0];
 
   return {
     bookingDate: day(row.start_date),
@@ -98,6 +113,16 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       assignees: row.assignees.map((assignee) => assignee.user.name).sort(),
       assignmentMode: row.assignment_mode,
       endDate: day(row.end_date),
+      // Spec 188 FR 17: value, source name and next date of the plan; an ended plan says why (plan removal and end show as changes).
+      expensePlan: plan
+        ? {
+            endedReason: plan.status === 'ENDED' ? plan.routine_ended_reason : null,
+            nextDate: day(plan.next_occurrence_date),
+            source: plan.account?.name ?? plan.credit_card?.title ?? null,
+            status: plan.status,
+            value: plan.value,
+          }
+        : null,
       frequencyInterval: row.frequency_interval,
       frequencyKind: row.frequency_kind,
       frequencyUnit: row.frequency_unit,
@@ -138,6 +163,8 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
   const row = await client.routineTaskMark.findUnique({
     include: {
       done_by: { select: { name: true } },
+      // Spec 188 FR 17: the row the mark created from the task expense plan.
+      expense_row: { select: { date: true, value: true } },
       marked_by: { select: { name: true } },
       task: {
         select: { name: true, routine: { select: { name: true, owner: true, owner_id: true } } },
@@ -160,6 +187,9 @@ async function routineTaskMark(client: PrismaClient, id: string): Promise<Activi
       doneBy: row.done_by?.name ?? null,
       doneOn: day(row.done_on),
       dueDate: day(row.due_date),
+      expense: row.expense_row
+        ? { date: day(row.expense_row.date), value: row.expense_row.value }
+        : null,
       markedBy: row.marked_by?.name ?? null,
       note: row.note,
       routine: row.task.routine.name,

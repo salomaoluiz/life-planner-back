@@ -17,6 +17,7 @@ import { ChangeFinancingTermUseCase } from '@finance/application/use-case/Change
 import { CleanupInboxUseCase } from '@finance/application/use-case/CleanupInboxUseCase';
 import { ComputeCardInvoicesUseCase } from '@finance/application/use-case/ComputeCardInvoicesUseCase';
 import { ConfirmEstimatedAmountsUseCase } from '@finance/application/use-case/ConfirmEstimatedAmountsUseCase';
+import { ConfirmManagedOccurrenceUseCase } from '@finance/application/use-case/ConfirmManagedOccurrenceUseCase';
 import { ConfirmProjectedTransactionUseCase } from '@finance/application/use-case/ConfirmProjectedTransactionUseCase';
 import { ConfirmTransactionAmountUseCase } from '@finance/application/use-case/ConfirmTransactionAmountUseCase';
 import { CountExportTransactionsUseCase } from '@finance/application/use-case/CountExportTransactionsUseCase';
@@ -47,6 +48,7 @@ import { DeleteFinancingEventUseCase } from '@finance/application/use-case/Delet
 import { DeleteFinancingUseCase } from '@finance/application/use-case/DeleteFinancingUseCase';
 import { DeleteGoalUseCase } from '@finance/application/use-case/DeleteGoalUseCase';
 import { DeleteInstallmentPlanUseCase } from '@finance/application/use-case/DeleteInstallmentPlanUseCase';
+import { DeleteManagedOccurrenceRowUseCase } from '@finance/application/use-case/DeleteManagedOccurrenceRowUseCase';
 import { DeleteOccurrenceUseCase } from '@finance/application/use-case/DeleteOccurrenceUseCase';
 import { DeleteRecurrenceUseCase } from '@finance/application/use-case/DeleteRecurrenceUseCase';
 import { DeleteSettlementRowUseCase } from '@finance/application/use-case/DeleteSettlementRowUseCase';
@@ -57,6 +59,7 @@ import { DeleteTransferUseCase } from '@finance/application/use-case/DeleteTrans
 import { DetachCategoryCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachCategoryCreatorFromFamilyUseCase';
 import { DetachTagCreatorFromFamilyUseCase } from '@finance/application/use-case/DetachTagCreatorFromFamilyUseCase';
 import { DiscardInboxItemUseCase } from '@finance/application/use-case/DiscardInboxItemUseCase';
+import { EndManagedRecurrencesUseCase } from '@finance/application/use-case/EndManagedRecurrencesUseCase';
 import { EndRecurrencesBySourceUseCase } from '@finance/application/use-case/EndRecurrencesBySourceUseCase';
 import { EnsureTransactionConsistencyUseCase } from '@finance/application/use-case/EnsureTransactionConsistencyUseCase';
 import { ExpandCategoryIdsUseCase } from '@finance/application/use-case/ExpandCategoryIdsUseCase';
@@ -65,6 +68,7 @@ import { FindBookingLinkCandidatesUseCase } from '@finance/application/use-case/
 import { FindBookingPaymentRowsUseCase } from '@finance/application/use-case/FindBookingPaymentRowsUseCase';
 import { FindEstimatedInvoiceNoticesUseCase } from '@finance/application/use-case/FindEstimatedInvoiceNoticesUseCase';
 import { FindInvoicesInRangeUseCase } from '@finance/application/use-case/FindInvoicesInRangeUseCase';
+import { FindManagedRecurrencesByTasksUseCase } from '@finance/application/use-case/FindManagedRecurrencesByTasksUseCase';
 import { FindReinvestmentSettingsUseCase } from '@finance/application/use-case/FindReinvestmentSettingsUseCase';
 import { FindRoutineLinkCandidatesUseCase } from '@finance/application/use-case/FindRoutineLinkCandidatesUseCase';
 import { FindRoutineRowsUseCase } from '@finance/application/use-case/FindRoutineRowsUseCase';
@@ -158,12 +162,14 @@ import { ResolveCardRowsPaidUseCase } from '@finance/application/use-case/Resolv
 import { ResolveRefundLinkUseCase } from '@finance/application/use-case/ResolveRefundLinkUseCase';
 import { ResolveSearchCategoryIdsUseCase } from '@finance/application/use-case/ResolveSearchCategoryIdsUseCase';
 import { RestoreInboxItemUseCase } from '@finance/application/use-case/RestoreInboxItemUseCase';
+import { SaveManagedRecurrenceUseCase } from '@finance/application/use-case/SaveManagedRecurrenceUseCase';
 import { SetReinvestmentSettingsUseCase } from '@finance/application/use-case/SetReinvestmentSettingsUseCase';
 import { SimulateFinancingUseCase } from '@finance/application/use-case/SimulateFinancingUseCase';
 import { SkipGoalMonthUseCase } from '@finance/application/use-case/SkipGoalMonthUseCase';
 import { SplitRecurrenceUseCase } from '@finance/application/use-case/SplitRecurrenceUseCase';
 import { SyncFinancingItemsUseCase } from '@finance/application/use-case/SyncFinancingItemsUseCase';
 import { SyncGoalItemsUseCase } from '@finance/application/use-case/SyncGoalItemsUseCase';
+import { SyncManagedRecurrenceUseCase } from '@finance/application/use-case/SyncManagedRecurrenceUseCase';
 import { SyncReinvestmentUseCase } from '@finance/application/use-case/SyncReinvestmentUseCase';
 import { UndoInstallmentPrepaymentUseCase } from '@finance/application/use-case/UndoInstallmentPrepaymentUseCase';
 import { UndoInvoicePaymentUseCase } from '@finance/application/use-case/UndoInvoicePaymentUseCase';
@@ -241,6 +247,13 @@ import { FinanceTripRepository } from '@finance/data/repository/FinanceTripRepos
 import { ReinvestmentSettingsRepository } from '@finance/data/repository/ReinvestmentSettingsRepository';
 
 const useCases = [
+  // Spec 188: the series a routine task drives (saved, ended, synced, confirmed by a DONE mark, undone).
+  ConfirmManagedOccurrenceUseCase,
+  DeleteManagedOccurrenceRowUseCase,
+  EndManagedRecurrencesUseCase,
+  FindManagedRecurrencesByTasksUseCase,
+  SaveManagedRecurrenceUseCase,
+  SyncManagedRecurrenceUseCase,
   EndRecurrencesBySourceUseCase,
   DeleteOccurrenceUseCase,
   DeleteRecurrenceUseCase,

@@ -162,6 +162,24 @@ describe('recurring occurrences (spec 034)', () => {
     );
   });
 
+  it('SHOULD answer SERIES_MANAGED_BY_ROUTINE WHEN the scope reaches a series a routine task drives (spec 188)', async () => {
+    mocks.recurrenceRepository.findById.mockResolvedValue({
+      id: 'series-1',
+      routineId: 'routine-1',
+      routineManaged: true,
+      routineTaskId: 'task-1',
+    });
+
+    await expect(run('THIS_AND_NEXT')).rejects.toMatchObject({
+      response: { code: 'SERIES_MANAGED_BY_ROUTINE', routineId: 'routine-1', taskId: 'task-1' },
+    });
+    expect(mocks.transactionRepository.deleteTransaction).not.toHaveBeenCalled();
+
+    // ONLY_THIS of a real row of the series works like any real row.
+    await run('ONLY_THIS');
+    expect(mocks.transactionRepository.deleteTransaction).toHaveBeenCalledWith(mocks.recurring.id);
+  });
+
   it('SHOULD keep the refunds rule on a recurring card purchase', async () => {
     mocks.cardCreditRepository.countRefundsByTransactionId.mockResolvedValue(1);
 

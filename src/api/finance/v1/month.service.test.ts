@@ -77,11 +77,18 @@ it('SHOULD give the projections the requested currency (spec 103)', async () => 
   );
 });
 
-it('SHOULD NOT project for the current or a past month', async () => {
+it('SHOULD project only the series routine tasks drive for the current or a past month (spec 188 FR 7)', async () => {
   await setup.find(mocks.userId, '2026-11', undefined, undefined, today);
   await setup.find(mocks.userId, '2026-09', undefined, undefined, today);
 
-  expect(mocks.getProjectionsUseCase.execute).not.toHaveBeenCalled();
+  expect(mocks.getProjectionsUseCase.execute).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({ from: '2026-09', managedOnly: true, to: '2026-11' }),
+  );
+  expect(mocks.getProjectionsUseCase.execute).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ from: '2026-07', managedOnly: true, to: '2026-09' }),
+  );
 });
 
 it('SHOULD project from two months back (but after the current month) up to the month', async () => {

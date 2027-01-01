@@ -17,7 +17,9 @@ const recurrenceDatasourceMock = {
   countBySource: jest.fn().mockResolvedValue(0),
   create: jest.fn().mockResolvedValue('recurrence-1'),
   createOccurrence: jest.fn().mockResolvedValue({ id: 'transaction-1' }),
+  endManaged: jest.fn().mockResolvedValue({ ended: 1, ownerIds: ['owner-1'] }),
   exists: jest.fn().mockResolvedValue(false),
+  findActiveManagedByTaskId: jest.fn().mockResolvedValue({ id: 'recurrence-1' }),
   findActiveTransferSeriesInto: jest.fn().mockResolvedValue([
     {
       amount_in: null,
@@ -48,10 +50,16 @@ const recurrenceDatasourceMock = {
     },
   ]),
   findFutureNumbers: jest.fn().mockResolvedValue([{ occurrence_number: 7, recurrence_id: 'r-1' }]),
+  findManagedByTaskIds: jest.fn().mockResolvedValue([{ id: 'recurrence-1' }]),
   findOccurrences: jest.fn().mockResolvedValue([{ id: 'transaction-1' }]),
+  findRealStats: jest.fn().mockResolvedValue({
+    highest_number: 4,
+    last_date: new Date('2027-03-12T00:00:00.000Z'),
+  }),
   materialize: jest.fn().mockResolvedValue(undefined),
   removeFrom: jest.fn().mockResolvedValue({ deleted: 0, detached: 0 }),
   skipNumber: jest.fn().mockResolvedValue(undefined),
+  updateManaged: jest.fn().mockResolvedValue(undefined),
 };
 
 // endregion Mocks

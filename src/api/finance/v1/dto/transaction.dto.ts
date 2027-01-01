@@ -237,6 +237,8 @@ export const TransactionItemApiSchema = z.strictObject({
   financingId: z.uuid().optional(),
   // Spec 187: the routine and task the row is linked to (`lookups.routines`, `lookups.routineTasks`).
   routineId: z.uuid().optional(),
+  // Spec 188: only when true, the row belongs to a series a routine task drives.
+  routineManaged: z.boolean().optional(),
   routineTaskId: z.uuid().optional(),
   // Spec 144: the trip of the row (`lookups.trips[tripId]`).
   tripId: z.uuid().optional(),

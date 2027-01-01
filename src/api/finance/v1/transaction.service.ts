@@ -148,6 +148,7 @@ function toTransactionItem(transaction: TransactionEntity, overLimit?: boolean):
     recurrenceFrequency: transaction.recurrenceFrequency ?? undefined,
     recurrenceId: transaction.recurrenceId ?? undefined,
     routineId: transaction.routineId ?? undefined,
+    routineManaged: transaction.routineManaged ? true : undefined,
     routineTaskId: transaction.routineTaskId ?? undefined,
     splitId: transaction.splitId ?? undefined,
     splitPosition: transaction.splitPosition ?? undefined,

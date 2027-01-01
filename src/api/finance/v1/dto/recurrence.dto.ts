@@ -149,6 +149,10 @@ export const RecurrenceApiSchema = z.object({
   occurrenceCount: z.number().int().nullable(),
   owner: OwnerTypeApiSchema,
   ownerId: z.uuid(),
+  // Spec 188: the series a routine task drives; series-wide edits answer 422 SERIES_MANAGED_BY_ROUTINE.
+  routineId: z.uuid().optional(),
+  routineManaged: z.boolean(),
+  routineTaskId: z.uuid().optional(),
   startDate: z.string(),
   status: z.enum(RecurrenceStatus),
   tags: z.array(TagRefApiSchema),
@@ -176,6 +180,10 @@ export const ProjectedOccurrenceApiSchema = z.object({
   ownerId: z.uuid(),
   projected: z.boolean(),
   recurrenceId: z.uuid(),
+  // Spec 188: the chip of the routine; `routineManaged` only when true.
+  routineId: z.uuid().optional(),
+  routineManaged: z.boolean().optional(),
+  routineTaskId: z.uuid().optional(),
   tags: z.array(TagRefApiSchema),
   transferSide: z.enum(['IN', 'OUT']).optional(),
   type: TransactionTypeApiSchema,

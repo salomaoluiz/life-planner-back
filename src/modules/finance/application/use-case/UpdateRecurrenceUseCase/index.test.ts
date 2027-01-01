@@ -166,3 +166,18 @@ it('SHOULD answer NotFound for a transfer series (spec 098): it changes only thr
     NotFoundException,
   );
 });
+
+it('SHOULD refuse any change of a series a routine task drives with the routine and task ids (spec 188)', async () => {
+  mocks.recurrenceRepository.findById.mockResolvedValue({
+    ...mocks.series,
+    routineId: 'routine-1',
+    routineManaged: true,
+    routineTaskId: 'task-1',
+  });
+
+  await expect(setup.execute({ ...base, value: 1000 })).rejects.toMatchObject({
+    response: { code: 'SERIES_MANAGED_BY_ROUTINE', routineId: 'routine-1', taskId: 'task-1' },
+    status: 422,
+  });
+  expect(mocks.recurrenceRepository.applyChange).not.toHaveBeenCalled();
+});

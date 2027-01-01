@@ -80,6 +80,22 @@ describe('SetTaskMarkUseCase', () => {
     expect(result.week).toBeNull();
   });
 
+  it('SHOULD report the mark it replaced (status, done day and the expense row) AND null on a first write (spec 188)', async () => {
+    found();
+    tx.find.mockResolvedValue(markFixture({ doneOn: '2026-12-20', expenseRowId: 'row-1' }));
+
+    const replaced = await setup.execute({ ...base, status: 'SKIPPED' });
+
+    expect(replaced.previousMark).toEqual({
+      doneOn: '2026-12-20',
+      expenseRowId: 'row-1',
+      status: 'DONE',
+    });
+
+    tx.find.mockResolvedValue(null);
+    expect((await setup.execute({ ...base, status: 'DONE' })).previousMark).toBeNull();
+  });
+
   describe('weight (spec 176)', () => {
     const familyRoutine = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
 

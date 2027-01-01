@@ -443,3 +443,83 @@ describe('external projected incomes (spec 115)', () => {
     expect(result.some((item) => item.recurrenceId === 'series-1')).toBe(true);
   });
 });
+
+describe('a series a routine task drives (spec 188 FR 6)', () => {
+  // Monthly from 2026-08-05: occurrence 1 (Aug) is behind, the open one is number 2 (2026-09-05, before today).
+  const managed = {
+    ...mocks.series,
+    firstNumber: 1,
+    lastGeneratedNumber: 1,
+    nextOccurrenceDate: '2026-09-05',
+    routineId: 'routine-1',
+    routineManaged: true,
+    routineTaskId: 'task-1',
+    startDate: '2026-08-05',
+  };
+
+  beforeEach(() => {
+    mocks.recurrenceRepository.findByOwners.mockResolvedValue([managed]);
+  });
+
+  it('SHOULD project the OPEN occurrence in a PAST month (its date is before today) and flag it as managed', async () => {
+    const result = await setup.execute({ ...base, from: '2026-09', to: '2026-09' });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      date: '2026-09-05',
+      occurrenceNumber: 2,
+      routineId: 'routine-1',
+      routineManaged: true,
+      routineTaskId: 'task-1',
+    });
+  });
+
+  it('SHOULD project only the open occurrence in the current month AND never the passed ones (no trail)', async () => {
+    const result = await setup.execute({ ...base, from: '2026-08', to: '2026-10' });
+
+    expect(result.map((item) => item.date)).toEqual(['2026-09-05']);
+  });
+
+  it('SHOULD list the open occurrence once AND the later ones WHEN the open date is in the future', async () => {
+    mocks.recurrenceRepository.findByOwners.mockResolvedValue([
+      { ...managed, lastGeneratedNumber: 3, nextOccurrenceDate: '2026-11-05' },
+    ]);
+
+    const result = await setup.execute(base);
+
+    expect(result.map((item) => [item.date, item.occurrenceNumber])).toEqual([
+      ['2026-11-05', 4],
+      ['2026-12-05', 5],
+    ]);
+  });
+
+  it('SHOULD hide the open occurrence WHEN it was already made real (edited Only this one) AND when the task has none', async () => {
+    mocks.recurrenceRepository.findFutureNumbers.mockResolvedValue([
+      { occurrenceNumber: 2, recurrenceId: 'series-1' },
+    ]);
+    expect(await setup.execute({ ...base, from: '2026-09', to: '2026-09' })).toEqual([]);
+
+    mocks.recurrenceRepository.findByOwners.mockResolvedValue([
+      { ...managed, nextOccurrenceDate: null },
+    ]);
+    mocks.recurrenceRepository.findFutureNumbers.mockResolvedValue([]);
+    expect(await setup.execute({ ...base, from: '2026-09', to: '2026-09' })).toEqual([]);
+  });
+
+  it('SHOULD read only the managed series WHEN asked (the current and past months of the month read)', async () => {
+    await setup.execute({ ...base, from: '2026-09', managedOnly: true, to: '2026-09' });
+
+    expect(mocks.recurrenceRepository.findByOwners).toHaveBeenCalledWith(expect.anything(), {
+      managed: true,
+      status: 'ACTIVE',
+      transfers: 'ALL',
+    });
+    expect(mocks.externalSource.findProjections).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD leave an ordinary series unchanged (routineManaged false, nothing before the horizon)', async () => {
+    mocks.recurrenceRepository.findByOwners.mockResolvedValue([mocks.series]);
+
+    expect(await setup.execute({ ...base, from: '2026-09', to: '2026-10' })).toEqual([]);
+  });
+});

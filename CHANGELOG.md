@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.51.0] - 2027-01-01
+
+### Added
+
+- A routine task with an interval frequency can carry a recurring expense plan (value, category, account or card): it is stored as a finance recurrence the task drives, projected in Finances and never made real by the calendar (spec 188).
+- Marking the task done turns the open occurrence into a real, unpaid expense dated on the done day, linked to the routine and the task; the next forecast follows the task (from the last time done, or the calendar rhythm). Skipping creates nothing.
+- Undoing the mark deletes only the expense that mark created; a paid expense answers `409 EXPENSE_ROW_PAID` and the mark stays.
+- Finances refuses series-wide edits, splits and deletes of a task-driven series with `422 SERIES_MANAGED_BY_ROUTINE { routineId, taskId }` ("Only this one" still works); recurrences, projections and transactions carry `routineManaged`.
+- Archiving or deleting the task or routine, removing the plan, archiving the account or card and moving the routine to another owner end the plan (the owner move says how many in `expensePlansEnded`); the routine reads carry `expensePlan` on each task.
+
 ## [9.50.2] - 2026-12-31
 
 ### Fixed

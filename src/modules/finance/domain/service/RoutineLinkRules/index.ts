@@ -51,6 +51,9 @@ export function linkRefusal(
   if (group.externallyLocked) {
     return RoutineLinkRefusal.EXTERNALLY_LOCKED;
   }
+  if (group.managed === true) {
+    return RoutineLinkRefusal.MANAGED_BY_ROUTINE;
+  }
   if (!isOwnerLinkable(routine, actor, group)) {
     return RoutineLinkRefusal.OWNER_NOT_ALLOWED;
   }

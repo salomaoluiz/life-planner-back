@@ -12,7 +12,11 @@ const accessibleOwners = [{ owner: OwnerType.USER, ownerId: 'user-id' }];
 const seriesMock = new RecurrenceEntityFixture()
   .withFields({ id: 'series-1', lastGeneratedNumber: 3, startDate: '2026-10-05' })
   .build();
-const recurrenceRepositoryMock = { applyChange: jest.fn(), findByOwners: jest.fn() };
+const recurrenceRepositoryMock = {
+  applyChange: jest.fn(),
+  endManaged: jest.fn(),
+  findByOwners: jest.fn(),
+};
 
 // endregion Mocks
 
@@ -23,6 +27,7 @@ let setup: EndRecurrencesBySourceUseCase;
 beforeEach(async () => {
   jest.clearAllMocks();
   recurrenceRepositoryMock.applyChange.mockResolvedValue('series-1');
+  recurrenceRepositoryMock.endManaged.mockResolvedValue({ ended: 1, ownerIds: [] });
   recurrenceRepositoryMock.findByOwners.mockResolvedValue([seriesMock]);
 
   const module = await Test.createTestingModule({

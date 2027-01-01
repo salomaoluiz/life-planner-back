@@ -26,6 +26,7 @@ export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): Rou
     doneById: 'user-1',
     doneOn: '2026-12-21',
     dueDate: '2026-12-21',
+    expenseRowId: null,
     id: 'mark-1',
     markedAt: new Date('2026-12-21T12:00:00.000Z'),
     markedById: 'user-1',

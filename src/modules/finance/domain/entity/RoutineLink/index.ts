@@ -9,6 +9,8 @@ export enum RoutineGroupType {
 }
 export enum RoutineLinkRefusal {
   EXTERNALLY_LOCKED = 'EXTERNALLY_LOCKED',
+  // Spec 188: a series a routine task drives.
+  MANAGED_BY_ROUTINE = 'MANAGED_BY_ROUTINE',
   OWNER_NOT_ALLOWED = 'OWNER_NOT_ALLOWED',
   STOCK_PURCHASE = 'STOCK_PURCHASE',
   SYSTEM_ROW = 'SYSTEM_ROW',
@@ -27,6 +29,8 @@ export interface RoutineGroupRef {
 // What the link rules need to know about one group (read before writing).
 export interface RoutineGroupInfo extends RoutineGroupRef {
   externallyLocked: boolean;
+  // Spec 188: a series a routine task drives (never linked or re-tasked from the 187 flows).
+  managed?: boolean;
   owner: OwnerType;
   ownerId: string;
   // The routine the group already belongs to (linking moves it) and its name.

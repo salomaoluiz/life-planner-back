@@ -18,6 +18,7 @@ function entity(
     doneById: 'u1',
     doneOn: dueDate,
     dueDate,
+    expenseRowId: null,
     id: `m-${dueDate}`,
     markedAt: new Date('2026-12-20T10:00:00.000Z'),
     markedById: 'u1',

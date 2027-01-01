@@ -22,6 +22,8 @@ export interface RoutineGroupRecord {
   external_lock: boolean;
   group_id: string;
   group_type: string;
+  // Spec 188: a series a routine task drives.
+  managed: boolean;
   owner: OwnerType;
   owner_id: string;
   routine_id: null | string;

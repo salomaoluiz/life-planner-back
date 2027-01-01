@@ -50,6 +50,11 @@ function toProjectedOutput(item: ProjectedOccurrence) {
     ownerId: item.ownerId,
     projected: item.projected,
     recurrenceId: item.recurrenceId,
+    // Spec 188: the chip of the routine and the series the task drives.
+    routineId: item.routineId ?? undefined,
+    // Lean payload: only a managed occurrence carries the flag.
+    routineManaged: item.routineManaged ? true : undefined,
+    routineTaskId: item.routineTaskId ?? undefined,
     tags: item.tags,
     transferSide: item.transferSide,
     type: item.type,
@@ -75,6 +80,10 @@ function toRecurrenceOutput(series: RecurrenceEntity) {
     occurrenceCount: series.occurrenceCount,
     owner: series.owner,
     ownerId: series.ownerId,
+    // Spec 188: the series a routine task drives (and where to edit it).
+    routineId: series.routineId ?? undefined,
+    routineManaged: series.routineManaged,
+    routineTaskId: series.routineTaskId ?? undefined,
     startDate: series.startDate,
     status: series.status,
     tags: series.tags,

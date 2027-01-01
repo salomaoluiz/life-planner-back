@@ -14,6 +14,8 @@ export const GetProjectionsSchema = z.object({
   // Spec 045: category, tag, account, card and text filters (the months stay in `from`/`to`).
   filter: TransactionFilterSchema.optional(),
   from: InvoiceMonthSchema,
+  // Spec 188: only the series routine tasks drive (the month reads of current and past months).
+  managedOnly: z.boolean().optional(),
   ownerIds: z.array(z.string()).optional(),
   preloaded: PreloadedSchema,
   to: InvoiceMonthSchema,

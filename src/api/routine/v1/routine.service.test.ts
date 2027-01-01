@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
+import { RoutineTaskExpenseService } from '@api/routine/v1/routine-task-expense.service';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
 import { RoutineService } from '@api/routine/v1/routine.service';
 import { GetFamilyMembersUseCase } from '@family/application/use-case/GetFamilyMembersUseCase';
@@ -116,6 +117,18 @@ const stockSpies = {
   snapshots: jest.fn(),
   syncDemands: jest.fn(),
 };
+// Spec 188: a task without a plan (the seam never touches finance then).
+const expenseSpies = {
+  applyMark: jest.fn(),
+  applyPlan: jest.fn(),
+  applyUndo: jest.fn(),
+  beforeMark: jest.fn(),
+  endForRoutine: jest.fn(),
+  endForTask: jest.fn(),
+  plansForTasks: jest.fn(),
+  syncAfterTaskWrite: jest.fn(),
+  writableTask: jest.fn(),
+};
 const noStock = {
   consumes: [],
   gestureId: null,
@@ -143,7 +156,20 @@ async function setup(): Promise<RoutineService> {
   stockSpies.revert.mockResolvedValue(undefined);
   stockSpies.snapshots.mockResolvedValue(new Map());
   stockSpies.syncDemands.mockResolvedValue(undefined);
-  spies.deleteMark.mockResolvedValue({ deleted: true, nextDueDate: null, revertGestureId: null });
+  expenseSpies.applyMark.mockResolvedValue({});
+  expenseSpies.applyPlan.mockResolvedValue(undefined);
+  expenseSpies.applyUndo.mockResolvedValue(undefined);
+  expenseSpies.beforeMark.mockResolvedValue({ active: false, openDate: null });
+  expenseSpies.endForRoutine.mockResolvedValue(0);
+  expenseSpies.endForTask.mockResolvedValue(0);
+  expenseSpies.plansForTasks.mockResolvedValue(new Map());
+  expenseSpies.syncAfterTaskWrite.mockResolvedValue(undefined);
+  spies.deleteMark.mockResolvedValue({
+    deleted: true,
+    expenseRowId: null,
+    nextDueDate: null,
+    revertGestureId: null,
+  });
   spies.deleteRoutine.mockResolvedValue({ deleted: 0, taskIds: [] });
   spies.deleteTask.mockResolvedValue({ taskIds: [] });
 
@@ -191,6 +217,7 @@ async function setup(): Promise<RoutineService> {
       { provide: SetOccurrenceOwnerUseCase, useValue: { execute: spies.setOwner } },
       { provide: SkipTaskMarksBatchUseCase, useValue: { execute: spies.skipBatch } },
       { provide: RoutineStockService, useValue: stockSpies },
+      { provide: RoutineTaskExpenseService, useValue: expenseSpies },
       { provide: RoutineTemplateService, useValue: { createWithTasks: spies.templateCreate } },
       { provide: CountRoutineRowsUseCase, useValue: { execute: spies.countRows } },
     ],
@@ -1996,6 +2023,7 @@ describe('RoutineService notices (spec 180)', () => {
             anyMember: false,
             dayPeriod: null,
             dueDate: '2026-12-24',
+            expensePlan: null,
             name: 'Feed Mel',
             ownerUserId: 'user-1',
             roomId: null,
@@ -2815,5 +2843,321 @@ describe('RoutineService stock consumption (spec 186)', () => {
     expect(day.items[0]).toMatchObject({ stockMode: 'AUTO' });
     expect(day.items[0].stockItems[0]).not.toHaveProperty('forecastEmptyDate');
     expect(JSON.stringify(day)).not.toMatch(/email|creator/i);
+  });
+});
+
+// Spec 188: a task drives a recurring expense; the seam (`RoutineTaskExpenseService`) is mocked, the wiring is what is checked.
+describe('RoutineService expense plan (spec 188)', () => {
+  const plan = {
+    accountId: '11111111-1111-4111-8111-111111111111',
+    categoryId: '22222222-2222-4222-8222-222222222222',
+    value: 35_000,
+  };
+  const planOutput = {
+    accountId: plan.accountId,
+    categoryId: plan.categoryId,
+    creditCardId: null,
+    currency: 'BRL',
+    description: 'Pest control',
+    nextDate: '2027-03-12',
+    notes: null,
+    recurrenceId: '33333333-3333-4333-8333-333333333333',
+    status: 'ACTIVE' as const,
+    tagIds: [],
+    value: 35_000,
+  };
+  const clock = { minutes: expect.any(Number), today: expect.any(String) };
+
+  it('SHOULD peel the plan off the body, write it in the transaction of the task AND answer it', async () => {
+    const service = await setup();
+
+    spies.createTask.mockResolvedValue(taskFixture({ id: 'task-1' }));
+    expenseSpies.plansForTasks.mockResolvedValue(new Map([['task-1', planOutput]]));
+
+    const result = await service.createTask('user-1', 'routine-1', {
+      expensePlan: plan,
+      name: 'Pest',
+    });
+
+    expect(spies.createTask.mock.calls[0][0]).not.toHaveProperty('expensePlan');
+    expect(expenseSpies.applyPlan).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      clock,
+      plan,
+      taskId: 'task-1',
+    });
+    expect(result.item.expensePlan).toEqual(planOutput);
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD refuse a plan with both sources or a zero value (400) AND write nothing', async () => {
+    const service = await setup();
+
+    await expect(
+      service.createTask('user-1', 'routine-1', {
+        expensePlan: { ...plan, creditCardId: '44444444-4444-4444-8444-444444444444' },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service.createTask('user-1', 'routine-1', { expensePlan: { ...plan, value: 0 } }),
+    ).rejects.toThrow();
+    expect(spies.createTask).not.toHaveBeenCalled();
+    expect(expenseSpies.applyPlan).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD answer a null plan for a task created without one AND read no plan', async () => {
+    const service = await setup();
+
+    spies.createTask.mockResolvedValue(taskFixture());
+
+    const result = await service.createTask('user-1', 'routine-1', { name: 'Trash' });
+
+    expect(result.item.expensePlan).toBeNull();
+    expect(expenseSpies.applyPlan).not.toHaveBeenCalled();
+    expect(expenseSpies.plansForTasks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD change only the plan WHEN the body carries nothing else (no empty task update)', async () => {
+    const service = await setup();
+
+    expenseSpies.writableTask.mockResolvedValue(taskFixture({ id: 'task-1' }));
+    expenseSpies.plansForTasks.mockResolvedValue(new Map([['task-1', planOutput]]));
+
+    const result = await service.updateTask('user-1', 'task-1', { expensePlan: plan });
+
+    expect(spies.updateTask).not.toHaveBeenCalled();
+    expect(expenseSpies.writableTask).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      clock,
+      taskId: 'task-1',
+    });
+    expect(expenseSpies.applyPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ plan, taskId: 'task-1' }),
+    );
+    expect(result.item.expensePlan).toEqual(planOutput);
+  });
+
+  it('SHOULD end the plan WHEN the request removes it (null) or archives the task AND re-sync any other edit', async () => {
+    const service = await setup();
+
+    spies.updateTask.mockResolvedValue(taskFixture({ id: 'task-1' }));
+    expenseSpies.writableTask.mockResolvedValue(taskFixture({ id: 'task-1' }));
+
+    await service.updateTask('user-1', 'task-1', { expensePlan: null });
+    expect(expenseSpies.endForTask).toHaveBeenLastCalledWith(['task-1'], 'PLAN_REMOVED');
+
+    await service.updateTask('user-1', 'task-1', { archived: true });
+    expect(expenseSpies.endForTask).toHaveBeenLastCalledWith(['task-1'], 'TASK_ARCHIVED');
+
+    await service.updateTask('user-1', 'task-1', { archived: false });
+    expect(expenseSpies.endForTask).toHaveBeenCalledTimes(2);
+    expect(expenseSpies.syncAfterTaskWrite).not.toHaveBeenCalled();
+
+    await service.updateTask('user-1', 'task-1', { name: 'Renamed' });
+    expect(expenseSpies.syncAfterTaskWrite).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      clock,
+      taskId: 'task-1',
+    });
+    expect(spies.updateTask.mock.calls[2][0]).not.toHaveProperty('expensePlan');
+  });
+
+  it('SHOULD roll the task write back WHEN the plan is refused (one transaction)', async () => {
+    const service = await setup();
+
+    spies.updateTask.mockResolvedValue(taskFixture({ id: 'task-1' }));
+    expenseSpies.syncAfterTaskWrite.mockRejectedValue(new Error('EXPENSE_PLAN_REMOVE_FIRST'));
+
+    await expect(service.updateTask('user-1', 'task-1', { frequency: {} })).rejects.toThrow(
+      'EXPENSE_PLAN_REMOVE_FIRST',
+    );
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('SHOULD release the plans BEFORE deleting a task or a routine', async () => {
+    const service = await setup();
+    const order: string[] = [];
+
+    expenseSpies.endForTask.mockImplementation(async () => {
+      order.push('end task');
+    });
+    expenseSpies.endForRoutine.mockImplementation(async () => {
+      order.push('end routine');
+    });
+    spies.deleteTask.mockImplementation(async () => {
+      order.push('delete task');
+
+      return { taskIds: [] };
+    });
+    spies.deleteRoutine.mockImplementation(async () => {
+      order.push('delete routine');
+
+      return { deleted: 1, taskIds: [] };
+    });
+
+    await service.deleteTask('user-1', 'task-1');
+    await service.delete('user-1', 'routine-1');
+
+    expect(order).toEqual(['end task', 'delete task', 'end routine', 'delete routine']);
+    expect(expenseSpies.endForTask).toHaveBeenCalledWith(['task-1'], 'PLAN_REMOVED', true);
+    expect(expenseSpies.endForRoutine).toHaveBeenCalledWith('routine-1', 'PLAN_REMOVED', true);
+  });
+
+  it('SHOULD end the plans of a routine that moves (and say how many) AND of one that is archived', async () => {
+    const service = await setup();
+
+    spies.updateRoutine.mockResolvedValue({
+      ...summary({ owner: 'FAMILY', ownerId: 'fam-1' }),
+      roomsCleared: 0,
+    });
+    expenseSpies.endForRoutine.mockResolvedValue(2);
+
+    const moved = await service.update('user-1', 'routine-1', {
+      ownerId: 'fam-1',
+      ownerType: 'FAMILY',
+    });
+
+    expect(expenseSpies.endForRoutine).toHaveBeenCalledWith('routine-1', 'OWNER_MOVED');
+    expect(moved.expensePlansEnded).toBe(2);
+
+    expenseSpies.endForRoutine.mockClear();
+    spies.updateRoutine.mockResolvedValue({ ...summary(), roomsCleared: 0 });
+
+    const archived = await service.update('user-1', 'routine-1', { archived: true });
+
+    expect(expenseSpies.endForRoutine).toHaveBeenCalledWith('routine-1', 'ROUTINE_ARCHIVED');
+    expect(archived).not.toHaveProperty('expensePlansEnded');
+
+    expenseSpies.endForRoutine.mockClear();
+    await service.update('user-1', 'routine-1', { name: 'Other' });
+    expect(expenseSpies.endForRoutine).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD hand the seam the mark, the previous one AND the open date, and answer the created expense', async () => {
+    const service = await setup();
+    const created = { currency: 'BRL', date: '2026-12-21', rowId: 'row-1', value: 35_000 };
+    const previous = { doneOn: '2026-12-20', expenseRowId: null, status: 'SKIPPED' };
+
+    spies.setMark.mockResolvedValue({
+      dueDate: '2026-12-21',
+      mark: markFixture({ taskId: 'task-1' }),
+      previousMark: previous,
+      state: 'DONE',
+      stock: noStock,
+      task: dayTaskFixture({ id: 'task-1' }),
+      week: null,
+    });
+    expenseSpies.beforeMark.mockResolvedValue({ active: true, openDate: '2026-12-21' });
+    expenseSpies.applyMark.mockResolvedValue({ expense: created });
+    expenseSpies.plansForTasks.mockResolvedValue(new Map([['task-1', planOutput]]));
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+
+    expect(expenseSpies.applyMark).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      active: true,
+      clock,
+      dueDate: '2026-12-21',
+      mark: expect.objectContaining({ status: 'DONE' }),
+      openDate: '2026-12-21',
+      previous,
+      taskId: 'task-1',
+    });
+    expect(result.expense).toEqual(created);
+    expect(result.item.expensePlan).toEqual({ currency: 'BRL', status: 'ACTIVE', value: 35_000 });
+  });
+
+  it('SHOULD leave the answer of a mark of a task without a plan as before (no expense, no plan read)', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue({
+      dueDate: '2026-12-21',
+      mark: markFixture(),
+      previousMark: null,
+      state: 'DONE',
+      stock: noStock,
+      task: dayTaskFixture(),
+      week: null,
+    });
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+
+    expect(result).not.toHaveProperty('expense');
+    expect(result.item.expensePlan).toBeNull();
+    expect(expenseSpies.plansForTasks).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD give back the row of an undone mark AND let a paid row abort the whole undo', async () => {
+    const service = await setup();
+
+    spies.deleteMark.mockResolvedValue({
+      deleted: true,
+      expenseRowId: 'row-1',
+      nextDueDate: null,
+      revertGestureId: null,
+    });
+
+    await service.deleteMark('user-1', 'task-1', '2026-12-21');
+    expect(expenseSpies.applyUndo).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      clock,
+      expenseRowId: 'row-1',
+      taskId: 'task-1',
+    });
+
+    expenseSpies.applyUndo.mockRejectedValue(new Error('EXPENSE_ROW_PAID'));
+    await expect(service.deleteMark('user-1', 'task-1', '2026-12-21')).rejects.toThrow(
+      'EXPENSE_ROW_PAID',
+    );
+  });
+
+  it('SHOULD skip several dates in one transaction AND re-sync the series', async () => {
+    const service = await setup();
+
+    spies.skipBatch.mockResolvedValue([]);
+
+    await service.skipBatch('user-1', 'task-1', { dueDates: ['2026-12-20'] });
+
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(expenseSpies.syncAfterTaskWrite).toHaveBeenCalledWith({
+      accessibleOwners: owners,
+      clock,
+      strict: false,
+      taskId: 'task-1',
+    });
+  });
+
+  it('SHOULD carry the planned value of every task on screen with ONE plan read', async () => {
+    const service = await setup();
+    const item = {
+      canRequest: false,
+      dueDate: '2026-12-21',
+      mark: null,
+      missedOn: null,
+      request: null,
+      state: 'PENDING',
+      task: dayTaskFixture({ id: 'task-1' }),
+    };
+
+    spies.day.mockResolvedValue({
+      date: '2026-12-21',
+      incomingRequests: 0,
+      items: [item, { ...item, task: dayTaskFixture({ id: 'task-2' }) }],
+      nobodyLeft: new Set(),
+      previous: [],
+      previousTotal: 0,
+      routines: new Map(),
+      summary: { done: 0, due: 0, maintenanceOverdue: 0, myOverdue: 0, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    });
+    expenseSpies.plansForTasks.mockResolvedValue(new Map([['task-1', planOutput]]));
+
+    const day = await service.day('user-1', {});
+
+    expect(expenseSpies.plansForTasks).toHaveBeenCalledTimes(1);
+    expect(expenseSpies.plansForTasks).toHaveBeenCalledWith(['task-1', 'task-2']);
+    expect(day.items[0].expensePlan).toEqual({ currency: 'BRL', status: 'ACTIVE', value: 35_000 });
+    expect(day.items[1].expensePlan).toBeNull();
   });
 });

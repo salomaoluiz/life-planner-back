@@ -36,12 +36,16 @@ import {
   CreateOccurrenceDatasourceParams,
   CreateRecurrenceDatasourceParams,
   DueRecurrenceRow,
+  EndManagedDatasourceParams,
+  EndManagedDatasourceResult,
   FinancialRecurrenceWithRelations,
   FindRecurrencesDatasourceFilter,
   FutureOccurrenceNumberRow,
   IFinanceRecurrenceDatasource,
+  ManagedSeriesPatchDatasourceParams,
   MaterializeRecurrenceDatasourceParams,
   OccurrenceRowDatasourceParams,
+  RealOccurrenceStatsRow,
   RemoveRecurrenceDatasourceParams,
   RemoveRecurrenceDatasourceResult,
   TransferSeriesRow,
@@ -103,6 +107,87 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
     });
   }
 
+  // Spec 188: the end date is the date of the last real row (spec 034 FR 34); a series with no real row keeps its dates.
+  async endManaged(params: EndManagedDatasourceParams): Promise<EndManagedDatasourceResult> {
+    if (params.task_ids.length === 0 && params.routine_ids.length === 0) {
+      return { ended: 0, ownerIds: [] };
+    }
+
+    return this.db.client.$transaction(async (tx) => {
+      const series = await tx.financialRecurrence.findMany({
+        select: { id: true, owner_id: true, routine_ended_reason: true, status: true },
+        where: {
+          OR: [
+            ...(params.task_ids.length > 0 ? [{ routine_task_id: { in: params.task_ids } }] : []),
+            ...(params.routine_ids.length > 0 ? [{ routine_id: { in: params.routine_ids } }] : []),
+          ],
+          routine_managed: true,
+        },
+      });
+      const active = series.filter((item) => item.status === 'ACTIVE');
+
+      for (const item of series) {
+        if (item.status === 'ACTIVE') {
+          await lockSeries(tx, item.id);
+
+          const last = await tx.financialTransaction.aggregate({
+            _max: { date: true },
+            where: { recurrence_id: item.id },
+          });
+
+          await tx.financialRecurrence.update({
+            data: {
+              ...(last._max.date ? { end_date: last._max.date } : {}),
+              next_occurrence_date: null,
+              ...(params.release ? { routine_managed: false } : {}),
+              routine_ended_reason: params.reason,
+              status: 'ENDED',
+            },
+            where: { id: item.id },
+          });
+        } else if (params.release) {
+          await tx.financialRecurrence.update({
+            data: { routine_managed: false },
+            where: { id: item.id },
+          });
+        }
+      }
+
+      return { ended: active.length, ownerIds: [...new Set(active.map((item) => item.owner_id))] };
+    });
+  }
+
+  async findActiveManagedByTaskId(
+    taskId: string,
+  ): Promise<FinancialRecurrenceWithRelations | null> {
+    return this.db.client.financialRecurrence.findFirst({
+      include: RECURRENCE_RELATIONS,
+      where: { routine_managed: true, routine_task_id: taskId, status: 'ACTIVE' },
+    });
+  }
+
+  async findManagedByTaskIds(taskIds: string[]): Promise<FinancialRecurrenceWithRelations[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
+
+    return this.db.client.financialRecurrence.findMany({
+      include: RECURRENCE_RELATIONS,
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+      where: { routine_managed: true, routine_task_id: { in: taskIds } },
+    });
+  }
+
+  async findRealStats(recurrenceId: string): Promise<RealOccurrenceStatsRow> {
+    const stats = await this.db.client.financialTransaction.aggregate({
+      _max: { date: true, occurrence_number: true },
+      where: { recurrence_id: recurrenceId },
+    });
+
+    return { highest_number: stats._max.occurrence_number ?? 0, last_date: stats._max.date };
+  }
+
+  // Spec 188: ONE UPDATE of the series under its lock (plus the tags when named); the stable id is the point.
   async exists(access: { owner: OwnerType; owner_id: string }): Promise<boolean> {
     const found = await this.db.client.financialRecurrence.findFirst({
       select: { id: true },
@@ -110,6 +195,32 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
     });
 
     return found !== null;
+  }
+
+  async updateManaged(params: {
+    id: string;
+    patch: ManagedSeriesPatchDatasourceParams;
+    tag_names?: string[];
+  }): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await lockSeries(tx, params.id);
+
+      const series = await tx.financialRecurrence.update({
+        data: params.patch,
+        select: { owner: true, owner_id: true },
+        where: { id: params.id },
+      });
+
+      if (params.tag_names !== undefined) {
+        const tagIds = await resolveTagIds(tx, {
+          names: params.tag_names,
+          owner: series.owner,
+          ownerId: series.owner_id,
+        });
+
+        await setRecurrenceTags(tx, params.id, tagIds);
+      }
+    });
   }
 
   // Spec 034 FR 20-25 in ONE transaction. Only rows that are not locked (paid account rows, card rows in an
@@ -457,6 +568,7 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
           currency: params.currency,
           description: params.description,
           end_date: params.end_date,
+          first_number: params.first_number,
           frequency_interval: params.frequency_interval,
           frequency_unit: params.frequency_unit,
           last_generated_number: params.last_generated_number,
@@ -465,6 +577,10 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
           owner: params.owner,
           owner_id: params.owner_id,
           projected: params.projected ?? false,
+          routine_id: params.routine_id,
+          routine_managed: params.routine_managed,
+          routine_task_id: params.routine_task_id,
+          skipped_numbers: params.skipped_numbers,
           start_date: params.start_date,
           status: params.status,
           trip_booking_id: params.trip_booking_id,
@@ -566,6 +682,7 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
           category_id: params.category_id ?? series.category_id,
           description: params.description ?? series.description,
           notes: params.notes === undefined ? series.notes : params.notes,
+          projected: params.projected ?? series.projected,
           value: params.value ?? series.value,
         },
         series.id,
@@ -611,7 +728,11 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
     const transfers = filter.transfers ?? 'EXCLUDE';
     const conditions: Prisma.FinancialRecurrenceWhereInput[] = [
       toOwnerWhere(owners),
-      { credit_card_id: filter.credit_card_id, status: filter.status },
+      {
+        credit_card_id: filter.credit_card_id,
+        routine_managed: filter.managed === true ? true : undefined,
+        status: filter.status,
+      },
     ];
 
     // A transfer series belongs to its destination account too (archiving either one ends it).
@@ -679,7 +800,11 @@ export class FinanceRecurrenceDatasource implements IFinanceRecurrenceDatasource
         to_account_id: true,
       },
       where: {
-        AND: [toOwnerWhere(owners), { next_occurrence_date: { lte: horizon }, status: 'ACTIVE' }],
+        // Spec 188: a series a routine task drives is never materialized by the calendar.
+        AND: [
+          toOwnerWhere(owners),
+          { next_occurrence_date: { lte: horizon }, routine_managed: false, status: 'ACTIVE' },
+        ],
       },
     });
   }

@@ -4,6 +4,7 @@ import {
   DeleteOccurrenceInput,
   DeleteOccurrenceSchema,
 } from '@finance/application/dto/DeleteRecurrence';
+import { assertNotManaged } from '@finance/application/service/ManagedSeries';
 import { MaterializationGate } from '@finance/application/service/MaterializationGate';
 import { ensureOwnerWritable } from '@finance/application/service/OwnerWritable';
 import { DeleteRecurrenceUseCase } from '@finance/application/use-case/DeleteRecurrenceUseCase';
@@ -48,6 +49,9 @@ export class DeleteOccurrenceUseCase implements UseCaseWithParams<DeleteOccurren
     }
 
     if (input.scope === InstallmentEditScope.THIS_AND_NEXT) {
+      // Spec 188 FR 14: the rest of a managed series is the task's.
+      assertNotManaged(series);
+
       return this.deleteFrom(input, series, k);
     }
 
@@ -113,6 +117,11 @@ export class DeleteOccurrenceUseCase implements UseCaseWithParams<DeleteOccurren
     }
     if (k <= series.lastGeneratedNumber) {
       throw new NotFoundException('Occurrence was deleted');
+    }
+
+    // Spec 188 FR 14: the OPEN occurrence cannot be deleted from Finances (the task skips it), a later one can.
+    if (series.routineManaged && k === series.lastGeneratedNumber + 1) {
+      assertNotManaged(series);
     }
 
     await this.recurrenceRepository.skipNumber(series.id, input.occurrenceNumber);

@@ -34,7 +34,9 @@ describe('FinanceRecurrenceMapper.toDomain', () => {
       owner: 'USER',
       ownerId: mocks.raw.owner_id,
       projected: false,
+      routineEndedReason: null,
       routineId: null,
+      routineManaged: false,
       routineTaskId: null,
       skippedNumbers: [3],
       startDate: '2026-10-05',
@@ -117,5 +119,21 @@ it('SHOULD map the routine and its task of the series (spec 187)', () => {
   expect(FinanceRecurrenceMapper.toDomain(mocks.raw)).toMatchObject({
     routineId: null,
     routineTaskId: null,
+  });
+});
+
+it('SHOULD map routineManaged (default false) and the ended reason of the series (spec 188)', () => {
+  expect(
+    FinanceRecurrenceMapper.toDomain({
+      ...mocks.raw,
+      routine_ended_reason: 'PLAN_REMOVED',
+      routine_id: 'routine-1',
+      routine_managed: true,
+      routine_task_id: 'task-1',
+    }),
+  ).toMatchObject({ routineEndedReason: 'PLAN_REMOVED', routineManaged: true });
+  expect(FinanceRecurrenceMapper.toDomain(mocks.raw)).toMatchObject({
+    routineEndedReason: null,
+    routineManaged: false,
   });
 });

@@ -145,3 +145,29 @@ describe('hasHappened (spec 187 FR 14)', () => {
     expect(hasHappened(row)).toBe(expected);
   });
 });
+
+describe('a series a routine task drives (spec 188)', () => {
+  it('SHOULD refuse to link it with MANAGED_BY_ROUTINE AND keep the other reasons first', () => {
+    const group = {
+      externallyLocked: false,
+      groupId: 'series-1',
+      groupType: RoutineGroupType.RECURRENCE,
+      managed: true,
+      owner: OwnerType.USER,
+      ownerId: 'user-1',
+      routineId: null,
+      stockPurchase: false,
+      systemRow: false,
+      transfer: false,
+    };
+    const routine = { owner: OwnerType.USER, ownerId: 'user-1' };
+
+    expect(linkRefusal(routine, { userId: 'user-1' }, group)).toBe(
+      RoutineLinkRefusal.MANAGED_BY_ROUTINE,
+    );
+    expect(linkRefusal(routine, { userId: 'user-1' }, { ...group, managed: false })).toBeNull();
+    expect(linkRefusal(routine, { userId: 'user-1' }, { ...group, transfer: true })).toBe(
+      RoutineLinkRefusal.TRANSFER,
+    );
+  });
+});

@@ -227,6 +227,8 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
 
           return row ? toMarkEntity(row) : null;
         },
+        setExpenseRow: async (id, dueDate, expenseRowId) =>
+          unit.setExpenseRow(id, dueDate, expenseRowId),
         upsert: async (write) => toMarkEntity(await unit.upsert(write)),
       }),
     );

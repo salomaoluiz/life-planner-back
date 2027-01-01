@@ -344,3 +344,17 @@ it('SHOULD answer NotFound for a transfer series (spec 098): it changes only thr
 
   await expect(setup.execute(base as never)).rejects.toThrow(NotFoundException);
 });
+
+it('SHOULD refuse to split a series a routine task drives (spec 188)', async () => {
+  mocks.recurrenceRepository.findById.mockResolvedValue({
+    ...mocks.series,
+    routineId: 'routine-1',
+    routineManaged: true,
+    routineTaskId: 'task-1',
+  });
+
+  await expect(setup.execute({ ...base, value: 1000 })).rejects.toMatchObject({
+    response: { code: 'SERIES_MANAGED_BY_ROUTINE', routineId: 'routine-1', taskId: 'task-1' },
+  });
+  expect(mocks.recurrenceRepository.applyChange).not.toHaveBeenCalled();
+});

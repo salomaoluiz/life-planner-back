@@ -132,7 +132,8 @@ export class MonthService {
             today: resolvedToday,
           }),
       // Only the months after the current one have projections; a card purchase lands on an invoice up to
-      // two months later, so the range looks that far back.
+      // two months later, so the range looks that far back. Spec 188 FR 7: the current and past months list just the
+      // open occurrence of the series routine tasks drive (one read of those series, nothing else).
       month > currentMonth
         ? this.getProjectionsUseCase.execute({
             accessibleOwners,
@@ -143,7 +144,16 @@ export class MonthService {
             to: month,
             today: resolvedToday,
           })
-        : Promise.resolve([]),
+        : this.getProjectionsUseCase.execute({
+            accessibleOwners,
+            filter: currencyFilter,
+            from: addInvoiceMonths(month, -2),
+            managedOnly: true,
+            ownerIds,
+            preloaded,
+            to: month,
+            today: resolvedToday,
+          }),
     ]);
 
     const accountRows = [...page.items];

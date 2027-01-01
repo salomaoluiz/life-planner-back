@@ -421,6 +421,8 @@ model FinancialTransaction {
   inbox_item      FinanceInboxItem?
   financing       FinancialFinancing?      @relation(fields: [financing_id], references: [id], onDelete: SetNull)
   financing_event FinancialFinancingEvent?
+  // Spec 188: the routine marks whose DONE created this row (`routine_task_marks.expense_row_id`).
+  routine_marks   RoutineTaskMark[]        @relation("RoutineMarkExpenseRow")
 
   @@unique([installment_plan_id, installment_number])
   @@unique([recurrence_id, occurrence_number])
@@ -994,6 +996,10 @@ model FinancialRecurrence {
   // Spec 187: the routine (and optional task) this row or group is linked to; CHECK, indexes and triggers live in the migration.
   routine_id String?
   routine_task_id String?
+  // Spec 188: the series a routine task drives (CHECK `routine_managed IS FALSE OR routine_task_id IS NOT NULL`, one ACTIVE
+  // managed series per task: partial unique index, both in the migration); why it ended (CHECK in the migration).
+  routine_managed       Boolean          @default(false)
+  routine_ended_reason  String?          @db.VarChar(20)
   created_at            DateTime         @default(now()) @db.Timestamptz(6)
   updated_at            DateTime         @updatedAt @db.Timestamptz(6)
 
@@ -3833,9 +3839,12 @@ model RoutineTaskMark {
   note            String?            @db.VarChar(200)
   // Spec 186: gesture of the stock movements this mark wrote (revert deletes by it).
   stock_gesture_id String?           @db.Uuid
+  // Spec 188: the finance row this DONE mark created from the task expense plan (undo deletes only that row).
+  expense_row_id  String?
   created_at      DateTime           @default(now()) @db.Timestamptz(6)
   updated_at      DateTime           @updatedAt @db.Timestamptz(6)
 
+  expense_row FinancialTransaction? @relation("RoutineMarkExpenseRow", fields: [expense_row_id], references: [id], onDelete: SetNull)
   task      RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
   done_by   User?       @relation("RoutineMarkDoneBy", fields: [done_by_id], references: [id], onDelete: SetNull)
   marked_by User?       @relation("RoutineMarkMarkedBy", fields: [marked_by_id], references: [id], onDelete: SetNull)

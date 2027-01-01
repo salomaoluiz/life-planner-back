@@ -436,7 +436,13 @@ describe('unlinkUserFromFamilyRoutines (spec 187 section 4)', () => {
       expect(written(model)).toEqual([
         {
           data: { routine_id: null, routine_task_id: null },
-          where: { owner: 'USER', owner_id: 'u1', routine_id: { in: ['r1', 'r2'] } },
+          where: {
+            owner: 'USER',
+            owner_id: 'u1',
+            routine_id: { in: ['r1', 'r2'] },
+            // Spec 188: a series a routine task drives never loses its routine (the CHECK needs the task).
+            ...(model === 'financialRecurrence' ? { routine_managed: false } : {}),
+          },
         },
       ]);
     }
@@ -447,5 +453,48 @@ describe('unlinkUserFromFamilyRoutines (spec 187 section 4)', () => {
 
     await expect(setup.unlinkUserFromFamilyRoutines('u1', 'f1')).resolves.toBe(0);
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('a series a routine task drives (spec 188)', () => {
+  it('SHOULD flag a managed series in findGroups', async () => {
+    db.financialRecurrence.findMany.mockResolvedValue([
+      {
+        id: 'series',
+        owner: 'USER',
+        owner_id: 'u1',
+        routine: { name: 'Pest' },
+        routine_id: 'r1',
+        routine_managed: true,
+        to_account_id: null,
+      },
+    ]);
+
+    const [group] = await setup.findGroups([{ group_id: 'series', group_type: 'RECURRENCE' }]);
+
+    expect(group).toMatchObject({ group_id: 'series', managed: true });
+    expect(db.financialRecurrence.findMany.mock.calls[0][0].select).toMatchObject({
+      routine_managed: true,
+    });
+  });
+
+  it('SHOULD refuse to unlink or re-task a row of a managed series (ROUTINE_LINK_NOT_ALLOWED, MANAGED_BY_ROUTINE)', async () => {
+    db.financialTransaction.findFirst.mockResolvedValue(
+      linkedRow({ occurrence_number: 2, recurrence_id: 'series-1' }),
+    );
+    db.financialRecurrence.findFirst.mockResolvedValue({ id: 'series-1' });
+
+    await expect(setup.unlinkRow('r1', 'row-2', 'ONLY_THIS')).rejects.toMatchObject({
+      response: {
+        code: 'ROUTINE_LINK_NOT_ALLOWED',
+        items: [{ groupId: 'series-1', reason: 'MANAGED_BY_ROUTINE' }],
+      },
+      status: 422,
+    });
+    await expect(setup.updateRowTask('r1', 'row-2', null, 'ALL')).rejects.toMatchObject({
+      status: 422,
+    });
+    expect(updated('financialTransaction')).not.toHaveBeenCalled();
+    expect(updated('financialRecurrence')).not.toHaveBeenCalled();
   });
 });

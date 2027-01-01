@@ -14,6 +14,7 @@ describe('RoutineTaskMarkMapper', () => {
         done_by_id: 'u1',
         done_on: new Date('2026-12-21T00:00:00.000Z'),
         due_date: new Date('2026-12-24T00:00:00.000Z'),
+        expense_row_id: null,
         id: 'm1',
         marked_at: at,
         marked_by_id: 'u2',
@@ -31,6 +32,7 @@ describe('RoutineTaskMarkMapper', () => {
       doneById: 'u1',
       doneOn: '2026-12-21',
       dueDate: '2026-12-24',
+      expenseRowId: null,
       id: 'm1',
       markedAt: at,
       markedById: 'u2',
@@ -81,6 +83,7 @@ describe('RoutineTaskMarkMapper', () => {
         done_by_id: null,
         done_on: new Date('2026-12-21T00:00:00.000Z'),
         due_date: new Date('2026-12-21T00:00:00.000Z'),
+        expense_row_id: null,
         id: 'm1',
         marked_at: at,
         marked_by_id: null,
@@ -165,6 +168,7 @@ describe('RoutineTaskMarkMapper', () => {
       done_by_id: 'u1',
       done_on: new Date('2026-12-21T00:00:00.000Z'),
       due_date: new Date('2026-12-21T00:00:00.000Z'),
+      expense_row_id: null,
       id: 'm1',
       marked_at: at,
       marked_by_id: 'u1',
@@ -181,5 +185,49 @@ describe('RoutineTaskMarkMapper', () => {
 
     expect(toFloatingMark(row)).toMatchObject({ closedSinceRotation: 2, dueDate: '2026-12-21' });
     expect(toFloatingMark({ ...row, closed_since_rotation: null }).closedSinceRotation).toBe(0);
+  });
+});
+
+describe('RoutineTaskMarkMapper expense row (spec 188)', () => {
+  it('SHOULD map expenseRowId (null and a value) AND only write it when the caller says so', () => {
+    const row = {
+      created_at: at,
+      done_by_id: 'u1',
+      done_on: new Date('2026-12-21T00:00:00.000Z'),
+      due_date: new Date('2026-12-21T00:00:00.000Z'),
+      expense_row_id: 'row-1',
+      id: 'm1',
+      marked_at: at,
+      marked_by_id: 'u1',
+      note: null,
+      skip_reason: null,
+      skip_reason_key: null,
+      status: 'DONE',
+      stock_gesture_id: null,
+      task_id: 't1',
+      turn_user_id: null,
+      updated_at: at,
+      weight: null,
+    } as FloatingMarkRow;
+    const write = {
+      doneById: 'u1',
+      doneOn: '2026-12-21',
+      dueDate: '2026-12-21',
+      id: 'm1',
+      markedAt: at,
+      markedById: 'u1',
+      skipReason: null,
+      skipReasonKey: null,
+      status: RoutineMarkStatus.DONE,
+      taskId: 't1',
+      turnUserId: null,
+      weight: null,
+    } as RoutineMarkWrite;
+
+    expect(toMarkEntity(row).expenseRowId).toBe('row-1');
+    expect(toMarkEntity({ ...row, expense_row_id: null }).expenseRowId).toBeNull();
+    expect(toMarkData(write)).not.toHaveProperty('expense_row_id');
+    expect(toMarkData({ ...write, expenseRowId: 'row-1' }).expense_row_id).toBe('row-1');
+    expect(toMarkData({ ...write, expenseRowId: null }).expense_row_id).toBeNull();
   });
 });

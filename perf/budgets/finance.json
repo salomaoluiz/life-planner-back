@@ -513,10 +513,10 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 197380,
-    "maxQueries": 12,
+    "maxQueries": 13,
     "p50Ms": 98,
     "scenario": "month={referenceMonth}",
-    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged."
+    "reason": "Spec 187: +1 GetRoutineLookupsUseCase (one joined read of routines and tasks) only when a row has routineId; the perf seed has none, so the budget is unchanged. Spec 188 raise 12 -> 13 (ESTIMATED, not measured; flagged for owner review, rule 18): the current and past months now read the managed series (one `findByOwners` with `managed: true`) to list the open occurrence of the series routine tasks drive (FR 7); with none the cost is that one query."
   },
   "GET /api/v1/finance/month #revalidate": {
     "indexes": null,
@@ -573,7 +573,8 @@
     "maxBytes": 3,
     "maxQueries": 4,
     "p50Ms": 37,
-    "scenario": "from={referenceMonth}&to={nextMonth}"
+    "scenario": "from={referenceMonth}&to={nextMonth}",
+    "reason": "Spec 188: no extra query (one more predicate in the series read: the open occurrence of managed series is listed from `next_occurrence_date`; `findDue` gains `AND NOT routine_managed` on the existing partial-friendly index)."
   },
   "GET /api/v1/finance/recurrences/projections #revalidate": {
     "indexes": null,

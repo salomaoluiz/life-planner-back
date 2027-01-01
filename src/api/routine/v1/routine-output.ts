@@ -1,4 +1,5 @@
 import {
+  ExpensePlanApiType,
   RoutineApiType,
   StockConsumptionApiType,
   StockLinkApiType,
@@ -46,15 +47,18 @@ export function toRoutineOutput(
 }
 // Spec 185: `nextDueDate` is the open date of a task counting from the last time done (its `floating` state, or the date the detail
 // already computed); null for a calendar task.
+// Spec 188: `expensePlan` is the plan the task drives (the API layer reads it with the batched read; null without one).
 export function toTaskOutput(
   task: { nextDueDate?: null | string } & RoutineTaskEntity,
   stockItems: StockLinkApiType[] = [],
+  expensePlan: ExpensePlanApiType | null = null,
 ): TaskApiType {
   return {
     archivedAt: task.archivedAt ? task.archivedAt.toISOString() : null,
     assigneeIds: task.assigneeIds,
     assignmentMode: task.assignmentMode,
     endDate: task.endDate,
+    expensePlan,
     frequency: task.frequency,
     id: task.id,
     lastDoneBefore: task.lastDoneBefore,
