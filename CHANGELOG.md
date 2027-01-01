@@ -3,6 +3,13 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.50.2] - 2026-12-31
+
+### Fixed
+
+- Every refusal of the calculated fixed income routes (contribution or adjustment out of range, redemption, terms, rates, preview) now carries a stable `code` and, when useful, `details` next to the same message, so the app can show a specific text (fix 18).
+- The grace date refusal of the fixed income terms is now a 422 with a code instead of a bare 400, and a duplicate rate date answers 409 with its date (fix 18).
+
 ## [9.50.1] - 2026-12-31
 
 ### Fixed

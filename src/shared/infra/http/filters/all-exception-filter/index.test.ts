@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   HttpException,
   HttpStatus,
   ServiceUnavailableException,
@@ -264,6 +265,40 @@ describe('GIVEN a coded error (spec 104)', () => {
     expect(
       replied(new UnprocessableEntityException({ code: 'TICKER_NOT_FOUND', message: 'No asset' })),
     ).toMatchObject({ code: 'TICKER_NOT_FOUND', message: 'No asset', statusCode: 422 });
+  });
+
+  it('SHOULD reply with the code AND details of a fixed income 422 (fix 18)', () => {
+    expect(
+      replied(
+        new UnprocessableEntityException({
+          code: 'CONTRIBUTION_AFTER_MATURITY',
+          details: { maturityDate: '2026-02-15' },
+          message: 'A contribution cannot be dated after the maturity',
+        }),
+      ),
+    ).toMatchObject({
+      code: 'CONTRIBUTION_AFTER_MATURITY',
+      details: { maturityDate: '2026-02-15' },
+      message: 'A contribution cannot be dated after the maturity',
+      statusCode: 422,
+    });
+  });
+
+  it('SHOULD reply with the code AND details of a fixed income 409 (fix 18)', () => {
+    expect(
+      replied(
+        new ConflictException({
+          code: 'RATE_EXISTS',
+          details: { date: '2026-01-02' },
+          message: 'There is already a rate starting on this date',
+        }),
+      ),
+    ).toMatchObject({
+      code: 'RATE_EXISTS',
+      details: { date: '2026-01-02' },
+      message: 'There is already a rate starting on this date',
+      statusCode: 409,
+    });
   });
 
   it('SHOULD reply with the refused items of a routine link 422 (spec 187)', () => {

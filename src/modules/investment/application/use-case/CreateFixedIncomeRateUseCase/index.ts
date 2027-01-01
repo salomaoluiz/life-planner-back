@@ -1,4 +1,4 @@
-import { ConflictException, Inject } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import {
   CreateFixedIncomeRateInput,
@@ -9,6 +9,7 @@ import {
   assertRatesCoverContributions,
   contributionDatesOf,
   detailViewOf,
+  fixedIncomeConflict,
   loadCalculatedTitle,
   mapFixedIncomeErrors,
   RATE_EXISTS_MESSAGE,
@@ -41,7 +42,7 @@ export class CreateFixedIncomeRateUseCase implements UseCaseWithParams<
     );
 
     if (data.rates.some((rate) => rate.startDate === input.rate.startDate)) {
-      throw new ConflictException(RATE_EXISTS_MESSAGE);
+      throw fixedIncomeConflict('RATE_EXISTS', RATE_EXISTS_MESSAGE, { date: input.rate.startDate });
     }
 
     assertRatesCoverContributions(

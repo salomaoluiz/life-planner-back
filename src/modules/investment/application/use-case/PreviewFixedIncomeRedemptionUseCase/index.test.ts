@@ -1,4 +1,4 @@
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 
 import {
   fixedIncomeDataFixture,
@@ -38,7 +38,10 @@ it('SHOULD return the lots used, the taxes AND what stays applied without writin
 
 it('SHOULD answer 422 with availableNet WHEN a partial is larger than the title', async () => {
   await expect(setup.execute({ ...input, netAmount: 90_000_000 })).rejects.toMatchObject({
-    response: { details: { availableNet: expect.any(Number) } },
+    response: {
+      code: 'REDEMPTION_TOO_LARGE',
+      details: { availableNet: expect.any(Number) },
+    },
   });
 });
 
@@ -72,5 +75,7 @@ it('SHOULD answer 404 for an unreachable asset AND 422 for a manual one', async 
   spies.findAssetById.mockResolvedValue(fixedIncomeDetailFixture());
   spies.findFixedIncomeByAssetIds.mockResolvedValue(new Map());
 
-  await expect(setup.execute(input)).rejects.toThrow(UnprocessableEntityException);
+  await expect(setup.execute(input)).rejects.toMatchObject({
+    response: { code: 'NOT_CALCULATED_TITLE', message: 'This asset is not a calculated title' },
+  });
 });

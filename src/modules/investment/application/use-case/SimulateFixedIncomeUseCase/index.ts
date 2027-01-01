@@ -1,10 +1,14 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import {
   SimulateFixedIncomeInput,
   SimulateFixedIncomeSchema,
 } from '@investment/application/dto/FixedIncome';
-import { toRateWrite } from '@investment/application/service/FixedIncomeRules';
+import {
+  fixedIncomeRefusal,
+  MATURITY_BEFORE_FIRST_MESSAGE,
+  toRateWrite,
+} from '@investment/application/service/FixedIncomeRules';
 import { IndexSeriesLoader } from '@investment/application/service/IndexSeriesLoader';
 import { calculateTitle, Totals } from '@investment/domain/service/FixedIncomeCalculator';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
@@ -27,7 +31,13 @@ export class SimulateFixedIncomeUseCase implements UseCaseWithParams<
     const input = validate(SimulateFixedIncomeSchema, params);
 
     if (input.maturityDate <= input.date) {
-      throw new UnprocessableEntityException('The maturity must be after the first contribution');
+      throw fixedIncomeRefusal(
+        'MATURITY_BEFORE_FIRST_CONTRIBUTION',
+        MATURITY_BEFORE_FIRST_MESSAGE,
+        {
+          firstContribution: input.date,
+        },
+      );
     }
 
     const indexes = await this.indexSeries.load(input.date);

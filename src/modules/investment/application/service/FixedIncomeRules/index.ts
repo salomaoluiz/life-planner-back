@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { RateInput } from '@investment/application/dto/FixedIncome';
 import {
@@ -46,10 +42,58 @@ export const FIRST_RATE_MESSAGE = 'The first rate must start on or before the fi
 export const NOT_CALCULATED_MESSAGE = 'This asset is not a calculated title';
 export const RATE_EXISTS_MESSAGE = 'There is already a rate starting on this date';
 export const LAST_RATE_MESSAGE = 'A calculated title needs at least one rate';
+export const ADJUSTMENT_OUT_OF_RANGE_MESSAGE =
+  'The adjustment date must be between the first contribution and the maturity';
+export const REDEMPTION_TOO_LARGE_MESSAGE = 'This change makes a redemption larger than the title';
+export const MATURITY_BEFORE_FIRST_MESSAGE = 'The maturity must be after the first contribution';
+export const GRACE_OUT_OF_RANGE_MESSAGE =
+  'The grace period date must be between the first contribution and the maturity';
 
+// Fix 18: the stable codes of the calculated fixed income refusals (the app maps each to its own text).
+export type FixedIncomeRefusalCode =
+  | 'ADJUSTMENT_OUT_OF_RANGE'
+  | 'BRL_ONLY'
+  | 'CONTRIBUTION_AFTER_MATURITY'
+  | 'CONTRIBUTION_REQUIRED'
+  | 'FIRST_RATE_AFTER_FIRST_CONTRIBUTION'
+  | 'GRACE_DATE_OUT_OF_RANGE'
+  | 'MATURITY_BEFORE_FIRST_CONTRIBUTION'
+  | 'NOT_CALCULATED_TITLE'
+  | 'NOT_FIXED_INCOME'
+  | 'RATE_EXISTS'
+  | 'RATE_REQUIRED'
+  | 'REDEMPTION_BEFORE_FIRST_CONTRIBUTION'
+  | 'REDEMPTION_TOO_LARGE';
+
+function refusalBody(
+  code: FixedIncomeRefusalCode,
+  message: string,
+  details?: Record<string, unknown>,
+): Record<string, unknown> {
+  return details ? { code, details, message } : { code, message };
+}
+
+// 422 with the body { code, message, details? } (details is absent, not null, when there is none).
+export function fixedIncomeRefusal(
+  code: FixedIncomeRefusalCode,
+  message: string,
+  details?: Record<string, unknown>,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException(refusalBody(code, message, details));
+}
+
+// 409 with the same body shape.
 export interface CalculatedTitle {
   asset: AssetDetail;
   data: { terms: FixedIncomeTermsEntity } & FixedIncomeData;
+}
+
+export function fixedIncomeConflict(
+  code: FixedIncomeRefusalCode,
+  message: string,
+  details?: Record<string, unknown>,
+): ConflictException {
+  return new ConflictException(refusalBody(code, message, details));
 }
 
 // The calculated data of an asset, undefined for any other asset (one read, only for FIXED_INCOME).
@@ -84,13 +128,15 @@ export function assertRatesCoverContributions(
   contributionDates: string[],
 ): void {
   if (rateStarts.length === 0) {
-    throw new UnprocessableEntityException(LAST_RATE_MESSAGE);
+    throw fixedIncomeRefusal('RATE_REQUIRED', LAST_RATE_MESSAGE);
   }
-  if (
-    contributionDates.length > 0 &&
-    [...rateStarts].sort()[0] > [...contributionDates].sort()[0]
-  ) {
-    throw new UnprocessableEntityException(FIRST_RATE_MESSAGE);
+
+  const firstContribution = [...contributionDates].sort()[0];
+
+  if (firstContribution !== undefined && [...rateStarts].sort()[0] > firstContribution) {
+    throw fixedIncomeRefusal('FIRST_RATE_AFTER_FIRST_CONTRIBUTION', FIRST_RATE_MESSAGE, {
+      firstContribution,
+    });
   }
 }
 // FR 2: the maturity is after the first contribution; a grace date lies between the two (inclusive).
@@ -99,15 +145,18 @@ export function assertTermsConsistent(
   firstContribution: string,
 ): void {
   if (terms.maturityDate <= firstContribution) {
-    throw new UnprocessableEntityException('The maturity must be after the first contribution');
+    throw fixedIncomeRefusal('MATURITY_BEFORE_FIRST_CONTRIBUTION', MATURITY_BEFORE_FIRST_MESSAGE, {
+      firstContribution,
+    });
   }
   if (
     terms.liquidity === InvestmentFixedIncomeLiquidity.GRACE_PERIOD &&
     terms.liquidityDate &&
     (terms.liquidityDate < firstContribution || terms.liquidityDate > terms.maturityDate)
   ) {
-    throw new BadRequestException({
-      message: 'The grace period date must be between the first contribution and the maturity',
+    throw fixedIncomeRefusal('GRACE_DATE_OUT_OF_RANGE', GRACE_OUT_OF_RANGE_MESSAGE, {
+      firstContribution,
+      maturityDate: terms.maturityDate,
     });
   }
 }
@@ -139,7 +188,7 @@ export async function loadCalculatedTitle(
   const data = (await repository.findFixedIncomeByAssetIds([assetId])).get(assetId);
 
   if (!data?.terms) {
-    throw new UnprocessableEntityException(NOT_CALCULATED_MESSAGE);
+    throw fixedIncomeRefusal('NOT_CALCULATED_TITLE', NOT_CALCULATED_MESSAGE);
   }
 
   return { asset, data: { ...data, terms: data.terms } };

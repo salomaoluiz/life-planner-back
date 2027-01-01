@@ -1,5 +1,3 @@
-import { UnprocessableEntityException } from '@nestjs/common';
-
 import { quoteSpies } from '@investment/application/service/QuoteContext/index.mocks';
 
 import { setup } from './index.mocks';
@@ -43,7 +41,10 @@ it('SHOULD have no IR for a tax exempt title', async () => {
 });
 
 it('SHOULD refuse a maturity that is not after the date', async () => {
-  await expect(setup.execute({ ...input, maturityDate: '2026-01-02' })).rejects.toThrow(
-    UnprocessableEntityException,
-  );
+  await expect(setup.execute({ ...input, maturityDate: '2026-01-02' })).rejects.toMatchObject({
+    response: {
+      code: 'MATURITY_BEFORE_FIRST_CONTRIBUTION',
+      details: { firstContribution: input.date },
+    },
+  });
 });

@@ -1,4 +1,4 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import { UnprocessableEntityException } from '@nestjs/common';
 
 import {
   fixedIncomeDataFixture,
@@ -38,7 +38,10 @@ it('SHOULD add the entry with its derived effective rate', async () => {
 it('SHOULD answer 409 for a start date that already has a rate', async () => {
   await expect(
     setup.execute({ ...input, rate: { ...input.rate, startDate: '2026-01-02' } }),
-  ).rejects.toThrow(ConflictException);
+  ).rejects.toMatchObject({
+    response: { code: 'RATE_EXISTS', details: { date: '2026-01-02' } },
+    status: 409,
+  });
   expect(spies.createFixedIncomeRate).not.toHaveBeenCalled();
 });
 
