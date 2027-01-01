@@ -82,18 +82,18 @@ CREATE INDEX "routine_reward_redemptions_requested_by_id_created_at_id_idx"
 ALTER TABLE "routine_points_settings" ADD CONSTRAINT "routine_points_settings_family_id_fkey"
   FOREIGN KEY ("family_id") REFERENCES "families"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "routine_points_settings" ADD CONSTRAINT "routine_points_settings_enabled_by_id_fkey"
-  FOREIGN KEY ("enabled_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("enabled_by_id") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "routine_points_settings" ADD CONSTRAINT "routine_points_settings_goal_updated_by_id_fkey"
-  FOREIGN KEY ("goal_updated_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("goal_updated_by_id") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "routine_rewards" ADD CONSTRAINT "routine_rewards_family_id_fkey"
   FOREIGN KEY ("family_id") REFERENCES "families"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "routine_rewards" ADD CONSTRAINT "routine_rewards_created_by_id_fkey"
-  FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("created_by_id") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "routine_reward_redemptions" ADD CONSTRAINT "routine_reward_redemptions_family_id_fkey"
   FOREIGN KEY ("family_id") REFERENCES "families"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "routine_reward_redemptions" ADD CONSTRAINT "routine_reward_redemptions_reward_id_fkey"
   FOREIGN KEY ("reward_id") REFERENCES "routine_rewards"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "routine_reward_redemptions" ADD CONSTRAINT "routine_reward_redemptions_requested_by_id_fkey"
-  FOREIGN KEY ("requested_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("requested_by_id") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "routine_reward_redemptions" ADD CONSTRAINT "routine_reward_redemptions_resolved_by_id_fkey"
-  FOREIGN KEY ("resolved_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("resolved_by_id") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
