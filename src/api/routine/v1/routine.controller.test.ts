@@ -6,8 +6,8 @@ import { RoutineBalanceController } from '@api/routine/v1/routine-balance.contro
 import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
-import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
 import { RoutinePointsController } from '@api/routine/v1/routine-points.controller';
+import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
 import { RoutineSwapController } from '@api/routine/v1/routine-swap.controller';
 import { RoutineTaskController } from '@api/routine/v1/routine-task.controller';
 import { RoutineTemplateController } from '@api/routine/v1/routine-template.controller';
