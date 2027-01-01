@@ -56,6 +56,34 @@ describe('UserController', () => {
     });
   });
 
+  describe('updateMe', () => {
+    it('SHOULD call the service with the TOKEN user id and the validated language', async () => {
+      await setup.updateMe(mocks.request, { language: 'pt-BR' });
+
+      expect(mocks.userService.updateMe).toHaveBeenCalledWith(mocks.request.user.id, {
+        language: 'pt-BR',
+      });
+    });
+
+    it.each([
+      undefined,
+      {},
+      { language: 'fr-FR' },
+      { name: 'x' },
+      { id: 'another-user', language: 'pt-BR' },
+      { language: 'pt-BR', name: 'x' },
+    ])('SHOULD throw ValidationError (400) AND save nothing WHEN the body is %p', async (body) => {
+      await expect(setup.updateMe(mocks.request, body as never)).rejects.toThrow(ValidationError);
+      expect(mocks.userService.updateMe).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD be declared before PATCH :id so `me` is never parsed as a UUID', () => {
+      const names = Object.getOwnPropertyNames(UserController.prototype);
+
+      expect(names.indexOf('updateMe')).toBeLessThan(names.indexOf('update'));
+    });
+  });
+
   describe('deleteMe', () => {
     it('SHOULD call the service with the TOKEN user id and the validated email', async () => {
       await setup.deleteMe(mocks.request, { email: ' Test@Example.com ' });

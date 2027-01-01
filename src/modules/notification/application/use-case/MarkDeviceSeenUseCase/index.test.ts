@@ -35,3 +35,11 @@ it('SHOULD answer 400 WHEN the time zone is unknown', async () => {
     ValidationError,
   );
 });
+
+it('SHOULD copy only the time zone WHEN the user chose a language (fix 14 keepLocale)', async () => {
+  await setup.execute({ ...input, keepLocale: true });
+
+  expect(mocks.notificationPreferenceRepository.save).toHaveBeenCalledWith('user-1', {
+    timeZone: 'America/New_York',
+  });
+});

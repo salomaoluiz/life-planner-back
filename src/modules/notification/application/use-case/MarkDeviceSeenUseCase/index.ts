@@ -11,6 +11,8 @@ import { ValidationError } from '@shared/domain/error/ValidationError';
 
 export interface MarkDeviceSeenInput {
   id: string;
+  // Fix 14: true when the user chose a language; the device locale is then only the fallback and is not saved.
+  keepLocale?: boolean;
   locale: NotificationLocale;
   now?: Date;
   timeZone: string;
@@ -40,6 +42,11 @@ export class MarkDeviceSeenUseCase implements UseCaseWithParams<MarkDeviceSeenIn
     }
 
     await this.devices.markSeen(input.id, input.now ?? new Date());
-    await this.preferences.save(input.userId, { locale: input.locale, timeZone: input.timeZone });
+    await this.preferences.save(
+      input.userId,
+      input.keepLocale
+        ? { timeZone: input.timeZone }
+        : { locale: input.locale, timeZone: input.timeZone },
+    );
   }
 }

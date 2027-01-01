@@ -39,7 +39,7 @@
   "GET /api/v1/user/me": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 376,
+    "maxBytes": 400,
     "maxQueries": 3,
     "p50Ms": 16,
     "scenario": ""
@@ -60,6 +60,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Changes the profile of the perf account; no restore step yet.",
+    "scenario": ""
+  },
+  "PATCH /api/v1/user/me": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Budget in the spec: up to 3 queries (user exists, user update, notification locale upsert).",
     "scenario": ""
   },
   "POST /api/v1/api-tokens": {

@@ -8,4 +8,5 @@ export interface IUserDatasource {
   findById(id: string): Promise<null | User>;
   findByIds(ids: string[]): Promise<User[]>;
   update(user: User): Promise<User>;
+  updateLanguage(id: string, language: string): Promise<User>;
 }

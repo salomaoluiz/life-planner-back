@@ -38,6 +38,7 @@ const userServiceMock = {
   findById: jest.fn().mockResolvedValue(userMock),
   findMe: jest.fn().mockResolvedValue({ ...userMock, families: [] }),
   update: jest.fn().mockResolvedValue(updatedUserMock),
+  updateMe: jest.fn().mockResolvedValue({ ...userMock, families: [], language: 'pt-BR' }),
 };
 
 // endregion Mocks

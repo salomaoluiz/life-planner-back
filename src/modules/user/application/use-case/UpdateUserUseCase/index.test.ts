@@ -37,6 +37,7 @@ describe('UpdateUserUseCase', () => {
     expect(spies.userEntity).toHaveBeenCalledWith({
       email: mocks.inputs.fullUpdate.email,
       id: mocks.inputs.fullUpdate.id,
+      language: mocks.existingUser.language,
       name: mocks.inputs.fullUpdate.name,
       passwordHash: mocks.existingUser.passwordHash,
       photoUrl: mocks.inputs.fullUpdate.photoUrl,
@@ -59,5 +60,16 @@ describe('UpdateUserUseCase', () => {
         photoUrl: mocks.existingUser.photoUrl, // Should keep original
       }),
     );
+  });
+
+  it('SHOULD keep the language of the user WHEN other fields are updated (fix 14)', async () => {
+    mocks.userRepository.getUserById.mockResolvedValueOnce({
+      ...mocks.existingUser,
+      language: 'pt-BR',
+    });
+
+    await setup.execute(mocks.inputs.partialUpdate);
+
+    expect(spies.userEntity).toHaveBeenCalledWith(expect.objectContaining({ language: 'pt-BR' }));
   });
 });

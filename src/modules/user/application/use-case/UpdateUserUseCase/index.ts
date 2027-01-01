@@ -23,6 +23,7 @@ export class UpdateUserUseCase implements UseCaseWithParams<UpdateUserInput, Upd
     const userToUpdate = new UserEntity({
       email: hasEmail ? email : user.email,
       id,
+      language: user.language,
       name: hasName ? name : user.name,
       passwordHash: user.passwordHash,
       photoUrl: hasPhotoUrl ? photoUrl : user.photoUrl,

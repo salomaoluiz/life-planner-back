@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.50.0] - 2026-12-31
+
+### Added
+
+- The language chosen in the app is saved on the user: `GET /user/me` returns `language` (`en-US`, `pt-BR` or null) and the new `PATCH /user/me` saves it (fix 14).
+
+### Fixed
+
+- Push notices follow the language the user chose; the device language is only used when none was chosen (fix 14).
+
 ## [9.49.0] - 2026-12-31
 
 ### Added

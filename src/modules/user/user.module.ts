@@ -9,6 +9,7 @@ import { PurgeExpiredSessionsUseCase } from '@user/application/use-case/PurgeExp
 import { RefreshSessionUseCase } from '@user/application/use-case/RefreshSessionUseCase';
 import { RevokeSessionUseCase } from '@user/application/use-case/RevokeSessionUseCase';
 import { SignUpByEmailUseCase } from '@user/application/use-case/SignUpByEmailUseCase';
+import { UpdateUserLanguageUseCase } from '@user/application/use-case/UpdateUserLanguageUseCase';
 import { UpdateUserUseCase } from '@user/application/use-case/UpdateUserUseCase';
 import { UserExistsUseCase } from '@user/application/use-case/UserExistsUseCase';
 import { UserDatasource } from '@user/data/datasource/UserDatasource';
@@ -27,6 +28,7 @@ const useCases = [
   SignUpByEmailUseCase,
   FindUserByIdUseCase,
   FindUsersByIdsUseCase,
+  UpdateUserLanguageUseCase,
   UpdateUserUseCase,
   UserExistsUseCase,
 ];

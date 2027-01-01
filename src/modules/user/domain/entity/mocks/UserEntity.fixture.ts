@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker';
 
 import UserEntity from '@user/domain/entity/UserEntity';
+import { UserLanguage } from '@user/domain/enum';
 
 class UserEntityFixture {
   value = {} as UserEntity;
@@ -19,6 +20,7 @@ class UserEntityFixture {
     this.value = {
       email: faker.internet.email(),
       id: faker.string.uuid(),
+      language: null,
       name: faker.person.fullName(),
       passwordHash: faker.string.alpha(20),
       // Optional Fields
@@ -36,6 +38,11 @@ class UserEntityFixture {
 
   withId(id: string) {
     this.value.id = id;
+    return this;
+  }
+
+  withLanguage(language: UserLanguage = 'pt-BR') {
+    this.value.language = language;
     return this;
   }
 

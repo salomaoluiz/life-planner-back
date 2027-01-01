@@ -20,6 +20,7 @@ import { validate } from '@shared/infra/validation';
 
 import { FindMeOutput } from './dto/find-me.dto';
 import { FindUserByIdOutput } from './dto/find-user-by-id.dto';
+import { UpdateMeApiSchema, UpdateMeInput } from './dto/update-me.dto';
 import { UpdateUserInput, UpdateUserOutput } from './dto/update-user.dto';
 import { UserService } from './user.service';
 
@@ -48,6 +49,15 @@ export class UserController {
   @ZodResponse({ status: 200, type: FindMeOutput })
   async findMe(@Request() req: JwtPayload & Request) {
     return this.userService.findMe(req.user.id);
+  }
+
+  // Fix 14: declared before `:id` so `me` is never parsed as a UUID. Always the token user.
+  @Patch('me')
+  @ZodResponse({ status: 200, type: FindMeOutput })
+  async updateMe(@Request() req: JwtPayload & Request, @Body() body: UpdateMeInput) {
+    const input = validate(UpdateMeApiSchema, body);
+
+    return this.userService.updateMe(req.user.id, input);
   }
 
   // Find user by ID

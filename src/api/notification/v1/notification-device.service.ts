@@ -14,6 +14,7 @@ import { SendTestPushUseCase } from '@notification/application/use-case/SendTest
 import { UpdateNotificationDeviceUseCase } from '@notification/application/use-case/UpdateNotificationDeviceUseCase';
 import { NotificationDeviceListItem } from '@notification/domain/entity/NotificationDevice';
 import { EnvService } from '@shared/infra/env/env.service';
+import { FindUserByIdUseCase } from '@user/application/use-case/FindUserByIdUseCase';
 
 // Section 7: no endpoint exposes the token or the keys of a device.
 function toDeviceOutput(device: NotificationDeviceListItem, currentDeviceId?: string) {
@@ -41,6 +42,7 @@ export class NotificationDeviceService {
   constructor(
     private readonly deleteNotificationDeviceUseCase: DeleteNotificationDeviceUseCase,
     private readonly env: EnvService,
+    private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly listNotificationDevicesUseCase: ListNotificationDevicesUseCase,
     private readonly markDeviceSeenUseCase: MarkDeviceSeenUseCase,
     private readonly registerNotificationDeviceUseCase: RegisterNotificationDeviceUseCase,
@@ -52,6 +54,13 @@ export class NotificationDeviceService {
     await this.deleteNotificationDeviceUseCase.execute({ id, userId });
   }
 
+  // Fix 14: a user who chose a language keeps it as the notification locale; the device language is only the fallback.
+  private async hasChosenLanguage(userId: string): Promise<boolean> {
+    const user = await this.findUserByIdUseCase.execute({ id: userId });
+
+    return user.language !== null;
+  }
+
   async list(userId: string, currentDeviceId?: string) {
     const devices = await this.listNotificationDevicesUseCase.execute({ userId });
 
@@ -59,7 +68,9 @@ export class NotificationDeviceService {
   }
 
   async register(userId: string, body: z.output<typeof RegisterDeviceBodySchema>) {
+    const keepLocale = await this.hasChosenLanguage(userId);
     const { created, id } = await this.registerNotificationDeviceUseCase.execute({
+      keepLocale,
       locale: body.locale,
       name: body.name,
       platform: body.platform,
@@ -75,8 +86,11 @@ export class NotificationDeviceService {
   }
 
   async seen(userId: string, id: string, body: z.output<typeof SeenBodySchema>): Promise<void> {
+    const keepLocale = await this.hasChosenLanguage(userId);
+
     await this.markDeviceSeenUseCase.execute({
       id,
+      keepLocale,
       locale: body.locale,
       timeZone: body.timeZone,
       userId,

@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 import { mocks, setup } from './user.service.mocks';
 
 describe('UserService', () => {
@@ -31,9 +33,21 @@ describe('UserService', () => {
         email: mocks.userResult.email,
         families: mocks.families.map(({ id, name, status }) => ({ id, name, status })),
         id: mocks.userResult.id,
+        language: 'pt-BR',
         name: mocks.userResult.name,
         photoUrl: mocks.userResult.photoUrl,
       });
+    });
+
+    it('SHOULD return language: null WHEN the user never chose one', async () => {
+      mocks.findUserByIdUseCase.execute.mockResolvedValueOnce({
+        ...mocks.userResult,
+        language: null,
+      });
+
+      const result = await setup.findMe(mocks.inputs.id);
+
+      expect(result.language).toBeNull();
     });
 
     it('SHOULD return families: [] WHEN the user belongs to no family', async () => {
@@ -97,6 +111,49 @@ describe('UserService', () => {
         name: mocks.inputs.update.name,
         photoUrl: mocks.inputs.update.photoUrl,
       });
+    });
+  });
+
+  describe('updateMe', () => {
+    it('SHOULD save the language, copy it to the notification locale AND return the /user/me payload', async () => {
+      const result = await setup.updateMe(mocks.inputs.id, { language: 'en-US' });
+
+      expect(mocks.updateUserLanguageUseCase.execute).toHaveBeenCalledWith({
+        id: mocks.inputs.id,
+        language: 'en-US',
+      });
+      expect(mocks.setNotificationLocaleUseCase.execute).toHaveBeenCalledWith({
+        locale: 'en-US',
+        userId: mocks.inputs.id,
+      });
+      expect(result.id).toBe(mocks.userResult.id);
+      expect(result.families).toHaveLength(mocks.families.length);
+    });
+
+    it('SHOULD swallow AND log a failure of the notification locale write (still 200)', async () => {
+      mocks.setNotificationLocaleUseCase.execute.mockRejectedValueOnce(new Error('db down'));
+
+      await expect(setup.updateMe(mocks.inputs.id, { language: 'pt-BR' })).resolves.toMatchObject({
+        id: mocks.userResult.id,
+      });
+      expect(mocks.logger.log).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD log a non-Error failure of the notification locale write too', async () => {
+      mocks.setNotificationLocaleUseCase.execute.mockRejectedValueOnce('boom');
+
+      await setup.updateMe(mocks.inputs.id, { language: 'pt-BR' });
+
+      expect(mocks.logger.log).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD propagate the 404 AND write no locale WHEN the user does not exist', async () => {
+      mocks.updateUserLanguageUseCase.execute.mockRejectedValueOnce(new NotFoundException());
+
+      await expect(setup.updateMe(mocks.inputs.id, { language: 'pt-BR' })).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mocks.setNotificationLocaleUseCase.execute).not.toHaveBeenCalled();
     });
   });
 });

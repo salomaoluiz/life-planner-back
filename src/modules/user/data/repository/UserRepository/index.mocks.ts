@@ -17,6 +17,7 @@ const userEntityMock = {
 const userPersistenceMock = {
   email: 'test@example.com',
   id: '12345',
+  language: null,
   name: 'Test User',
   password_hash: 'hashedpassword',
   photo_url: 'https://example.com/photo.jpg',
@@ -30,6 +31,7 @@ const userDatasourceMock = {
   findById: jest.fn().mockResolvedValue(userPersistenceMock),
   findByIds: jest.fn().mockResolvedValue([userPersistenceMock]),
   update: jest.fn().mockResolvedValue(userPersistenceMock),
+  updateLanguage: jest.fn().mockResolvedValue(userPersistenceMock),
 };
 
 // endregion Mocks

@@ -9,11 +9,12 @@ export class UserDatasource implements IUserDatasource {
   constructor(private readonly db: Database) {}
 
   async create(user: User): Promise<User> {
-    const { email, id, name, password_hash, photo_url } = user;
+    const { email, id, language, name, password_hash, photo_url } = user;
     return this.db.client.user.create({
       data: {
         email,
         id,
+        language,
         name,
         password_hash,
         photo_url,
@@ -52,11 +53,12 @@ export class UserDatasource implements IUserDatasource {
   }
 
   async update(user: User): Promise<User> {
-    const { email, id, name, password_hash, photo_url } = user;
+    const { email, id, language, name, password_hash, photo_url } = user;
 
     return this.db.client.user.update({
       data: {
         email,
+        language,
         name,
         password_hash,
         photo_url,
@@ -65,5 +67,9 @@ export class UserDatasource implements IUserDatasource {
         id: id,
       },
     });
+  }
+
+  async updateLanguage(id: string, language: string): Promise<User> {
+    return this.db.client.user.update({ data: { language }, where: { id } });
   }
 }
