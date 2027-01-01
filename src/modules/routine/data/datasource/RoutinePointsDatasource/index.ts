@@ -236,7 +236,7 @@ export class RoutinePointsDatasource implements IRoutinePointsDatasource {
       FROM "routine_task_marks" m
       JOIN "routine_tasks" t ON t."id" = m."task_id"
       JOIN "routines" r ON r."id" = t."routine_id"
-      LEFT JOIN "users" tu ON tu."id" = m."turn_user_id"
+      LEFT JOIN "User" tu ON tu."id" = m."turn_user_id"
       WHERE r."owner" = 'FAMILY'::"OwnerType" AND r."owner_id" = ${input.familyId} AND m."points" IS NOT NULL
         AND m."done_by_id" = ${input.userId}
         AND m."done_on" >= ${input.from}::date AND m."done_on" <= ${input.to}::date
