@@ -4,6 +4,7 @@ import { join } from 'node:path';
 // Spec 081 §11: a write path that forgets to invalidate the gate shows missing occurrences for up to the TTL.
 // Every use case that creates, changes or ends a recurrence series (or the rows it generates) is listed here.
 const WRITE_USE_CASES = [
+  'ConfirmManagedOccurrenceUseCase',
   'CreateRecurrenceUseCase',
   'DeleteFinanceDataByOwnerUseCase',
   'DeleteOccurrenceUseCase',
@@ -11,6 +12,7 @@ const WRITE_USE_CASES = [
   'DeleteTransactionUseCase',
   'EndRecurrencesBySourceUseCase',
   'MaterializeOccurrenceUseCase',
+  'SaveManagedRecurrenceUseCase',
   'SplitRecurrenceUseCase',
   'UpdateRecurrenceUseCase',
 ];
