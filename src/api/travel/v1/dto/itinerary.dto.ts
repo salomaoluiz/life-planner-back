@@ -93,7 +93,7 @@ export type ItemWriteApiType = z.infer<typeof ItemWriteApiSchema>;
 export type ItineraryApiType = z.infer<typeof ItineraryApiSchema>;
 
 export class DayOrderOutput extends createZodDto(DayOrderSchema) {}
-export class DayOutput extends createZodDto(DayApiSchema) {}
 export class ItemMoveOutput extends createZodDto(ItemMoveApiSchema) {}
-export class ItemWriteOutput extends createZodDto(ItemWriteApiSchema) {}
+export class ItineraryDayOutput extends createZodDto(DayApiSchema) {}
+export class ItineraryItemWriteOutput extends createZodDto(ItemWriteApiSchema) {}
 export class ItineraryOutput extends createZodDto(ItineraryApiSchema) {}

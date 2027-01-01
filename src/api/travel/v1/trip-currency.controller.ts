@@ -21,7 +21,6 @@ import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import {
-  CandidatesOutput,
   CountBodySchema,
   CountOutput,
   CreateWalletBodySchema,
@@ -31,6 +30,7 @@ import {
   MarkWalletBodySchema,
   PlanBodySchema,
   PurchaseBodySchema,
+  TripCurrencyCandidatesOutput,
 } from '@api/travel/v1/dto/trip-currency.dto';
 import { TripCurrencyService } from '@api/travel/v1/trip-currency.service';
 import { JwtPayload } from '@shared/infra/jwt/types';
@@ -52,7 +52,7 @@ export class TripCurrencyController {
 
   @Get('trips/:id/wallets/candidates')
   @Header('Cache-Control', 'private, no-cache')
-  @ZodResponse({ status: 200, type: CandidatesOutput })
+  @ZodResponse({ status: 200, type: TripCurrencyCandidatesOutput })
   async candidates(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,

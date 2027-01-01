@@ -240,6 +240,6 @@ export type CandidatesApiType = z.infer<typeof CandidatesApiSchema>;
 export type ExpensesApiType = z.infer<typeof ExpensesApiSchema>;
 export type LinkedApiType = z.infer<typeof LinkedApiSchema>;
 
-export class CandidatesOutput extends createZodDto(CandidatesApiSchema) {}
-export class ExpensesOutput extends createZodDto(ExpensesApiSchema) {}
-export class LinkedOutput extends createZodDto(LinkedApiSchema) {}
+export class TripCandidatesOutput extends createZodDto(CandidatesApiSchema) {}
+export class TripExpensesOutput extends createZodDto(ExpensesApiSchema) {}
+export class TripLinkedOutput extends createZodDto(LinkedApiSchema) {}

@@ -150,7 +150,7 @@ export type SettlementApiType = z.infer<typeof SettlementOutputSchema>;
 export type SettlementsApiType = z.infer<typeof SettlementsOutputSchema>;
 export type UpdateSettlementBody = z.infer<typeof UpdateSettlementBodySchema>;
 
-export class CandidatesOutput extends createZodDto(CandidatesOutputSchema) {}
+export class SettlementCandidatesOutput extends createZodDto(CandidatesOutputSchema) {}
 export class SettlementItemOutput extends createZodDto(SettlementItemOutputSchema) {}
 export class SettlementsOutput extends createZodDto(SettlementsOutputSchema) {}
 export class SettlementsWaivedOutput extends createZodDto(SettlementsWaivedOutputSchema) {}

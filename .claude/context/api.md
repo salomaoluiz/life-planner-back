@@ -33,6 +33,8 @@ api/<name>/
 
 Zod schema → `createZodDto(schema)` classes for input/output, exported as `<Thing>Input` / `<Thing>Output` (auth DTOs use `...ApiInput/ApiOutput/ApiSchema` + explicit `validate()` in the controller). Use `@ApiProperty` where Swagger can't infer (e.g. optional fields). Responses: `@ZodResponse({ status: 200, type: XOutput })`.
 
+Every `createZodDto` class name is unique across `src/api` (nestjs-zod registers OpenAPI components by class name, so a repeat overwrites the other schema); in a module use the feature prefix (`TripDayOutput`, not `DayOutput`). `scripts/api-dto-names.coverage.test.ts` enforces it.
+
 ```ts
 const UpdateUserInputSchema = z.object({
   name: z.string().min(1).max(100).optional(),

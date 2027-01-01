@@ -113,5 +113,5 @@ export type GoalApiType = z.infer<typeof GoalApiSchema>;
 export type GoalResponseApiType = z.infer<typeof GoalResponseApiSchema>;
 export type SourceApiType = z.infer<typeof SourceApiSchema>;
 
-export class CandidatesOutput extends createZodDto(CandidatesApiSchema) {}
 export class GoalOutput extends createZodDto(GoalResponseApiSchema) {}
+export class SavingsGoalCandidatesOutput extends createZodDto(CandidatesApiSchema) {}

@@ -28,29 +28,29 @@ import {
   MovePreviewQuerySchema,
   SuggestionsOutput,
 } from '@api/travel/v1/dto/trip-budget.dto';
-import { DayOutput, DayQuerySchema } from '@api/travel/v1/dto/trip-day.dto';
+import { DayQuerySchema, TripDayOutput } from '@api/travel/v1/dto/trip-day.dto';
 import {
   CompareCandidatesOutput,
   CompareCandidatesQuerySchema,
   CompareOutput,
   CompareQuerySchema,
-  ReportOutput,
   ReportQuerySchema,
+  TripReportOutput,
 } from '@api/travel/v1/dto/trip-report.dto';
 import {
-  CandidatesOutput,
   CandidatesQuerySchema,
-  ExpensesOutput,
   ExpensesQuerySchema,
   GuestsOutput,
   GuestSuggestionsQuerySchema,
-  LinkedOutput,
   LinksBodySchema,
   ListQuerySchema,
   TodayQuerySchema,
   TravelModeBodySchema,
   TravelModeOutput,
+  TripCandidatesOutput,
+  TripExpensesOutput,
   TripItemOutput,
+  TripLinkedOutput,
   TripsOutput,
   UnlinkQuerySchema,
 } from '@api/travel/v1/dto/trip.dto';
@@ -181,21 +181,21 @@ export class TripController {
   }
 
   @Get('trips/:id/report')
-  @ZodResponse({ status: 200, type: ReportOutput })
+  @ZodResponse({ status: 200, type: TripReportOutput })
   async report(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Query() query: Body) {
     return this.tripReportService.report(req.user.id, id, validate(ReportQuerySchema, query));
   }
 
   // Spec 147: the day panel (`summary=true` keeps only the numbers the Finances banner needs).
   @Get('trips/:id/day')
-  @ZodResponse({ status: 200, type: DayOutput })
+  @ZodResponse({ status: 200, type: TripDayOutput })
   async day(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Query() query: Body) {
     return this.tripDayService.get(req.user.id, id, validate(DayQuerySchema, query));
   }
 
   // Spec 144: the trip's expenses (one page of 30, the totals per currency) and the link writes.
   @Get('trips/:id/expenses')
-  @ZodResponse({ status: 200, type: ExpensesOutput })
+  @ZodResponse({ status: 200, type: TripExpensesOutput })
   async expenses(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,
@@ -211,13 +211,13 @@ export class TripController {
     entityType: ActivityEntityType.TRIP,
     idFrom: fromParam('id'),
   })
-  @ZodResponse({ status: 200, type: LinkedOutput })
+  @ZodResponse({ status: 200, type: TripLinkedOutput })
   async link(@Request() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: Body) {
     return this.tripExpenseService.link(req.user.id, id, validate(LinksBodySchema, body).items);
   }
 
   @Get('trips/:id/link-candidates')
-  @ZodResponse({ status: 200, type: CandidatesOutput })
+  @ZodResponse({ status: 200, type: TripCandidatesOutput })
   async linkCandidates(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,

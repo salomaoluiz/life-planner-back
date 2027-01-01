@@ -21,9 +21,9 @@ import { ActivityAction, ActivityEntityType } from '@activity/domain/enum';
 import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import {
-  CandidatesOutput,
   CreateSettlementBodySchema,
   LinkCandidatesQuerySchema,
+  SettlementCandidatesOutput,
   SettlementItemOutput,
   SettlementsOutput,
   SettlementsQuerySchema,
@@ -51,7 +51,7 @@ export class TripSettlementController {
 
   @Get('trips/:id/settlements/link-candidates')
   @Header('Cache-Control', 'private, no-cache')
-  @ZodResponse({ status: 200, type: CandidatesOutput })
+  @ZodResponse({ status: 200, type: SettlementCandidatesOutput })
   async candidates(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,

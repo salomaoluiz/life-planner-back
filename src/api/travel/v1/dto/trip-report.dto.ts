@@ -164,4 +164,4 @@ export type ReportApiType = z.infer<typeof ReportApiSchema>;
 
 export class CompareCandidatesOutput extends createZodDto(CompareCandidatesApiSchema) {}
 export class CompareOutput extends createZodDto(CompareApiSchema) {}
-export class ReportOutput extends createZodDto(ReportApiSchema) {}
+export class TripReportOutput extends createZodDto(ReportApiSchema) {}

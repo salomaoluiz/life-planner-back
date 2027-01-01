@@ -84,4 +84,4 @@ export const DayQuerySchema = z.object({
 
 export type DayApiType = z.infer<typeof DayApiSchema>;
 
-export class DayOutput extends createZodDto(DayApiSchema) {}
+export class TripDayOutput extends createZodDto(DayApiSchema) {}

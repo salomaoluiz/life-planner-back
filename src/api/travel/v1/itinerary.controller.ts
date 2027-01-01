@@ -21,9 +21,9 @@ import { RecordsActivity } from '@api/activity/ActivityRecorder';
 import { fromParam, fromResponse } from '@api/activity/descriptors';
 import {
   DayOrderOutput,
-  DayOutput,
   ItemMoveOutput,
-  ItemWriteOutput,
+  ItineraryDayOutput,
+  ItineraryItemWriteOutput,
   ItineraryOutput,
   ItineraryQuerySchema,
 } from '@api/travel/v1/dto/itinerary.dto';
@@ -49,7 +49,7 @@ export class ItineraryController {
     entityType: ActivityEntityType.TRIP_ITINERARY_ITEM,
     idFrom: fromResponse('item.id'),
   })
-  @ZodResponse({ status: 201, type: ItemWriteOutput })
+  @ZodResponse({ status: 201, type: ItineraryItemWriteOutput })
   async createItem(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,
@@ -100,7 +100,7 @@ export class ItineraryController {
     entityType: ActivityEntityType.TRIP_ITINERARY_DAY,
     idFrom: fromResponse('day.id'),
   })
-  @ZodResponse({ status: 200, type: DayOutput })
+  @ZodResponse({ status: 200, type: ItineraryDayOutput })
   async setDay(
     @Request() req: Req,
     @Param('id', ParseUUIDPipe) id: string,

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.50.1] - 2026-12-31
+
+### Fixed
+
+- Duplicate DTO class names in the generated API document are renamed with the travel feature prefix (trip day, itinerary, checklist, settlement, savings goal, currency, home and report responses), and a test now fails when two DTO classes share a name (fix 15).
+
 ## [9.50.0] - 2026-12-31
 
 ### Added

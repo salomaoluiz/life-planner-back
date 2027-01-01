@@ -89,7 +89,7 @@ export const CandidatesApiSchema = z.strictObject({
 });
 export type CandidatesApiType = z.infer<typeof CandidatesApiSchema>;
 
-export class CandidatesOutput extends createZodDto(CandidatesApiSchema) {}
+export class TripCurrencyCandidatesOutput extends createZodDto(CandidatesApiSchema) {}
 
 export const CurrencyQuerySchema = z.object({ today: DaySchema.optional() });
 export const PurchaseBodySchema = z.strictObject({

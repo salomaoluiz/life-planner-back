@@ -102,4 +102,4 @@ const HomeApiSchema = z.strictObject({
 export type HomeApiType = z.infer<typeof HomeApiSchema>;
 export type HomeCardApiType = z.infer<typeof CardSchema>;
 
-export class HomeOutput extends createZodDto(HomeApiSchema) {}
+export class TripHomeOutput extends createZodDto(HomeApiSchema) {}
