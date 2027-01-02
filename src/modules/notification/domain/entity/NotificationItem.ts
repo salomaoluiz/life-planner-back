@@ -63,6 +63,13 @@ export interface NotificationSnapshot {
   pointsValue?: number;
   refuseReason?: string;
   rewardName?: string;
+  // Spec 190 FR 19-20: a comment notice: the excerpt, `mentioned` (the recipient is mentioned in any folded comment), `count`
+  // (above) and the ids of the folded comments (so a deleted comment leaves the pending notice).
+  commentIds?: string[];
+  excerpt?: string;
+  // The locale the text was composed in, so a pending notice is recomposed in the same language.
+  locale?: 'en-US' | 'pt-BR';
+  mentioned?: boolean;
   // Spec 180: what a routine notice shows without reading the routine again (the push text is composed when it is created,
   // the center renders from these fields in the app language). `labels` and `more` carry the task names (with the time of an
   // exact-time one) of a summary line, `count` the tasks of the line or of a grouped push, `timed` how many have a time.

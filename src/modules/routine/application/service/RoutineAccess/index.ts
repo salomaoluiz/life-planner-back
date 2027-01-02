@@ -54,7 +54,11 @@ export async function withRoutineErrors<T>(work: () => Promise<T>): Promise<T> {
     if (error instanceof RoutineError) {
       // Spec 176: a stale write is a 409, every other rule is a 422.
       // Spec 189: answering your own reward request is a 403.
-      if (error.code === RoutineErrorCode.NOT_ALLOWED_OWN_REQUEST) {
+      // Spec 190: editing or deleting a comment of someone else is a 403.
+      if (
+        error.code === RoutineErrorCode.NOT_ALLOWED_OWN_REQUEST ||
+        error.code === RoutineErrorCode.NOT_COMMENT_AUTHOR
+      ) {
         throw new ForbiddenException({
           code: error.code,
           message: error.message,

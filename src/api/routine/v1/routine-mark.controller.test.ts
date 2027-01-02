@@ -276,4 +276,15 @@ describe('RoutineMarkController', () => {
     expect(meta.idFrom?.(batchContext, null)).toBe(markId(taskId, '2026-12-17'));
     expect(meta.group?.({ ...batchContext, body: {} }, null)?.id).toBeUndefined();
   });
+
+  it('SHOULD list the comment written with a mark as a group item of the mark entry (spec 190)', () => {
+    const meta = descriptor('setMark');
+    const withComment = { ...context(), body: { comment: { body: 'oi' }, status: 'SKIPPED' } };
+
+    expect(meta.group?.(withComment, null)).toEqual({
+      id: `${taskId}|2026-12-21`,
+      kind: ActivityGroupKind.ROUTINE_MARK_COMMENTS,
+    });
+    expect(meta.group?.({ ...withComment, body: { status: 'DONE' } }, null)).toBeUndefined();
+  });
 });

@@ -1,6 +1,7 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
+import { RoutineOccurrenceCommentEntity } from '@routine/domain/entity/RoutineOccurrenceCommentEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   FloatingMark,
@@ -10,6 +11,7 @@ import {
 } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import { RoutineMarkStatus, RoutineSkipReasonKey } from '@routine/domain/enum';
+import { CommentWrite } from '@routine/domain/repository/IRoutineCommentRepository';
 
 // Spec 176: `weight` is the stored mark weight or, when null, the task weight; `marks` counts the DONE rows.
 export interface DoneWeightRow {
@@ -99,6 +101,8 @@ export interface MarkTx {
     to: string,
     exceptDueDate: string,
   ): Promise<number>;
+  // Spec 190: a comment written with the mark in the same transaction (`COMMENT_LIMIT` rolls the mark back too).
+  createComment(write: CommentWrite): Promise<RoutineOccurrenceCommentEntity>;
   // Spec 179: ONE insert of the skipped marks of a batch (the dates were checked unmarked under the task lock).
   createMany(writes: RoutineMarkWrite[]): Promise<RoutineTaskMarkEntity[]>;
   delete(taskId: string, dueDate: string): Promise<boolean>;

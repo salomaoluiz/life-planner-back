@@ -267,6 +267,27 @@ describe('routine swap notices (spec 177)', () => {
   });
 });
 
+describe('routine comment notices (spec 190)', () => {
+  const comment = {
+    ...item({ module: 'ROUTINE', sourceId: 'task-1', type: 'ROUTINE_COMMENT' }),
+    snapshot: {
+      actorName: 'Ana Souza',
+      count: 1,
+      description: 'Lixo',
+      excerpt: 'acabou',
+      mentioned: true,
+      taskName: 'Lixo',
+      when: 'hoje',
+    },
+  };
+
+  it('SHOULD compose a comment event notice in the recipient locale AND route composeUrgent to it', () => {
+    expect(composeEvent(comment, 'pt-BR').title).toBe('Ana mencionou você em Lixo: acabou');
+    expect(composeEvent(comment, 'en-US').title).toBe('Ana mentioned you on Lixo: acabou');
+    expect(composeUrgent(comment, 'en-US')).toEqual(composeEvent(comment, 'en-US'));
+  });
+});
+
 function dayLine(event: 'DAY_OVERDUE' | 'DAY_TODAY', count: number, timed = 0) {
   return routineItem({
     snapshot: { count, routineEvent: event, timed },

@@ -22,6 +22,7 @@ import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-c
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { CancelMemberRedemptionsUseCase } from '@routine/application/use-case/CancelMemberRedemptionsUseCase';
+import { DeleteMemberCommentReadsUseCase } from '@routine/application/use-case/DeleteMemberCommentReadsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { Database } from '@shared/infra/db/Database';
@@ -66,6 +67,7 @@ export class FamilyMemberService {
     private readonly unlinkUserRowsFromFamilyRoutinesUseCase: UnlinkUserRowsFromFamilyRoutinesUseCase,
     private readonly removeRoutineAssigneesByMemberUseCase: RemoveRoutineAssigneesByMemberUseCase,
     private readonly cancelMemberRedemptionsUseCase: CancelMemberRedemptionsUseCase,
+    private readonly deleteMemberCommentReadsUseCase: DeleteMemberCommentReadsUseCase,
     private readonly removeFamilyNotificationsUseCase: RemoveFamilyNotificationsUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
@@ -139,6 +141,7 @@ export class FamilyMemberService {
       const leaverId = removed.userId;
 
       // Spec 189 section 4: their open reward requests are cancelled (MEMBER_LEFT) in the same transaction.
+      // Spec 190 section 4: and so are their read rows of the comments.
       await this.db.runInTransaction(async () => {
         await this.removeRoutineAssigneesByMemberUseCase.execute({
           familyId: removed.familyId,
@@ -146,6 +149,11 @@ export class FamilyMemberService {
           userId: leaverId,
         });
         await this.cancelMemberRedemptionsUseCase.execute({
+          familyId: removed.familyId,
+          userId: leaverId,
+        });
+        // Spec 190 section 4: their read rows of the family's comments go (the comments keep their name).
+        await this.deleteMemberCommentReadsUseCase.execute({
           familyId: removed.familyId,
           userId: leaverId,
         });

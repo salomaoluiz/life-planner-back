@@ -9,6 +9,7 @@ import {
 } from '@routine/application/service/RoutineAccess';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { hasOwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineOccurrenceCommentEntity } from '@routine/domain/entity/RoutineOccurrenceCommentEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTaskStockLink } from '@routine/domain/entity/RoutineTaskStockLink';
@@ -27,6 +28,8 @@ import {
   MarkTx,
   RoutineMarkWrite,
 } from '@routine/domain/repository';
+import { CommentRules } from '@routine/domain/service/CommentRules';
+import { CommentText } from '@routine/domain/service/CommentText';
 import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { anchorOf } from '@routine/domain/service/FloatingSchedule';
 import { weekBounds } from '@routine/domain/service/LocalDay';
@@ -62,6 +65,8 @@ import { validate } from '@shared/infra/validation';
 // Spec 188: `previousMark` is the mark the write replaced (its status, done day and the finance row it created): the API layer
 // reverts that row when the write changes what the mark means (DONE -> SKIPPED, another done day). Null on a first write.
 export type MarkedOccurrence = {
+  // Spec 190 FR 10: the comment written in the same transaction as the mark.
+  comment?: RoutineOccurrenceCommentEntity;
   goalReached?: GoalReached;
   nextDueDate?: null | string;
   previousMark: null | PreviousMark;
@@ -134,6 +139,9 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         });
       }
 
+      // Spec 190 FR 10: the text and the mentions are checked BEFORE anything is written; a refusal leaves no mark. The date is
+      // commentable by construction (it has the mark being written); the 200 limit is checked inside the lock.
+      const commentWrite = await this.commentOf(input, routine);
       const skip =
         input.status === RoutineMarkStatus.SKIPPED
           ? normalizeSkip(input.skipReasonKey, input.skipReason)
@@ -245,6 +253,10 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         // Spec 177 FR 10: marking (or skipping) closes the OPEN requests that hold this occurrence.
         await tx.expireOpenRequests(task.id, input.dueDate);
 
+        const comment = commentWrite
+          ? await tx.createComment({ ...commentWrite, dueDate: input.dueDate, taskId: task.id })
+          : undefined;
+
         // Spec 189 FR 19: the write that crosses the goal stores the month reached (once, a conditional UPDATE) and reports it.
         const goalReached = await this.goalCrossed({
           doneOn: mark.doneOn,
@@ -259,6 +271,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         const after = latest !== null && latest.dueDate > mark.dueDate ? latest : mark;
 
         return {
+          comment,
           consumption,
           goalReached,
           mark,
@@ -291,6 +304,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
 
       return {
         canRequest: false,
+        ...(result.comment ? { comment: result.comment } : {}),
         dueDate: input.dueDate,
         ...(result.goalReached ? { goalReached: result.goalReached } : {}),
         mark: result.mark,
@@ -317,6 +331,48 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         week: target === null ? null : { done: result.others + (done ? 1 : 0), target },
       };
     });
+  }
+
+  // Spec 190 FR 10: the validated comment of the write (author = the caller), or undefined when the body sends none.
+  private async commentOf(
+    input: {
+      comment?: { body: string };
+      loadMemberIds: (familyId: string) => Promise<string[]>;
+      loadNames?: (ids: string[]) => Promise<Record<string, null | string>>;
+      userId: string;
+    },
+    routine: { owner: OwnerType; ownerId: string },
+  ): Promise<{ authorId: string; body: string; mentions: string[] } | undefined> {
+    if (input.comment === undefined) {
+      return undefined;
+    }
+
+    const tokens = CommentText.parse(input.comment.body).mentions;
+    const names = tokens.length > 0 && input.loadNames ? await input.loadNames(tokens) : {};
+    const text = CommentText.validate(input.comment.body, names);
+
+    if (!text.ok) {
+      throw routineRefusal(RoutineErrorCode.COMMENT_INVALID, 'The comment text is not valid', {
+        reason: text.reason,
+      });
+    }
+
+    const mentions = CommentText.parse(text.text).mentions;
+
+    return {
+      authorId: input.userId,
+      body: text.text,
+      mentions: CommentRules.assertMentions({
+        acceptedMemberIds: new Set(
+          routine.owner === OwnerType.FAMILY && mentions.length > 0
+            ? await input.loadMemberIds(routine.ownerId)
+            : [],
+        ),
+        authorId: input.userId,
+        mentions,
+        ownerType: routine.owner,
+      }),
+    };
   }
 
   // Spec 189 FR 19: the month total before this mark's points and after; crossing the goal (once per month) is reported.

@@ -230,6 +230,18 @@ describe('delete', () => {
     );
   });
 
+  it('SHOULD delete the comment read rows of the removed user in the same transaction (spec 190)', async () => {
+    await setup.delete(mocks.userId, 'member-id');
+
+    expect(mocks.deleteMemberCommentReads.execute).toHaveBeenCalledWith({
+      familyId: mocks.familyId,
+      userId: mocks.otherUserId,
+    });
+    expect(mocks.runInTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteMemberCommentReads.execute.mock.invocationCallOrder[0],
+    );
+  });
+
   it('SHOULD run the routine cleanup of the leaver inside ONE transaction (spec 177)', async () => {
     await setup.delete(mocks.userId, 'member-id');
 

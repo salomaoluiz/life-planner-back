@@ -21,6 +21,7 @@ const client = {
   financialTransfer: { findMany: jest.fn() },
   investmentIncome: { findMany: jest.fn() },
   investmentOperation: { findMany: jest.fn() },
+  routineOccurrenceComment: { findMany: jest.fn() },
   routineRoom: { findMany: jest.fn() },
   routineTask: { findMany: jest.fn() },
   routineTaskMark: { findMany: jest.fn() },
@@ -326,6 +327,30 @@ describe('readGroup of a packing list', () => {
     ]);
     expect(client.financialTransaction.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { routine_id: 'routine-1' } }),
+    );
+  });
+});
+
+describe('readGroup of the comments of a mark (spec 190)', () => {
+  it('SHOULD read the comments of the occurrence with the mentions hidden in the label', async () => {
+    client.routineOccurrenceComment.findMany.mockResolvedValue([
+      { body: 'oi @{u2} tudo bem', id: 'c-1' },
+    ]);
+
+    await expect(
+      setup.readGroup(ActivityGroupKind.ROUTINE_MARK_COMMENTS, 'task-1|2026-10-01'),
+    ).resolves.toEqual([
+      {
+        action: 'CREATE',
+        bookingDate: '2026-10-01',
+        entityId: 'c-1',
+        entityType: 'ROUTINE_OCCURRENCE_COMMENT',
+        label: 'oi @ tudo bem',
+        signature: 'oi @{u2} tudo bem',
+      },
+    ]);
+    expect(client.routineOccurrenceComment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { due_date: date, task_id: 'task-1' } }),
     );
   });
 });

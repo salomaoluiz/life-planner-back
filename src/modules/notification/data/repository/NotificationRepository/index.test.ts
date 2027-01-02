@@ -6,10 +6,13 @@ const datasource = {
   confirmDeliveries: jest.fn(),
   create: jest.fn(),
   deleteByUser: jest.fn(),
+  deleteNotice: jest.fn(),
+  findCommentItemsByComment: jest.fn(),
   findDeliveriesByIds: jest.fn(),
   findDueResends: jest.fn(),
   findExistingKeys: jest.fn(),
   findKeys: jest.fn(),
+  findLatestCommentItem: jest.fn(),
   findPage: jest.fn(),
   findPendingDeliveries: jest.fn(),
   findSentTickets: jest.fn(),
@@ -17,6 +20,7 @@ const datasource = {
   markAllRead: jest.fn(),
   markRead: jest.fn(),
   removeFamilyItems: jest.fn(),
+  updateCommentNotice: jest.fn(),
   updateDeliveries: jest.fn(),
 };
 const setup = new NotificationRepository(datasource as never);
@@ -239,4 +243,75 @@ it('SHOULD answer the existing keys as a set (spec 157)', async () => {
 
   expect([...(await setup.findExistingKeys('user-1', ['a', 'b']))]).toEqual(['a']);
   expect(datasource.findExistingKeys).toHaveBeenCalledWith('user-1', ['a', 'b']);
+});
+
+describe('comment notices (spec 190)', () => {
+  function item(pushAt: string) {
+    return {
+      dedupe_key: `ROUTINE_COMMENT:t1:2026-12-23:u1:${pushAt}`,
+      notification_id: 'n1',
+      snapshot: { commentIds: ['c1', 'c2'], count: 2, mentioned: true },
+      user_id: 'u1',
+    };
+  }
+
+  it('SHOULD read the window start from the dedupe key AND tell a pending notice from a sent one', async () => {
+    datasource.findLatestCommentItem.mockResolvedValue(item('2026-12-23T17:04:00.000Z'));
+    const pending = await setup.findLatestCommentNotice(
+      'u1',
+      't1',
+      '2026-12-23',
+      new Date('2026-12-23T17:00:00.000Z'),
+    );
+
+    expect(datasource.findLatestCommentItem).toHaveBeenCalledWith(
+      'u1',
+      'ROUTINE_COMMENT:t1:2026-12-23:u1:',
+    );
+    expect(pending).toMatchObject({
+      commentIds: ['c1', 'c2'],
+      count: 2,
+      mentioned: true,
+      notificationId: 'n1',
+      pending: true,
+      pushAt: new Date('2026-12-23T17:04:00.000Z'),
+    });
+
+    const sent = await setup.findLatestCommentNotice(
+      'u1',
+      't1',
+      '2026-12-23',
+      new Date('2026-12-23T18:00:00.000Z'),
+    );
+
+    expect(sent?.pending).toBe(false);
+
+    datasource.findLatestCommentItem.mockResolvedValue(null);
+    expect(await setup.findLatestCommentNotice('u1', 't1', '2026-12-23', now)).toBeNull();
+  });
+
+  it('SHOULD list only the pending notices of a comment, update one AND delete one', async () => {
+    datasource.findCommentItemsByComment.mockResolvedValue([
+      item('2026-12-23T17:04:00.000Z'),
+      item('2026-12-23T10:00:00.000Z'),
+    ]);
+
+    expect(
+      await setup.findPendingCommentNotices('c1', new Date('2026-12-23T17:00:00.000Z')),
+    ).toHaveLength(1);
+
+    await setup.updateCommentNotice('n1', {
+      body: 'b',
+      snapshot: { description: 'd' },
+      title: 't',
+    });
+    expect(datasource.updateCommentNotice).toHaveBeenCalledWith('n1', {
+      body: 'b',
+      snapshot: { description: 'd' },
+      title: 't',
+    });
+
+    await setup.deleteNotice('n1');
+    expect(datasource.deleteNotice).toHaveBeenCalledWith('n1');
+  });
 });

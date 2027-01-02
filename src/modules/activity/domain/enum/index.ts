@@ -50,6 +50,7 @@ export enum ActivityEntityType {
   OPERATION = 'OPERATION',
   RECURRENCE = 'RECURRENCE',
   ROUTINE = 'ROUTINE',
+  ROUTINE_OCCURRENCE_COMMENT = 'ROUTINE_OCCURRENCE_COMMENT',
   ROUTINE_POINTS_SETTINGS = 'ROUTINE_POINTS_SETTINGS',
   ROUTINE_REWARD = 'ROUTINE_REWARD',
   ROUTINE_REWARD_REDEMPTION = 'ROUTINE_REWARD_REDEMPTION',
@@ -105,6 +106,8 @@ export enum ActivityGroupKind {
   ROUTINE_ROOMS = 'ROUTINE_ROOMS',
   // Spec 184: the active tasks of a routine (a routine created with tasks, a batch add); id is the routine id.
   ROUTINE_TASKS = 'ROUTINE_TASKS',
+  // Spec 190: the comment written together with a mark; id is `<taskId>|<dueDate>`.
+  ROUTINE_MARK_COMMENTS = 'ROUTINE_MARK_COMMENTS',
   // Spec 179: the marks a skip batch wrote for one task; id is `<taskId>|<fromDate>|<toDate>`.
   ROUTINE_TASK_MARKS = 'ROUTINE_TASK_MARKS',
   SPLIT_ROWS = 'SPLIT_ROWS',

@@ -11,13 +11,17 @@ import { CleanupSwapRequestsUseCase } from '@routine/application/use-case/Cleanu
 import { ClearRoutinePointsGoalUseCase } from '@routine/application/use-case/ClearRoutinePointsGoalUseCase';
 import { ConfirmRedemptionUseCase } from '@routine/application/use-case/ConfirmRedemptionUseCase';
 import { CountMarksUseCase } from '@routine/application/use-case/CountMarksUseCase';
+import { CountRoutineCommentsUseCase } from '@routine/application/use-case/CountRoutineCommentsUseCase';
 import { CountStockLinksByItemsUseCase } from '@routine/application/use-case/CountStockLinksByItemsUseCase';
+import { CreateOccurrenceCommentUseCase } from '@routine/application/use-case/CreateOccurrenceCommentUseCase';
 import { CreateRoutineRewardUseCase } from '@routine/application/use-case/CreateRoutineRewardUseCase';
 import { CreateRoutineRoomUseCase } from '@routine/application/use-case/CreateRoutineRoomUseCase';
 import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRoutineTaskUseCase';
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
 import { CreateRoutineWithTasksUseCase } from '@routine/application/use-case/CreateRoutineWithTasksUseCase';
 import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSwapRequestUseCase';
+import { DeleteMemberCommentReadsUseCase } from '@routine/application/use-case/DeleteMemberCommentReadsUseCase';
+import { DeleteOccurrenceCommentUseCase } from '@routine/application/use-case/DeleteOccurrenceCommentUseCase';
 import { DeleteRoutinePointsByFamilyUseCase } from '@routine/application/use-case/DeleteRoutinePointsByFamilyUseCase';
 import { DeleteRoutineRoomUseCase } from '@routine/application/use-case/DeleteRoutineRoomUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
@@ -31,6 +35,8 @@ import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/Fil
 import { GetDueTimedOccurrencesUseCase } from '@routine/application/use-case/GetDueTimedOccurrencesUseCase';
 import { GetMaintenanceListUseCase } from '@routine/application/use-case/GetMaintenanceListUseCase';
 import { GetMissedStreaksUseCase } from '@routine/application/use-case/GetMissedStreaksUseCase';
+import { GetOccurrenceCommentCountsUseCase } from '@routine/application/use-case/GetOccurrenceCommentCountsUseCase';
+import { GetOccurrenceCommentsUseCase } from '@routine/application/use-case/GetOccurrenceCommentsUseCase';
 import { GetPointsRequestsToAnswerUseCase } from '@routine/application/use-case/GetPointsRequestsToAnswerUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
@@ -61,6 +67,7 @@ import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsU
 import { ListRoutineRoomsUseCase } from '@routine/application/use-case/ListRoutineRoomsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { ListRoutineTemplatesUseCase } from '@routine/application/use-case/ListRoutineTemplatesUseCase';
+import { MarkOccurrenceCommentsReadUseCase } from '@routine/application/use-case/MarkOccurrenceCommentsReadUseCase';
 import { RefuseRedemptionUseCase } from '@routine/application/use-case/RefuseRedemptionUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
 import { RelinkStockItemsUseCase } from '@routine/application/use-case/RelinkStockItemsUseCase';
@@ -76,11 +83,13 @@ import { SetRoutinePointsGoalUseCase } from '@routine/application/use-case/SetRo
 import { SetTaskMarkExpenseRowUseCase } from '@routine/application/use-case/SetTaskMarkExpenseRowUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
+import { UpdateOccurrenceCommentUseCase } from '@routine/application/use-case/UpdateOccurrenceCommentUseCase';
 import { UpdateRoutineRewardUseCase } from '@routine/application/use-case/UpdateRoutineRewardUseCase';
 import { UpdateRoutineRoomUseCase } from '@routine/application/use-case/UpdateRoutineRoomUseCase';
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineTemplateUseCase } from '@routine/application/use-case/UpdateRoutineTemplateUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
+import { RoutineCommentDatasource } from '@routine/data/datasource/RoutineCommentDatasource';
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
 import { RoutineNoticeDatasource } from '@routine/data/datasource/RoutineNoticeDatasource';
@@ -89,6 +98,7 @@ import { RoutineRoomDatasource } from '@routine/data/datasource/RoutineRoomDatas
 import { RoutineStockDatasource } from '@routine/data/datasource/RoutineStockDatasource';
 import { RoutineSwapDatasource } from '@routine/data/datasource/RoutineSwapDatasource';
 import { RoutineTemplateDatasource } from '@routine/data/datasource/RoutineTemplateDatasource';
+import { RoutineCommentRepository } from '@routine/data/repository/RoutineCommentRepository';
 import { RoutineMarkRepository } from '@routine/data/repository/RoutineMarkRepository';
 import { RoutineNoticeRepository } from '@routine/data/repository/RoutineNoticeRepository';
 import { RoutinePointsRepository } from '@routine/data/repository/RoutinePointsRepository';
@@ -182,6 +192,15 @@ const USE_CASES = [
   SetRoutinePointsEnabledUseCase,
   SetRoutinePointsGoalUseCase,
   UpdateRoutineRewardUseCase,
+  // Spec 190: comments on the occurrence.
+  CountRoutineCommentsUseCase,
+  CreateOccurrenceCommentUseCase,
+  DeleteMemberCommentReadsUseCase,
+  DeleteOccurrenceCommentUseCase,
+  GetOccurrenceCommentCountsUseCase,
+  GetOccurrenceCommentsUseCase,
+  MarkOccurrenceCommentsReadUseCase,
+  UpdateOccurrenceCommentUseCase,
 ];
 
 // Spec 173: routines and tasks. Spec 174: the marks of their occurrences. The module imports no other module: the API layer passes the readable owners, the
@@ -190,6 +209,8 @@ const USE_CASES = [
   exports: USE_CASES,
   providers: [
     ...USE_CASES,
+    { provide: 'IRoutineCommentDatasource', useClass: RoutineCommentDatasource },
+    { provide: 'IRoutineCommentRepository', useClass: RoutineCommentRepository },
     { provide: 'IRoutineDatasource', useClass: RoutineDatasource },
     { provide: 'IRoutineMarkDatasource', useClass: RoutineMarkDatasource },
     { provide: 'IRoutineMarkRepository', useClass: RoutineMarkRepository },

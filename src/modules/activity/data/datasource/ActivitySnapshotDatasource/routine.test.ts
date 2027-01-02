@@ -547,4 +547,39 @@ describe('routine points snapshots (spec 189)', () => {
       reader2.read(ActivityEntityType.ROUTINE_REWARD_REDEMPTION, 'x'),
     ).resolves.toBeNull();
   });
+
+  it('SHOULD describe a comment with the mentions rendered by name AND a former author', async () => {
+    const comments = {
+      routineOccurrenceComment: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            author: null,
+            body: 'oi @{u2} e @{u9}',
+            due_date: new Date('2026-12-23T00:00:00.000Z'),
+            id: 'c-1',
+            mentions: [{ user: { id: 'u2', name: 'Ana' } }],
+            task: { name: 'Lixo', routine: { name: 'Casa', owner: 'FAMILY', owner_id: 'f-1' } },
+          })
+          .mockResolvedValueOnce(null),
+      },
+    };
+    const snapshotReader = new ActivitySnapshotDatasource({
+      client: {
+        ...comments,
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+      },
+    } as unknown as Database);
+
+    await expect(
+      snapshotReader.read(ActivityEntityType.ROUTINE_OCCURRENCE_COMMENT, 'c-1'),
+    ).resolves.toMatchObject({
+      bookingDate: '2026-12-23',
+      fields: { author: null, dueDate: '2026-12-23', task: 'Lixo', text: 'oi @Ana e @Ex-membro' },
+      label: 'Lixo',
+    });
+    await expect(
+      snapshotReader.read(ActivityEntityType.ROUTINE_OCCURRENCE_COMMENT, 'x'),
+    ).resolves.toBeNull();
+  });
 });

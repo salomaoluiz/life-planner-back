@@ -56,6 +56,7 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   OPERATION: tx('investmentOperation'),
   RECURRENCE: tx('financialRecurrence'),
   ROUTINE: tx('routine'),
+  ROUTINE_OCCURRENCE_COMMENT: tx('routineOccurrenceComment'),
   ROUTINE_POINTS_SETTINGS: { idField: 'family_id', model: 'routinePointsSettings' },
   ROUTINE_REWARD: tx('routineReward'),
   ROUTINE_REWARD_REDEMPTION: tx('routineRewardRedemption'),

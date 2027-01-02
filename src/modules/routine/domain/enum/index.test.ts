@@ -1,4 +1,10 @@
 import {
+  COMMENT_DAYS_AHEAD,
+  COMMENT_EXCERPT_MAX,
+  COMMENT_LIMIT_PER_OCCURRENCE,
+  COMMENT_MAX_LENGTH,
+  COMMENT_MAX_LINES,
+  COMMENT_PUSH_GROUP_MINUTES,
   FLOATING_DONE_ON_BACK_DAYS,
   MAINTENANCE_SOON_DAYS,
   PERIOD_END_MINUTES,
@@ -68,6 +74,9 @@ describe('routine enums', () => {
         'ASSIGNEE_DUPLICATED',
         'ASSIGNEE_NOT_ALLOWED',
         'ASSIGNEE_NOT_MEMBER',
+        'COMMENT_INVALID',
+        'COMMENT_LIMIT',
+        'COMMENT_NOT_FOUND',
         'CONSUMPTION_ITEM_NOT_LINKED',
         'DATE_OUT_OF_RANGE',
         'DONE_ON_INVALID',
@@ -80,11 +89,14 @@ describe('routine enums', () => {
         'MARK_NOT_ALLOWED',
         'MARK_NOT_LATEST',
         'MESSAGE_TOO_LONG',
+        'MENTION_NOT_ALLOWED',
         'MONTH_OUT_OF_RANGE',
+        'NOT_COMMENT_AUTHOR',
         'NOT_ALLOWED_OWN_REQUEST',
         'NOT_ENOUGH_POINTS',
         'NOTE_NOT_ALLOWED',
         'NOTE_TOO_LONG',
+        'OCCURRENCE_NOT_FOUND',
         'OWNER_NOT_MEMBER',
         'PERIOD_OUT_OF_RANGE',
         'PERIOD_START_INVALID',
@@ -268,5 +280,14 @@ describe('spec 186 constants', () => {
       'REQUESTED',
     ]);
     expect(ROUTINE_REWARD_LIMITS).toMatchObject({ active: 50, nameLength: 60, pointsMax: 100_000 });
+  });
+
+  it('SHOULD keep the comment constants of spec 190', () => {
+    expect(COMMENT_LIMIT_PER_OCCURRENCE).toBe(200);
+    expect(COMMENT_MAX_LENGTH).toBe(500);
+    expect(COMMENT_MAX_LINES).toBe(10);
+    expect(COMMENT_DAYS_AHEAD).toBe(182);
+    expect(COMMENT_PUSH_GROUP_MINUTES).toBe(5);
+    expect(COMMENT_EXCERPT_MAX).toBe(80);
   });
 });

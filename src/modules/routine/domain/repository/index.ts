@@ -1,3 +1,4 @@
+export * from './IRoutineCommentRepository';
 export * from './IRoutineMarkRepository';
 export * from './IRoutineNoticeRepository';
 export * from './IRoutinePointsRepository';

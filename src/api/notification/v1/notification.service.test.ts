@@ -142,6 +142,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       ROUTINE: [
         'ROUTINE_SWAP',
         'ROUTINE_POINTS',
+        'ROUTINE_COMMENT',
         'ROUTINE_REMINDER',
         'ROUTINE_DAY',
         'ROUTINE_ALERT',
@@ -171,6 +172,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       INVESTMENT_REVIEW_DUE: true,
       MARKET_DATA_SOURCE: true,
       ROUTINE_ALERT: true,
+      ROUTINE_COMMENT: true,
       ROUTINE_DAY: true,
       ROUTINE_POINTS: true,
       ROUTINE_REMINDER: true,

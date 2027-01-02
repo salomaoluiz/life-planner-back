@@ -101,3 +101,19 @@ describe('GIVEN a scoped API token (spec 165)', () => {
     expect(scrub({ ok: 'value' })).toEqual({ ok: 'value' });
   });
 });
+
+describe('GIVEN the text of an occurrence comment (spec 190)', () => {
+  it('SHOULD never keep the body of a comment request or a comment object in an event', () => {
+    const event = scrubEvent({
+      breadcrumbs: [{ data: { url: '/api/v1/routines/tasks/t1/occurrences/2026-12-23/comments' } }],
+      extra: { comment: { body: 'the text @{user-2}', id: 'c1' } },
+      request: {
+        data: { body: 'the text @{user-2}' },
+        url: '/api/v1/routines/tasks/t1/occurrences/2026-12-23/comments',
+      },
+    });
+
+    expect(JSON.stringify(event)).not.toContain('the text');
+    expect(event.extra).toEqual({ comment: { id: 'c1' } });
+  });
+});

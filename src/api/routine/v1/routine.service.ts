@@ -27,6 +27,7 @@ import {
   TaskTurnsApiType,
   WeekApiType,
 } from '@api/routine/v1/dto/routine.dto';
+import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
 import {
   roomsInUse,
   StockSnapshots,
@@ -172,6 +173,16 @@ function pointsOf(
   }
 
   return mark ? (mark.points ?? undefined) : forWeight(task.weight, task.weight);
+}
+// Spec 190 FR 13: `comments` only when the occurrence has comments (count 0 is absent).
+function commentsOf(
+  counts: ReadonlyMap<string, { count: number; unread: boolean }>,
+  taskId: string,
+  dueDate: string,
+): { comments?: { count: number; unread: boolean } } {
+  const found = counts.get(`${taskId}|${dueDate}`);
+
+  return found ? { comments: { count: found.count, unread: found.unread } } : {};
 }
 function toOccurrenceOutput(
   occurrence: OccurrenceData,
@@ -364,6 +375,7 @@ export class RoutineService {
     private readonly expense: RoutineTaskExpenseService,
     private readonly pointsService: RoutinePointsService,
     private readonly getPointsRequestsToAnswerUseCase: GetPointsRequestsToAnswerUseCase,
+    private readonly comments: RoutineCommentService,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -524,6 +536,15 @@ export class RoutineService {
     );
     // Spec 189 FR 9, 22: ONE read for the families with points on and the requests the viewer can answer (none without a family).
     const points = await this.pointsContext(userId, accessibleOwners, clock.today);
+    // Spec 190 FR 13: ONE grouped statement for every occurrence on screen.
+    const counts = await this.comments.occurrenceCounts(
+      userId,
+      [...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals].map((item) => ({
+        dueDate: item.dueDate,
+        personal: item.task.routine.ownerType === OwnerType.USER,
+        taskId: item.task.id,
+      })),
+    );
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -543,12 +564,14 @@ export class RoutineService {
 
     return {
       date: day.date,
-      items: day.items.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
-      ),
-      previous: day.previous.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
-      ),
+      items: day.items.map((item) => ({
+        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...commentsOf(counts, item.task.id, item.dueDate),
+      })),
+      previous: day.previous.map((item) => ({
+        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...commentsOf(counts, item.task.id, item.dueDate),
+      })),
       previousTotal: day.previousTotal,
       rooms: roomsInUse([...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals]),
       routines,
@@ -561,12 +584,14 @@ export class RoutineService {
       },
       timeZone,
       today: clock.today,
-      upcoming: day.upcoming.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
-      ),
-      weekGoals: day.weekGoals.map((item) =>
-        toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
-      ),
+      upcoming: day.upcoming.map((item) => ({
+        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...commentsOf(counts, item.task.id, item.dueDate),
+      })),
+      weekGoals: day.weekGoals.map((item) => ({
+        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...commentsOf(counts, item.task.id, item.dueDate),
+      })),
     };
   }
 
@@ -587,6 +612,8 @@ export class RoutineService {
     const plans = await this.expense.plansForTasks(detail.tasks.map((task) => task.id));
     // Spec 187: ONE grouped statement gives the routine count and the count of each task (the delete confirmations).
     const linked = await this.countRoutineRowsUseCase.execute({ routineId: id });
+    // Spec 190 FR 22: ONE grouped statement gives the comments of the routine and of each task.
+    const commentTotals = (await this.comments.routineTotals([id])).get(id);
 
     return {
       archivedTasks: detail.archivedTasks.map((task) => ({
@@ -597,6 +624,7 @@ export class RoutineService {
       })),
       item: {
         ...toRoutineOutput(detail.item, familyNames),
+        commentCount: commentTotals?.routine ?? 0,
         linkedExpenseCount: linked.total,
         markCount: detail.item.markCount,
       },
@@ -607,6 +635,7 @@ export class RoutineService {
           toLinksOutput(task.stockLinks, snapshots),
           plans.get(task.id) ?? null,
         ),
+        commentCount: commentTotals?.tasks.get(task.id) ?? 0,
         history: task.history,
         linkedExpenseCount: linked.byTask[task.id] ?? 0,
         markCount: task.markCount,
@@ -797,6 +826,14 @@ export class RoutineService {
     );
     const plans = await this.planSummaries(week.items.map((item) => item.task.id));
     const points = await this.pointsContext(userId, accessibleOwners, clock.today);
+    const counts = await this.comments.occurrenceCounts(
+      userId,
+      week.items.map((item) => ({
+        dueDate: item.dueDate,
+        personal: item.task.routine.ownerType === OwnerType.USER,
+        taskId: item.task.id,
+      })),
+    );
     const routines: WeekApiType['routines'] = {};
 
     for (const [id, routine] of week.routines) {
@@ -819,6 +856,7 @@ export class RoutineService {
       days: week.days,
       items: week.items.map((item) => ({
         ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans, points.enabled),
+        ...commentsOf(counts, item.task.id, item.dueDate),
         rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
       })),
       people: people.map((person) => ({
@@ -1019,6 +1057,14 @@ export class RoutineService {
     );
     const plans = await this.planSummaries(listed.map((entry) => entry.task.id));
     const points = await this.pointsContext(userId, accessibleOwners, clock.today);
+    const counts = await this.comments.occurrenceCounts(
+      userId,
+      listed.map((entry) => ({
+        dueDate: entry.dueDate,
+        personal: entry.task.routine.ownerType === OwnerType.USER,
+        taskId: entry.task.id,
+      })),
+    );
     const routines: OverdueApiType['routines'] = {};
 
     for (const [id, routine] of data.routines) {
@@ -1040,12 +1086,14 @@ export class RoutineService {
       alerts: data.alerts.map(toAlertOutput),
       counts: { ...data.counts, byUser, unassigned },
       markWindowStart: data.markWindowStart,
-      missed: data.missed.map((entry) =>
-        toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
-      ),
-      overdue: data.overdue.map((entry) =>
-        toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
-      ),
+      missed: data.missed.map((entry) => ({
+        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
+        ...commentsOf(counts, entry.task.id, entry.dueDate),
+      })),
+      overdue: data.overdue.map((entry) => ({
+        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
+        ...commentsOf(counts, entry.task.id, entry.dueDate),
+      })),
       people: people.map((person) => ({
         kind: person.kind as RoutineWeekPersonKind.MEMBER | RoutineWeekPersonKind.VIEWER,
         name: names.get(person.userId) ?? '',
@@ -1339,9 +1387,23 @@ export class RoutineService {
         clock: { minutes, today },
         dueDate,
         loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+        loadNames: this.comments.loadNames,
         taskId,
         userId,
       } as never);
+      // Spec 190 FR 10, 17: the comment of the mark tells the mentioned members and the occurrence owner, in this transaction.
+      if (occurrence.comment) {
+        await this.comments.notifyMarkComment({
+          actorId: userId,
+          comment: occurrence.comment,
+          occurrenceOwnerId: occurrence.mark?.turnUserId ?? occurrence.ownerUserId,
+          routine: occurrence.task.routine
+            ? { owner: occurrence.task.routine.ownerType, ownerId: occurrence.task.routine.ownerId }
+            : { owner: OwnerType.USER, ownerId: userId },
+          taskName: occurrence.task.name,
+        });
+      }
+
       // Spec 189 FR 19: the write that crossed the goal tells every member, once, in this transaction.
       if (occurrence.goalReached) {
         await this.pointsService.notifyGoalReached(userId, occurrence.goalReached, new Date());
@@ -1374,6 +1436,9 @@ export class RoutineService {
       const plans = before.active ? await this.planSummaries([taskId]) : undefined;
 
       return {
+        ...(occurrence.comment
+          ? { comment: await this.comments.output(occurrence.comment, userId) }
+          : {}),
         consumption: toConsumptionOutput({
           links: stock.links,
           results: applied.results,
@@ -1465,10 +1530,21 @@ export class RoutineService {
       people[id] = { kind: id === userId ? 'VIEWER' : 'MEMBER', name };
     }
 
+    // Spec 190 FR 13: ONE grouped statement for the days of the month.
+    const counts = await this.comments.occurrenceCounts(
+      userId,
+      data.days.map((day) => ({
+        dueDate: day.date,
+        personal: data.routine.owner === OwnerType.USER,
+        taskId,
+      })),
+    );
+
     return {
       countFrom: data.countFrom,
       days: data.days.map((day) => ({
         ...day,
+        ...commentsOf(counts, taskId, day.date),
         mark: day.mark ? { ...day.mark, markedAt: day.mark.markedAt.toISOString() } : null,
       })),
       month: data.month,
@@ -1693,9 +1769,12 @@ export class RoutineService {
       timeZone: preferences.timeZone,
       // Spec 183: the report push belongs to the owner, not to one routine: the routine modal never lists it.
       // Spec 189: the points push belongs to the family, not to one routine: the routine modal never lists it either.
+      // Spec 190: the comment push is addressed to the person (the 180 mute does not apply), so it is not listed either.
       types: NOTIFICATION_TYPE_GROUPS.ROUTINE.filter(
-        (type): type is Exclude<typeof type, 'ROUTINE_POINTS' | 'ROUTINE_REPORT'> =>
-          type !== 'ROUTINE_REPORT' && type !== 'ROUTINE_POINTS',
+        (
+          type,
+        ): type is Exclude<typeof type, 'ROUTINE_COMMENT' | 'ROUTINE_POINTS' | 'ROUTINE_REPORT'> =>
+          type !== 'ROUTINE_REPORT' && type !== 'ROUTINE_POINTS' && type !== 'ROUTINE_COMMENT',
       ).map((type) => ({
         enabled: !disabledTypes.includes(type),
         type,

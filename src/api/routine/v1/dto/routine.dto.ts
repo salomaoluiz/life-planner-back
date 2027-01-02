@@ -2,6 +2,10 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import {
+  CommentApiSchema,
+  OccurrenceCommentsApiSchema,
+} from '@api/routine/v1/dto/routine-comment.dto';
+import {
   HistoryAction,
   HistoryDayKind,
   HistoryOffScheduleReason,
@@ -310,6 +314,8 @@ export const TaskApiSchema = z.strictObject({
 // Spec 174: tasks of the detail carry the marks a delete would take with them.
 // Spec 182: the streak and the 30 day rate chips (null for a ONCE task).
 const TaskDetailApiSchema = TaskApiSchema.extend({
+  // Spec 190: the comments of the task, 0 when none.
+  commentCount: z.number().int(),
   // Spec 187: the finance rows linked to the task (the delete confirmation says they move to the routine).
   history: z
     .strictObject({
@@ -354,6 +360,8 @@ const OccurrenceRequestApiSchema = z.strictObject({
 });
 const OccurrenceApiSchema = z.strictObject({
   canRequest: z.boolean(),
+  // Spec 190: the comments of the occurrence (absent when there are none).
+  comments: OccurrenceCommentsApiSchema.optional(),
   dueDate: DaySchema,
   // Spec 188: the planned value chip (null without a plan).
   expensePlan: ExpensePlanSummaryApiSchema.nullable(),
@@ -690,6 +698,8 @@ const PersonReportApiSchema = z.strictObject({
 });
 // Spec 179: the Overdue read. Items are occurrences (never marked); `ownerUserId` is the person the item is listed under.
 const OverdueItemApiSchema = z.strictObject({
+  // Spec 190: the comments of the occurrence (absent when there are none).
+  comments: OccurrenceCommentsApiSchema.optional(),
   dueDate: DaySchema,
   expensePlan: ExpensePlanSummaryApiSchema.nullable(),
   missedBy: z.enum(MissedBy).nullable(),
@@ -809,6 +819,8 @@ const BalanceApiSchema = z.strictObject({
 // Spec 186: `consumption` is what the write took out of the stock (empty when nothing was linked or the mark did not move to DONE);
 // `restored` is what DONE -> SKIPPED gave back.
 const MarkItemApiSchema = z.strictObject({
+  // Spec 190: the comment written together with the mark.
+  comment: CommentApiSchema.optional(),
   consumption: z.array(StockConsumptionApiSchema),
   // Spec 188: the unpaid expense a DONE mark made of the open occurrence.
   expense: ExpenseCreatedApiSchema.optional(),
@@ -959,7 +971,9 @@ const RoutineDetailApiSchema = z.strictObject({
     }),
   ),
   // Spec 187: `linkedExpenseCount` counts the finance rows linked to the routine (the delete confirmation).
+  // Spec 190: `commentCount` counts the comments of the routine (and of each task, below): the delete confirmations.
   item: RoutineApiSchema.extend({
+    commentCount: z.number().int(),
     linkedExpenseCount: z.number().int(),
     markCount: z.number().int(),
   }),
@@ -982,6 +996,8 @@ const HistoryMarkApiSchema = z.strictObject({
 });
 const HistoryDayApiSchema = z.strictObject({
   actions: z.array(z.enum(HistoryAction)).optional(),
+  // Spec 190: the comments of the day (absent when there are none).
+  comments: OccurrenceCommentsApiSchema.optional(),
   date: DaySchema,
   daysEarly: z.number().int().optional(),
   // Spec 185: only for a task counting from the last time done (null when on time).

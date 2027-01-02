@@ -9,6 +9,7 @@ import {
   NotificationLocale,
 } from '@notification/domain/enum';
 import { financeInboxLine } from '@notification/domain/service/FinanceInboxNoticeCopy';
+import { RoutineCommentNoticeCopy } from '@notification/domain/service/RoutineCommentNoticeCopy';
 import {
   lateText,
   reminderText as routineReminderText,
@@ -244,10 +245,15 @@ export function composeEvent(
   input: NotificationItemInput,
   locale: NotificationLocale,
 ): ComposedNotice {
-  const text =
-    input.type === 'ROUTINE_POINTS'
-      ? RoutinePointsNoticeCopy.text(input, locale)
-      : RoutineSwapNoticeCopy.text(input, locale);
+  let text: { body: string; title: string };
+
+  if (input.type === 'ROUTINE_COMMENT') {
+    text = RoutineCommentNoticeCopy.fromItem(input, locale);
+  } else if (input.type === 'ROUTINE_POINTS') {
+    text = RoutinePointsNoticeCopy.text(input, locale);
+  } else {
+    text = RoutineSwapNoticeCopy.text(input, locale);
+  }
 
   return {
     body: text.body,
@@ -267,7 +273,11 @@ export function composeUrgent(
     return composeMarketData(input, locale);
   }
 
-  if (input.type === 'ROUTINE_SWAP' || input.type === 'ROUTINE_POINTS') {
+  if (
+    input.type === 'ROUTINE_SWAP' ||
+    input.type === 'ROUTINE_POINTS' ||
+    input.type === 'ROUTINE_COMMENT'
+  ) {
     return composeEvent(input, locale);
   }
 
@@ -335,6 +345,7 @@ export function composeUrgent(
       | 'FINANCE_INBOX'
       | 'MARKET_DATA_SOURCE'
       | 'ROUTINE_ALERT'
+      | 'ROUTINE_COMMENT'
       | 'ROUTINE_DAY'
       | 'ROUTINE_POINTS'
       | 'ROUTINE_REMINDER'

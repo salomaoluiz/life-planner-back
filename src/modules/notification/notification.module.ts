@@ -14,6 +14,7 @@ import { DropStaleSwapDeliveriesUseCase } from '@notification/application/use-ca
 import { FindDueNotificationUsersUseCase } from '@notification/application/use-case/FindDueNotificationUsersUseCase';
 import { FindNotificationUsersUseCase } from '@notification/application/use-case/FindNotificationUsersUseCase';
 import { FindUsersWithDeviceUseCase } from '@notification/application/use-case/FindUsersWithDeviceUseCase';
+import { FoldCommentNoticeUseCase } from '@notification/application/use-case/FoldCommentNoticeUseCase';
 import { GetNotificationLocaleUseCase } from '@notification/application/use-case/GetNotificationLocaleUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { GetUnreadStatsUseCase } from '@notification/application/use-case/GetUnreadStatsUseCase';
@@ -23,6 +24,7 @@ import { MarkAllNotificationsReadUseCase } from '@notification/application/use-c
 import { MarkDeviceSeenUseCase } from '@notification/application/use-case/MarkDeviceSeenUseCase';
 import { MarkNotificationReadUseCase } from '@notification/application/use-case/MarkNotificationReadUseCase';
 import { RegisterNotificationDeviceUseCase } from '@notification/application/use-case/RegisterNotificationDeviceUseCase';
+import { RemoveCommentFromNoticesUseCase } from '@notification/application/use-case/RemoveCommentFromNoticesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { ResendUnconfirmedDeliveriesUseCase } from '@notification/application/use-case/ResendUnconfirmedDeliveriesUseCase';
 import { SendPendingDeliveriesUseCase } from '@notification/application/use-case/SendPendingDeliveriesUseCase';
@@ -43,6 +45,8 @@ const useCases = [
   CleanupNotificationsUseCase,
   ConfirmDeliveriesUseCase,
   CreateEventNoticesUseCase,
+  FoldCommentNoticeUseCase,
+  RemoveCommentFromNoticesUseCase,
   CreateReminderNoticesUseCase,
   CreateReportNoticesUseCase,
   CreateSummaryNoticeUseCase,
