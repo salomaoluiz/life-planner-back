@@ -63,6 +63,9 @@ model User {
   routine_rewards_created         RoutineReward[]
   routine_redemptions_requested   RoutineRewardRedemption[]     @relation("RoutineRedemptionRequester")
   routine_redemptions_resolved    RoutineRewardRedemption[]      @relation("RoutineRedemptionResolver")
+  routine_comments                RoutineOccurrenceComment[]
+  routine_comment_mentions        RoutineOccurrenceCommentMention[]
+  routine_comment_reads           RoutineOccurrenceCommentRead[]
   routine_overrides_owned         RoutineTaskTurnOverride[]      @relation("RoutineOverrideUser")
   routine_overrides_previous      RoutineTaskTurnOverride[]      @relation("RoutineOverridePrevious")
   routine_notice_mutes            RoutineNoticeMute[]
@@ -2086,6 +2089,7 @@ enum NotificationType {
   ROUTINE_ALERT
   ROUTINE_REPORT
   ROUTINE_POINTS
+  ROUTINE_COMMENT
 }
 
 enum NotificationKind {
@@ -2315,6 +2319,7 @@ enum ActivityEntityType {
   ROUTINE_POINTS_SETTINGS
   ROUTINE_REWARD
   ROUTINE_REWARD_REDEMPTION
+  ROUTINE_OCCURRENCE_COMMENT
 }
 
 // Spec 127: immutable record of a user action in Finance or Investments.
@@ -3715,6 +3720,8 @@ model RoutineTask {
   swap_side_requests RoutineSwapRequest[] @relation("RoutineSwapSide")
   turn_overrides     RoutineTaskTurnOverride[]
   stock_items        RoutineTaskStockItem[]
+  occurrence_comments      RoutineOccurrenceComment[]
+  occurrence_comment_reads RoutineOccurrenceCommentRead[]
   finance_transactions FinancialTransaction[] @relation("FinancialTransactionRoutineTask")
   finance_plans FinancialInstallmentPlan[] @relation("FinancialInstallmentPlanRoutineTask")
   finance_recurrences FinancialRecurrence[] @relation("FinancialRecurrenceRoutineTask")
@@ -4118,4 +4125,50 @@ model RoutineRewardRedemption {
   @@index([family_id, status, created_at(sort: Desc)])
   @@index([requested_by_id, created_at(sort: Desc), id])
   @@map("routine_reward_redemptions")
+}
+
+// Spec 190: a comment on one occurrence of a routine task (task + due date). The occurrence itself is not a row.
+model RoutineOccurrenceComment {
+  id         String    @id @default(uuid())
+  task_id    String
+  due_date   DateTime  @db.Date
+  author_id  String?
+  // Text with `@{userId}` tokens, 1-4000 chars (CHECK in the database).
+  body       String    @db.VarChar(4000)
+  edited_at  DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  task     RoutineTask                       @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  author   User?                             @relation(fields: [author_id], references: [id], onDelete: SetNull)
+  mentions RoutineOccurrenceCommentMention[]
+
+  @@index([task_id, due_date, created_at, id])
+  @@index([author_id])
+  @@map("routine_occurrence_comments")
+}
+
+model RoutineOccurrenceCommentMention {
+  comment_id String
+  user_id    String
+
+  comment RoutineOccurrenceComment @relation(fields: [comment_id], references: [id], onDelete: Cascade)
+  user    User                     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([comment_id, user_id])
+  @@index([user_id])
+  @@map("routine_occurrence_comment_mentions")
+}
+
+model RoutineOccurrenceCommentRead {
+  task_id      String
+  due_date     DateTime @db.Date
+  user_id      String
+  last_read_at DateTime @db.Timestamptz(6)
+
+  task RoutineTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, due_date, user_id])
+  @@index([user_id])
+  @@map("routine_occurrence_comment_reads")
 }
