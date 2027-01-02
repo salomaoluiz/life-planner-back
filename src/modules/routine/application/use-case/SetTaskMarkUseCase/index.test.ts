@@ -832,4 +832,77 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
       expect((await setup.execute({ ...base, status: 'DONE' })).goalReached).toBeUndefined();
     });
   });
+
+  describe('comment (spec 190)', () => {
+    const familyRoutine = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
+
+    it('SHOULD write a skip together with its comment AND return the comment', async () => {
+      found();
+
+      const result = await setup.execute({
+        ...base,
+        comment: { body: 'sem tempo' },
+        status: 'SKIPPED',
+      });
+
+      expect(tx.createComment).toHaveBeenCalledWith({
+        authorId: 'user-1',
+        body: 'sem tempo',
+        dueDate: '2026-12-21',
+        mentions: [],
+        taskId: 'task-1',
+      });
+      expect(calls.indexOf('upsert')).toBeLessThan(tx.createComment.mock.invocationCallOrder[0]);
+      expect(result.comment?.id).toBe('comment-1');
+    });
+
+    it('SHOULD write nothing when the body sends no comment', async () => {
+      found();
+
+      const result = await setup.execute({ ...base, status: 'DONE' });
+
+      expect(tx.createComment).not.toHaveBeenCalled();
+      expect(result.comment).toBeUndefined();
+    });
+
+    it('SHOULD refuse a 501-char comment before any write (COMMENT_INVALID)', async () => {
+      found();
+
+      expect(
+        await codeOf(
+          setup.execute({ ...base, comment: { body: 'a'.repeat(501) }, status: 'SKIPPED' }),
+        ),
+      ).toBe(RoutineErrorCode.COMMENT_INVALID);
+      expect(spies.withTaskLock).not.toHaveBeenCalled();
+      expect(tx.upsert).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD refuse a mention in a personal routine AND keep the family mentions', async () => {
+      found();
+
+      expect(
+        await codeOf(
+          setup.execute({
+            ...base,
+            acceptedMemberIds: ['user-1', 'user-2'],
+            comment: { body: 'oi @{user-2}' },
+            names: { 'user-2': 'Ana' },
+            status: 'DONE',
+          }),
+        ),
+      ).toBe(RoutineErrorCode.MENTION_NOT_ALLOWED);
+      expect(tx.upsert).not.toHaveBeenCalled();
+
+      found(taskFixture(daily), familyRoutine);
+      await setup.execute({
+        ...base,
+        acceptedMemberIds: ['user-1', 'user-2'],
+        comment: { body: 'oi @{user-2}' },
+        names: { 'user-2': 'Ana' },
+        status: 'DONE',
+      });
+
+      expect(tx.createComment).toHaveBeenCalledWith(expect.objectContaining({ mentions: ['user-2'] }));
+    });
+  });
 });

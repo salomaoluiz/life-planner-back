@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { toCommentEntity } from '@routine/data/datasource/mapper/RoutineCommentMapper';
 import { toRoutineEntity } from '@routine/data/datasource/mapper/RoutineMapper';
 import { toOverrideEntity } from '@routine/data/datasource/mapper/RoutineSwapMapper';
 import { fromDay, toTaskEntity } from '@routine/data/datasource/mapper/RoutineTaskMapper';
@@ -21,6 +22,8 @@ import {
   ReportMark,
   RoutineTaskMarkEntity,
 } from '@routine/domain/entity/RoutineTaskMarkEntity';
+import { COMMENT_LIMIT_PER_OCCURRENCE, RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineError } from '@routine/domain/error/RoutineError';
 import {
   DoneWeightRow,
   IRoutineMarkRepository,
@@ -200,6 +203,18 @@ export class RoutineMarkRepository implements IRoutineMarkRepository {
       work({
         countDoneInRange: async (id, from, to, exceptDueDate) =>
           unit.countDoneInRange(id, from, to, exceptDueDate),
+        createComment: async (write) => {
+          const row = await unit.createComment(write, COMMENT_LIMIT_PER_OCCURRENCE);
+
+          if (row === null) {
+            throw new RoutineError(
+              RoutineErrorCode.COMMENT_LIMIT,
+              'The occurrence reached the comment limit',
+            );
+          }
+
+          return toCommentEntity(row);
+        },
         createMany: async (writes) => (await unit.createMany(writes)).map(toMarkEntity),
         delete: async (id, dueDate) => unit.delete(id, dueDate),
         expireOpenRequests: async (id, dueDate) => unit.expireOpenRequests(id, dueDate),

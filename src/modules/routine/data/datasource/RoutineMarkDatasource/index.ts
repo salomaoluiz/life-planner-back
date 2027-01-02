@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '@db/client';
+import { insertComment } from '@routine/data/datasource/RoutineCommentDatasource/insert';
 import { toDay } from '@routine/data/datasource/mapper/RoutineTaskMapper';
 import { toMarkData } from '@routine/data/datasource/mapper/RoutineTaskMarkMapper';
 import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
@@ -61,6 +62,7 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
         },
       }),
     // Spec 179: ONE insert (no nested create/deleteMany); the batch only writes dates that hold no mark.
+    createComment: async (write, limit) => insertComment(tx, write, limit),
     createMany: async (writes) =>
       tx.routineTaskMark.createManyAndReturn({
         data: writes.map((write) => ({

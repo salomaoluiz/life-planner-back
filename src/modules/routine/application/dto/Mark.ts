@@ -85,17 +85,31 @@ const ConsumptionSchema = z
     }),
   )
   .max(ROUTINE_STOCK_LINK_LIMIT * 2);
+// Spec 190 FR 10: an optional comment written with the mark, in the same transaction. The API resolves the accepted members and the
+// names of the `@{id}` tokens; the text rules are business rules (422 COMMENT_INVALID), so the body is not capped here.
+const CommentShape = {
+  acceptedMemberIds: z.array(IdSchema).optional(),
+  comment: z.strictObject({ body: z.string() }).optional(),
+  names: z.record(z.string(), z.string().nullable()).optional(),
+};
 // `status` decides which fields exist: extra fields are refused.
 export const SetMarkSchema = z.discriminatedUnion('status', [
   z.strictObject({
     ...WriteContext,
     ...NoteShape,
+    ...CommentShape,
     consumption: ConsumptionSchema.optional(),
     doneById: IdSchema.optional(),
     doneOn: DueDateParamSchema.optional(),
     status: z.literal('DONE'),
   }),
-  z.strictObject({ ...WriteContext, ...NoteShape, ...SkipShape, status: z.literal('SKIPPED') }),
+  z.strictObject({
+    ...WriteContext,
+    ...NoteShape,
+    ...CommentShape,
+    ...SkipShape,
+    status: z.literal('SKIPPED'),
+  }),
 ]);
 export type SetMarkInput = z.input<typeof SetMarkSchema>;
 export const CountMarksSchema = z.strictObject({ routineId: IdSchema });

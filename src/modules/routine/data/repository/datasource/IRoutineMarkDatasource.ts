@@ -1,7 +1,8 @@
 import { Prisma } from '@db/client';
 import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
+import { CommentRow } from '@routine/data/repository/datasource/IRoutineCommentDatasource';
+import { CommentWrite, DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 
 export const DAY_TASK_INCLUDE = {
   ...TASK_INCLUDE,
@@ -28,6 +29,8 @@ export interface IMarkUnitDatasource {
     to: string,
     exceptDueDate: string,
   ): Promise<number>;
+  // Spec 190: a comment written with the mark, under the task lock; null when the occurrence is at the comment limit.
+  createComment(write: CommentWrite, limit: number): Promise<CommentRow | null>;
   createMany(writes: RoutineMarkWrite[]): Promise<MarkRow[]>;
   delete(taskId: string, dueDate: string): Promise<boolean>;
   expireOpenRequests(taskId: string, dueDate: string): Promise<number>;

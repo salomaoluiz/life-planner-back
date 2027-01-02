@@ -11,6 +11,7 @@ import { SetTaskMarkUseCase } from './index';
 export const spies = routineMarkRepositorySpies();
 export const tx = {
   countDoneInRange: jest.fn(),
+  createComment: jest.fn(),
   delete: jest.fn(),
   expireOpenRequests: jest.fn(),
   find: jest.fn(),
@@ -36,6 +37,16 @@ beforeEach(async () => {
 
     return 0;
   });
+  tx.createComment.mockImplementation(async (write: { body: string }) => ({
+    authorId: 'user-1',
+    body: write.body,
+    createdAt: new Date('2026-12-21T12:00:00.000Z'),
+    dueDate: '2026-12-21',
+    editedAt: null,
+    id: 'comment-1',
+    mentions: [],
+    taskId: 'task-1',
+  }));
   tx.findOverride.mockResolvedValue(null);
   tx.findPointsSettings.mockResolvedValue(null);
   tx.markGoalReached.mockResolvedValue(true);
