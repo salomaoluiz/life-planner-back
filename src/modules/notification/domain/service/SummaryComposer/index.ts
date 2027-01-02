@@ -16,6 +16,7 @@ import {
   summaryTitle,
   turnText,
 } from '@notification/domain/service/RoutineNoticeCopy';
+import { RoutineCommentNoticeCopy } from '@notification/domain/service/RoutineCommentNoticeCopy';
 import { RoutinePointsNoticeCopy } from '@notification/domain/service/RoutinePointsNoticeCopy';
 import { reportText } from '@notification/domain/service/RoutineReportCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
@@ -245,9 +246,11 @@ export function composeEvent(
   locale: NotificationLocale,
 ): ComposedNotice {
   const text =
-    input.type === 'ROUTINE_POINTS'
-      ? RoutinePointsNoticeCopy.text(input, locale)
-      : RoutineSwapNoticeCopy.text(input, locale);
+    input.type === 'ROUTINE_COMMENT'
+      ? RoutineCommentNoticeCopy.fromItem(input, locale)
+      : input.type === 'ROUTINE_POINTS'
+        ? RoutinePointsNoticeCopy.text(input, locale)
+        : RoutineSwapNoticeCopy.text(input, locale);
 
   return {
     body: text.body,
@@ -267,7 +270,11 @@ export function composeUrgent(
     return composeMarketData(input, locale);
   }
 
-  if (input.type === 'ROUTINE_SWAP' || input.type === 'ROUTINE_POINTS') {
+  if (
+    input.type === 'ROUTINE_SWAP' ||
+    input.type === 'ROUTINE_POINTS' ||
+    input.type === 'ROUTINE_COMMENT'
+  ) {
     return composeEvent(input, locale);
   }
 
@@ -335,6 +342,7 @@ export function composeUrgent(
       | 'FINANCE_INBOX'
       | 'MARKET_DATA_SOURCE'
       | 'ROUTINE_ALERT'
+      | 'ROUTINE_COMMENT'
       | 'ROUTINE_DAY'
       | 'ROUTINE_POINTS'
       | 'ROUTINE_REMINDER'
