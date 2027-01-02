@@ -1,4 +1,4 @@
-import { RoutineErrorCode } from '@routine/domain/enum';
+import { RoutineErrorCode, RoutineGoalUnit } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { applyTemplateTasks, TemplateTaskInput } from './index';
@@ -206,5 +206,51 @@ describe('applyTemplateTasks rooms (spec 185)', () => {
 
     expect(writes[0]).not.toHaveProperty('stockMode');
     expect(writes[0]).not.toHaveProperty('stockItems');
+  });
+});
+
+describe('applyTemplateTasks goal (spec 191)', () => {
+  const goal = { amount: 8, unit: RoutineGoalUnit.GLASSES };
+  const stored = {
+    amountCents: 800,
+    stepCents: 100,
+    unit: RoutineGoalUnit.GLASSES,
+    unitLabel: null,
+  };
+
+  it('SHOULD copy the goal to a personal target', () => {
+    const { writes } = applyTemplateTasks({
+      ...base,
+      ownerType: OwnerType.USER,
+      tasks: [input('Water', { goal })],
+    });
+
+    expect(writes[0].goal).toEqual(stored);
+  });
+
+  it('SHOULD drop the goal silently on a family target', () => {
+    const { writes } = applyTemplateTasks({ ...base, tasks: [input('Water', { goal })] });
+
+    expect(writes[0]).not.toHaveProperty('goal');
+  });
+
+  it('SHOULD drop the goal of a ONCE task on a personal target', () => {
+    const { writes } = applyTemplateTasks({
+      ...base,
+      ownerType: OwnerType.USER,
+      tasks: [input('Once', { frequency: { kind: 'ONCE' }, goal })],
+    });
+
+    expect(writes[0]).not.toHaveProperty('goal');
+  });
+
+  it('SHOULD refuse an invalid goal on an allowed frequency', () => {
+    expect(() =>
+      applyTemplateTasks({
+        ...base,
+        ownerType: OwnerType.USER,
+        tasks: [input('Water', { goal: { amount: 1.5, unit: RoutineGoalUnit.GLASSES } })],
+      }),
+    ).toThrow(expect.objectContaining({ code: RoutineErrorCode.GOAL_INVALID }));
   });
 });

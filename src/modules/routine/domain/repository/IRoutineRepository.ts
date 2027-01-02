@@ -4,6 +4,7 @@ import {
   RoutineEntity,
   RoutineSummaryData,
 } from '@routine/domain/entity/RoutineEntity';
+import { RoutineTaskGoal } from '@routine/domain/entity/RoutineGoalEntity';
 import { ArchivedTaskView, RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineRotationUnit, RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
 import { RotationOutcome } from '@routine/domain/service/RotationRules';
@@ -119,6 +120,8 @@ export interface RoutineTaskWrite {
   assigneeIds: string[];
   endDate: null | string;
   frequency: TaskFrequency;
+  // Spec 191: undefined = no goal on create and unchanged on update; null removes it.
+  goal?: null | RoutineTaskGoal;
   // Spec 185: undefined = the default (null) on create and unchanged on update.
   lastDoneBefore?: null | string;
   maintenance?: boolean | null;

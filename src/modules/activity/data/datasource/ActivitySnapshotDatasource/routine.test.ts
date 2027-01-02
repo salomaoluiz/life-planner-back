@@ -184,6 +184,37 @@ describe('routine snapshots', () => {
     });
   });
 
+  it('SHOULD carry the goal of a task (spec 191) or null without one', async () => {
+    const base = {
+      archived_at: null,
+      assignees: [],
+      finance_recurrences: [],
+      id: 't-5',
+      name: 'Water',
+      rotation: null,
+      routine: { name: 'Health', owner: 'USER', owner_id: 'u-1' },
+      start_date: new Date('2026-12-21T00:00:00.000Z'),
+      stock_items: [],
+      time_of_day: null,
+    };
+    const withGoal = await reader(null, {
+      ...base,
+      goal_amount: { toString: () => '8.00', valueOf: () => 8 },
+      goal_step: { toString: () => '1.00', valueOf: () => 1 },
+      goal_unit: 'GLASSES',
+      goal_unit_label: null,
+    }).read(ActivityEntityType.ROUTINE_TASK, 't-5');
+    const without = await reader(null, base).read(ActivityEntityType.ROUTINE_TASK, 't-5');
+
+    expect(withGoal?.fields.goal).toEqual({
+      amount: 8,
+      step: 1,
+      unit: 'GLASSES',
+      unitLabel: null,
+    });
+    expect(without?.fields.goal).toBeNull();
+  });
+
   it('SHOULD describe a task without a time AND answer null when it is gone', async () => {
     const snapshot = await reader(null, {
       archived_at: null,

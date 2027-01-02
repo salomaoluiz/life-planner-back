@@ -86,6 +86,59 @@ function whoseOf(item: NotificationItemInput, locale: NotificationLocale): strin
   }
 }
 
+// Spec 191 FR 21: the unit of a goal in the locale of the recipient (a CUSTOM unit keeps its own label).
+const GOAL_UNITS: Record<NotificationLocale, Record<string, string>> = {
+  'en-US': {
+    GLASSES: 'glasses',
+    HOURS: 'hours',
+    KM: 'km',
+    MINUTES: 'minutes',
+    ML: 'ml',
+    PAGES: 'pages',
+    STEPS: 'steps',
+    TIMES: 'times',
+  },
+  'pt-BR': {
+    GLASSES: 'copos',
+    HOURS: 'horas',
+    KM: 'km',
+    MINUTES: 'minutos',
+    ML: 'ml',
+    PAGES: 'páginas',
+    STEPS: 'passos',
+    TIMES: 'vezes',
+  },
+};
+
+function amountText(value: number, locale: NotificationLocale): string {
+  const text = String(Math.round(value * 100) / 100);
+
+  return locale === 'en-US' ? text : text.replace('.', ',');
+}
+function goalUnitText(
+  goal: { unit: string; unitLabel?: string },
+  locale: NotificationLocale,
+): string {
+  return goal.unitLabel ?? GOAL_UNITS[locale][goal.unit] ?? '';
+}
+// `Ler: 12 de 20 páginas` / `Read: 12 of 20 pages`.
+export function goalProgressText(
+  taskName: string,
+  goal: { goal: number; total: number; unit: string; unitLabel?: string },
+  locale: NotificationLocale,
+): string {
+  const of = locale === 'en-US' ? 'of' : 'de';
+
+  return `${taskName}: ${amountText(goal.total, locale)} ${of} ${amountText(goal.goal, locale)} ${goalUnitText(goal, locale)}`;
+}
+// `Beber água 8 copos` (the name of a habit in the summary line).
+export function habitLabel(
+  habit: { goal: number; name: string; unit: string; unitLabel?: string },
+  locale: NotificationLocale,
+): string {
+  return `${habit.name} ${amountText(habit.goal, locale)} ${goalUnitText(habit, locale)}`;
+}
+
 // `Agora · Casa · sua vez` (one task, title = the task) or `3 tarefas agora` + "A, B e C" (several).
 export function reminderText(
   items: NotificationItemInput[],
@@ -95,6 +148,14 @@ export function reminderText(
 
   if (items.length === 1) {
     const [item] = items;
+
+    // Spec 191 FR 21: a goal task says how far the day is instead of the generic line.
+    if (item.snapshot.goal) {
+      return {
+        body: goalProgressText(item.snapshot.taskName ?? '', item.snapshot.goal, locale),
+        title: item.snapshot.taskName ?? '',
+      };
+    }
 
     return {
       body: lineOf([en ? 'Now' : 'Agora', item.snapshot.routineName ?? '', whoseOf(item, locale)]),
@@ -116,6 +177,13 @@ export function lateText(items: NotificationItemInput[], locale: NotificationLoc
 
   if (items.length === 1) {
     const [item] = items;
+
+    if (item.snapshot.goal) {
+      return {
+        body: goalProgressText(item.snapshot.taskName ?? '', item.snapshot.goal, locale),
+        title: `${item.snapshot.taskName ?? ''} ${en ? 'is overdue' : 'está atrasada'}`,
+      };
+    }
 
     return {
       body: lineOf([
@@ -196,11 +264,15 @@ export function summaryLine(
 }
 // The text a `ROUTINE_DAY` line keeps in its snapshot (the center renders the labels apart): `Hoje: 5 tarefas suas (3 com hora)`.
 export function dayLineText(
-  source: 'OVERDUE' | 'TODAY',
+  source: 'HABITS' | 'OVERDUE' | 'TODAY',
   line: { count: number; timed: number },
   locale: NotificationLocale,
 ): string {
   const en = locale === 'en-US';
+
+  if (source === 'HABITS') {
+    return en ? 'Habits' : 'Hábitos';
+  }
 
   if (source === 'OVERDUE') {
     return en

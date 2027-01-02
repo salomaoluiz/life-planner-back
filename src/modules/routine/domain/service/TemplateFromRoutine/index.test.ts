@@ -1,5 +1,5 @@
 import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
-import { RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
+import { RoutineGoalUnit, RoutineScheduleMode, RoutineStockMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { templateTasksFromRoutine } from './index';
@@ -93,5 +93,27 @@ describe('templateTasksFromRoutine rooms (spec 185)', () => {
 
     expect(result).not.toHaveProperty('stockMode');
     expect(result).not.toHaveProperty('stockLinks');
+  });
+});
+
+describe('templateTasksFromRoutine goal (spec 191)', () => {
+  const goal = { amountCents: 800, stepCents: 100, unit: RoutineGoalUnit.GLASSES, unitLabel: null };
+
+  it('SHOULD copy the goal of a personal routine', () => {
+    const result = templateTasksFromRoutine({
+      ownerType: OwnerType.USER,
+      tasks: [taskFixture({ goal })],
+    });
+
+    expect(result[0].goal).toEqual(goal);
+  });
+
+  it('SHOULD give a task without goal a null goal', () => {
+    const result = templateTasksFromRoutine({
+      ownerType: OwnerType.USER,
+      tasks: [taskFixture()],
+    });
+
+    expect(result[0].goal).toBeNull();
   });
 });

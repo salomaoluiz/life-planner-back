@@ -5,6 +5,7 @@ import { ACTIVITY_METADATA } from '@api/activity/ActivityRecorder';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
 import { RoutineCommentController } from '@api/routine/v1/routine-comment.controller';
 import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
+import { RoutineGoalController } from '@api/routine/v1/routine-goal.controller';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutinePointsController } from '@api/routine/v1/routine-points.controller';
@@ -100,6 +101,7 @@ describe('RoutineTaskController', () => {
 
     expect(controllers).toEqual([
       RoutineCommentController,
+      RoutineGoalController,
       RoutineRoomController,
       RoutineTemplateController,
       RoutineNoticeController,

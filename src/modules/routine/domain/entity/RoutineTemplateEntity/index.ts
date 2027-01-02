@@ -1,4 +1,5 @@
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import { RoutineTaskGoal } from '@routine/domain/entity/RoutineGoalEntity';
 import { RoutineScheduleMode } from '@routine/domain/enum';
 import { TaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { TaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
@@ -23,6 +24,8 @@ export interface RoutineTemplateItemData {
 }
 export interface RoutineTemplateTaskEntity {
   frequency: TaskFrequency;
+  // Spec 191: the goal of the task (applied only to a personal target).
+  goal: null | RoutineTaskGoal;
   // Spec 185: the stored choice (null: automatic).
   maintenance: boolean | null;
   name: string;

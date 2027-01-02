@@ -50,6 +50,7 @@ export function routineTemplateTaskFixture(
 ): RoutineTemplateTaskEntity {
   return {
     frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
+    goal: null,
     maintenance: null,
     name: 'Feed',
     notes: null,

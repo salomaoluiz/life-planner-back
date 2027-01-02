@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
@@ -21,6 +22,8 @@ import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSw
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetGoalDaysUseCase } from '@routine/application/use-case/GetGoalDaysUseCase';
+import { GetGoalSeriesUseCase } from '@routine/application/use-case/GetGoalSeriesUseCase';
 import { GetPointsRequestsToAnswerUseCase } from '@routine/application/use-case/GetPointsRequestsToAnswerUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
@@ -40,6 +43,7 @@ import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHist
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
+import { SetGoalDayGoalUseCase } from '@routine/application/use-case/SetGoalDayGoalUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
@@ -51,6 +55,7 @@ import {
   routineFixture,
   taskFixture,
 } from '@routine/domain/entity/mocks/routine.fixture';
+import { goalDayFixture } from '@routine/domain/entity/mocks/routineGoal.fixture';
 import {
   overrideFixture,
   swapRequestFixture,
@@ -122,6 +127,8 @@ const commentSpies = {
   output: jest.fn(),
   routineTotals: jest.fn(),
 };
+// Spec 191: the goal days of the reads, the history series and the recompute of today's day.
+const goalSpies = { days: jest.fn(), series: jest.fn(), setDayGoal: jest.fn() };
 const stockSpies = {
   applyMark: jest.fn(),
   facts: jest.fn(),
@@ -166,6 +173,9 @@ async function setup(): Promise<RoutineService> {
   commentSpies.notifyMarkComment.mockResolvedValue(undefined);
   commentSpies.occurrenceCounts.mockResolvedValue(new Map());
   commentSpies.routineTotals.mockResolvedValue(new Map());
+  goalSpies.days.mockResolvedValue(new Map());
+  goalSpies.series.mockResolvedValue({ series: null, stored: [] });
+  goalSpies.setDayGoal.mockResolvedValue(null);
   pointsSpies.notifyGoalReached.mockResolvedValue(undefined);
   pointsSpies.toAnswer.mockResolvedValue({ families: [], requestsToAnswer: 0 });
   stockSpies.applyMark.mockResolvedValue({ restored: null, results: [] });
@@ -184,7 +194,9 @@ async function setup(): Promise<RoutineService> {
   expenseSpies.syncAfterTaskWrite.mockResolvedValue(undefined);
   spies.deleteMark.mockResolvedValue({
     deleted: true,
+    deletedStatus: null,
     expenseRowId: null,
+    hadGoal: false,
     nextDueDate: null,
     revertGestureId: null,
   });
@@ -244,6 +256,9 @@ async function setup(): Promise<RoutineService> {
         useValue: { notifyGoalReached: pointsSpies.notifyGoalReached },
       },
       { provide: RoutineCommentService, useValue: { ...commentSpies, loadNames: jest.fn() } },
+      { provide: GetGoalDaysUseCase, useValue: { execute: goalSpies.days } },
+      { provide: GetGoalSeriesUseCase, useValue: { execute: goalSpies.series } },
+      { provide: SetGoalDayGoalUseCase, useValue: { execute: goalSpies.setDayGoal } },
     ],
   }).compile();
 
@@ -3427,5 +3442,255 @@ describe('RoutineService points (spec 189)', () => {
     await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
 
     expect(pointsSpies.notifyGoalReached).not.toHaveBeenCalled();
+  });
+});
+
+describe('goal tasks (spec 191)', () => {
+  const goal = { amountCents: 800, stepCents: 100, unit: 'GLASSES' as never, unitLabel: null };
+  const dueDate = '2026-12-21';
+
+  it('SHOULD refuse a client body that carries source (400) and never call the use case', async () => {
+    const service = await setup();
+
+    await expect(
+      service.setMark('user-1', 'task-1', dueDate, { source: 'GOAL', status: 'DONE' }),
+    ).rejects.toThrow(BadRequestException);
+    expect(spies.setMark).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD re-apply the goal DONE in the same transaction after deleting a SKIPPED mark at the goal', async () => {
+    const service = await setup();
+
+    spies.deleteMark.mockResolvedValue({
+      deleted: true,
+      deletedStatus: 'SKIPPED',
+      expenseRowId: null,
+      hadGoal: true,
+      nextDueDate: null,
+      revertGestureId: null,
+    });
+    goalSpies.days.mockResolvedValue(
+      new Map([
+        ['task-1|2026-12-21', goalDayFixture({ dueDate, goalCents: 800, totalCents: 800 })],
+      ]),
+    );
+    spies.setMark.mockResolvedValue({
+      dueDate,
+      mark: markFixture(),
+      state: 'DONE',
+      stock: noStock,
+      task: dayTaskFixture(),
+      week: null,
+    });
+    await service.deleteMark('user-1', 'task-1', dueDate);
+
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(spies.setMark).toHaveBeenCalledTimes(1);
+    expect(spies.setMark.mock.calls[0][0]).toMatchObject({ source: 'GOAL', status: 'DONE' });
+  });
+
+  it('SHOULD not re-apply the DONE when the total is below the goal or the deleted mark was not a skip', async () => {
+    const service = await setup();
+
+    spies.deleteMark.mockResolvedValue({
+      deleted: true,
+      deletedStatus: 'SKIPPED',
+      expenseRowId: null,
+      hadGoal: true,
+      nextDueDate: null,
+      revertGestureId: null,
+    });
+    goalSpies.days.mockResolvedValue(
+      new Map([
+        ['task-1|2026-12-21', goalDayFixture({ dueDate, goalCents: 800, totalCents: 500 })],
+      ]),
+    );
+    await service.deleteMark('user-1', 'task-1', dueDate);
+
+    expect(spies.setMark).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD undo the DONE of today in the same transaction when the goal goes from 8 to 10 with 8 logged', async () => {
+    const service = await setup();
+
+    spies.updateTask.mockResolvedValue({
+      ...taskFixture({ goal: { ...goal, amountCents: 1000 } }),
+      goalChanged: { after: { ...goal, amountCents: 1000 }, before: goal },
+    });
+    goalSpies.setDayGoal.mockResolvedValue({ transition: 'UNDO_DONE' });
+    await service.updateTask('user-1', 'task-1', { goal: { amount: 10, unit: 'GLASSES' } });
+
+    expect(spies.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(goalSpies.setDayGoal).toHaveBeenCalledWith({
+      dueDate: expect.any(String),
+      goalCents: 1000,
+      taskId: 'task-1',
+    });
+    expect(spies.deleteMark).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'GOAL', taskId: 'task-1' }),
+    );
+  });
+
+  it('SHOULD mark today done when the goal goes from 10 to 8 with 8 logged', async () => {
+    const service = await setup();
+
+    spies.updateTask.mockResolvedValue({
+      ...taskFixture({ goal }),
+      goalChanged: { after: goal, before: { ...goal, amountCents: 1000 } },
+    });
+    goalSpies.setDayGoal.mockResolvedValue({ transition: 'MARK_DONE' });
+    spies.setMark.mockResolvedValue({
+      dueDate,
+      mark: markFixture(),
+      state: 'DONE',
+      stock: noStock,
+      task: dayTaskFixture(),
+      week: null,
+    });
+    await service.updateTask('user-1', 'task-1', { goal: { amount: 8, unit: 'GLASSES' } });
+
+    expect(spies.setMark.mock.calls[0][0]).toMatchObject({ source: 'GOAL', status: 'DONE' });
+  });
+
+  it('SHOULD not recompute today when the goal is removed or unchanged', async () => {
+    const service = await setup();
+
+    spies.updateTask.mockResolvedValue({
+      ...taskFixture(),
+      goalChanged: { after: null, before: goal },
+    });
+    await service.updateTask('user-1', 'task-1', { goal: null });
+    spies.updateTask.mockResolvedValue(taskFixture({ goal }));
+    await service.updateTask('user-1', 'task-1', { name: 'Other' });
+
+    expect(goalSpies.setDayGoal).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD read the goal days ONCE for the day and carry the goal of a goal task only', async () => {
+    const service = await setup();
+    const goalTask = dayTaskFixture({ goal, id: 'task-goal' });
+    const plain = dayTaskFixture({ id: 'task-plain' });
+    function occurrence(task: typeof goalTask) {
+      return {
+        canRequest: false,
+        dueDate: '2026-12-23',
+        mark: null,
+        missedOn: null,
+        override: null,
+        ownerUserId: null,
+        request: null,
+        rotationNext: null,
+        state: 'PENDING',
+        task,
+        turnUserId: null,
+        week: null,
+      };
+    }
+
+    spies.day.mockResolvedValue({
+      date: '2026-12-23',
+      incomingRequests: 0,
+      items: [occurrence(goalTask), occurrence(plain)],
+      nobodyLeft: new Set(),
+      previous: [],
+      previousTotal: 0,
+      routines: new Map(),
+      summary: { done: 0, due: 2, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    });
+    goalSpies.days.mockResolvedValue(
+      new Map([
+        [
+          'task-goal|2026-12-23',
+          goalDayFixture({ dueDate: '2026-12-23', taskId: 'task-goal', totalCents: 250 }),
+        ],
+      ]),
+    );
+
+    const result = await service.day('user-1', {});
+
+    expect(goalSpies.days).toHaveBeenCalledTimes(1);
+    expect(goalSpies.days).toHaveBeenCalledWith({
+      pairs: [{ dueDate: '2026-12-23', taskId: 'task-goal' }],
+    });
+    expect(result.items[0].goal).toMatchObject({ goal: 8, step: 1, total: 2.5 });
+    expect(result.items[1].goal).toBeUndefined();
+  });
+
+  it('SHOULD read the goal series ONCE for the history of a goal task and carry each day goal', async () => {
+    const service = await setup();
+    const task = taskFixture({ goal });
+
+    spies.users.mockResolvedValue([]);
+    spies.taskHistory.mockResolvedValue({
+      countFrom: '2026-12-01',
+      days: [
+        {
+          date: '2026-12-21',
+          kind: 'DUE',
+          mark: null,
+          ownerUserId: null,
+          state: 'OVERDUE',
+        },
+      ],
+      goalWindow: { dueDates: ['2026-12-21'], skippedDates: [] },
+      month: '2026-12',
+      period: '30D',
+      range: { firstMonth: '2026-12', lastMonth: '2026-12' },
+      readOnly: false,
+      routine: routineFixture(),
+      stats: null,
+      task,
+      today: '2026-12-23',
+      userIds: [],
+      window: { archivedOn: null },
+    });
+    goalSpies.series.mockResolvedValue({
+      series: { average: 5, currentGoal: 8, days: [{ date: '2026-12-21', goal: 8, total: 5 }] },
+      stored: [goalDayFixture({ dueDate: '2026-12-21', goalCents: 800, totalCents: 500 })],
+    });
+
+    const result = await service.taskHistory('user-1', 'task-1', {});
+
+    expect(goalSpies.series).toHaveBeenCalledTimes(1);
+    expect(goalSpies.series.mock.calls[0][0]).toMatchObject({
+      currentGoalCents: 800,
+      dueDates: ['2026-12-21'],
+      taskId: 'task-1',
+    });
+    expect(result.goalSeries).toEqual({
+      average: 5,
+      currentGoal: 8,
+      days: [{ date: '2026-12-21', goal: 8, total: 5 }],
+    });
+    expect(result.days[0].goal).toMatchObject({ goal: 8, total: 5 });
+    expect(result.task.goal).toEqual({ amount: 8, step: 1, unit: 'GLASSES' });
+  });
+
+  it('SHOULD make no goal read for the history of a task that takes no goal', async () => {
+    const service = await setup();
+
+    spies.users.mockResolvedValue([]);
+    spies.taskHistory.mockResolvedValue({
+      countFrom: '2026-12-01',
+      days: [],
+      goalWindow: null,
+      month: '2026-12',
+      period: '30D',
+      range: { firstMonth: '2026-12', lastMonth: '2026-12' },
+      readOnly: false,
+      routine: routineFixture(),
+      stats: null,
+      task: taskFixture(),
+      today: '2026-12-23',
+      userIds: [],
+      window: { archivedOn: null },
+    });
+
+    const result = await service.taskHistory('user-1', 'task-1', {});
+
+    expect(goalSpies.series).not.toHaveBeenCalled();
+    expect(result.goalSeries).toBeUndefined();
   });
 });

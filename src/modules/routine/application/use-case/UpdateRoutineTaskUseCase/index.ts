@@ -8,6 +8,7 @@ import {
   withRoutineErrors,
 } from '@routine/application/service/RoutineAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
+import { RoutineTaskGoal, sameGoal } from '@routine/domain/entity/RoutineGoalEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import {
@@ -30,6 +31,7 @@ import {
   RoutineTaskUpdate,
 } from '@routine/domain/repository';
 import { attach } from '@routine/domain/service/FloatingSchedule';
+import { GoalRules } from '@routine/domain/service/GoalRules';
 import {
   anchorFor,
   assertValid,
@@ -56,11 +58,13 @@ import { validate } from '@shared/infra/validation';
 
 type Input = ReturnType<typeof UpdateTaskSchema.parse>;
 
+// Spec 191: the goal before and after an edit that changed it (the API layer recomputes today's goal day from it).
+export type UpdatedTask = {
+  goalChanged?: { after: null | RoutineTaskGoal; before: null | RoutineTaskGoal };
+} & RoutineTaskEntity;
+
 // Spec 173 FR 18: edit any subset (frequency, time and assignees replace in full), or archive / reactivate alone.
-export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
-  UpdateTaskInput,
-  RoutineTaskEntity
-> {
+export class UpdateRoutineTaskUseCase implements UseCaseWithParams<UpdateTaskInput, UpdatedTask> {
   constructor(
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
@@ -209,6 +213,10 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       await this.assertNameFree(task.routineId, input.name, task.id);
     }
 
+    // Spec 191 FR 2, 4: a goal sent is checked against the task as edited; `null` removes it; a goal task edited to a frequency or
+    // mode that takes none is refused (the person removes the goal first).
+    const goal = this.goalOf({ effective, input, mode, routine, task });
+
     // Spec 182 FR 26: a frequency, mode or start date edit that moves the due dates restarts the history count today.
     const scheduleChanged =
       changesDueDates(task, {
@@ -224,6 +232,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
         endDate,
         expectedAssigneeIds: input.expectedAssigneeIds,
         frequency,
+        ...(goal === undefined ? {} : { goal }),
         ...(lastDone.write === undefined ? {} : { lastDoneBefore: lastDone.write }),
         ...(input.maintenance === undefined ? {} : { maintenance: input.maintenance }),
         name: input.name,
@@ -241,7 +250,7 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
   }
 
   // Spec 175 FR 5-10 and decision 7: what the write does to the rotation and to the assignee rows.
-  async execute(params: UpdateTaskInput): Promise<RoutineTaskEntity> {
+  async execute(params: UpdateTaskInput): Promise<UpdatedTask> {
     const input = validate(UpdateTaskSchema, params);
 
     return withRoutineErrors(async () => {
@@ -283,8 +292,46 @@ export class UpdateRoutineTaskUseCase implements UseCaseWithParams<
       }
 
       // Spec 185: a task counting from the last time done answers with its open date (the view reads `floating`).
-      return attach(updated, marks);
+      const attached = attach(updated, marks);
+
+      return sameGoal(task.goal, updated.goal)
+        ? attached
+        : { ...attached, goalChanged: { after: updated.goal, before: task.goal } };
     });
+  }
+
+  // Spec 191: undefined = the goal is not touched by this edit, null = removed, an object = the new goal.
+  private goalOf(params: {
+    effective: TaskFrequency;
+    input: Input;
+    mode: RoutineScheduleMode;
+    routine: RoutineEntity;
+    task: RoutineTaskEntity;
+  }): null | RoutineTaskGoal | undefined {
+    const { effective, input, mode, routine, task } = params;
+    const ctx = { frequencyKind: effective.kind, ownerType: routine.owner, scheduleMode: mode };
+
+    if (input.goal === null) {
+      return null;
+    }
+
+    if (input.goal !== undefined) {
+      return GoalRules.assertGoal(input.goal, ctx);
+    }
+
+    if (task.goal !== null) {
+      // Still a personal INTERVAL + CALENDAR task: the goal stays as it is.
+      GoalRules.assertGoal(
+        {
+          amount: task.goal.amountCents / 100,
+          unit: task.goal.unit,
+          unitLabel: task.goal.unitLabel,
+        },
+        ctx,
+      );
+    }
+
+    return undefined;
   }
 
   // Spec 185 FR 14: `value` is the last time done after the edit, `write` what the update stores (undefined: unchanged). It is

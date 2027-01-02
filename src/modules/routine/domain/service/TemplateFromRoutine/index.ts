@@ -21,6 +21,8 @@ export function templateTasksFromRoutine(input: {
     })
     .map((task, position) => ({
       frequency: task.frequency,
+      // Spec 191: a personal task keeps its goal in the template.
+      goal: input.ownerType === OwnerType.USER ? task.goal : null,
       maintenance: task.maintenance,
       name: task.name,
       notes: task.notes,

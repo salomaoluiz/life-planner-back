@@ -168,3 +168,41 @@ describe('RoutineNoticeCollector', () => {
     expect(item.snapshot.lastChance).toBeUndefined();
   });
 });
+
+describe('RoutineNoticeCollector habits line (spec 191)', () => {
+  const habits = {
+    count: 4,
+    more: 1,
+    names: [
+      { goal: 8, name: 'Beber água', unit: 'GLASSES' },
+      { goal: 20, name: 'Ler', unit: 'PAGES' },
+      { goal: 2.5, name: 'Correr', unit: 'KM' },
+    ],
+  };
+
+  it('SHOULD add the second line "Hábitos: A 8 copos, B ..., C ... +1" only with goal tasks due today', async () => {
+    summary.execute.mockResolvedValue(new Map([['ana', { ...lines, habits }]]));
+
+    const items = await setup.collect(request);
+    const line = items.find((entry) => entry.sourceId === 'HABITS');
+
+    expect(items).toHaveLength(3);
+    expect(line).toMatchObject({
+      snapshot: {
+        count: 4,
+        description: 'Hábitos: Beber água 8 copos, Ler 20 páginas, Correr 2,5 km +1',
+        labels: ['Beber água 8 copos', 'Ler 20 páginas', 'Correr 2,5 km'],
+        more: 1,
+        routineEvent: 'DAY_HABITS',
+      },
+      state: 'DUE_TODAY',
+      type: 'ROUTINE_DAY',
+    });
+  });
+
+  it('SHOULD add no habits line without goal tasks', async () => {
+    summary.execute.mockResolvedValue(new Map([['ana', { ...lines, habits: null }]]));
+
+    expect((await setup.collect(request)).some((entry) => entry.sourceId === 'HABITS')).toBe(false);
+  });
+});

@@ -79,7 +79,17 @@ export interface NotificationSnapshot {
   missedDates?: string[];
   mode?: 'ASSIGNEE' | 'ROTATION';
   partnerName?: string;
-  routineEvent?: 'DAY_OVERDUE' | 'DAY_TODAY' | 'LATE' | 'REMINDER' | 'REPORT' | 'TURN';
+  routineEvent?:
+    | 'DAY_HABITS'
+    | 'DAY_OVERDUE'
+    | 'DAY_TODAY'
+    | 'LATE'
+    | 'REMINDER'
+    | 'REPORT'
+    | 'TURN';
+  // Spec 191 FR 21: the progress of a goal task on a reminder or late alert (amounts as numbers, the unit name of the locale is
+  // composed when the text is).
+  goal?: { goal: number; total: number; unit: string; unitLabel?: string };
   routineName?: string;
   taskId?: string;
   timed?: number;

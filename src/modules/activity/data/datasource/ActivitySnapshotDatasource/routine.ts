@@ -126,6 +126,15 @@ async function routineTask(client: PrismaClient, id: string): Promise<ActivitySn
       frequencyInterval: row.frequency_interval,
       frequencyKind: row.frequency_kind,
       frequencyUnit: row.frequency_unit,
+      // Spec 191 FR 24: the goal set, changed or removed is part of the task update (amounts as numbers, the unit and its label).
+      goal: row.goal_amount
+        ? {
+            amount: Number(row.goal_amount),
+            step: Number(row.goal_step),
+            unit: row.goal_unit,
+            unitLabel: row.goal_unit_label,
+          }
+        : null,
       lastDoneBefore: day(row.last_done_before),
       maintenance: row.maintenance,
       name: row.name,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { RoutineCreatedApiType } from '@api/routine/v1/dto/routine-template.dto';
 import {
@@ -28,6 +28,7 @@ import {
   WeekApiType,
 } from '@api/routine/v1/dto/routine.dto';
 import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
+import { goalOf, historyGoalOf } from '@api/routine/v1/routine-goal-output';
 import {
   roomsInUse,
   StockSnapshots,
@@ -71,6 +72,8 @@ import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSw
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetGoalDaysUseCase } from '@routine/application/use-case/GetGoalDaysUseCase';
+import { GetGoalSeriesUseCase } from '@routine/application/use-case/GetGoalSeriesUseCase';
 import {
   GetPointsRequestsToAnswerUseCase,
   PointsContext,
@@ -93,24 +96,35 @@ import { GetTaskHistoryUseCase } from '@routine/application/use-case/GetTaskHist
 import { GetTaskTurnsUseCase } from '@routine/application/use-case/GetTaskTurnsUseCase';
 import { ListRoutinesUseCase } from '@routine/application/use-case/ListRoutinesUseCase';
 import { RefuseSwapRequestUseCase } from '@routine/application/use-case/RefuseSwapRequestUseCase';
+import { SetGoalDayGoalUseCase } from '@routine/application/use-case/SetGoalDayGoalUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetTaskMarkUseCase } from '@routine/application/use-case/SetTaskMarkUseCase';
 import { SkipTaskMarksBatchUseCase } from '@routine/application/use-case/SkipTaskMarksBatchUseCase';
-import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
+import {
+  UpdatedTask,
+  UpdateRoutineTaskUseCase,
+} from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
+import {
+  goalDayKey,
+  RoutineGoalDay,
+  RoutineTaskGoal,
+} from '@routine/domain/entity/RoutineGoalEntity';
 import { RoutineSwapRequestEntity } from '@routine/domain/entity/RoutineSwapRequestEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
   ALERT_DUE_DATES_MAX,
+  GOAL_CHART_DAYS,
   HistoryPeriod,
   OccurrenceStateValue,
   ReportFilter,
   ReportKind,
   RoutineFrequencyKind,
+  RoutineMarkStatus,
   RoutineSkipReasonKey,
   RoutineSwapKind,
   RoutineSwapStatus,
@@ -119,7 +133,13 @@ import {
 } from '@routine/domain/enum';
 import { muteKey, SwapTaskRef } from '@routine/domain/repository';
 import { OccurrenceData } from '@routine/domain/service/DayOccurrences';
-import { clockIn, LocalClock, resolveTimeZone } from '@routine/domain/service/LocalDay';
+import {
+  addDays,
+  clockIn,
+  LocalClock,
+  monthBounds,
+  resolveTimeZone,
+} from '@routine/domain/service/LocalDay';
 import { markId } from '@routine/domain/service/MarkRules';
 import { OverdueAlert, OverdueEntry } from '@routine/domain/service/OverdueList';
 import { forWeight } from '@routine/domain/service/RoutinePoints';
@@ -132,6 +152,13 @@ import { validate } from '@shared/infra/validation';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
 type Body = Record<string, unknown>;
+
+// Spec 191: what the mark path needs from the caller (resolved once by the route).
+export interface MarkContext {
+  accessibleOwners: OwnerAccess[];
+  clock: LocalClock;
+  userId: string;
+}
 
 // Spec 188: `expensePlan` is validated here and peeled off the body the task use cases read (they refuse unknown fields).
 // `undefined` = keep, `null` = remove, an object = set.
@@ -191,6 +218,7 @@ function toOccurrenceOutput(
   snapshots: StockSnapshots = new Map(),
   plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
   pointsFamilies: ReadonlySet<string> = new Set(),
+  goals: ReadonlyMap<string, RoutineGoalDay> = new Map(),
 ): OccurrenceApiType {
   const { request, task } = occurrence;
   const points = pointsOf(task, occurrence.mark, pointsFamilies);
@@ -199,6 +227,7 @@ function toOccurrenceOutput(
     canRequest: occurrence.canRequest,
     dueDate: occurrence.dueDate,
     expensePlan: plans.get(task.id) ?? null,
+    ...goalOf(goals, task, occurrence.dueDate),
     maintenance: toMaintenanceOutput(task).value,
     mark: toMarkOutput(occurrence.mark),
     missedOn: occurrence.missedOn,
@@ -261,6 +290,7 @@ function toOverdueItemOutput(
   snapshots: StockSnapshots,
   plans: ReadonlyMap<string, ExpensePlanSummaryApiType> = new Map(),
   pointsFamilies: ReadonlySet<string> = new Set(),
+  goals: ReadonlyMap<string, RoutineGoalDay> = new Map(),
 ): OverdueApiType['overdue'][number] {
   const { override, task } = entry;
   const points = pointsOf(task, null, pointsFamilies);
@@ -268,6 +298,7 @@ function toOverdueItemOutput(
   return {
     dueDate: entry.dueDate,
     expensePlan: plans.get(task.id) ?? null,
+    ...goalOf(goals, task, entry.dueDate),
     missedBy: entry.missedBy,
     missedOn: entry.missedOn,
     override: override
@@ -376,6 +407,9 @@ export class RoutineService {
     private readonly pointsService: RoutinePointsService,
     private readonly getPointsRequestsToAnswerUseCase: GetPointsRequestsToAnswerUseCase,
     private readonly comments: RoutineCommentService,
+    private readonly getGoalDaysUseCase: GetGoalDaysUseCase,
+    private readonly getGoalSeriesUseCase: GetGoalSeriesUseCase,
+    private readonly setGoalDayGoalUseCase: SetGoalDayGoalUseCase,
   ) {}
 
   // Spec 176: the weekly load of one family; member names come from the user records (id and name only, never the e-mail).
@@ -474,28 +508,23 @@ export class RoutineService {
   }
 
   // Spec 186 FR 14: undoing a mark gives back what it took out, in the same transaction (still `204`).
+  // Spec 191 FR 13: deleting a SKIPPED mark of a goal task re-applies FR 11 in the same transaction (a total at the goal is DONE again).
   async deleteMark(userId: string, taskId: string, dueDate: string): Promise<void> {
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
+    const context = { accessibleOwners, clock: { minutes, today }, userId };
 
     await this.db.runInTransaction(async () => {
-      const { expenseRowId, revertGestureId } = await this.deleteTaskMarkUseCase.execute({
-        accessibleOwners,
-        dueDate,
-        taskId,
-      });
+      const deleted = await this.undoMarkIn(context, taskId, dueDate);
 
-      if (revertGestureId !== null) {
-        await this.stock.revert(revertGestureId, accessibleOwners);
+      if (deleted.hadGoal && deleted.deletedStatus === RoutineMarkStatus.SKIPPED) {
+        const days = await this.getGoalDaysUseCase.execute({ pairs: [{ dueDate, taskId }] });
+        const day = days.get(goalDayKey(taskId, dueDate));
+
+        if (day && day.totalCents >= day.goalCents) {
+          await this.applyMarkIn(context, taskId, dueDate, { source: 'GOAL', status: 'DONE' });
+        }
       }
-
-      // Spec 188 FR 10: the row this mark created goes with it (409 EXPENSE_ROW_PAID rolls the whole undo back).
-      await this.expense.applyUndo({
-        accessibleOwners,
-        clock: { minutes, today },
-        expenseRowId,
-        taskId,
-      });
     });
   }
 
@@ -545,6 +574,13 @@ export class RoutineService {
         taskId: item.task.id,
       })),
     );
+    // Spec 191 FR 16: ONE grouped statement for the goal days of the goal tasks on screen (none without goal tasks).
+    const goals = await this.goalDaysOf(
+      [...day.items, ...day.previous, ...day.upcoming, ...day.weekGoals].map((item) => ({
+        dueDate: item.dueDate,
+        task: item.task,
+      })),
+    );
     const routines: DayApiType['routines'] = {};
 
     for (const [id, routine] of day.routines) {
@@ -565,11 +601,27 @@ export class RoutineService {
     return {
       date: day.date,
       items: day.items.map((item) => ({
-        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...toOccurrenceOutput(
+          item,
+          day.nobodyLeft,
+          undefined,
+          snapshots,
+          plans,
+          points.enabled,
+          goals,
+        ),
         ...commentsOf(counts, item.task.id, item.dueDate),
       })),
       previous: day.previous.map((item) => ({
-        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...toOccurrenceOutput(
+          item,
+          day.nobodyLeft,
+          undefined,
+          snapshots,
+          plans,
+          points.enabled,
+          goals,
+        ),
         ...commentsOf(counts, item.task.id, item.dueDate),
       })),
       previousTotal: day.previousTotal,
@@ -585,11 +637,27 @@ export class RoutineService {
       timeZone,
       today: clock.today,
       upcoming: day.upcoming.map((item) => ({
-        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...toOccurrenceOutput(
+          item,
+          day.nobodyLeft,
+          undefined,
+          snapshots,
+          plans,
+          points.enabled,
+          goals,
+        ),
         ...commentsOf(counts, item.task.id, item.dueDate),
       })),
       weekGoals: day.weekGoals.map((item) => ({
-        ...toOccurrenceOutput(item, day.nobodyLeft, undefined, snapshots, plans, points.enabled),
+        ...toOccurrenceOutput(
+          item,
+          day.nobodyLeft,
+          undefined,
+          snapshots,
+          plans,
+          points.enabled,
+          goals,
+        ),
         ...commentsOf(counts, item.task.id, item.dueDate),
       })),
     };
@@ -659,6 +727,9 @@ export class RoutineService {
     );
     const plans = await this.planSummaries(data.pending.map((item) => item.task.id));
     const points = await this.pointsContext(userId, accessibleOwners, data.today);
+    const goals = await this.goalDaysOf(
+      data.pending.map((item) => ({ dueDate: data.today, task: item.task })),
+    );
     const routines: HomeApiType['routines'] = {};
 
     for (const item of [...data.pending, ...data.weekGoals]) {
@@ -678,6 +749,7 @@ export class RoutineService {
           dayPeriod: time.kind === RoutineTimeKind.PERIOD ? time.period : null,
           dueDate: data.today,
           expensePlan: plans.get(item.task.id) ?? null,
+          ...goalOf(goals, item.task, data.today),
           name: item.task.name,
           ownerUserId: item.ownerUserId,
           ...(itemPoints === undefined ? {} : { points: itemPoints }),
@@ -834,6 +906,9 @@ export class RoutineService {
         taskId: item.task.id,
       })),
     );
+    const goals = await this.goalDaysOf(
+      week.items.map((item) => ({ dueDate: item.dueDate, task: item.task })),
+    );
     const routines: WeekApiType['routines'] = {};
 
     for (const [id, routine] of week.routines) {
@@ -855,7 +930,7 @@ export class RoutineService {
       alerts: week.alerts.map(toAlertOutput),
       days: week.days,
       items: week.items.map((item) => ({
-        ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans, points.enabled),
+        ...toOccurrenceOutput(item, undefined, undefined, snapshots, plans, points.enabled, goals),
         ...commentsOf(counts, item.task.id, item.dueDate),
         rowUserId: item.rowUserId !== null && known.has(item.rowUserId) ? item.rowUserId : null,
       })),
@@ -1065,6 +1140,9 @@ export class RoutineService {
         taskId: entry.task.id,
       })),
     );
+    const goals = await this.goalDaysOf(
+      listed.map((entry) => ({ dueDate: entry.dueDate, task: entry.task })),
+    );
     const routines: OverdueApiType['routines'] = {};
 
     for (const [id, routine] of data.routines) {
@@ -1087,11 +1165,11 @@ export class RoutineService {
       counts: { ...data.counts, byUser, unassigned },
       markWindowStart: data.markWindowStart,
       missed: data.missed.map((entry) => ({
-        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
+        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled, goals),
         ...commentsOf(counts, entry.task.id, entry.dueDate),
       })),
       overdue: data.overdue.map((entry) => ({
-        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled),
+        ...toOverdueItemOutput(entry, owner(entry), snapshots, plans, points.enabled, goals),
         ...commentsOf(counts, entry.task.id, entry.dueDate),
       })),
       people: people.map((person) => ({
@@ -1370,95 +1448,148 @@ export class RoutineService {
     dueDate: string,
     body: Body,
   ): Promise<MarkItemApiType> {
+    // Spec 191: `source` is internal (the goal use cases set it); a client that sends it is refused, never obeyed.
+    if ('source' in body) {
+      throw new BadRequestException('source is not accepted');
+    }
+
     const { accessibleOwners } = await this.access(userId);
     const { minutes, today } = await this.clock(userId);
 
     // Spec 186: the mark, what it takes out of the stock and what it gives back commit or roll back together.
     // Spec 188: and so does the expense a DONE mark makes of the open occurrence (or gives back).
-    return this.db.runInTransaction(async () => {
-      const before = await this.expense.beforeMark({
-        accessibleOwners,
-        clock: { minutes, today },
+    return this.db.runInTransaction(async () =>
+      this.applyMarkIn(
+        { accessibleOwners, clock: { minutes, today }, userId },
         taskId,
-      });
-      const occurrence = await this.setTaskMarkUseCase.execute({
-        ...body,
-        accessibleOwners,
-        clock: { minutes, today },
         dueDate,
-        loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
-        loadNames: this.comments.loadNames,
-        taskId,
-        userId,
-      } as never);
-      // Spec 190 FR 10, 17: the comment of the mark tells the mentioned members and the occurrence owner, in this transaction.
-      if (occurrence.comment) {
-        await this.comments.notifyMarkComment({
-          actorId: userId,
-          comment: occurrence.comment,
-          occurrenceOwnerId: occurrence.mark?.turnUserId ?? occurrence.ownerUserId,
-          routine: occurrence.task.routine
-            ? { owner: occurrence.task.routine.ownerType, ownerId: occurrence.task.routine.ownerId }
-            : { owner: OwnerType.USER, ownerId: userId },
-          taskName: occurrence.task.name,
-        });
-      }
+        body,
+      ),
+    );
+  }
 
-      // Spec 189 FR 19: the write that crossed the goal tells every member, once, in this transaction.
-      if (occurrence.goalReached) {
-        await this.pointsService.notifyGoalReached(userId, occurrence.goalReached, new Date());
-      }
-
-      const { stock } = occurrence;
-      const applied = await this.stock.applyMark({
-        accessibleOwners,
-        markId: occurrence.mark?.id ?? markId(taskId, dueDate),
-        stock,
-        taskId,
-        today,
-        userId,
-      });
-      const { expense } = await this.expense.applyMark({
-        accessibleOwners,
-        active: before.active,
-        clock: { minutes, today },
-        dueDate,
-        mark: occurrence.mark,
-        openDate: before.openDate,
-        previous: occurrence.previousMark,
-        taskId,
-      });
-      // A task without links makes no stock read.
-      const snapshots = await this.stock.snapshots(
-        occurrence.task.stockLinks.length > 0 ? [occurrence.task] : [],
-        accessibleOwners,
-      );
-      const plans = before.active ? await this.planSummaries([taskId]) : undefined;
-
-      return {
-        ...(occurrence.comment
-          ? { comment: await this.comments.output(occurrence.comment, userId) }
-          : {}),
-        consumption: toConsumptionOutput({
-          links: stock.links,
-          results: applied.results,
-          skipped: stock.skipped,
-          snapshots,
-        }),
-        ...(expense ? { expense } : {}),
-        // The stored points of the mark (a family task; absent when none).
-        item: toOccurrenceOutput(
-          occurrence,
-          undefined,
-          undefined,
-          snapshots,
-          plans,
-          new Set([occurrence.task.routine.ownerId]),
-        ),
-        ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
-        ...(applied.restored === null ? {} : { restored: toRestoredOutput(applied.restored) }),
-      };
+  // Spec 191: the mark path of the goal use cases and of `setMark`, in the transaction of the caller (stock 186, expense 188,
+  // comment 190 and points 189 as for any mark).
+  async applyMarkIn(
+    context: MarkContext,
+    taskId: string,
+    dueDate: string,
+    body: Body,
+  ): Promise<MarkItemApiType> {
+    const { accessibleOwners, clock, userId } = context;
+    const { today } = clock;
+    const before = await this.expense.beforeMark({
+      accessibleOwners,
+      clock,
+      taskId,
     });
+    const occurrence = await this.setTaskMarkUseCase.execute({
+      ...body,
+      accessibleOwners,
+      clock,
+      dueDate,
+      loadMemberIds: async (familyId: string) => this.memberUserIds(userId, familyId),
+      loadNames: this.comments.loadNames,
+      taskId,
+      userId,
+    } as never);
+    // Spec 190 FR 10, 17: the comment of the mark tells the mentioned members and the occurrence owner, in this transaction.
+    if (occurrence.comment) {
+      await this.comments.notifyMarkComment({
+        actorId: userId,
+        comment: occurrence.comment,
+        occurrenceOwnerId: occurrence.mark?.turnUserId ?? occurrence.ownerUserId,
+        routine: occurrence.task.routine
+          ? { owner: occurrence.task.routine.ownerType, ownerId: occurrence.task.routine.ownerId }
+          : { owner: OwnerType.USER, ownerId: userId },
+        taskName: occurrence.task.name,
+      });
+    }
+
+    // Spec 189 FR 19: the write that crossed the goal tells every member, once, in this transaction.
+    if (occurrence.goalReached) {
+      await this.pointsService.notifyGoalReached(userId, occurrence.goalReached, new Date());
+    }
+
+    const { stock } = occurrence;
+    const applied = await this.stock.applyMark({
+      accessibleOwners,
+      markId: occurrence.mark?.id ?? markId(taskId, dueDate),
+      stock,
+      taskId,
+      today,
+      userId,
+    });
+    const { expense } = await this.expense.applyMark({
+      accessibleOwners,
+      active: before.active,
+      clock,
+      dueDate,
+      mark: occurrence.mark,
+      openDate: before.openDate,
+      previous: occurrence.previousMark,
+      taskId,
+    });
+    // A task without links makes no stock read.
+    const snapshots = await this.stock.snapshots(
+      occurrence.task.stockLinks.length > 0 ? [occurrence.task] : [],
+      accessibleOwners,
+    );
+    const plans = before.active ? await this.planSummaries([taskId]) : undefined;
+    // Spec 191: a goal task answers with the goal of the day (one read, only for a goal task).
+    const goals = await this.goalDaysOf([{ dueDate, task: occurrence.task }]);
+
+    return {
+      ...(occurrence.comment
+        ? { comment: await this.comments.output(occurrence.comment, userId) }
+        : {}),
+      consumption: toConsumptionOutput({
+        links: stock.links,
+        results: applied.results,
+        skipped: stock.skipped,
+        snapshots,
+      }),
+      ...(expense ? { expense } : {}),
+      // The stored points of the mark (a family task; absent when none).
+      item: toOccurrenceOutput(
+        occurrence,
+        undefined,
+        undefined,
+        snapshots,
+        plans,
+        new Set([occurrence.task.routine.ownerId]),
+        goals,
+      ),
+      ...(occurrence.nextDueDate === undefined ? {} : { nextDueDate: occurrence.nextDueDate }),
+      ...(applied.restored === null ? {} : { restored: toRestoredOutput(applied.restored) }),
+    };
+  }
+
+  // Spec 186 FR 14 and spec 188 FR 10, shared with the goal use cases: the mark goes, the stock it took comes back and the expense row
+  // it made goes too. In the transaction of the caller. Returns what the deleted mark was.
+  async undoMarkIn(
+    context: MarkContext,
+    taskId: string,
+    dueDate: string,
+    source?: 'GOAL',
+  ): Promise<{ deletedStatus: null | RoutineMarkStatus; hadGoal: boolean }> {
+    const { accessibleOwners, clock } = context;
+    const { deletedStatus, expenseRowId, hadGoal, revertGestureId } =
+      await this.deleteTaskMarkUseCase.execute({
+        accessibleOwners,
+        dueDate,
+        ...(source === undefined ? {} : { source }),
+        taskId,
+      });
+
+    if (revertGestureId !== null) {
+      await this.stock.revert(revertGestureId, accessibleOwners);
+    }
+
+    // Spec 188 FR 10: the row this mark created goes with it (409 EXPENSE_ROW_PAID rolls the whole undo back).
+    await this.expense.applyUndo({ accessibleOwners, clock, expenseRowId, taskId });
+
+    return { deletedStatus, hadGoal };
   }
 
   // Spec 179: skip several open dates of one task, all or nothing; the answer is one SKIPPED occurrence per date, in order.
@@ -1499,9 +1630,14 @@ export class RoutineService {
       accessibleOwners,
     );
     const plans = await this.planSummaries([taskId]);
+    const goals = await this.goalDaysOf(
+      items.map((item) => ({ dueDate: item.dueDate, task: item.task })),
+    );
 
     return {
-      items: items.map((item) => toOccurrenceOutput(item, undefined, undefined, snapshots, plans)),
+      items: items.map((item) =>
+        toOccurrenceOutput(item, undefined, undefined, snapshots, plans, undefined, goals),
+      ),
     };
   }
 
@@ -1540,13 +1676,21 @@ export class RoutineService {
       })),
     );
 
+    // Spec 191 FR 20: ONE read of the goal days covering the month shown and the last 30 days; the series comes from the same rows.
+    const goalRead = data.goalWindow ? await this.goalHistoryOf(data, taskId, clock.today) : null;
+    const goalDays = new Map(
+      (goalRead?.stored ?? []).map((day) => [goalDayKey(day.taskId, day.dueDate), day]),
+    );
+
     return {
       countFrom: data.countFrom,
       days: data.days.map((day) => ({
         ...day,
         ...commentsOf(counts, taskId, day.date),
+        ...historyGoalOf(goalDays, data.task, day.date, clock.today),
         mark: day.mark ? { ...day.mark, markedAt: day.mark.markedAt.toISOString() } : null,
       })),
+      ...(goalRead?.series ? { goalSeries: goalRead.series } : {}),
       month: data.month,
       people,
       range: data.range,
@@ -1696,6 +1840,13 @@ export class RoutineService {
         rest.stockItems !== undefined || task.stockLinks.length > 0 ? [task.id] : [],
         today,
       );
+
+      // Spec 191 FR 5: a goal change applies from today on; today's day may reach or leave the goal (the mark follows).
+      const goalAfter = (task as UpdatedTask).goalChanged?.after;
+
+      if (goalAfter) {
+        await this.reapplyGoalToday({ accessibleOwners, clock, userId }, taskId, goalAfter);
+      }
 
       // Spec 188 FR 4, 5, 11: the plan follows the task write in the same transaction (archive and a removal end it, a plan
       // sets it, any other edit re-syncs it; an edit that makes the task ineligible is refused while the plan exists).
@@ -1876,6 +2027,58 @@ export class RoutineService {
     }
 
     await this.createEventNoticesUseCase.execute({ events: items, now });
+  }
+
+  // Spec 191 FR 5: today's goal day takes the new amount and the mark follows (the same transaction as the task write).
+  private async reapplyGoalToday(
+    context: MarkContext,
+    taskId: string,
+    goal: RoutineTaskGoal,
+  ): Promise<void> {
+    const { today } = context.clock;
+    const recomputed = await this.setGoalDayGoalUseCase.execute({
+      dueDate: today,
+      goalCents: goal.amountCents,
+      taskId,
+    });
+
+    if (recomputed?.transition === 'MARK_DONE') {
+      await this.applyMarkIn(context, taskId, today, { source: 'GOAL', status: 'DONE' });
+    } else if (recomputed?.transition === 'UNDO_DONE') {
+      await this.undoMarkIn(context, taskId, today, 'GOAL');
+    }
+  }
+
+  // Spec 191: the goal days of a history read in ONE statement over the month shown and the last 30 days.
+  private async goalHistoryOf(
+    data: Awaited<ReturnType<GetTaskHistoryUseCase['execute']>>,
+    taskId: string,
+    today: string,
+  ) {
+    const bounds = monthBounds(data.month);
+    const last30 = addDays(today, -(GOAL_CHART_DAYS - 1));
+
+    return this.getGoalSeriesUseCase.execute({
+      countFrom: data.countFrom,
+      currentGoalCents: data.task.goal?.amountCents ?? null,
+      dueDates: data.goalWindow?.dueDates ?? [],
+      from: bounds.from < last30 ? bounds.from : last30,
+      skippedDates: data.goalWindow?.skippedDates ?? [],
+      taskId,
+      to: bounds.to > today ? bounds.to : today,
+      today,
+    });
+  }
+
+  // Spec 191: the stored goal days of the goal tasks among `items` in ONE grouped statement (no statement without a goal task).
+  private async goalDaysOf(
+    items: { dueDate: string; task: { goal: null | RoutineTaskGoal; id: string } }[],
+  ): Promise<Map<string, RoutineGoalDay>> {
+    return this.getGoalDaysUseCase.execute({
+      pairs: items
+        .filter((item) => item.task.goal !== null)
+        .map((item) => ({ dueDate: item.dueDate, taskId: item.task.id })),
+    });
   }
 
   // Spec 189 FR 9, 22, 24: the families with points on (the user's readable ones) and the requests the viewer can answer, in ONE read.

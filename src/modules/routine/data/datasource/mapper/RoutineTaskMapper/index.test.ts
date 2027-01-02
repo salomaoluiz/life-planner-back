@@ -28,6 +28,10 @@ function row(overrides: Partial<RoutineTaskRow> = {}): RoutineTaskRow {
     frequency_interval: 1,
     frequency_kind: 'INTERVAL',
     frequency_unit: 'WEEK',
+    goal_amount: null,
+    goal_step: null,
+    goal_unit: null,
+    goal_unit_label: null,
     id: 't-1',
     last_done_before: null,
     maintenance: null,
@@ -83,6 +87,19 @@ describe('RoutineTaskMapper', () => {
         unit: 'WEEK',
       },
     });
+  });
+
+  it('SHOULD map the goal columns to a goal (spec 191) or null', () => {
+    expect(toTaskEntity(row()).goal).toBeNull();
+    expect(
+      toTaskEntity(
+        row({
+          goal_amount: new Prisma.Decimal('2.5'),
+          goal_step: new Prisma.Decimal('0.5'),
+          goal_unit: 'KM',
+        }),
+      ).goal,
+    ).toEqual({ amountCents: 250, stepCents: 50, unit: 'KM', unitLabel: null });
   });
 
   it('SHOULD map scheduleChangedOn to a day or null', () => {

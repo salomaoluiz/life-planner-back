@@ -11,9 +11,10 @@
   "GET /api/v1/notifications": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 9337,
+    "maxBytes": 10050,
     "maxQueries": 2,
     "p50Ms": 21,
+    "reason": "Spec 191 raise 9337 -> 10050 bytes: the routine notice copy gained the daily-habits line (measured 9988 B; flagged for owner review).",
     "scenario": ""
   },
   "GET /api/v1/notifications/devices": {

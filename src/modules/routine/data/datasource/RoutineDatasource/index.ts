@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { OwnerType, Prisma } from '@db/client';
+import { goalColumns } from '@routine/data/datasource/mapper/RoutineGoalMapper';
 import {
   frequencyColumns,
   timeColumns,
@@ -187,6 +188,7 @@ function taskData(
       : { schedule_changed_on: toDay(write.scheduleChangedOn) }),
     ...(write.time === undefined ? {} : timeColumns(write.time)),
     ...(write.weight === undefined ? {} : { weight: write.weight }),
+    ...(write.goal === undefined ? {} : goalColumns(write.goal)),
     ...(write.roomId === undefined ? {} : { room_id: write.roomId }),
     ...(write.scheduleMode === undefined ? {} : { schedule_mode: write.scheduleMode }),
     ...(write.lastDoneBefore === undefined

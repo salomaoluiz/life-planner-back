@@ -9,6 +9,7 @@ import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
 import {
+  GOAL_CHART_DAYS,
   HistoryAction,
   HistoryDayKind,
   HistoryOffScheduleReason,
@@ -68,6 +69,8 @@ export type HistoryMark = Pick<
 export interface TaskHistoryData {
   countFrom: string;
   days: HistoryDay[];
+  // Spec 191: the due dates of the last 30 days and the skipped ones (personal INTERVAL + CALENDAR tasks; null otherwise).
+  goalWindow: { dueDates: string[]; skippedDates: string[] } | null;
   month: string;
   period: HistoryPeriod;
   range: MonthRange;
@@ -249,6 +252,7 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
       return {
         countFrom: window.countFrom,
         days,
+        goalWindow: this.goalWindowOf({ marks, routine, task, window }),
         month,
         period,
         range,
@@ -261,6 +265,37 @@ export class GetTaskHistoryUseCase implements UseCaseWithParams<
         window,
       };
     });
+  }
+
+  // Spec 191 FR 20: what the 30 day series needs besides the goal days: the due days and the skipped ones (already loaded marks).
+  private goalWindowOf(input: {
+    marks: RoutineTaskMarkEntity[];
+    routine: RoutineEntity;
+    task: RoutineTaskEntity;
+    window: HistoryWindow;
+  }): TaskHistoryData['goalWindow'] {
+    const { marks, routine, task, window } = input;
+
+    if (
+      routine.owner !== OwnerType.USER ||
+      task.frequency.kind !== RoutineFrequencyKind.INTERVAL ||
+      task.scheduleMode !== RoutineScheduleMode.CALENDAR
+    ) {
+      return null;
+    }
+
+    const from = addDays(window.countUntil, -(GOAL_CHART_DAYS - 1));
+    const start = from < window.countFrom ? window.countFrom : from;
+    const skippedDates = marks
+      .filter(
+        (mark) =>
+          mark.status === RoutineMarkStatus.SKIPPED &&
+          mark.dueDate >= start &&
+          mark.dueDate <= window.countUntil,
+      )
+      .map((mark) => mark.dueDate);
+
+    return { dueDates: dueDatesBetween(task, start, window.countUntil), skippedDates };
   }
 
   private async overridesOf(

@@ -57,6 +57,8 @@ export type SkipBatchInput = z.input<typeof SkipBatchSchema>;
 export const DeleteMarkSchema = z.strictObject({
   accessibleOwners: AccessibleOwnersSchema,
   dueDate: DueDateParamSchema,
+  // Spec 191: set only by the goal use cases (never by a request body): the auto DONE of a goal day is undone through them.
+  source: z.literal('GOAL').optional(),
   taskId: IdSchema,
 });
 export type DeleteMarkInput = z.input<typeof DeleteMarkSchema>;
@@ -104,6 +106,8 @@ export const SetMarkSchema = z.discriminatedUnion('status', [
     consumption: ConsumptionSchema.optional(),
     doneById: IdSchema.optional(),
     doneOn: DueDateParamSchema.optional(),
+    // Spec 191: set only by the goal use cases (never by a request body): a DONE on a goal task comes from its entries.
+    source: z.literal('GOAL').optional(),
     status: z.literal('DONE'),
   }),
   z.strictObject({

@@ -6,9 +6,16 @@ import {
 } from '@routine/application/dto/Notice';
 import { attachFloating } from '@routine/application/service/FloatingTasks';
 import { DayRoutine, DayTask } from '@routine/domain/entity/DayTask';
+import { goalDayKey } from '@routine/domain/entity/RoutineGoalEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { RoutineAssignmentMode, RoutineFrequencyKind, RoutineTimeKind } from '@routine/domain/enum';
 import {
+  RoutineAssignmentMode,
+  RoutineFrequencyKind,
+  RoutineGoalUnit,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
+import {
+  IRoutineGoalRepository,
   IRoutineMarkRepository,
   IRoutineNoticeRepository,
   IRoutineSwapRepository,
@@ -23,6 +30,8 @@ import { validate } from '@shared/infra/validation';
 
 export interface DueTimedOccurrence {
   dueDate: string;
+  // Spec 191 FR 21: the progress of a goal task (amounts as numbers); absent for a task without a goal.
+  goal?: { goal: number; total: number; unit: RoutineGoalUnit; unitLabel: null | string };
   ownerUserId: null | string;
   recipients: string[];
   routine: DayRoutine;
@@ -46,6 +55,7 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
   DueTimedOccurrencesData
 > {
   constructor(
+    @Inject('IRoutineGoalRepository') private readonly goals: IRoutineGoalRepository,
     @Inject('IRoutineMarkRepository') private readonly marks: IRoutineMarkRepository,
     @Inject('IRoutineNoticeRepository') private readonly notices: IRoutineNoticeRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
@@ -148,6 +158,50 @@ export class GetDueTimedOccurrencesUseCase implements UseCaseWithParams<
       }
     }
 
-    return { mutes, occurrences };
+    return { mutes, occurrences: await this.withGoals(occurrences) };
+  }
+
+  // Spec 191 FR 21: the goal days of the goal tasks among the candidates in ONE statement (none without a goal task). A day whose
+  // total reached its goal is dropped (no reminder), the others carry their progress.
+  private async withGoals(occurrences: DueTimedOccurrence[]): Promise<DueTimedOccurrence[]> {
+    const pairs = occurrences
+      .filter((occurrence) => occurrence.task.goal !== null)
+      .map((occurrence) => ({ dueDate: occurrence.dueDate, taskId: occurrence.task.id }));
+
+    if (pairs.length === 0) {
+      return occurrences;
+    }
+
+    const days = await this.goals.findDays(pairs);
+    const result: DueTimedOccurrence[] = [];
+
+    for (const occurrence of occurrences) {
+      const goal = occurrence.task.goal;
+
+      if (goal === null) {
+        result.push(occurrence);
+        continue;
+      }
+
+      const day = days.get(goalDayKey(occurrence.task.id, occurrence.dueDate));
+      const goalCents = day?.goalCents ?? goal.amountCents;
+      const totalCents = day?.totalCents ?? 0;
+
+      if (totalCents >= goalCents) {
+        continue;
+      }
+
+      result.push({
+        ...occurrence,
+        goal: {
+          goal: goalCents / 100,
+          total: totalCents / 100,
+          unit: day?.unit ?? goal.unit,
+          unitLabel: day ? day.unitLabel : goal.unitLabel,
+        },
+      });
+    }
+
+    return result;
   }
 }

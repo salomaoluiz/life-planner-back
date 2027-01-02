@@ -9,14 +9,14 @@ import { findPreset, PRESET_KEYS, routinePresets } from './index';
 
 const COUNTS: Record<string, number> = {
   HEALTH_CHECKUPS: 4,
-  HEALTH_DAILY_MEDICINE: 3,
+  HEALTH_DAILY_MEDICINE: 4,
   HOME_KITCHEN: 5,
   HOME_LAUNDRY: 4,
   HOME_MAINTENANCE: 6,
   HOME_WEEKLY_CLEANING: 6,
   PET_CAT: 6,
   PET_DOG: 8,
-  STUDY_DAILY: 3,
+  STUDY_DAILY: 4,
   STUDY_READING: 2,
   WORKOUT_THREE_TIMES: 3,
   WORKOUT_WALK: 2,
@@ -83,11 +83,47 @@ describe('RoutineTemplatePresets', () => {
       expect(assertTemplateName(preset.name)).toBe(preset.name);
       expect(assertTemplateName(preset.description === '' ? 'x' : preset.name)).toBeTruthy();
       expect(() =>
-        assertTemplateTasks(preset.tasks.map((entry) => ({ ...entry, room: entry.room?.name }))),
+        assertTemplateTasks(
+          preset.tasks.map((entry) => ({
+            ...entry,
+            goal: entry.goal
+              ? {
+                  amount: entry.goal.amountCents / 100,
+                  step: entry.goal.stepCents / 100,
+                  unit: entry.goal.unit,
+                }
+              : null,
+            room: entry.room?.name,
+          })),
+        ),
       ).not.toThrow();
       expect(preset.tasks.every((entry) => entry.notes === null)).toBe(true);
       expect(preset.color).toMatch(/^#[0-9A-F]{6}$/);
     }
+  });
+
+  it.each([
+    ['en-US', 'Drink water', 'Read'],
+    ['pt-BR', 'Beber água', 'Ler'],
+  ])('SHOULD carry the goal presets in %s', (locale, water, read) => {
+    const { presets } = routinePresets(locale);
+    const waterTask = presets
+      .find((preset) => preset.key === 'HEALTH_DAILY_MEDICINE')
+      ?.tasks.find((entry) => entry.name === water);
+    const readTask = presets
+      .find((preset) => preset.key === 'STUDY_DAILY')
+      ?.tasks.find((entry) => entry.name === read);
+
+    expect(waterTask?.goal).toEqual({
+      amountCents: 800,
+      stepCents: 100,
+      unit: 'GLASSES',
+      unitLabel: null,
+    });
+    expect(readTask).toMatchObject({
+      goal: { amountCents: 2000, stepCents: 500, unit: 'PAGES' },
+      time: { kind: 'PERIOD', period: 'EVENING' },
+    });
   });
 
   it('SHOULD keep keys, frequencies, times and weights equal across locales and fall back to en-US', () => {

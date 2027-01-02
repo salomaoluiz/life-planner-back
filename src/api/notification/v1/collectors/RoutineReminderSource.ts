@@ -171,6 +171,18 @@ export class RoutineReminderSource implements INotificationReminderSource {
       route: `/routines/today?date=${dueDate}&task=${task.id}`,
       snapshot: {
         description: task.name,
+        ...(occurrence.goal
+          ? {
+              goal: {
+                goal: occurrence.goal.goal,
+                total: occurrence.goal.total,
+                unit: occurrence.goal.unit,
+                ...(occurrence.goal.unitLabel === null
+                  ? {}
+                  : { unitLabel: occurrence.goal.unitLabel }),
+              },
+            }
+          : {}),
         more: whose === 'SEVERAL' && others.length > 1 ? others.length - 1 : undefined,
         partnerName: whose === 'SEVERAL' ? (names.get(others[0]) ?? undefined) : undefined,
         routineEvent: late ? 'LATE' : 'REMINDER',

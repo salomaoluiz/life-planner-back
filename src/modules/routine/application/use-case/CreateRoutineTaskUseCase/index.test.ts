@@ -1,6 +1,6 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { roomFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
-import { RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
+import { RoutineGoalUnit, RoutineRotationUnit, RoutineScheduleMode } from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { roomSpies, setup, spies, stockSpies } from './index.mocks';
@@ -515,5 +515,54 @@ describe('CreateRoutineTaskUseCase stock links (spec 186)', () => {
     ).rejects.toMatchObject(code('STOCK_LINK_LIMIT'));
     expect(spies.createTask).not.toHaveBeenCalled();
     expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe('CreateRoutineTaskUseCase goal (spec 191)', () => {
+  const goal = { amount: 8, unit: RoutineGoalUnit.GLASSES };
+
+  it('SHOULD store the goal of a personal INTERVAL task with the default step', async () => {
+    await setup.execute({ ...base, goal });
+
+    expect(spies.createTask).toHaveBeenCalledWith(
+      'routine-1',
+      expect.objectContaining({
+        goal: { amountCents: 800, stepCents: 100, unit: RoutineGoalUnit.GLASSES, unitLabel: null },
+      }),
+      'user-1',
+    );
+  });
+
+  it('SHOULD refuse a goal on a family routine with GOAL_PERSONAL_ONLY OWNER', async () => {
+    spies.findRoutineById.mockResolvedValue(family);
+
+    await expect(setup.execute({ ...base, goal })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'GOAL_PERSONAL_ONLY',
+        details: { reason: 'OWNER' },
+      }),
+    });
+    expect(spies.createTask).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD refuse a goal on TIMES_PER_WEEK with GOAL_FREQUENCY_NOT_ALLOWED', async () => {
+    await expect(
+      setup.execute({
+        ...base,
+        frequency: { kind: 'TIMES_PER_WEEK', timesPerWeek: 3 },
+        goal,
+      }),
+    ).rejects.toMatchObject(code('GOAL_FREQUENCY_NOT_ALLOWED'));
+  });
+
+  it('SHOULD refuse 1.5 glasses with GOAL_INVALID SCALE', async () => {
+    await expect(
+      setup.execute({ ...base, goal: { amount: 1.5, unit: RoutineGoalUnit.GLASSES } }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'GOAL_INVALID',
+        details: { field: 'amount', reason: 'SCALE' },
+      }),
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AcceptSwapRequestUseCase } from '@routine/application/use-case/AcceptSwapRequestUseCase';
+import { AddGoalEntryUseCase } from '@routine/application/use-case/AddGoalEntryUseCase';
 import { AddTemplateTasksToRoutineUseCase } from '@routine/application/use-case/AddTemplateTasksToRoutineUseCase';
 import { ArchiveRoutineRewardUseCase } from '@routine/application/use-case/ArchiveRoutineRewardUseCase';
 import { AssertRoutineLinkableUseCase } from '@routine/application/use-case/AssertRoutineLinkableUseCase';
@@ -20,6 +21,7 @@ import { CreateRoutineTaskUseCase } from '@routine/application/use-case/CreateRo
 import { CreateRoutineUseCase } from '@routine/application/use-case/CreateRoutineUseCase';
 import { CreateRoutineWithTasksUseCase } from '@routine/application/use-case/CreateRoutineWithTasksUseCase';
 import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSwapRequestUseCase';
+import { DeleteGoalEntryUseCase } from '@routine/application/use-case/DeleteGoalEntryUseCase';
 import { DeleteMemberCommentReadsUseCase } from '@routine/application/use-case/DeleteMemberCommentReadsUseCase';
 import { DeleteOccurrenceCommentUseCase } from '@routine/application/use-case/DeleteOccurrenceCommentUseCase';
 import { DeleteRoutinePointsByFamilyUseCase } from '@routine/application/use-case/DeleteRoutinePointsByFamilyUseCase';
@@ -33,6 +35,9 @@ import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskM
 import { DeleteUserRedemptionsUseCase } from '@routine/application/use-case/DeleteUserRedemptionsUseCase';
 import { FilterOpenSwapRequestsUseCase } from '@routine/application/use-case/FilterOpenSwapRequestsUseCase';
 import { GetDueTimedOccurrencesUseCase } from '@routine/application/use-case/GetDueTimedOccurrencesUseCase';
+import { GetGoalDaysUseCase } from '@routine/application/use-case/GetGoalDaysUseCase';
+import { GetGoalDayUseCase } from '@routine/application/use-case/GetGoalDayUseCase';
+import { GetGoalSeriesUseCase } from '@routine/application/use-case/GetGoalSeriesUseCase';
 import { GetMaintenanceListUseCase } from '@routine/application/use-case/GetMaintenanceListUseCase';
 import { GetMissedStreaksUseCase } from '@routine/application/use-case/GetMissedStreaksUseCase';
 import { GetOccurrenceCommentCountsUseCase } from '@routine/application/use-case/GetOccurrenceCommentCountsUseCase';
@@ -76,6 +81,7 @@ import { RemoveStockLinksUseCase } from '@routine/application/use-case/RemoveSto
 import { ReorderRoutineRoomsUseCase } from '@routine/application/use-case/ReorderRoutineRoomsUseCase';
 import { RequestRedemptionUseCase } from '@routine/application/use-case/RequestRedemptionUseCase';
 import { SaveRoutineAsTemplateUseCase } from '@routine/application/use-case/SaveRoutineAsTemplateUseCase';
+import { SetGoalDayGoalUseCase } from '@routine/application/use-case/SetGoalDayGoalUseCase';
 import { SetOccurrenceOwnerUseCase } from '@routine/application/use-case/SetOccurrenceOwnerUseCase';
 import { SetRoutineMuteUseCase } from '@routine/application/use-case/SetRoutineMuteUseCase';
 import { SetRoutinePointsEnabledUseCase } from '@routine/application/use-case/SetRoutinePointsEnabledUseCase';
@@ -91,6 +97,7 @@ import { UpdateRoutineTemplateUseCase } from '@routine/application/use-case/Upda
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
 import { RoutineCommentDatasource } from '@routine/data/datasource/RoutineCommentDatasource';
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
+import { RoutineGoalDatasource } from '@routine/data/datasource/RoutineGoalDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
 import { RoutineNoticeDatasource } from '@routine/data/datasource/RoutineNoticeDatasource';
 import { RoutinePointsDatasource } from '@routine/data/datasource/RoutinePointsDatasource';
@@ -99,6 +106,7 @@ import { RoutineStockDatasource } from '@routine/data/datasource/RoutineStockDat
 import { RoutineSwapDatasource } from '@routine/data/datasource/RoutineSwapDatasource';
 import { RoutineTemplateDatasource } from '@routine/data/datasource/RoutineTemplateDatasource';
 import { RoutineCommentRepository } from '@routine/data/repository/RoutineCommentRepository';
+import { RoutineGoalRepository } from '@routine/data/repository/RoutineGoalRepository';
 import { RoutineMarkRepository } from '@routine/data/repository/RoutineMarkRepository';
 import { RoutineNoticeRepository } from '@routine/data/repository/RoutineNoticeRepository';
 import { RoutinePointsRepository } from '@routine/data/repository/RoutinePointsRepository';
@@ -193,7 +201,13 @@ const USE_CASES = [
   SetRoutinePointsGoalUseCase,
   UpdateRoutineRewardUseCase,
   // Spec 190: comments on the occurrence.
+  AddGoalEntryUseCase,
   CountRoutineCommentsUseCase,
+  DeleteGoalEntryUseCase,
+  GetGoalDaysUseCase,
+  GetGoalDayUseCase,
+  GetGoalSeriesUseCase,
+  SetGoalDayGoalUseCase,
   CreateOccurrenceCommentUseCase,
   DeleteMemberCommentReadsUseCase,
   DeleteOccurrenceCommentUseCase,
@@ -212,6 +226,8 @@ const USE_CASES = [
     { provide: 'IRoutineCommentDatasource', useClass: RoutineCommentDatasource },
     { provide: 'IRoutineCommentRepository', useClass: RoutineCommentRepository },
     { provide: 'IRoutineDatasource', useClass: RoutineDatasource },
+    { provide: 'IRoutineGoalDatasource', useClass: RoutineGoalDatasource },
+    { provide: 'IRoutineGoalRepository', useClass: RoutineGoalRepository },
     { provide: 'IRoutineMarkDatasource', useClass: RoutineMarkDatasource },
     { provide: 'IRoutineMarkRepository', useClass: RoutineMarkRepository },
     { provide: 'IRoutineNoticeDatasource', useClass: RoutineNoticeDatasource },
