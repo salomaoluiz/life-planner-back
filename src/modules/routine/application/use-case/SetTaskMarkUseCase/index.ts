@@ -141,7 +141,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
 
       // Spec 190 FR 10: the text and the mentions are checked BEFORE anything is written; a refusal leaves no mark. The date is
       // commentable by construction (it has the mark being written); the 200 limit is checked inside the lock.
-      const commentWrite = this.commentOf(input, routine.owner);
+      const commentWrite = await this.commentOf(input, routine);
       const skip =
         input.status === RoutineMarkStatus.SKIPPED
           ? normalizeSkip(input.skipReasonKey, input.skipReason)
@@ -334,15 +334,22 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
   }
 
   // Spec 190 FR 10: the validated comment of the write (author = the caller), or undefined when the body sends none.
-  private commentOf(
-    input: { acceptedMemberIds?: string[]; comment?: { body: string }; names?: Record<string, null | string>; userId: string },
-    ownerType: OwnerType,
-  ): undefined | { authorId: string; body: string; mentions: string[] } {
+  private async commentOf(
+    input: {
+      comment?: { body: string };
+      loadMemberIds: (familyId: string) => Promise<string[]>;
+      loadNames?: (ids: string[]) => Promise<Record<string, null | string>>;
+      userId: string;
+    },
+    routine: { owner: OwnerType; ownerId: string },
+  ): Promise<undefined | { authorId: string; body: string; mentions: string[] }> {
     if (input.comment === undefined) {
       return undefined;
     }
 
-    const text = CommentText.validate(input.comment.body, input.names ?? {});
+    const tokens = CommentText.parse(input.comment.body).mentions;
+    const names = tokens.length > 0 && input.loadNames ? await input.loadNames(tokens) : {};
+    const text = CommentText.validate(input.comment.body, names);
 
     if (!text.ok) {
       throw routineRefusal(RoutineErrorCode.COMMENT_INVALID, 'The comment text is not valid', {
@@ -350,14 +357,20 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
       });
     }
 
+    const mentions = CommentText.parse(text.text).mentions;
+
     return {
       authorId: input.userId,
       body: text.text,
       mentions: CommentRules.assertMentions({
-        acceptedMemberIds: new Set(input.acceptedMemberIds ?? []),
+        acceptedMemberIds: new Set(
+          routine.owner === OwnerType.FAMILY && mentions.length > 0
+            ? await input.loadMemberIds(routine.ownerId)
+            : [],
+        ),
         authorId: input.userId,
-        mentions: CommentText.parse(text.text).mentions,
-        ownerType,
+        mentions,
+        ownerType: routine.owner,
       }),
     };
   }

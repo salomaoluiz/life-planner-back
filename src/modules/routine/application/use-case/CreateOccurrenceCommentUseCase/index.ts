@@ -1,7 +1,11 @@
 import { Inject } from '@nestjs/common';
 
 import { CreateCommentInput, CreateCommentSchema } from '@routine/application/dto/Comment';
-import { CommentContext, loadCommentContext } from '@routine/application/service/CommentContext';
+import {
+  CommentContext,
+  loadCommentContext,
+  loadCommentPeople,
+} from '@routine/application/service/CommentContext';
 import {
   assertRoutineWritable,
   routineRefusal,
@@ -20,7 +24,12 @@ import { CommentText } from '@routine/domain/service/CommentText';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
-export type CreatedComment = { item: RoutineOccurrenceCommentEntity } & CommentContext;
+export type CreatedComment = {
+  // The accepted members of the family (empty for a personal routine): the push recipients come from them.
+  acceptedMemberIds: string[];
+  item: RoutineOccurrenceCommentEntity;
+  names: Record<string, null | string>;
+} & CommentContext;
 
 // Spec 190 FR 5-9: order is access -> writable/archived -> text -> mentions -> commentable date -> limit (under the task lock) ->
 // create. Runs inside the ambient transaction of the API service, so the push notices are written with it.
@@ -50,7 +59,12 @@ export class CreateOccurrenceCommentUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.ROUTINE_ARCHIVED, 'The task is archived');
       }
 
-      const text = CommentText.validate(input.body, input.names);
+      const people = await loadCommentPeople(
+        input,
+        context.routine,
+        CommentText.parse(input.body).mentions,
+      );
+      const text = CommentText.validate(input.body, people.names);
 
       if (!text.ok) {
         throw routineRefusal(RoutineErrorCode.COMMENT_INVALID, 'The comment text is not valid', {
@@ -59,7 +73,7 @@ export class CreateOccurrenceCommentUseCase implements UseCaseWithParams<
       }
 
       const mentions = CommentRules.assertMentions({
-        acceptedMemberIds: new Set(input.acceptedMemberIds),
+        acceptedMemberIds: new Set(people.acceptedMemberIds),
         authorId: input.userId,
         mentions: CommentText.parse(text.text).mentions,
         ownerType: context.routine.owner,
@@ -92,7 +106,7 @@ export class CreateOccurrenceCommentUseCase implements UseCaseWithParams<
         taskId: input.taskId,
       });
 
-      return { ...context, item };
+      return { ...context, ...people, item };
     });
   }
 }

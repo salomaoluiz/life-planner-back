@@ -25,7 +25,7 @@ describe('UpdateOccurrenceCommentUseCase', () => {
     );
     const result = await useCase.execute({
       ...base,
-      acceptedMemberIds: ['user-1', 'user-2', 'user-3'],
+      loadMemberIds: async () => ['user-1', 'user-2', 'user-3'],
       body: 'oi @{user-2} @{user-3}',
     });
 

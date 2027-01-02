@@ -836,6 +836,10 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
   describe('comment (spec 190)', () => {
     const familyRoutine = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
 
+    beforeEach(() => {
+      loadMemberIds.mockResolvedValue(['user-1', 'user-2']);
+    });
+
     it('SHOULD write a skip together with its comment AND return the comment', async () => {
       found();
 
@@ -884,9 +888,8 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
         await codeOf(
           setup.execute({
             ...base,
-            acceptedMemberIds: ['user-1', 'user-2'],
             comment: { body: 'oi @{user-2}' },
-            names: { 'user-2': 'Ana' },
+            loadNames: async () => ({ 'user-2': 'Ana' }),
             status: 'DONE',
           }),
         ),
@@ -896,9 +899,8 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
       found(taskFixture(daily), familyRoutine);
       await setup.execute({
         ...base,
-        acceptedMemberIds: ['user-1', 'user-2'],
         comment: { body: 'oi @{user-2}' },
-        names: { 'user-2': 'Ana' },
+        loadNames: async () => ({ 'user-2': 'Ana' }),
         status: 'DONE',
       });
 

@@ -88,9 +88,12 @@ const ConsumptionSchema = z
 // Spec 190 FR 10: an optional comment written with the mark, in the same transaction. The API resolves the accepted members and the
 // names of the `@{id}` tokens; the text rules are business rules (422 COMMENT_INVALID), so the body is not capped here.
 const CommentShape = {
-  acceptedMemberIds: z.array(IdSchema).optional(),
   comment: z.strictObject({ body: z.string() }).optional(),
-  names: z.record(z.string(), z.string().nullable()).optional(),
+  loadNames: z
+    .custom<(ids: string[]) => Promise<Record<string, null | string>>>(
+      (value) => typeof value === 'function',
+    )
+    .optional(),
 };
 // `status` decides which fields exist: extra fields are refused.
 export const SetMarkSchema = z.discriminatedUnion('status', [

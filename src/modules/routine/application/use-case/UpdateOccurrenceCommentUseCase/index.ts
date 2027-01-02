@@ -1,7 +1,11 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 
 import { UpdateCommentInput, UpdateCommentSchema } from '@routine/application/dto/Comment';
-import { CommentContext, loadCommentContext } from '@routine/application/service/CommentContext';
+import {
+  CommentContext,
+  loadCommentContext,
+  loadCommentPeople,
+} from '@routine/application/service/CommentContext';
 import {
   assertRoutineWritable,
   routineRefusal,
@@ -21,9 +25,11 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { validate } from '@shared/infra/validation';
 
 export type UpdatedComment = {
+  acceptedMemberIds: string[];
   // The user ids mentioned by the edit that the comment did not mention before (they get the push).
   addedMentions: string[];
   item: RoutineOccurrenceCommentEntity;
+  names: Record<string, null | string>;
 } & CommentContext;
 
 // Spec 190 FR 8: only the author edits, any time, with the same validation; `edited_at` is set and the mentions recomputed.
@@ -67,7 +73,12 @@ export class UpdateOccurrenceCommentUseCase implements UseCaseWithParams<
         throw routineRefusal(RoutineErrorCode.ROUTINE_ARCHIVED, 'The task is archived');
       }
 
-      const text = CommentText.validate(input.body, input.names);
+      const people = await loadCommentPeople(
+        input,
+        context.routine,
+        CommentText.parse(input.body).mentions,
+      );
+      const text = CommentText.validate(input.body, people.names);
 
       if (!text.ok) {
         throw routineRefusal(RoutineErrorCode.COMMENT_INVALID, 'The comment text is not valid', {
@@ -76,7 +87,7 @@ export class UpdateOccurrenceCommentUseCase implements UseCaseWithParams<
       }
 
       const mentions = CommentRules.assertMentions({
-        acceptedMemberIds: new Set(input.acceptedMemberIds),
+        acceptedMemberIds: new Set(people.acceptedMemberIds),
         authorId: input.userId,
         mentions: CommentText.parse(text.text).mentions,
         ownerType: context.routine.owner,
@@ -89,6 +100,7 @@ export class UpdateOccurrenceCommentUseCase implements UseCaseWithParams<
 
       return {
         ...context,
+        ...people,
         addedMentions: mentions.filter((id) => !current.mentions.includes(id)),
         item,
       };

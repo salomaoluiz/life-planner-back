@@ -14,10 +14,17 @@ const DaySchema = z.iso.date();
 const Caller = { accessibleOwners: AccessibleOwnersSchema, userId: IdSchema };
 // The length and the lines of the text are business rules (422 COMMENT_INVALID), so the body is not capped here.
 const BodySchema = z.string();
-// Resolved by the API from the family (one read): the accepted members and the current names of the `@{id}` tokens.
+// Loaded lazily by the API layer: the accepted members of a family and the current names of the `@{id}` tokens of a text
+// (null = a user that no longer exists).
+const MemberLoaderSchema = z.custom<(familyId: string) => Promise<string[]>>(
+  (value) => typeof value === 'function',
+);
+const NameLoaderSchema = z.custom<(ids: string[]) => Promise<Record<string, null | string>>>(
+  (value) => typeof value === 'function',
+);
 const WriteContext = {
-  acceptedMemberIds: z.array(IdSchema),
-  names: z.record(z.string(), z.string().nullable()),
+  loadMemberIds: MemberLoaderSchema,
+  loadNames: NameLoaderSchema,
   today: DaySchema,
 };
 

@@ -23,9 +23,11 @@ export const owners = [
 export const caller = { accessibleOwners: owners, userId: 'user-1' };
 // The fixture task is due on Monday, Wednesday and Friday: 2026-12-23 is a Wednesday.
 export const DAY = '2026-12-23';
+const NAMES: Record<string, string> = { 'user-2': 'Ana' };
+
 export const writeContext = {
-  acceptedMemberIds: ['user-1', 'user-2'],
-  names: { 'user-2': 'Ana' },
+  loadMemberIds: async () => ['user-1', 'user-2'],
+  loadNames: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, NAMES[id] ?? null])),
   today: DAY,
 };
 
