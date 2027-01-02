@@ -11,7 +11,9 @@ describe('RoutineCommentDatasource', () => {
   it('SHOULD count every pair in ONE statement with the viewer read row joined', async () => {
     const datasource = await setup();
 
-    spies.queryRaw.mockResolvedValue([{ count: 2, due_date: '2026-12-23', task_id: 't1', unread: true }]);
+    spies.queryRaw.mockResolvedValue([
+      { count: 2, due_date: '2026-12-23', task_id: 't1', unread: true },
+    ]);
     const rows = await datasource.countByOccurrences(
       [
         { dueDate: '2026-12-23', taskId: 't1' },
@@ -22,7 +24,9 @@ describe('RoutineCommentDatasource', () => {
 
     expect(rows).toHaveLength(1);
     expect(spies.queryRaw).toHaveBeenCalledTimes(1);
-    expect(sqlText(spies.queryRaw.mock.calls[0])).toContain('LEFT JOIN "routine_occurrence_comment_reads"');
+    expect(sqlText(spies.queryRaw.mock.calls[0])).toContain(
+      'LEFT JOIN "routine_occurrence_comment_reads"',
+    );
     expect(sqlText(spies.queryRaw.mock.calls[0])).toContain('IS DISTINCT FROM');
   });
 
@@ -78,7 +82,10 @@ describe('RoutineCommentDatasource', () => {
 
     expect(spies.mentionDeleteMany).toHaveBeenCalledWith({ where: { comment_id: 'c1' } });
     expect(spies.commentUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ body: 'novo' }), where: { id: 'c1' } }),
+      expect.objectContaining({
+        data: expect.objectContaining({ body: 'novo' }),
+        where: { id: 'c1' },
+      }),
     );
   });
 
@@ -95,7 +102,9 @@ describe('RoutineCommentDatasource', () => {
 
     spies.commentFindMany.mockResolvedValue([]);
     spies.commentFindUnique.mockResolvedValue({ id: 'c1' });
-    spies.readFindUnique.mockResolvedValueOnce({ last_read_at: new Date(0) }).mockResolvedValueOnce(null);
+    spies.readFindUnique
+      .mockResolvedValueOnce({ last_read_at: new Date(0) })
+      .mockResolvedValueOnce(null);
     spies.commentCount.mockResolvedValue(4);
 
     await datasource.list('t1', '2026-12-23');
@@ -115,6 +124,8 @@ describe('RoutineCommentDatasource', () => {
 
     await datasource.deleteReadsByMember('f1', 'u1');
 
-    expect(sqlText(spies.executeRaw.mock.calls[0])).toContain('DELETE FROM "routine_occurrence_comment_reads"');
+    expect(sqlText(spies.executeRaw.mock.calls[0])).toContain(
+      'DELETE FROM "routine_occurrence_comment_reads"',
+    );
   });
 });

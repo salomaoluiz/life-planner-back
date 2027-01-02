@@ -9,6 +9,7 @@ import {
   NotificationLocale,
 } from '@notification/domain/enum';
 import { financeInboxLine } from '@notification/domain/service/FinanceInboxNoticeCopy';
+import { RoutineCommentNoticeCopy } from '@notification/domain/service/RoutineCommentNoticeCopy';
 import {
   lateText,
   reminderText as routineReminderText,
@@ -16,7 +17,6 @@ import {
   summaryTitle,
   turnText,
 } from '@notification/domain/service/RoutineNoticeCopy';
-import { RoutineCommentNoticeCopy } from '@notification/domain/service/RoutineCommentNoticeCopy';
 import { RoutinePointsNoticeCopy } from '@notification/domain/service/RoutinePointsNoticeCopy';
 import { reportText } from '@notification/domain/service/RoutineReportCopy';
 import { RoutineSwapNoticeCopy } from '@notification/domain/service/RoutineSwapNoticeCopy';
@@ -245,12 +245,15 @@ export function composeEvent(
   input: NotificationItemInput,
   locale: NotificationLocale,
 ): ComposedNotice {
-  const text =
-    input.type === 'ROUTINE_COMMENT'
-      ? RoutineCommentNoticeCopy.fromItem(input, locale)
-      : input.type === 'ROUTINE_POINTS'
-        ? RoutinePointsNoticeCopy.text(input, locale)
-        : RoutineSwapNoticeCopy.text(input, locale);
+  let text: { body: string; title: string };
+
+  if (input.type === 'ROUTINE_COMMENT') {
+    text = RoutineCommentNoticeCopy.fromItem(input, locale);
+  } else if (input.type === 'ROUTINE_POINTS') {
+    text = RoutinePointsNoticeCopy.text(input, locale);
+  } else {
+    text = RoutineSwapNoticeCopy.text(input, locale);
+  }
 
   return {
     body: text.body,

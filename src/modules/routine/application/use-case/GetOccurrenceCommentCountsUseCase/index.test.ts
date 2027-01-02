@@ -28,7 +28,9 @@ describe('GetOccurrenceCommentCountsUseCase', () => {
   it('SHOULD not read without pairs', async () => {
     const useCase = await compile(GetOccurrenceCommentCountsUseCase);
 
-    expect((await useCase.execute({ pairs: [], personalTaskIds: [], viewerId: 'u1' })).size).toBe(0);
+    expect((await useCase.execute({ pairs: [], personalTaskIds: [], viewerId: 'u1' })).size).toBe(
+      0,
+    );
     expect(harness.comments.countByOccurrences).not.toHaveBeenCalled();
   });
 });

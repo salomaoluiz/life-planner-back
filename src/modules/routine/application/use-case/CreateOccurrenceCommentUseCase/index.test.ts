@@ -1,5 +1,5 @@
-import { RoutineFrequencyKind } from '@routine/domain/enum';
 import { commentFixture } from '@routine/domain/entity/mocks/routineComment.fixture';
+import { RoutineFrequencyKind } from '@routine/domain/enum';
 
 import {
   caller,
@@ -60,7 +60,10 @@ describe('CreateOccurrenceCommentUseCase', () => {
 
     harness.marks.findTaskForMark.mockResolvedValue({
       routine: routineFixture(),
-      task: taskFixture({ frequency: { kind: RoutineFrequencyKind.ONCE }, startDate: '2027-06-24' }),
+      task: taskFixture({
+        frequency: { kind: RoutineFrequencyKind.ONCE },
+        startDate: '2027-06-24',
+      }),
     });
 
     expect(await failure(useCase.execute({ ...base, dueDate: '2027-06-24' }))).toMatchObject({
@@ -78,7 +81,10 @@ describe('CreateOccurrenceCommentUseCase', () => {
     expect(await failure(useCase.execute(base))).toMatchObject({ code: 'ROUTINE_ARCHIVED' });
 
     harness.marks.findTaskForMark.mockResolvedValue(null);
-    expect(await failure(useCase.execute(base))).toMatchObject({ code: 'TASK_NOT_FOUND', status: 404 });
+    expect(await failure(useCase.execute(base))).toMatchObject({
+      code: 'TASK_NOT_FOUND',
+      status: 404,
+    });
 
     harness.marks.findTaskForMark.mockResolvedValue({
       routine: routineFixture({ ownerId: 'other' }),
@@ -120,7 +126,10 @@ describe('CreateOccurrenceCommentUseCase', () => {
 
     harness.comments.countForOccurrence.mockResolvedValue(200);
 
-    expect(await failure(useCase.execute(base))).toMatchObject({ code: 'COMMENT_LIMIT', status: 422 });
+    expect(await failure(useCase.execute(base))).toMatchObject({
+      code: 'COMMENT_LIMIT',
+      status: 422,
+    });
     expect(harness.comments.create).not.toHaveBeenCalled();
   });
 });

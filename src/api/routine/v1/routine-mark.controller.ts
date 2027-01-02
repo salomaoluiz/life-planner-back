@@ -198,6 +198,14 @@ export class RoutineMarkController {
     entryAction: (_context, snapshots) =>
       snapshots.before ? ActivityAction.UPDATE : ActivityAction.CREATE,
     extra: consumptionExtra,
+    // Spec 190 FR 10: the comment written with the mark is an item of the mark entry.
+    group: (context) =>
+      (context.body as { comment?: unknown } | undefined)?.comment === undefined
+        ? undefined
+        : {
+            id: `${context.params.taskId}|${context.params.dueDate}`,
+            kind: ActivityGroupKind.ROUTINE_MARK_COMMENTS,
+          },
     idFrom: (context) => markId(context.params.taskId, context.params.dueDate),
   })
   @ZodResponse({ status: 200, type: MarkItemOutput })

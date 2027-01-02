@@ -13,7 +13,12 @@ describe('MarkOccurrenceCommentsReadUseCase', () => {
       commentFixture({ createdAt: new Date('2026-12-23T12:00:00.000Z') }),
       commentFixture({ createdAt: newest, id: 'c2' }),
     ]);
-    await useCase.execute({ ...caller, dueDate: DAY, lastReadAt: new Date('2027-01-05T00:00:00.000Z'), taskId: 'task-1' });
+    await useCase.execute({
+      ...caller,
+      dueDate: DAY,
+      lastReadAt: new Date('2027-01-05T00:00:00.000Z'),
+      taskId: 'task-1',
+    });
 
     expect(harness.comments.markRead).toHaveBeenCalledWith('task-1', DAY, 'user-1', newest);
   });

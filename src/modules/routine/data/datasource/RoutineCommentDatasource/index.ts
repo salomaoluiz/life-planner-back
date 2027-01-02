@@ -93,7 +93,9 @@ export class RoutineCommentDatasource implements IRoutineCommentDatasource {
   async findReadAt(taskId: string, dueDate: string, userId: string): Promise<Date | null> {
     const row = await this.db.client.routineOccurrenceCommentRead.findUnique({
       select: { last_read_at: true },
-      where: { task_id_due_date_user_id: { due_date: toDay(dueDate), task_id: taskId, user_id: userId } },
+      where: {
+        task_id_due_date_user_id: { due_date: toDay(dueDate), task_id: taskId, user_id: userId },
+      },
     });
 
     return row?.last_read_at ?? null;

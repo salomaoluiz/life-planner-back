@@ -11,6 +11,14 @@ export function canEdit(input: {
   return !input.readOnly && input.authorId !== null && input.authorId === input.viewerId;
 }
 // The mentions that count: the author is dropped; personal routines take none; every token must be an accepted member.
+export function assertLimit(count: number): void {
+  if (count >= COMMENT_LIMIT_PER_OCCURRENCE) {
+    throw new RoutineError(
+      RoutineErrorCode.COMMENT_LIMIT,
+      'The occurrence reached the comment limit',
+    );
+  }
+}
 export function assertMentions(input: {
   acceptedMemberIds: ReadonlySet<string>;
   authorId: string;
@@ -34,14 +42,6 @@ export function assertMentions(input: {
   }
 
   return others;
-}
-export function assertLimit(count: number): void {
-  if (count >= COMMENT_LIMIT_PER_OCCURRENCE) {
-    throw new RoutineError(
-      RoutineErrorCode.COMMENT_LIMIT,
-      'The occurrence reached the comment limit',
-    );
-  }
 }
 
 export const CommentRules = { assertLimit, assertMentions, canEdit };

@@ -58,7 +58,10 @@ export class DeleteOccurrenceCommentUseCase implements UseCaseWithParams<
       );
 
       if (current.authorId !== input.userId) {
-        throw new RoutineError(RoutineErrorCode.NOT_COMMENT_AUTHOR, 'Only the author deletes a comment');
+        throw new RoutineError(
+          RoutineErrorCode.NOT_COMMENT_AUTHOR,
+          'Only the author deletes a comment',
+        );
       }
 
       assertRoutineWritable(context.routine, input.accessibleOwners);

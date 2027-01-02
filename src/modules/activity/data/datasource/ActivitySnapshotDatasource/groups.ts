@@ -180,6 +180,23 @@ async function routineTaskMarks(client: PrismaClient, id: string): Promise<Activ
     signature: `${row.status}:${row.skip_reason_key ?? ''}:${row.skip_reason ?? ''}`,
   }));
 }
+// Spec 190: the comments of one occurrence (id is `<taskId>|<dueDate>`); a mark written with a comment lists it as an item.
+async function routineMarkComments(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
+  const [taskId, dueDate] = id.split('|');
+  const rows = await client.routineOccurrenceComment.findMany({
+    orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    where: { due_date: new Date(dueDate), task_id: taskId },
+  });
+
+  return rows.map((row) => ({
+    action: ActivityAction.CREATE,
+    bookingDate: dueDate,
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_OCCURRENCE_COMMENT,
+    label: row.body.replace(/@\{[^{}\s]+\}/g, '@').slice(0, 80),
+    signature: row.body,
+  }));
+}
 // Spec 187: the transactions linked to a routine (description, date, amount, task name); id is the routine id. The groups
 // move whole, so a link, an unlink or a task change lists every row it touched.
 async function routineExpenseLinks(client: PrismaClient, id: string): Promise<ActivityItemInput[]> {
@@ -257,6 +274,7 @@ export const GROUP_READERS: Record<ActivityGroupKind, GroupReader> = {
     transactions(client, { prepayment_id: id }),
   [ActivityGroupKind.RECURRENCE_ROWS]: recurrenceRows,
   [ActivityGroupKind.ROUTINE_EXPENSE_LINKS]: routineExpenseLinks,
+  [ActivityGroupKind.ROUTINE_MARK_COMMENTS]: routineMarkComments,
   [ActivityGroupKind.ROUTINE_ROOMS]: routineRooms,
   [ActivityGroupKind.ROUTINE_TASK_MARKS]: routineTaskMarks,
   [ActivityGroupKind.ROUTINE_TASKS]: routineTasks,

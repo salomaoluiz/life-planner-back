@@ -3,8 +3,8 @@ import { Inject } from '@nestjs/common';
 import { GetCommentsInput, GetCommentsSchema } from '@routine/application/dto/Comment';
 import { CommentContext, loadCommentContext } from '@routine/application/service/CommentContext';
 import { isOwnerArchived, withRoutineErrors } from '@routine/application/service/RoutineAccess';
-import { isTaskArchived } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineOccurrenceCommentEntity } from '@routine/domain/entity/RoutineOccurrenceCommentEntity';
+import { isTaskArchived } from '@routine/domain/entity/RoutineTaskEntity';
 import { RoutineErrorCode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import {
@@ -18,16 +18,16 @@ import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { validate } from '@shared/infra/validation';
 
-export type ThreadComment = {
-  canEdit: boolean;
-  unread: boolean;
-} & RoutineOccurrenceCommentEntity;
 export interface OccurrenceThread extends CommentContext {
   commentable: boolean;
   items: ThreadComment[];
   lastReadAt: Date | null;
   readOnly: boolean;
 }
+export type ThreadComment = {
+  canEdit: boolean;
+  unread: boolean;
+} & RoutineOccurrenceCommentEntity;
 
 // Spec 190 FR 5-7, 12-15: the conversation of one occurrence. `OCCURRENCE_NOT_FOUND` only when the date is not commentable AND
 // has no comments. Own comments are never unread and an edit never makes a comment unread again (`created_at` decides).

@@ -149,7 +149,10 @@ export class NotificationDatasource implements INotificationDatasource {
   async findCommentItemsByComment(commentId: string): Promise<CommentItemRow[]> {
     return this.db.client.notificationItem.findMany({
       select: { dedupe_key: true, notification_id: true, snapshot: true, user_id: true },
-      where: { snapshot: { array_contains: commentId, path: ['commentIds'] }, type: 'ROUTINE_COMMENT' },
+      where: {
+        snapshot: { array_contains: commentId, path: ['commentIds'] },
+        type: 'ROUTINE_COMMENT',
+      },
     });
   }
 

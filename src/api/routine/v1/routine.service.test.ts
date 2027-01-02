@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
 import { RoutinePointsService } from '@api/routine/v1/routine-points.service';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineTaskExpenseService } from '@api/routine/v1/routine-task-expense.service';
@@ -114,6 +115,13 @@ const spies = {
 };
 // Spec 189: what the reads need of the points (no family with points on by default) and the goal notice.
 const pointsSpies = { notifyGoalReached: jest.fn(), toAnswer: jest.fn() };
+// Spec 190: the comment counts of the reads, the totals of the detail AND the comment of a mark.
+const commentSpies = {
+  notifyMarkComment: jest.fn(),
+  occurrenceCounts: jest.fn(),
+  output: jest.fn(),
+  routineTotals: jest.fn(),
+};
 const stockSpies = {
   applyMark: jest.fn(),
   facts: jest.fn(),
@@ -155,6 +163,9 @@ async function setup(): Promise<RoutineService> {
   spies.notificationUsers.mockResolvedValue([]);
   spies.mutes.mockResolvedValue(new Set());
   spies.countRows.mockResolvedValue({ byTask: {}, total: 0 });
+  commentSpies.notifyMarkComment.mockResolvedValue(undefined);
+  commentSpies.occurrenceCounts.mockResolvedValue(new Map());
+  commentSpies.routineTotals.mockResolvedValue(new Map());
   pointsSpies.notifyGoalReached.mockResolvedValue(undefined);
   pointsSpies.toAnswer.mockResolvedValue({ families: [], requestsToAnswer: 0 });
   stockSpies.applyMark.mockResolvedValue({ restored: null, results: [] });
@@ -232,6 +243,7 @@ async function setup(): Promise<RoutineService> {
         provide: RoutinePointsService,
         useValue: { notifyGoalReached: pointsSpies.notifyGoalReached },
       },
+      { provide: RoutineCommentService, useValue: { ...commentSpies, loadNames: jest.fn() } },
     ],
   }).compile();
 
@@ -511,6 +523,91 @@ describe('RoutineService', () => {
       state: 'OVERDUE',
       week: { done: 1, target: 2 },
     });
+  });
+
+  it('SHOULD attach the comments of an occurrence ONLY when it has some, from ONE grouped read (spec 190)', async () => {
+    const service = await setup();
+    const task = dayTaskFixture({ id: 'task-1' });
+
+    spies.day.mockResolvedValue({
+      date: '2026-12-21',
+      items: [
+        { dueDate: '2026-12-21', mark: null, state: 'PENDING', task, week: null },
+        { dueDate: '2026-12-22', mark: null, state: 'PENDING', task, week: null },
+      ],
+      previous: [],
+      routines: new Map([['routine-1', { ...task.routine, readOnly: false }]]),
+      summary: { done: 0, due: 2, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    });
+    commentSpies.occurrenceCounts.mockResolvedValue(
+      new Map([['task-1|2026-12-21', { count: 2, unread: true }]]),
+    );
+
+    const day = await service.day('user-1', {});
+
+    expect(commentSpies.occurrenceCounts).toHaveBeenCalledTimes(1);
+    expect(commentSpies.occurrenceCounts).toHaveBeenCalledWith('user-1', [
+      { dueDate: '2026-12-21', personal: true, taskId: 'task-1' },
+      { dueDate: '2026-12-22', personal: true, taskId: 'task-1' },
+    ]);
+    expect(day.items[0].comments).toEqual({ count: 2, unread: true });
+    expect(day.items[1]).not.toHaveProperty('comments');
+  });
+
+  it('SHOULD answer commentCount on the routine AND on each task of the detail, 0 when none (spec 190)', async () => {
+    const service = await setup();
+
+    spies.getRoutine.mockResolvedValue({
+      archivedTasks: [],
+      item: { ...summary(), markCount: 0 },
+      tasks: [
+        { ...taskFixture({ id: 'task-1' }), history: null, markCount: 0 },
+        { ...taskFixture({ id: 'task-2' }), history: null, markCount: 0 },
+      ],
+    });
+    commentSpies.routineTotals.mockResolvedValue(
+      new Map([['routine-1', { routine: 3, tasks: new Map([['task-1', 3]]) }]]),
+    );
+
+    const detail = await service.get('user-1', 'routine-1');
+
+    expect(commentSpies.routineTotals).toHaveBeenCalledWith(['routine-1']);
+    expect(detail.item.commentCount).toBe(3);
+    expect(detail.tasks.map((task) => task.commentCount)).toEqual([3, 0]);
+  });
+
+  it('SHOULD notify the comment written with a mark AND answer it (spec 190)', async () => {
+    const service = await setup();
+    const comment = { authorId: 'user-1', body: 'oi', id: 'c-1', mentions: [] };
+
+    spies.setMark.mockResolvedValue({
+      comment,
+      dueDate: '2026-12-21',
+      mark: markFixture({ turnUserId: 'user-2' }),
+      ownerUserId: 'user-3',
+      state: 'SKIPPED',
+      stock: noStock,
+      task: dayTaskFixture(),
+      week: null,
+    });
+    commentSpies.output.mockResolvedValue({ body: 'oi', canEdit: true, id: 'c-1' });
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', {
+      comment: { body: 'oi' },
+      status: 'SKIPPED',
+    });
+
+    expect(commentSpies.notifyMarkComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'user-1',
+        comment,
+        occurrenceOwnerId: 'user-2',
+        taskName: 'Take out the trash',
+      }),
+    );
+    expect(result.comment).toEqual({ body: 'oi', canEdit: true, id: 'c-1' });
   });
 
   it('SHOULD fall back to the default zone for an invalid preference', async () => {

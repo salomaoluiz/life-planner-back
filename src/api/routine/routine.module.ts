@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { ActivityModule } from '@activity/activity.module';
 import { RoutineBalanceController } from '@api/routine/v1/routine-balance.controller';
+import { RoutineCommentController } from '@api/routine/v1/routine-comment.controller';
+import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
 import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
 import { RoutineExpenseService } from '@api/routine/v1/routine-expense.service';
@@ -35,9 +37,12 @@ import { UserModule } from '@user/user.module';
   // `routines/overdue`, `routines/report`, `routines/report/person/:userKey` and `routines/tasks/:taskId` are never read as `routines/:id`.
   // Spec 189: the points controller is before `RoutineController` too, so `routines/points[...]`, `routines/rewards[...]` and
   // `routines/redemptions/:id/...` are never read as `routines/:id`.
+  // Spec 190: the comment controller is the first, so `routines/tasks/:taskId/occurrences/...` and `routines/comments/:commentId`
+  // are never read as `routines/:id`.
   // Spec 187: the expense controller is before `RoutineController`, so `routines/:id/expenses[...]` and `routines/:id/expense-links/:rowId`
   // are never read as `routines/:id`.
   controllers: [
+    RoutineCommentController,
     RoutineRoomController,
     RoutineTemplateController,
     RoutineNoticeController,
@@ -60,6 +65,7 @@ import { UserModule } from '@user/user.module';
     UserModule,
   ],
   providers: [
+    RoutineCommentService,
     RoutineContextService,
     RoutineExpenseService,
     RoutinePointsService,

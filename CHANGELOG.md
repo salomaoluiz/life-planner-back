@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.53.0] - 2027-01-03
+
+### Added
+
+- Comments on one occurrence of a routine task (spec 190): each task and date holds a small conversation (text up to 500 characters, @mentions of family members, edit and delete your own, a read state per person). New routes `GET|POST /routines/tasks/:taskId/occurrences/:dueDate/comments`, `PUT .../comments/read` and `PATCH|DELETE /routines/comments/:commentId`.
+- `PUT /routines/tasks/:taskId/marks/:dueDate` accepts an optional `comment` written in the same transaction as the mark (a skip or a "mark by" with a note); an invalid comment writes nothing.
+- The day, week, overdue and task history reads carry `comments { count, unread }` per occurrence, and the routine detail carries `commentCount` on the routine and on each task.
+- New `ROUTINE_COMMENT` push (on by default): a mention or a comment on a task you own, grouped in a 5 minute window; a deleted comment leaves a notice that was not pushed yet.
+- Migrations `20270103100000_routine_comment_enums` and `20270103100100_routine_occurrence_comments` (additive).
+
 ## [9.52.0] - 2027-01-02
 
 ### Added

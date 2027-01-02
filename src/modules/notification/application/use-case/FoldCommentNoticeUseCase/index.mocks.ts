@@ -17,7 +17,10 @@ beforeEach(async () => {
   notices.findLatestCommentNotice.mockResolvedValue(null);
 
   const module = await Test.createTestingModule({
-    providers: [FoldCommentNoticeUseCase, { provide: 'INotificationRepository', useValue: notices }],
+    providers: [
+      FoldCommentNoticeUseCase,
+      { provide: 'INotificationRepository', useValue: notices },
+    ],
   }).compile();
 
   setup = module.get(FoldCommentNoticeUseCase);

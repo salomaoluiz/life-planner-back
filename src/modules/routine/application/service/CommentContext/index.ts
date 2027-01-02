@@ -23,23 +23,6 @@ export interface CommentContext {
 }
 
 // 404 for a task that does not exist, 403 for a routine the caller does not read (spec 190 API contract).
-export async function loadCommentTask(
-  marks: IRoutineMarkRepository,
-  accessibleOwners: OwnerAccess[],
-  taskId: string,
-): Promise<{ routine: RoutineEntity; task: RoutineTaskEntity }> {
-  const found = await marks.findTaskForMark(taskId);
-
-  if (!found) {
-    throw new NotFoundException({ code: 'TASK_NOT_FOUND', message: 'Task not found', statusCode: 404 });
-  }
-
-  if (!hasOwnerAccess(accessibleOwners, found.routine)) {
-    throw new ForbiddenException();
-  }
-
-  return found;
-}
 export async function loadCommentContext(
   deps: { marks: IRoutineMarkRepository; swaps: IRoutineSwapRepository },
   accessibleOwners: OwnerAccess[],
@@ -75,6 +58,27 @@ export async function loadCommentContext(
     routine: found.routine,
     task,
   };
+}
+export async function loadCommentTask(
+  marks: IRoutineMarkRepository,
+  accessibleOwners: OwnerAccess[],
+  taskId: string,
+): Promise<{ routine: RoutineEntity; task: RoutineTaskEntity }> {
+  const found = await marks.findTaskForMark(taskId);
+
+  if (!found) {
+    throw new NotFoundException({
+      code: 'TASK_NOT_FOUND',
+      message: 'Task not found',
+      statusCode: 404,
+    });
+  }
+
+  if (!hasOwnerAccess(accessibleOwners, found.routine)) {
+    throw new ForbiddenException();
+  }
+
+  return found;
 }
 
 // Spec 190: the accepted members of the family of a FAMILY routine (for the mention rules and the recipients) and the names of the

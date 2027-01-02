@@ -17,6 +17,7 @@ import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-c
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
 import { CancelMemberRedemptionsUseCase } from '@routine/application/use-case/CancelMemberRedemptionsUseCase';
+import { DeleteMemberCommentReadsUseCase } from '@routine/application/use-case/DeleteMemberCommentReadsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { Database } from '@shared/infra/db/Database';
 import { ConvertMemberTravelersToGuestsUseCase } from '@travel/application/use-case/ConvertMemberTravelersToGuestsUseCase';
@@ -74,6 +75,7 @@ const unlinkTripRowsMock = { execute: jest.fn().mockResolvedValue(0) };
 const unlinkRoutineRowsMock = { execute: jest.fn().mockResolvedValue({ unlinked: 0 }) };
 const removeRoutineAssigneesMock = { execute: jest.fn().mockResolvedValue(0) };
 const cancelMemberRedemptionsMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteMemberCommentReadsMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const runInTransactionMock = jest.fn(async (work: () => Promise<unknown>) => work());
 const detachTagCreatorMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFamilyMemberUseCaseMock = { execute: jest.fn() };
@@ -125,6 +127,7 @@ beforeEach(async () => {
       { provide: UnlinkUserRowsFromFamilyRoutinesUseCase, useValue: unlinkRoutineRowsMock },
       { provide: RemoveRoutineAssigneesByMemberUseCase, useValue: removeRoutineAssigneesMock },
       { provide: CancelMemberRedemptionsUseCase, useValue: cancelMemberRedemptionsMock },
+      { provide: DeleteMemberCommentReadsUseCase, useValue: deleteMemberCommentReadsMock },
       {
         provide: RemoveFamilyAccountFavoritesUseCase,
         useValue: removeFamilyAccountFavoritesMock,
@@ -156,6 +159,7 @@ const mocks = {
   cancelMemberRedemptions: cancelMemberRedemptionsMock,
   convertTravelers: convertTravelersMock,
   deleteFamilyMemberUseCase: deleteFamilyMemberUseCaseMock,
+  deleteMemberCommentReads: deleteMemberCommentReadsMock,
   detachCategoryCreator: detachCategoryCreatorMock,
   detachTagCreator: detachTagCreatorMock,
   familyId,

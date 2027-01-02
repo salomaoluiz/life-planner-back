@@ -1,7 +1,7 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { RoutineOccurrenceCommentEntity } from '@routine/domain/entity/RoutineOccurrenceCommentEntity';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
+import { RoutineOccurrenceCommentEntity } from '@routine/domain/entity/RoutineOccurrenceCommentEntity';
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import {
   FloatingMark,

@@ -3,10 +3,18 @@ import { NotificationLocale } from '@notification/domain/enum';
 
 // Spec 190 FR 19: the texts of the `ROUTINE_COMMENT` notices, composed when the notice is written, in the locale of the
 // recipient. Only first names, the task name, a short date and an excerpt of the text.
-export type CommentNoticeKind = 'GROUPED' | 'GROUPED_MENTION' | 'MENTION' | 'OWNER';
+export type CommentNoticeKind = 'GROUPED_MENTION' | 'GROUPED' | 'MENTION' | 'OWNER';
 
 const TITLE_MAX = 120;
 const BODY_MAX = 300;
+
+export function kindOf(snapshot: { count?: number; mentioned?: boolean }): CommentNoticeKind {
+  if ((snapshot.count ?? 1) > 1) {
+    return snapshot.mentioned === true ? 'GROUPED_MENTION' : 'GROUPED';
+  }
+
+  return snapshot.mentioned === true ? 'MENTION' : 'OWNER';
+}
 
 function cut(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -47,18 +55,21 @@ function sentence(input: {
         : `${who} comentou em ${taskName}${on}: ${excerpt}`;
   }
 }
-export function kindOf(snapshot: { count?: number; mentioned?: boolean }): CommentNoticeKind {
-  if ((snapshot.count ?? 1) > 1) {
-    return snapshot.mentioned === true ? 'GROUPED_MENTION' : 'GROUPED';
-  }
-
-  return snapshot.mentioned === true ? 'MENTION' : 'OWNER';
-}
 
 export const RoutineCommentNoticeCopy = {
   // The text of a notice item: the kind comes from the snapshot (`count`, `mentioned`), `when` is the short date.
-  fromItem(item: NotificationItemInput, locale: NotificationLocale): { body: string; title: string } {
-    const { actorName = '', count = 1, excerpt = '', mentioned, taskName = '', when = '' } = item.snapshot;
+  fromItem(
+    item: NotificationItemInput,
+    locale: NotificationLocale,
+  ): { body: string; title: string } {
+    const {
+      actorName = '',
+      count = 1,
+      excerpt = '',
+      mentioned,
+      taskName = '',
+      when = '',
+    } = item.snapshot;
 
     return RoutineCommentNoticeCopy.text({
       actorName,

@@ -8,9 +8,6 @@ export type CommentPushPlan =
 const COMMENT_PUSH_GROUP_MINUTES = 5;
 const WINDOW_MS = COMMENT_PUSH_GROUP_MINUTES * 60_000;
 
-function latest(a: Date, b: Date): Date {
-  return a.getTime() >= b.getTime() ? a : b;
-}
 export function plan(input: {
   lastPushAt: Date | null;
   mentioned: boolean;
@@ -36,6 +33,10 @@ export function plan(input: {
     action: 'CREATE',
     pushAt: latest(new Date(lastPushAt.getTime() + WINDOW_MS), quietNotBefore),
   };
+}
+
+function latest(a: Date, b: Date): Date {
+  return a.getTime() >= b.getTime() ? a : b;
 }
 // One window per recipient and occurrence: the window start is the delivery instant of its first notice.
 export function windowKey(

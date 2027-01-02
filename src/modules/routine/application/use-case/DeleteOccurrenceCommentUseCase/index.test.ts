@@ -1,6 +1,13 @@
 import { commentFixture } from '@routine/domain/entity/mocks/routineComment.fixture';
 
-import { caller, compile, failure, harness, routineFixture, taskFixture } from '../commentHarness.mocks';
+import {
+  caller,
+  compile,
+  failure,
+  harness,
+  routineFixture,
+  taskFixture,
+} from '../commentHarness.mocks';
 import { DeleteOccurrenceCommentUseCase } from './index';
 
 describe('DeleteOccurrenceCommentUseCase', () => {
@@ -10,7 +17,11 @@ describe('DeleteOccurrenceCommentUseCase', () => {
     harness.comments.findById.mockResolvedValue(commentFixture());
     const result = await useCase.execute({ ...caller, commentId: 'comment-1' });
 
-    expect(result).toMatchObject({ commentId: 'comment-1', dueDate: '2026-12-23', taskId: 'task-1' });
+    expect(result).toMatchObject({
+      commentId: 'comment-1',
+      dueDate: '2026-12-23',
+      taskId: 'task-1',
+    });
     expect(harness.comments.delete).toHaveBeenCalledWith('comment-1');
   });
 

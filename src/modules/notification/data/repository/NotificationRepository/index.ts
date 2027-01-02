@@ -99,12 +99,12 @@ export class NotificationRepository implements INotificationRepository {
     return NotificationMapper.toNotification(row);
   }
 
-  async deleteNotice(notificationId: string): Promise<void> {
-    await this.datasource.deleteNotice(notificationId);
-  }
-
   async deleteByUser(userId: string): Promise<number> {
     return this.datasource.deleteByUser(userId);
+  }
+
+  async deleteNotice(notificationId: string): Promise<void> {
+    await this.datasource.deleteNotice(notificationId);
   }
 
   async findDueResends(now: Date, limit: number): Promise<ResendCandidate[]> {
@@ -152,12 +152,6 @@ export class NotificationRepository implements INotificationRepository {
     return new Set(await this.datasource.findKeys(userId, localDate));
   }
 
-  async findPage(query: NoticePageQuery): Promise<NoticePageEntry[]> {
-    const rows = await this.datasource.findPage(query);
-
-    return rows.map((row) => NotificationMapper.toNoticePageEntry(row));
-  }
-
   async findLatestCommentNotice(
     userId: string,
     taskId: string,
@@ -170,6 +164,12 @@ export class NotificationRepository implements INotificationRepository {
     );
 
     return row ? toCommentRef(row, now) : null;
+  }
+
+  async findPage(query: NoticePageQuery): Promise<NoticePageEntry[]> {
+    const rows = await this.datasource.findPage(query);
+
+    return rows.map((row) => NotificationMapper.toNoticePageEntry(row));
   }
 
   async findPendingCommentNotices(commentId: string, now: Date): Promise<CommentNoticeRef[]> {

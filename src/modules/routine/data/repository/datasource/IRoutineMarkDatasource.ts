@@ -1,7 +1,7 @@
 import { Prisma } from '@db/client';
+import { CommentRow } from '@routine/data/repository/datasource/IRoutineCommentDatasource';
 import { TASK_INCLUDE } from '@routine/data/repository/datasource/IRoutineDatasource';
 import { OwnerAccess } from '@routine/domain/entity/OwnerAccess';
-import { CommentRow } from '@routine/data/repository/datasource/IRoutineCommentDatasource';
 import { CommentWrite, DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
 
 export const DAY_TASK_INCLUDE = {

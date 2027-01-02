@@ -57,7 +57,10 @@ export class RoutineCommentRepository implements IRoutineCommentRepository {
     const row = await this.datasource.create(input, COMMENT_LIMIT_PER_OCCURRENCE);
 
     if (row === null) {
-      throw new RoutineError(RoutineErrorCode.COMMENT_LIMIT, 'The occurrence reached the comment limit');
+      throw new RoutineError(
+        RoutineErrorCode.COMMENT_LIMIT,
+        'The occurrence reached the comment limit',
+      );
     }
 
     return toCommentEntity(row);

@@ -303,7 +303,9 @@ describe('comment notices (spec 190)', () => {
   it('SHOULD find the newest notice of the prefix by the window key', async () => {
     client.notificationItem.findFirst.mockResolvedValue({ dedupe_key: 'k' });
 
-    expect(await setup.findLatestCommentItem('u', 'ROUTINE_COMMENT:t:d:u:')).toEqual({ dedupe_key: 'k' });
+    expect(await setup.findLatestCommentItem('u', 'ROUTINE_COMMENT:t:d:u:')).toEqual({
+      dedupe_key: 'k',
+    });
     expect(client.notificationItem.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         orderBy: { dedupe_key: 'desc' },
@@ -322,7 +324,10 @@ describe('comment notices (spec 190)', () => {
 
     expect(client.notificationItem.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { snapshot: { array_contains: 'c1', path: ['commentIds'] }, type: 'ROUTINE_COMMENT' },
+        where: {
+          snapshot: { array_contains: 'c1', path: ['commentIds'] },
+          type: 'ROUTINE_COMMENT',
+        },
       }),
     );
   });

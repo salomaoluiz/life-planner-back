@@ -565,7 +565,10 @@ describe('routine points snapshots (spec 189)', () => {
       },
     };
     const snapshotReader = new ActivitySnapshotDatasource({
-      client: { ...comments, family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) } },
+      client: {
+        ...comments,
+        family: { findUnique: jest.fn().mockResolvedValue({ name: 'Family' }) },
+      },
     } as unknown as Database);
 
     await expect(

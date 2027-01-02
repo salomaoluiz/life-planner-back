@@ -904,7 +904,9 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
         status: 'DONE',
       });
 
-      expect(tx.createComment).toHaveBeenCalledWith(expect.objectContaining({ mentions: ['user-2'] }));
+      expect(tx.createComment).toHaveBeenCalledWith(
+        expect.objectContaining({ mentions: ['user-2'] }),
+      );
     });
   });
 });

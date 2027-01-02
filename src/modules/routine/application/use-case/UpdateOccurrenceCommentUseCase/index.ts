@@ -64,7 +64,10 @@ export class UpdateOccurrenceCommentUseCase implements UseCaseWithParams<
       );
 
       if (current.authorId !== input.userId) {
-        throw new RoutineError(RoutineErrorCode.NOT_COMMENT_AUTHOR, 'Only the author edits a comment');
+        throw new RoutineError(
+          RoutineErrorCode.NOT_COMMENT_AUTHOR,
+          'Only the author edits a comment',
+        );
       }
 
       assertRoutineWritable(context.routine, input.accessibleOwners);

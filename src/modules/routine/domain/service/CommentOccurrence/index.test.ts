@@ -1,5 +1,5 @@
-import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 
 import { CommentOccurrence } from './index';
 
@@ -73,11 +73,22 @@ describe('CommentOccurrence', () => {
     const weekly = taskFixture({
       frequency: { kind: RoutineFrequencyKind.TIMES_PER_WEEK, timesPerWeek: 3 },
     });
-    const once = taskFixture({ frequency: { kind: RoutineFrequencyKind.ONCE }, startDate: '2026-12-25' });
+    const once = taskFixture({
+      frequency: { kind: RoutineFrequencyKind.ONCE },
+      startDate: '2026-12-25',
+    });
 
-    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-23', task: weekly })).toBe(true);
-    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-24', task: weekly })).toBe(false);
-    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-25', task: once })).toBe(true);
-    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-26', task: once })).toBe(false);
+    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-23', task: weekly })).toBe(
+      true,
+    );
+    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-24', task: weekly })).toBe(
+      false,
+    );
+    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-25', task: once })).toBe(
+      true,
+    );
+    expect(CommentOccurrence.isCommentable({ ...base, dueDate: '2026-12-26', task: once })).toBe(
+      false,
+    );
   });
 });

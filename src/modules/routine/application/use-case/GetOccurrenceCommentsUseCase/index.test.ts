@@ -23,15 +23,27 @@ describe('GetOccurrenceCommentsUseCase', () => {
     familyContext();
     harness.comments.findReadAt.mockResolvedValue(read);
     harness.comments.list.mockResolvedValue([
-      commentFixture({ authorId: 'user-2', createdAt: new Date('2026-12-23T12:00:00.000Z'), id: 'old' }),
+      commentFixture({
+        authorId: 'user-2',
+        createdAt: new Date('2026-12-23T12:00:00.000Z'),
+        id: 'old',
+      }),
       commentFixture({
         authorId: 'user-2',
         createdAt: new Date('2026-12-23T12:30:00.000Z'),
         editedAt: new Date('2026-12-23T14:00:00.000Z'),
         id: 'edited',
       }),
-      commentFixture({ authorId: 'user-2', createdAt: new Date('2026-12-23T14:00:00.000Z'), id: 'new' }),
-      commentFixture({ authorId: 'user-1', createdAt: new Date('2026-12-23T15:00:00.000Z'), id: 'mine' }),
+      commentFixture({
+        authorId: 'user-2',
+        createdAt: new Date('2026-12-23T14:00:00.000Z'),
+        id: 'new',
+      }),
+      commentFixture({
+        authorId: 'user-1',
+        createdAt: new Date('2026-12-23T15:00:00.000Z'),
+        id: 'mine',
+      }),
     ]);
     const thread = await useCase.execute(base);
 

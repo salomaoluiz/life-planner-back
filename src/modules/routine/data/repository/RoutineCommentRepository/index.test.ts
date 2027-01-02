@@ -32,7 +32,10 @@ async function setup(): Promise<RoutineCommentRepository> {
   jest.resetAllMocks();
 
   const module = await Test.createTestingModule({
-    providers: [RoutineCommentRepository, { provide: 'IRoutineCommentDatasource', useValue: datasource }],
+    providers: [
+      RoutineCommentRepository,
+      { provide: 'IRoutineCommentDatasource', useValue: datasource },
+    ],
   }).compile();
 
   return module.get(RoutineCommentRepository);
@@ -46,7 +49,10 @@ describe('RoutineCommentRepository', () => {
       { count: 2, due_date: '2026-12-23', task_id: 't1', unread: true },
       { count: 1, due_date: '2026-12-24', task_id: 't1', unread: false },
     ]);
-    const counts = await repository.countByOccurrences([{ dueDate: '2026-12-23', taskId: 't1' }], 'u1');
+    const counts = await repository.countByOccurrences(
+      [{ dueDate: '2026-12-23', taskId: 't1' }],
+      'u1',
+    );
 
     expect(Array.from(counts.entries())).toEqual([['t1|2026-12-23', { count: 2, unread: true }]]);
   });
@@ -72,7 +78,9 @@ describe('RoutineCommentRepository', () => {
 
     expect((await repository.create(input)).id).toBe('c1');
     expect(datasource.create).toHaveBeenCalledWith(input, 200);
-    await expect(repository.create(input)).rejects.toMatchObject({ code: RoutineErrorCode.COMMENT_LIMIT });
+    await expect(repository.create(input)).rejects.toMatchObject({
+      code: RoutineErrorCode.COMMENT_LIMIT,
+    });
   });
 
   it('SHOULD delegate the other operations', async () => {
@@ -87,7 +95,9 @@ describe('RoutineCommentRepository', () => {
     expect((await repository.findById('c1'))?.id).toBe('c1');
     expect(await repository.findById('zz')).toBeNull();
     expect(await repository.list('t1', '2026-12-23')).toHaveLength(1);
-    expect((await repository.update('c1', { body: 'x', editedAt: new Date(), mentions: [] })).id).toBe('c1');
+    expect(
+      (await repository.update('c1', { body: 'x', editedAt: new Date(), mentions: [] })).id,
+    ).toBe('c1');
     expect(await repository.countForOccurrence('t1', '2026-12-23')).toBe(3);
     expect(await repository.findReadAt('t1', '2026-12-23', 'u1')).toBeNull();
     await repository.delete('c1');

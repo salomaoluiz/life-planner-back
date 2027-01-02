@@ -1,6 +1,8 @@
 import { CommentPushGroup } from './index';
 
-const at = (minutes: number) => new Date(Date.UTC(2026, 11, 23, 12, minutes));
+function at(minutes: number): Date {
+  return new Date(Date.UTC(2026, 11, 23, 12, minutes));
+}
 
 describe('CommentPushGroup', () => {
   it('SHOULD create right away when nothing was pushed or the last push is older than 5 minutes', () => {

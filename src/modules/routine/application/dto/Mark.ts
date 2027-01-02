@@ -90,9 +90,9 @@ const ConsumptionSchema = z
 const CommentShape = {
   comment: z.strictObject({ body: z.string() }).optional(),
   loadNames: z
-    .custom<(ids: string[]) => Promise<Record<string, null | string>>>(
-      (value) => typeof value === 'function',
-    )
+    .custom<
+      (ids: string[]) => Promise<Record<string, null | string>>
+    >((value) => typeof value === 'function')
     .optional(),
 };
 // `status` decides which fields exist: extra fields are refused.

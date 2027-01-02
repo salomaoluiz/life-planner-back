@@ -41,7 +41,9 @@ describe('RemoveCommentFromNoticesUseCase', () => {
 
     await setup.execute({ commentId: 'c2', now });
 
-    expect(notices.updateCommentNotice.mock.calls[0][1].title).toBe('Ana commented on Lixo (hoje): x');
+    expect(notices.updateCommentNotice.mock.calls[0][1].title).toBe(
+      'Ana commented on Lixo (hoje): x',
+    );
   });
 
   it('SHOULD delete the notice when no comment is left AND do nothing for a notice already pushed', async () => {

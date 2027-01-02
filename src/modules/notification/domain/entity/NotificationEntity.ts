@@ -1,4 +1,7 @@
-import { NotificationItem, NotificationSnapshot } from '@notification/domain/entity/NotificationItem';
+import {
+  NotificationItem,
+  NotificationSnapshot,
+} from '@notification/domain/entity/NotificationItem';
 import { NotificationKind } from '@notification/domain/enum';
 
 export interface DeliveryAck {

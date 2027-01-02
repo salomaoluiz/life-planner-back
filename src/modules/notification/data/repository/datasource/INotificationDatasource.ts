@@ -41,6 +41,7 @@ export interface INotificationDatasource {
   findDueResends(now: Date, limit: number): Promise<ResendRow[]>;
   findExistingKeys(userId: string, keys: string[]): Promise<string[]>;
   findKeys(userId: string, localDate: string): Promise<string[]>;
+  findLatestCommentItem(userId: string, keyPrefix: string): Promise<CommentItemRow | null>;
   findPage(query: {
     cursor?: { createdAt: Date; id: string };
     limit: number;
@@ -48,7 +49,6 @@ export interface INotificationDatasource {
     unread?: boolean;
     userId: string;
   }): Promise<NoticePageRow[]>;
-  findLatestCommentItem(userId: string, keyPrefix: string): Promise<CommentItemRow | null>;
   findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]>;
   findPendingSwapRequestDeliveries(limit: number): Promise<SwapRequestDeliveryRow[]>;
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<NotificationDelivery[]>;

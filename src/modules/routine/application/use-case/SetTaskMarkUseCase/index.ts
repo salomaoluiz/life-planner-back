@@ -28,9 +28,9 @@ import {
   MarkTx,
   RoutineMarkWrite,
 } from '@routine/domain/repository';
-import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { CommentRules } from '@routine/domain/service/CommentRules';
 import { CommentText } from '@routine/domain/service/CommentText';
+import { OccurrenceData, ownerFields } from '@routine/domain/service/DayOccurrences';
 import { anchorOf } from '@routine/domain/service/FloatingSchedule';
 import { weekBounds } from '@routine/domain/service/LocalDay';
 import {
@@ -342,7 +342,7 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
       userId: string;
     },
     routine: { owner: OwnerType; ownerId: string },
-  ): Promise<undefined | { authorId: string; body: string; mentions: string[] }> {
+  ): Promise<{ authorId: string; body: string; mentions: string[] } | undefined> {
     if (input.comment === undefined) {
       return undefined;
     }

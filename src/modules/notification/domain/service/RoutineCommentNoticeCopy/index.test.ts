@@ -22,9 +22,9 @@ describe('RoutineCommentNoticeCopy', () => {
     expect(RoutineCommentNoticeCopy.text({ ...base, count: 2, kind: 'GROUPED' }).title).toBe(
       '2 novos comentários em Lixo (qua, 23/12)',
     );
-    expect(RoutineCommentNoticeCopy.text({ ...base, count: 3, kind: 'GROUPED_MENTION' }).title).toBe(
-      '3 novos comentários em Lixo (qua, 23/12), com menção a você',
-    );
+    expect(
+      RoutineCommentNoticeCopy.text({ ...base, count: 3, kind: 'GROUPED_MENTION' }).title,
+    ).toBe('3 novos comentários em Lixo (qua, 23/12), com menção a você');
   });
 
   it('SHOULD word the same kinds in en-US', () => {
@@ -51,9 +51,18 @@ describe('RoutineCommentNoticeCopy', () => {
     expect(kindOf({ count: 2, mentioned: true })).toBe('GROUPED_MENTION');
 
     const item = {
-      snapshot: { actorName: 'Ana', count: 1, excerpt: 'oi', mentioned: true, taskName: 'Lixo', when: '' },
+      snapshot: {
+        actorName: 'Ana',
+        count: 1,
+        excerpt: 'oi',
+        mentioned: true,
+        taskName: 'Lixo',
+        when: '',
+      },
     } as unknown as NotificationItemInput;
 
-    expect(RoutineCommentNoticeCopy.fromItem(item, 'en-US').title).toBe('Ana mentioned you on Lixo: oi');
+    expect(RoutineCommentNoticeCopy.fromItem(item, 'en-US').title).toBe(
+      'Ana mentioned you on Lixo: oi',
+    );
   });
 });

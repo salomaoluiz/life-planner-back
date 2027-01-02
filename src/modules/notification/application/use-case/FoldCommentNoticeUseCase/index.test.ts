@@ -1,7 +1,9 @@
-import { base, comment, now, notices, preferences, setup } from './index.mocks';
+import { base, comment, notices, now, preferences, setup } from './index.mocks';
 
 const recipient = { disabled: false, mentioned: false, preferences };
-const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+function at(minutes: number): Date {
+  return new Date(now.getTime() + minutes * 60_000);
+}
 
 describe('FoldCommentNoticeUseCase', () => {
   it('SHOULD create the first notice now with the window key, the route AND the snapshot', async () => {
@@ -54,7 +56,13 @@ describe('FoldCommentNoticeUseCase', () => {
       notificationId: 'n1',
       pending: true,
       pushAt: at(4),
-      snapshot: { actorName: 'Ana', description: 'Lixo', excerpt: 'x', taskName: 'Lixo', when: 'hoje' },
+      snapshot: {
+        actorName: 'Ana',
+        description: 'Lixo',
+        excerpt: 'x',
+        taskName: 'Lixo',
+        when: 'hoje',
+      },
       userId: 'user-2',
     };
 

@@ -1,12 +1,12 @@
 import { Test } from '@nestjs/testing';
 
-import { commentRepositorySpies } from '@routine/domain/entity/mocks/routineComment.fixture';
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
+import { commentRepositorySpies } from '@routine/domain/entity/mocks/routineComment.fixture';
+import { routineSwapRepositorySpies } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import {
   markFixture,
   routineMarkRepositorySpies,
 } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { routineSwapRepositorySpies } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 // The spies the comment use case tests share: the comment, mark and swap repositories.
@@ -36,7 +36,10 @@ export async function compile<T>(useCase: new (...args: never[]) => T): Promise<
   Object.assign(harness.comments, commentRepositorySpies());
   Object.assign(harness.marks, routineMarkRepositorySpies());
   Object.assign(harness.swaps, routineSwapRepositorySpies());
-  harness.marks.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: taskFixture() });
+  harness.marks.findTaskForMark.mockResolvedValue({
+    routine: routineFixture(),
+    task: taskFixture(),
+  });
   harness.marks.findTaskMarks.mockResolvedValue([]);
   harness.swaps.findOverridesForTask.mockResolvedValue([]);
   harness.comments.countForOccurrence.mockResolvedValue(0);
