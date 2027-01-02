@@ -35,6 +35,8 @@ export interface INotificationDatasource {
   confirmDeliveries(ids: string[], receivedAt: Date[], now: Date): Promise<number>;
   create(write: NoticeWrite): Promise<NotificationWithItems>;
   deleteByUser(userId: string): Promise<number>;
+  deleteNotice(notificationId: string): Promise<void>;
+  findCommentItemsByComment(commentId: string): Promise<CommentItemRow[]>;
   findDeliveriesByIds(ids: string[]): Promise<DeliveryWithContext[]>;
   findDueResends(now: Date, limit: number): Promise<ResendRow[]>;
   findExistingKeys(userId: string, keys: string[]): Promise<string[]>;
@@ -46,6 +48,7 @@ export interface INotificationDatasource {
     unread?: boolean;
     userId: string;
   }): Promise<NoticePageRow[]>;
+  findLatestCommentItem(userId: string, keyPrefix: string): Promise<CommentItemRow | null>;
   findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]>;
   findPendingSwapRequestDeliveries(limit: number): Promise<SwapRequestDeliveryRow[]>;
   findSentTickets(olderThan: Date, newerThan: Date, limit: number): Promise<NotificationDelivery[]>;
@@ -55,8 +58,17 @@ export interface INotificationDatasource {
   markAllRead(userId: string, before: Date, now: Date): Promise<void>;
   markRead(userId: string, id: string, now: Date): Promise<number>;
   removeFamilyItems(userId: string | undefined, familyId: string): Promise<void>;
+  updateCommentNotice(
+    notificationId: string,
+    update: { body: string; snapshot: Prisma.InputJsonValue; title: string },
+  ): Promise<void>;
   updateDeliveries(updates: DeliveryWrite[]): Promise<void>;
 }
+// Spec 190: the item of a `ROUTINE_COMMENT` notice (one item per notice).
+export type CommentItemRow = Pick<
+  NotificationItem,
+  'dedupe_key' | 'notification_id' | 'snapshot' | 'user_id'
+>;
 export interface NoticeItemWrite {
   dedupe_key: string;
   due_date: Date;

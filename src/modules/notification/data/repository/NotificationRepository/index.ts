@@ -2,8 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { Prisma } from '@db/client';
 import { NotificationMapper } from '@notification/data/datasource/mapper/NotificationMapper';
-import { INotificationDatasource } from '@notification/data/repository/datasource/INotificationDatasource';
 import {
+  CommentItemRow,
+  INotificationDatasource,
+} from '@notification/data/repository/datasource/INotificationDatasource';
+import {
+  CommentNoticeRef,
   DeliveryAck,
   DeliveryUpdate,
   NewNotification,
@@ -16,8 +20,26 @@ import {
   SentTicket,
   UnreadStats,
 } from '@notification/domain/entity/NotificationEntity';
+import { NotificationSnapshot } from '@notification/domain/entity/NotificationItem';
 import { defaultPreferences } from '@notification/domain/entity/NotificationPreferences';
 import { INotificationRepository, NoticePageQuery } from '@notification/domain/repository';
+
+// `ROUTINE_COMMENT:<task>:<date>:<user>:<window start ISO>`: the window start is what follows the fourth colon.
+function toCommentRef(row: CommentItemRow, now: Date): CommentNoticeRef {
+  const snapshot = row.snapshot as unknown as NotificationSnapshot;
+  const pushAt = new Date(row.dedupe_key.split(':').slice(4).join(':'));
+
+  return {
+    commentIds: snapshot.commentIds ?? [],
+    count: snapshot.count ?? 1,
+    mentioned: snapshot.mentioned ?? false,
+    notificationId: row.notification_id,
+    pending: pushAt.getTime() > now.getTime(),
+    pushAt,
+    snapshot,
+    userId: row.user_id,
+  };
+}
 
 @Injectable()
 export class NotificationRepository implements INotificationRepository {
@@ -77,6 +99,10 @@ export class NotificationRepository implements INotificationRepository {
     return NotificationMapper.toNotification(row);
   }
 
+  async deleteNotice(notificationId: string): Promise<void> {
+    await this.datasource.deleteNotice(notificationId);
+  }
+
   async deleteByUser(userId: string): Promise<number> {
     return this.datasource.deleteByUser(userId);
   }
@@ -132,6 +158,26 @@ export class NotificationRepository implements INotificationRepository {
     return rows.map((row) => NotificationMapper.toNoticePageEntry(row));
   }
 
+  async findLatestCommentNotice(
+    userId: string,
+    taskId: string,
+    dueDate: string,
+    now: Date,
+  ): Promise<CommentNoticeRef | null> {
+    const row = await this.datasource.findLatestCommentItem(
+      userId,
+      `ROUTINE_COMMENT:${taskId}:${dueDate}:${userId}:`,
+    );
+
+    return row ? toCommentRef(row, now) : null;
+  }
+
+  async findPendingCommentNotices(commentId: string, now: Date): Promise<CommentNoticeRef[]> {
+    const rows = await this.datasource.findCommentItemsByComment(commentId);
+
+    return rows.map((row) => toCommentRef(row, now)).filter((ref) => ref.pending);
+  }
+
   async findPendingDeliveries(now: Date, limit: number): Promise<PendingDelivery[]> {
     const rows = await this.datasource.findPendingDeliveries(now, limit);
 
@@ -183,6 +229,17 @@ export class NotificationRepository implements INotificationRepository {
 
   async removeFamilyItemsForAll(familyId: string): Promise<void> {
     await this.datasource.removeFamilyItems(undefined, familyId);
+  }
+
+  async updateCommentNotice(
+    notificationId: string,
+    update: { body: string; snapshot: NotificationSnapshot; title: string },
+  ): Promise<void> {
+    await this.datasource.updateCommentNotice(notificationId, {
+      body: update.body,
+      snapshot: update.snapshot as unknown as Prisma.InputJsonValue,
+      title: update.title,
+    });
   }
 
   async updateDeliveries(updates: DeliveryUpdate[]): Promise<void> {

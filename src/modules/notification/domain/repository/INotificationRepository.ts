@@ -1,4 +1,5 @@
 import {
+  CommentNoticeRef,
   DeliveryAck,
   DeliveryUpdate,
   NewNotification,
@@ -11,6 +12,7 @@ import {
   SentTicket,
   UnreadStats,
 } from '@notification/domain/entity/NotificationEntity';
+import { NotificationSnapshot } from '@notification/domain/entity/NotificationItem';
 import { NotificationModule } from '@notification/domain/enum';
 
 export type INotificationRepository = {
@@ -28,6 +30,22 @@ export type INotificationRepository = {
   // Spec 131 FR 3: ONE statement moving the Web Push deliveries still `SENT` to `DELIVERED`; `receivedAt` is clamped
   // between the delivery's creation and `now`. Returns how many were confirmed.
   confirmDeliveries(acks: DeliveryAck[], now: Date): Promise<number>;
+  // Spec 190: the notice of the user for the occurrence that was created last (null without one).
+  findLatestCommentNotice(
+    userId: string,
+    taskId: string,
+    dueDate: string,
+    now: Date,
+  ): Promise<CommentNoticeRef | null>;
+  // Spec 190: the notices still to be pushed that hold the comment (a deleted comment leaves them).
+  findPendingCommentNotices(commentId: string, now: Date): Promise<CommentNoticeRef[]>;
+  // Spec 190: rewrites the text and the snapshot of one comment notice (folding a comment, or removing one).
+  updateCommentNotice(
+    notificationId: string,
+    update: { body: string; snapshot: NotificationSnapshot; title: string },
+  ): Promise<void>;
+  // Spec 190: a comment notice left without comments is deleted (items and deliveries cascade).
+  deleteNotice(notificationId: string): Promise<void>;
   // Dedupe keys of every notice the user got on the local date (FR 14).
   findKeys(userId: string, localDate: string): Promise<Set<string>>;
   // Spec 157 FR 12: which of these dedupe keys the user already has in any notice (reminders never repeat).

@@ -67,6 +67,8 @@ export interface NotificationSnapshot {
   // (above) and the ids of the folded comments (so a deleted comment leaves the pending notice).
   commentIds?: string[];
   excerpt?: string;
+  // The locale the text was composed in, so a pending notice is recomposed in the same language.
+  locale?: 'en-US' | 'pt-BR';
   mentioned?: boolean;
   // Spec 180: what a routine notice shows without reading the routine again (the push text is composed when it is created,
   // the center renders from these fields in the app language). `labels` and `more` carry the task names (with the time of an

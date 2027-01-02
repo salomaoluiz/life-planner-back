@@ -1,4 +1,4 @@
-import { NotificationItem } from '@notification/domain/entity/NotificationItem';
+import { NotificationItem, NotificationSnapshot } from '@notification/domain/entity/NotificationItem';
 import { NotificationKind } from '@notification/domain/enum';
 
 export interface DeliveryAck {
@@ -91,4 +91,17 @@ export interface ResendUpdate {
   resendCount: number;
   // True when the resend was accepted by the push service (`sent_at` moves to `now`).
   sent: boolean;
+}
+
+// Spec 190 FR 20: the latest `ROUTINE_COMMENT` notice of a recipient for one occurrence. `pushAt` is the window start (the
+// instant its push is due, stored in the dedupe key); `pending` is a notice whose push has not been due yet.
+export interface CommentNoticeRef {
+  commentIds: string[];
+  count: number;
+  mentioned: boolean;
+  notificationId: string;
+  pending: boolean;
+  pushAt: Date;
+  snapshot: NotificationSnapshot;
+  userId: string;
 }

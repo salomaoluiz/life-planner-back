@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { NotificationDelivery, Prisma } from '@db/client';
 import {
+  CommentItemRow,
   DeliveryWithContext,
   DeliveryWrite,
   INotificationDatasource,
@@ -141,6 +142,17 @@ export class NotificationDatasource implements INotificationDatasource {
     return notices.count;
   }
 
+  async deleteNotice(notificationId: string): Promise<void> {
+    await this.db.client.notification.deleteMany({ where: { id: notificationId } });
+  }
+
+  async findCommentItemsByComment(commentId: string): Promise<CommentItemRow[]> {
+    return this.db.client.notificationItem.findMany({
+      select: { dedupe_key: true, notification_id: true, snapshot: true, user_id: true },
+      where: { snapshot: { array_contains: commentId, path: ['commentIds'] }, type: 'ROUTINE_COMMENT' },
+    });
+  }
+
   async findDeliveriesByIds(ids: string[]): Promise<DeliveryWithContext[]> {
     return this.db.client.notificationDelivery.findMany({
       include: {
@@ -229,6 +241,15 @@ export class NotificationDatasource implements INotificationDatasource {
       ORDER BY d."next_attempt_at" ASC, d."id" ASC
       LIMIT ${limit}
     `);
+  }
+
+  // The window start is the last part of the dedupe key, so the newest key of the prefix is the newest window.
+  async findLatestCommentItem(userId: string, keyPrefix: string): Promise<CommentItemRow | null> {
+    return this.db.client.notificationItem.findFirst({
+      orderBy: { dedupe_key: 'desc' },
+      select: { dedupe_key: true, notification_id: true, snapshot: true, user_id: true },
+      where: { dedupe_key: { startsWith: keyPrefix }, type: 'ROUTINE_COMMENT', user_id: userId },
+    });
   }
 
   async findPendingDeliveries(now: Date, limit: number): Promise<DeliveryWithContext[]> {
@@ -320,6 +341,22 @@ export class NotificationDatasource implements INotificationDatasource {
         WHERE NOT EXISTS (SELECT 1 FROM "notification_items" i WHERE i."notification_id" = n."id")
           ${userId ? Prisma.sql`AND n."user_id" = ${userId}` : Prisma.empty}
       `);
+    });
+  }
+
+  async updateCommentNotice(
+    notificationId: string,
+    update: { body: string; snapshot: Prisma.InputJsonValue; title: string },
+  ): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await tx.notification.update({
+        data: { body: update.body, title: update.title },
+        where: { id: notificationId },
+      });
+      await tx.notificationItem.updateMany({
+        data: { snapshot: update.snapshot },
+        where: { notification_id: notificationId },
+      });
     });
   }
 

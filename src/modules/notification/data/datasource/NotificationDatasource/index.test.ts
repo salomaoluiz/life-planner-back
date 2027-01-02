@@ -5,9 +5,9 @@ import { NotificationDatasource } from './index';
 
 const tx = {
   $executeRaw: jest.fn(),
-  notification: { create: jest.fn() },
+  notification: { create: jest.fn(), update: jest.fn() },
   notificationDelivery: { update: jest.fn() },
-  notificationItem: { createMany: jest.fn(), findMany: jest.fn() },
+  notificationItem: { createMany: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
   notificationPreference: { upsert: jest.fn() },
 };
 const client = {
@@ -20,7 +20,7 @@ const client = {
   notificationDelivery: { deleteMany: jest.fn(), findMany: jest.fn(), update: jest.fn() },
   notificationDevice: { deleteMany: jest.fn() },
   notificationFamilyPreference: { deleteMany: jest.fn() },
-  notificationItem: { findMany: jest.fn() },
+  notificationItem: { findFirst: jest.fn(), findMany: jest.fn() },
   notificationPreference: { deleteMany: jest.fn() },
 };
 const setup = new NotificationDatasource({ client } as unknown as Database);
@@ -296,5 +296,50 @@ it('SHOULD read the existing dedupe keys of the user among the given ones (spec 
     distinct: ['dedupe_key'],
     select: { dedupe_key: true },
     where: { dedupe_key: { in: ['k1', 'k2'] }, user_id: 'u' },
+  });
+});
+
+describe('comment notices (spec 190)', () => {
+  it('SHOULD find the newest notice of the prefix by the window key', async () => {
+    client.notificationItem.findFirst.mockResolvedValue({ dedupe_key: 'k' });
+
+    expect(await setup.findLatestCommentItem('u', 'ROUTINE_COMMENT:t:d:u:')).toEqual({ dedupe_key: 'k' });
+    expect(client.notificationItem.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { dedupe_key: 'desc' },
+        where: {
+          dedupe_key: { startsWith: 'ROUTINE_COMMENT:t:d:u:' },
+          type: 'ROUTINE_COMMENT',
+          user_id: 'u',
+        },
+      }),
+    );
+  });
+
+  it('SHOULD find the items that hold a comment id in the snapshot', async () => {
+    client.notificationItem.findMany.mockResolvedValue([]);
+    await setup.findCommentItemsByComment('c1');
+
+    expect(client.notificationItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { snapshot: { array_contains: 'c1', path: ['commentIds'] }, type: 'ROUTINE_COMMENT' },
+      }),
+    );
+  });
+
+  it('SHOULD rewrite the text AND the snapshot in one transaction, AND delete a notice', async () => {
+    await setup.updateCommentNotice('n1', { body: 'b', snapshot: { count: 2 }, title: 't' });
+
+    expect(tx.notification.update).toHaveBeenCalledWith({
+      data: { body: 'b', title: 't' },
+      where: { id: 'n1' },
+    });
+    expect(tx.notificationItem.updateMany).toHaveBeenCalledWith({
+      data: { snapshot: { count: 2 } },
+      where: { notification_id: 'n1' },
+    });
+
+    await setup.deleteNotice('n1');
+    expect(client.notification.deleteMany).toHaveBeenCalledWith({ where: { id: 'n1' } });
   });
 });

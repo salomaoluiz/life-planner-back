@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { CheckExpoReceiptsUseCase } from '@notification/application/use-case/CheckExpoReceiptsUseCase';
 import { CleanupNotificationsUseCase } from '@notification/application/use-case/CleanupNotificationsUseCase';
 import { ConfirmDeliveriesUseCase } from '@notification/application/use-case/ConfirmDeliveriesUseCase';
+import { FoldCommentNoticeUseCase } from '@notification/application/use-case/FoldCommentNoticeUseCase';
+import { RemoveCommentFromNoticesUseCase } from '@notification/application/use-case/RemoveCommentFromNoticesUseCase';
 import { CreateEventNoticesUseCase } from '@notification/application/use-case/CreateEventNoticesUseCase';
 import { CreateReminderNoticesUseCase } from '@notification/application/use-case/CreateReminderNoticesUseCase';
 import { CreateReportNoticesUseCase } from '@notification/application/use-case/CreateReportNoticesUseCase';
@@ -43,6 +45,8 @@ const useCases = [
   CleanupNotificationsUseCase,
   ConfirmDeliveriesUseCase,
   CreateEventNoticesUseCase,
+  FoldCommentNoticeUseCase,
+  RemoveCommentFromNoticesUseCase,
   CreateReminderNoticesUseCase,
   CreateReportNoticesUseCase,
   CreateSummaryNoticeUseCase,

@@ -406,8 +406,53 @@ async function routineRewardRedemption(
   };
 }
 
+// Spec 190 FR 24: routine and task names, the date, the author and the text with the mentions rendered by the current names.
+async function routineOccurrenceComment(
+  client: PrismaClient,
+  id: string,
+): Promise<ActivitySnapshot | null> {
+  const row = await client.routineOccurrenceComment.findUnique({
+    include: {
+      author: { select: { name: true } },
+      mentions: { include: { user: { select: { id: true, name: true } } } },
+      task: {
+        select: { name: true, routine: { select: { name: true, owner: true, owner_id: true } } },
+      },
+    },
+    relationLoadStrategy: 'join',
+    where: { id },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  const names = new Map(row.mentions.map((mention) => [mention.user.id, mention.user.name]));
+  const text = row.body.replace(
+    /@\{([^{}\s]+)\}/g,
+    (_all, userId: string) => `@${names.get(userId) ?? 'Ex-membro'}`,
+  );
+
+  return {
+    bookingDate: day(row.due_date),
+    entityId: row.id,
+    entityType: ActivityEntityType.ROUTINE_OCCURRENCE_COMMENT,
+    fields: {
+      author: row.author?.name ?? null,
+      dueDate: day(row.due_date),
+      routine: row.task.routine.name,
+      task: row.task.name,
+      text,
+    },
+    label: row.task.name,
+    modules: ROUTINE,
+    owners: [await ownerRef(client, row.task.routine.owner, row.task.routine.owner_id)],
+  };
+}
+
 export const ROUTINE_SNAPSHOTS: Partial<Record<ActivityEntityType, SnapshotReader>> = {
   [ActivityEntityType.ROUTINE]: routine,
+  [ActivityEntityType.ROUTINE_OCCURRENCE_COMMENT]: routineOccurrenceComment,
   [ActivityEntityType.ROUTINE_POINTS_SETTINGS]: routinePointsSettings,
   [ActivityEntityType.ROUTINE_REWARD]: routineReward,
   [ActivityEntityType.ROUTINE_REWARD_REDEMPTION]: routineRewardRedemption,

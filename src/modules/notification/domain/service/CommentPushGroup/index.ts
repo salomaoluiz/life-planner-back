@@ -1,11 +1,11 @@
-import { COMMENT_PUSH_GROUP_MINUTES } from '@routine/domain/enum';
-
 // Spec 190 FR 20: the first comment to a recipient on an occurrence is delivered right away; later ones inside the 5 minute
 // window fold into ONE pending notice delivered when the window after the previous delivery ends.
 export type CommentPushPlan =
   | { action: 'CREATE'; pushAt: Date }
   | { action: 'FOLD'; count: number; mentioned: boolean };
 
+// COMMENT_PUSH_GROUP_MINUTES of the routine enum (own copy: modules do not import each other).
+const COMMENT_PUSH_GROUP_MINUTES = 5;
 const WINDOW_MS = COMMENT_PUSH_GROUP_MINUTES * 60_000;
 
 function latest(a: Date, b: Date): Date {
