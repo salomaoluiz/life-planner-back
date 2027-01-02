@@ -81,6 +81,14 @@ import { UpdateRoutineRoomUseCase } from '@routine/application/use-case/UpdateRo
 import { UpdateRoutineTaskUseCase } from '@routine/application/use-case/UpdateRoutineTaskUseCase';
 import { UpdateRoutineTemplateUseCase } from '@routine/application/use-case/UpdateRoutineTemplateUseCase';
 import { UpdateRoutineUseCase } from '@routine/application/use-case/UpdateRoutineUseCase';
+import { CountRoutineCommentsUseCase } from '@routine/application/use-case/CountRoutineCommentsUseCase';
+import { CreateOccurrenceCommentUseCase } from '@routine/application/use-case/CreateOccurrenceCommentUseCase';
+import { DeleteMemberCommentReadsUseCase } from '@routine/application/use-case/DeleteMemberCommentReadsUseCase';
+import { DeleteOccurrenceCommentUseCase } from '@routine/application/use-case/DeleteOccurrenceCommentUseCase';
+import { GetOccurrenceCommentCountsUseCase } from '@routine/application/use-case/GetOccurrenceCommentCountsUseCase';
+import { GetOccurrenceCommentsUseCase } from '@routine/application/use-case/GetOccurrenceCommentsUseCase';
+import { MarkOccurrenceCommentsReadUseCase } from '@routine/application/use-case/MarkOccurrenceCommentsReadUseCase';
+import { UpdateOccurrenceCommentUseCase } from '@routine/application/use-case/UpdateOccurrenceCommentUseCase';
 import { RoutineCommentDatasource } from '@routine/data/datasource/RoutineCommentDatasource';
 import { RoutineDatasource } from '@routine/data/datasource/RoutineDatasource';
 import { RoutineMarkDatasource } from '@routine/data/datasource/RoutineMarkDatasource';
@@ -184,6 +192,15 @@ const USE_CASES = [
   SetRoutinePointsEnabledUseCase,
   SetRoutinePointsGoalUseCase,
   UpdateRoutineRewardUseCase,
+  // Spec 190: comments on the occurrence.
+  CountRoutineCommentsUseCase,
+  CreateOccurrenceCommentUseCase,
+  DeleteMemberCommentReadsUseCase,
+  DeleteOccurrenceCommentUseCase,
+  GetOccurrenceCommentCountsUseCase,
+  GetOccurrenceCommentsUseCase,
+  MarkOccurrenceCommentsReadUseCase,
+  UpdateOccurrenceCommentUseCase,
 ];
 
 // Spec 173: routines and tasks. Spec 174: the marks of their occurrences. The module imports no other module: the API layer passes the readable owners, the
