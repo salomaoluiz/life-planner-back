@@ -1,4 +1,4 @@
-import { RoutineFrequencyKind } from '@routine/domain/enum';
+import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 import { taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
 
 import { CommentOccurrence } from './index';
@@ -27,7 +27,7 @@ describe('CommentOccurrence', () => {
 
   it('SHOULD stop at today plus 182 days', () => {
     const task = taskFixture({
-      frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: 'DAY' as never },
+      frequency: { interval: 1, kind: RoutineFrequencyKind.INTERVAL, unit: RecurrenceUnit.DAY },
     });
     const limit = { ...base, today: '2026-12-23' };
 
