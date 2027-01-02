@@ -4,6 +4,7 @@ import {
   ROUTINE_TEMPLATE_GROUPS,
   RoutineDayPeriod,
   RoutineFrequencyKind,
+  RoutineGoalUnit,
   RoutineScheduleMode,
   RoutineTemplateGroup,
   RoutineTimeKind,
@@ -40,6 +41,8 @@ interface PresetSource {
 }
 interface PresetTaskSource {
   frequency: TaskFrequency;
+  // Spec 191: a daily quantity goal (whole units: the amount and the step travel as hundredths).
+  goal?: { amount: number; step: number; unit: RoutineGoalUnit };
   // undefined: false outside the HOME group, null (automatic) inside it.
   maintenance?: boolean | null;
   mode?: RoutineScheduleMode;
@@ -75,8 +78,9 @@ function task(
   weight: number,
   room: null | RoomPresetKey = null,
   mode?: RoutineScheduleMode,
+  goal?: PresetTaskSource['goal'],
 ): PresetTaskSource {
-  return { frequency, mode, name, room, time, weight };
+  return { frequency, goal, mode, name, room, time, weight };
 }
 function text(en: string, pt: string): Text {
   return { 'en-US': en, 'pt-BR': pt };
@@ -316,6 +320,12 @@ const PRESETS: PresetSource[] = [
         ANY,
         1,
       ),
+      // Spec 191: a habit with a daily quantity goal.
+      task(text('Drink water', 'Beber água'), day(), ANY, 1, null, undefined, {
+        amount: 8,
+        step: 1,
+        unit: RoutineGoalUnit.GLASSES,
+      }),
     ],
   },
   {
@@ -349,6 +359,12 @@ const PRESETS: PresetSource[] = [
       task(text('Study for 1 hour', 'Estudar 1 hora'), week([1, 2, 3, 4, 5]), EVENING, 2),
       task(text('Do exercises', 'Fazer exercícios'), perWeek(3), ANY, 2),
       task(text('Review the week', 'Revisar a semana'), week([6]), MORNING, 2),
+      // Spec 191: a habit with a daily quantity goal.
+      task(text('Read', 'Ler'), day(), EVENING, 2, null, undefined, {
+        amount: 20,
+        step: 5,
+        unit: RoutineGoalUnit.PAGES,
+      }),
     ],
   },
   {
@@ -404,6 +420,14 @@ function toPreset(source: PresetSource, locale: Locale): RoutinePreset {
     name: source.name[locale],
     tasks: source.tasks.map((entry, position) => ({
       frequency: entry.frequency,
+      goal: entry.goal
+        ? {
+            amountCents: entry.goal.amount * 100,
+            stepCents: entry.goal.step * 100,
+            unit: entry.goal.unit,
+            unitLabel: null,
+          }
+        : null,
       // PET, HEALTH, WORKOUT and STUDY tasks never land on the Maintenance screen; HOME ones stay automatic.
       maintenance: entry.maintenance === undefined ? defaultMaintenance(source) : entry.maintenance,
       name: entry.name[locale],

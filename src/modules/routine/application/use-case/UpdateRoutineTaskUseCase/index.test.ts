@@ -10,6 +10,7 @@ import {
   RecurrenceUnit,
   RoutineAssignmentMode,
   RoutineFrequencyKind,
+  RoutineGoalUnit,
   RoutineRotationUnit,
   RoutineScheduleMode,
   RoutineStockMode,
@@ -871,5 +872,58 @@ describe('UpdateRoutineTaskUseCase stock links (spec 186)', () => {
 
     await expect(setup.execute({ ...base, stockItems: [] })).rejects.toBeDefined();
     expect(stockSpies.replaceLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe('UpdateRoutineTaskUseCase goal (spec 191)', () => {
+  const goal = { amountCents: 800, stepCents: 100, unit: RoutineGoalUnit.GLASSES, unitLabel: null };
+
+  it('SHOULD write the goal and report the change', async () => {
+    spies.updateTask.mockResolvedValue(taskFixture({ goal }));
+
+    const result = await setup.execute({
+      ...base,
+      goal: { amount: 8, unit: RoutineGoalUnit.GLASSES },
+    });
+
+    expect(spies.updateTask.mock.calls[0][1]).toMatchObject({ goal });
+    expect(result.goalChanged).toEqual({ after: goal, before: null });
+  });
+
+  it('SHOULD clear the goal with null and keep nothing else', async () => {
+    spies.findTaskById.mockResolvedValue(taskFixture({ goal }));
+    spies.updateTask.mockResolvedValue(taskFixture());
+
+    const result = await setup.execute({ ...base, goal: null });
+
+    expect(spies.updateTask.mock.calls[0][1]).toMatchObject({ goal: null });
+    expect(result.goalChanged).toEqual({ after: null, before: goal });
+  });
+
+  it('SHOULD not report a change when the goal stays the same', async () => {
+    spies.findTaskById.mockResolvedValue(taskFixture({ goal }));
+    spies.updateTask.mockResolvedValue(taskFixture({ goal }));
+
+    const result = await setup.execute({ ...base, name: 'Other' });
+
+    expect(result.goalChanged).toBeUndefined();
+    expect(spies.updateTask.mock.calls[0][1]).not.toHaveProperty('goal');
+  });
+
+  it('SHOULD refuse editing the frequency of a goal task to ONCE', async () => {
+    spies.findTaskById.mockResolvedValue(taskFixture({ goal }));
+
+    await expect(setup.execute({ ...base, frequency: { kind: 'ONCE' } })).rejects.toMatchObject(
+      code('GOAL_FREQUENCY_NOT_ALLOWED'),
+    );
+    expect(spies.updateTask).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD accept dropping the goal together with the frequency change', async () => {
+    spies.findTaskById.mockResolvedValue(taskFixture({ goal }));
+
+    await expect(
+      setup.execute({ ...base, frequency: { kind: 'ONCE' }, goal: null }),
+    ).resolves.toBeDefined();
   });
 });

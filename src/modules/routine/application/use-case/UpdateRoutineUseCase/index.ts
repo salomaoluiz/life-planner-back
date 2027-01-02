@@ -18,11 +18,13 @@ import {
 import { RoutineTaskEntity } from '@routine/domain/entity/RoutineTaskEntity';
 import { ROUTINE_LIMITS, RoutineErrorCode, RoutineSwapResolution } from '@routine/domain/enum';
 import {
+  IRoutineGoalRepository,
   IRoutineRepository,
   IRoutineRoomRepository,
   IRoutineSwapRepository,
   RoomMoveStep,
 } from '@routine/domain/repository';
+import { GoalRules } from '@routine/domain/service/GoalRules';
 import { nextPosition, planOwnerMove } from '@routine/domain/service/RoomRules';
 import { UseCaseWithParams } from '@shared/application/use-case/types';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -54,6 +56,7 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     @Inject('IRoutineRepository') private readonly routines: IRoutineRepository,
     @Inject('IRoutineSwapRepository') private readonly swaps: IRoutineSwapRepository,
     @Inject('IRoutineRoomRepository') private readonly rooms: IRoutineRoomRepository,
+    @Inject('IRoutineGoalRepository') private readonly goals: IRoutineGoalRepository,
   ) {}
 
   private async apply(current: RoutineEntity, input: Input): Promise<ApplyResult> {
@@ -199,6 +202,9 @@ export class UpdateRoutineUseCase implements UseCaseWithParams<
     }
 
     await this.assertRoutineRoom(ownerType, ownerId);
+
+    // Spec 191 FR 2: a goal task (active or archived) stays personal.
+    GoalRules.assertMovable(await this.goals.countGoalTasksByRoutine(current.id));
 
     const tasks = await this.routines.findTasksByRoutine(current.id, ROUTINE_LIMITS.tasks);
     const { cleared, steps } = await this.roomSteps(current, ownerId, tasks, locale);

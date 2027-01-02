@@ -7,6 +7,8 @@ import { RoutineCommentService } from '@api/routine/v1/routine-comment.service';
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
 import { RoutineExpenseController } from '@api/routine/v1/routine-expense.controller';
 import { RoutineExpenseService } from '@api/routine/v1/routine-expense.service';
+import { RoutineGoalController } from '@api/routine/v1/routine-goal.controller';
+import { RoutineGoalService } from '@api/routine/v1/routine-goal.service';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
 import { RoutinePointsController } from '@api/routine/v1/routine-points.controller';
@@ -39,10 +41,13 @@ import { UserModule } from '@user/user.module';
   // `routines/redemptions/:id/...` are never read as `routines/:id`.
   // Spec 190: the comment controller is the first, so `routines/tasks/:taskId/occurrences/...` and `routines/comments/:commentId`
   // are never read as `routines/:id`.
+  // Spec 191: the goal controller is second, so `routines/tasks/:taskId/goal-days/...` and `routines/goal-entries/:entryId` are never
+  // read as `routines/:id`.
   // Spec 187: the expense controller is before `RoutineController`, so `routines/:id/expenses[...]` and `routines/:id/expense-links/:rowId`
   // are never read as `routines/:id`.
   controllers: [
     RoutineCommentController,
+    RoutineGoalController,
     RoutineRoomController,
     RoutineTemplateController,
     RoutineNoticeController,
@@ -68,6 +73,7 @@ import { UserModule } from '@user/user.module';
     RoutineCommentService,
     RoutineContextService,
     RoutineExpenseService,
+    RoutineGoalService,
     RoutinePointsService,
     RoutineRoomService,
     RoutineService,

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { GoalApiSchema, GoalInputApiSchema } from '@api/routine/v1/dto/routine-goal-shared.dto';
 import {
   FrequencyApiSchema,
   RoutineApiSchema,
@@ -22,6 +23,8 @@ const DescriptionSchema = z.string().trim().max(ROUTINE_TEMPLATE_LIMITS.descript
 // `frequency`/`time` is checked by the value objects (422 with its code).
 const InputTaskApiSchema = z.strictObject({
   frequency: z.record(z.string(), z.unknown()),
+  // Spec 191: copied only to a personal target and a frequency that takes a goal.
+  goal: GoalInputApiSchema.nullable().optional(),
   // Spec 185: the stored maintenance choice, the room NAME (resolved or created in the target owner) and the schedule mode.
   maintenance: z.boolean().nullable().optional(),
   name: z.string().trim().min(1).max(80),
@@ -63,6 +66,8 @@ export const TemplateNameApiSchema = TemplateNameSchema.optional();
 // Spec 185: `maintenance` is the stored choice (null: automatic); a saved template carries the room NAME, a preset `{ key, name }`.
 const TemplateTaskApiSchema = z.strictObject({
   frequency: FrequencyApiSchema,
+  // Spec 191: the goal of the task (absent without one).
+  goal: GoalApiSchema.optional(),
   maintenance: z.boolean().nullable(),
   name: z.string(),
   notes: z.string().nullable(),

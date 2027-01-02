@@ -11,6 +11,7 @@ import {
   RoutineAssignmentMode,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineGoalUnit,
   RoutineScheduleMode,
   RoutineSkipReasonKey,
   RoutineStockMode,
@@ -908,5 +909,39 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
         expect.objectContaining({ mentions: ['user-2'] }),
       );
     });
+  });
+});
+
+describe('SetTaskMarkUseCase goal tasks (spec 191)', () => {
+  function goalTask() {
+    return taskFixture({
+      ...daily,
+      goal: { amountCents: 800, stepCents: 100, unit: RoutineGoalUnit.GLASSES, unitLabel: null },
+    });
+  }
+
+  beforeEach(() => {
+    found(goalTask());
+    tx.find.mockResolvedValue(null);
+    tx.upsert.mockImplementation(async (write: object) => markFixture({ ...write }));
+  });
+
+  it('SHOULD refuse a manual DONE with GOAL_TASK_USE_ENTRIES', async () => {
+    expect(await codeOf(setup.execute({ ...base, status: 'DONE' }))).toBe(
+      RoutineErrorCode.GOAL_TASK_USE_ENTRIES,
+    );
+    expect(tx.upsert).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD write the DONE when the goal use cases pass source GOAL', async () => {
+    await setup.execute({ ...base, source: 'GOAL', status: 'DONE' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ status: 'DONE' }));
+  });
+
+  it('SHOULD still accept SKIPPED on a goal task', async () => {
+    await setup.execute({ ...base, status: 'SKIPPED' });
+
+    expect(tx.upsert).toHaveBeenCalledWith(expect.objectContaining({ status: 'SKIPPED' }));
   });
 });

@@ -85,6 +85,7 @@ export function taskFixture(overrides: Partial<RoutineTaskEntity> = {}): Routine
       unit: RecurrenceUnit.WEEK,
       weekdays: [1, 3, 5],
     },
+    goal: null,
     id: 'task-1',
     lastDoneBefore: null,
     maintenance: null,

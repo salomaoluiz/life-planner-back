@@ -6,6 +6,12 @@ import {
   COMMENT_MAX_LINES,
   COMMENT_PUSH_GROUP_MINUTES,
   FLOATING_DONE_ON_BACK_DAYS,
+  GOAL_CHART_DAYS,
+  GOAL_CHIP_MULTIPLIERS,
+  GOAL_ENTRIES_PER_DAY,
+  GOAL_MAX_AMOUNT,
+  GOAL_MAX_TOTAL,
+  GOAL_UNIT_LABEL_MAX,
   MAINTENANCE_SOON_DAYS,
   PERIOD_END_MINUTES,
   RecurrenceUnit,
@@ -39,6 +45,7 @@ import {
   RoutineDayPeriod,
   RoutineErrorCode,
   RoutineFrequencyKind,
+  RoutineGoalUnit,
   RoutineMarkStatus,
   RoutineRedemptionStatus,
   RoutineRotationUnit,
@@ -81,6 +88,14 @@ describe('routine enums', () => {
         'DATE_OUT_OF_RANGE',
         'DONE_ON_INVALID',
         'FREQUENCY_INVALID',
+        'GOAL_DATE_NOT_ALLOWED',
+        'GOAL_ENTRY_LIMIT',
+        'GOAL_ENTRY_NOT_FOUND',
+        'GOAL_FREQUENCY_NOT_ALLOWED',
+        'GOAL_INVALID',
+        'GOAL_NOT_SET',
+        'GOAL_PERSONAL_ONLY',
+        'GOAL_TASK_USE_ENTRIES',
         'ICON_NOT_FOUND',
         'LAST_DONE_INVALID',
         'MARK_DATE_NOT_DUE',
@@ -97,6 +112,7 @@ describe('routine enums', () => {
         'NOTE_NOT_ALLOWED',
         'NOTE_TOO_LONG',
         'OCCURRENCE_NOT_FOUND',
+        'OCCURRENCE_SKIPPED',
         'OWNER_NOT_MEMBER',
         'PERIOD_OUT_OF_RANGE',
         'PERIOD_START_INVALID',
@@ -289,5 +305,38 @@ describe('spec 186 constants', () => {
     expect(COMMENT_DAYS_AHEAD).toBe(182);
     expect(COMMENT_PUSH_GROUP_MINUTES).toBe(5);
     expect(COMMENT_EXCERPT_MAX).toBe(80);
+  });
+});
+
+describe('spec 191 goal enums', () => {
+  it('has the nine goal units', () => {
+    expect(Object.values(RoutineGoalUnit).sort()).toEqual(
+      ['CUSTOM', 'GLASSES', 'HOURS', 'KM', 'MINUTES', 'ML', 'PAGES', 'STEPS', 'TIMES'].sort(),
+    );
+  });
+
+  it.each([
+    'GOAL_DATE_NOT_ALLOWED',
+    'GOAL_ENTRY_LIMIT',
+    'GOAL_ENTRY_NOT_FOUND',
+    'GOAL_FREQUENCY_NOT_ALLOWED',
+    'GOAL_INVALID',
+    'GOAL_NOT_SET',
+    'GOAL_PERSONAL_ONLY',
+    'GOAL_TASK_USE_ENTRIES',
+    'OCCURRENCE_SKIPPED',
+  ])('has the error code %s with its own value', (code) => {
+    expect((RoutineErrorCode as Record<string, string>)[code]).toBe(code);
+  });
+
+  it('has the goal limits', () => {
+    expect([
+      GOAL_MAX_AMOUNT,
+      GOAL_MAX_TOTAL,
+      GOAL_ENTRIES_PER_DAY,
+      GOAL_CHART_DAYS,
+      GOAL_UNIT_LABEL_MAX,
+    ]).toEqual([100000, 1000000, 100, 30, 20]);
+    expect(GOAL_CHIP_MULTIPLIERS).toEqual([1, 2, 3, 5]);
   });
 });

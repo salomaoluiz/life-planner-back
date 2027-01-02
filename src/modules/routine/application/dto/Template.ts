@@ -6,6 +6,7 @@ import {
   ColorSchema,
   ContextShape,
   DescriptionSchema,
+  GoalInputSchema,
   IconSchema,
   IdSchema,
   NotesSchema,
@@ -26,6 +27,8 @@ const TemplateNameSchema = z.string().trim().min(1).max(ROUTINE_TEMPLATE_LIMITS.
 // frequency/time shape errors are 422 from the value objects, the weight range is checked by the rules (WEIGHT_INVALID).
 export const TemplateTaskInputSchema = z.strictObject({
   frequency: RawObjectSchema,
+  // Spec 191: copied only to a personal target and a frequency that takes a goal.
+  goal: GoalInputSchema.nullable().optional(),
   maintenance: z.boolean().nullable().optional(),
   name: TaskNameSchema,
   notes: NotesSchema.optional(),

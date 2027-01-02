@@ -2,7 +2,7 @@ import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routin
 import { roomViewFixture } from '@routine/domain/entity/mocks/routineRoom.fixture';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { roomSpies, setup, spies, swaps } from './index.mocks';
+import { goalSpies, roomSpies, setup, spies, swaps } from './index.mocks';
 
 const accessibleOwners = [
   { owner: OwnerType.USER, ownerId: 'user-1' },
@@ -325,5 +325,22 @@ describe('UpdateRoutineUseCase', () => {
       expect(spies.findTasksByRoutine).not.toHaveBeenCalled();
       expect(result).not.toHaveProperty('taskIds');
     });
+  });
+});
+
+describe('UpdateRoutineUseCase move with goals (spec 191)', () => {
+  it('SHOULD refuse moving a routine with goal tasks and report the count', async () => {
+    goalSpies.countGoalTasksByRoutine.mockResolvedValue(1);
+
+    await expect(
+      setup.execute({ ...base, ownerId: 'fam-1', ownerType: OwnerType.FAMILY }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'GOAL_PERSONAL_ONLY',
+        details: { reason: 'MOVE', taskCount: 1 },
+      }),
+    });
+    expect(spies.moveRoutine).not.toHaveBeenCalled();
+    expect(goalSpies.countGoalTasksByRoutine).toHaveBeenCalledWith('routine-1');
   });
 });

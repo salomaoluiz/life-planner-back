@@ -2,6 +2,8 @@ import { NotificationItemInput } from '@notification/domain/entity/NotificationI
 
 import {
   dayLineText,
+  goalProgressText,
+  habitLabel,
   joinNames,
   lateText,
   previewTitle,
@@ -273,5 +275,37 @@ describe('RoutineNoticeCopy', () => {
         'en-US',
       ),
     ).toBe('Summary: 3 overdue');
+  });
+});
+
+describe('RoutineNoticeCopy goal progress (spec 191)', () => {
+  const goal = { goal: 20, total: 12, unit: 'PAGES' };
+  const reading = item({ goal, taskName: 'Ler', timeOfDay: '21:00' });
+
+  it('SHOULD write the progress of one goal task in both locales', () => {
+    expect(goalProgressText('Ler', goal, 'pt-BR')).toBe('Ler: 12 de 20 páginas');
+    expect(goalProgressText('Read', goal, 'en-US')).toBe('Read: 12 of 20 pages');
+    expect(reminderText([reading], 'pt-BR')).toEqual({
+      body: 'Ler: 12 de 20 páginas',
+      title: 'Ler',
+    });
+    expect(lateText([reading], 'en-US').body).toBe('Ler: 12 of 20 pages');
+  });
+
+  it('SHOULD keep the decimal comma of pt-BR and the label of a custom unit', () => {
+    expect(goalProgressText('Corrida', { goal: 2.5, total: 1.5, unit: 'KM' }, 'pt-BR')).toBe(
+      'Corrida: 1,5 de 2,5 km',
+    );
+    expect(
+      goalProgressText('Yoga', { goal: 3, total: 1, unit: 'CUSTOM', unitLabel: 'séries' }, 'en-US'),
+    ).toBe('Yoga: 1 of 3 séries');
+  });
+
+  it('SHOULD keep the several-task text and name the habit line', () => {
+    expect(reminderText([reading, reading], 'en-US').title).toBe('2 tasks now');
+    expect(habitLabel({ goal: 8, name: 'Beber água', unit: 'GLASSES' }, 'pt-BR')).toBe(
+      'Beber água 8 copos',
+    );
+    expect(dayLineText('HABITS', { count: 2, timed: 0 }, 'pt-BR')).toBe('Hábitos');
   });
 });

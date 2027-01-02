@@ -41,6 +41,15 @@ const SnapshotApiSchema = z.object({
   eventAt: z.string().optional(),
   eventLocal: z.string().optional(),
   excerpt: z.string().optional(),
+  // Spec 191 FR 21: the progress of a goal task on a reminder or late alert.
+  goal: z
+    .strictObject({
+      goal: z.number(),
+      total: z.number(),
+      unit: z.string(),
+      unitLabel: z.string().optional(),
+    })
+    .optional(),
   labels: z.array(z.string()).optional(),
   labelsLate: z.array(z.number().int()).optional(),
   lastChance: z.boolean().optional(),
@@ -67,7 +76,7 @@ const SnapshotApiSchema = z.object({
   reportRate: z.number().int().nullable().optional(),
   resetsOn: z.string().optional(),
   routineEvent: z
-    .enum(['DAY_OVERDUE', 'DAY_TODAY', 'LATE', 'REMINDER', 'REPORT', 'TURN'])
+    .enum(['DAY_HABITS', 'DAY_OVERDUE', 'DAY_TODAY', 'LATE', 'REMINDER', 'REPORT', 'TURN'])
     .optional(),
   routineName: z.string().optional(),
   taskId: z.string().optional(),

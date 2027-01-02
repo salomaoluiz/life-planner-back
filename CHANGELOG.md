@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.54.0] - 2027-01-04
+
+### Added
+
+- Habits with a daily quantity goal (spec 191): a task of a personal routine (`INTERVAL` + `CALENDAR`) takes an optional `goal { amount, unit, unitLabel?, step? }` (glasses, ml, pages, minutes, hours, km, steps, times or a custom unit) on the task create, update, batch and template writes; task views carry `goal`.
+- New routes `GET /routines/tasks/:taskId/goal-days/:dueDate`, `POST .../goal-days/:dueDate/entries` (idempotent with `clientId`), `DELETE .../entries/last` and `DELETE /routines/goal-entries/:entryId`: the day turns `DONE` by itself at the goal (stock and expense as any done mark) and goes back when an entry is deleted; a manual `DONE` answers `GOAL_TASK_USE_ENTRIES`.
+- The day, week, overdue and home reads carry `goal { goal, unit, step, total }` per occurrence, and the task history carries the stored goal per day plus a 30 day `goalSeries` with its average.
+- The exact-time reminder and the late alert of a goal task go only while the goal is not reached and say "Ler: 12 de 20 páginas"; the daily summary gains a "Hábitos" line; the presets "Drink water" and "Read" carry goals.
+- Migrations `20270104100000_routine_goal_enums` and `20270104100100_routine_habit_goals` (additive; not applied here).
+
 ## [9.53.0] - 2027-01-03
 
 ### Added

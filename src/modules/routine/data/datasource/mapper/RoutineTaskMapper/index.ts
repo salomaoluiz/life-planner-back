@@ -1,4 +1,5 @@
 import { Prisma } from '@db/client';
+import { toGoal } from '@routine/data/datasource/mapper/RoutineGoalMapper';
 import {
   ArchivedTaskRow,
   RoutineTaskRow,
@@ -148,6 +149,7 @@ export function toTaskEntity(row: RoutineTaskRow): RoutineTaskEntity {
     creatorId: row.creator_id,
     endDate: row.end_date ? fromDay(row.end_date) : null,
     frequency: toFrequency(row),
+    goal: toGoal(row),
     id: row.id,
     lastDoneBefore: row.last_done_before ? fromDay(row.last_done_before) : null,
     maintenance: row.maintenance,

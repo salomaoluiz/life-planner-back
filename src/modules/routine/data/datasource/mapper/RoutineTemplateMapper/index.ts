@@ -1,4 +1,5 @@
 import { Prisma } from '@db/client';
+import { goalColumns, toGoal } from '@routine/data/datasource/mapper/RoutineGoalMapper';
 import {
   frequencyColumns,
   timeColumns,
@@ -23,6 +24,7 @@ export function templateTaskData(
   return tasks.map((task) => ({
     ...frequencyColumns(task.frequency),
     ...timeColumns(task.time),
+    ...goalColumns(task.goal),
     maintenance: task.maintenance,
     name: task.name,
     notes: task.notes,
@@ -50,6 +52,7 @@ export function toTemplateEntity(row: TemplateRow): RoutineTemplateEntity {
 export function toTemplateTaskEntity(row: TemplateTaskRow): RoutineTemplateTaskEntity {
   return {
     frequency: toFrequency(row),
+    goal: toGoal(row),
     maintenance: row.maintenance,
     name: row.name,
     notes: row.notes,

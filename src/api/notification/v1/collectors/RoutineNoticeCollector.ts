@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CollectRequest, INoticeCollector } from '@api/notification/v1/collectors/types';
 import { FindFamilyMemberUserIdsUseCase } from '@family/application/use-case/FindFamilyMemberUserIdsUseCase';
 import { NotificationItemInput } from '@notification/domain/entity/NotificationItem';
-import { dayLineText } from '@notification/domain/service/RoutineNoticeCopy';
+import { dayLineText, habitLabel } from '@notification/domain/service/RoutineNoticeCopy';
 import { GetRoutineDaySummaryForUsersUseCase } from '@routine/application/use-case/GetRoutineDaySummaryForUsersUseCase';
 import { DayLines, LineName } from '@routine/domain/service/RoutineDayLines';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
@@ -102,6 +102,26 @@ export class RoutineNoticeCollector implements INoticeCollector {
           timed: lines.today.timed,
         },
         sourceId: 'TODAY',
+        state: 'DUE_TODAY',
+        type: 'ROUTINE_DAY',
+      });
+    }
+
+    // Spec 191 FR 21: the second line of the day, "Hábitos: A 8 copos, B ..., C ... +N", only with goal tasks due today.
+    if (lines.habits) {
+      const labels = lines.habits.names.map((habit) => habitLabel(habit, locale));
+      const more = lines.habits.more > 0 ? ` +${lines.habits.more}` : '';
+
+      items.push({
+        ...base,
+        snapshot: {
+          count: lines.habits.count,
+          description: `${dayLineText('HABITS', { count: lines.habits.count, timed: 0 }, locale)}: ${labels.join(', ')}${more}`,
+          labels,
+          more: lines.habits.more,
+          routineEvent: 'DAY_HABITS',
+        },
+        sourceId: 'HABITS',
         state: 'DUE_TODAY',
         type: 'ROUTINE_DAY',
       });

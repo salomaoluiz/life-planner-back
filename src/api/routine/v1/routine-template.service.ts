@@ -17,6 +17,7 @@ import {
   UpdateTemplateBodyApiSchema,
 } from '@api/routine/v1/dto/routine-template.dto';
 import { RoutineContextService } from '@api/routine/v1/routine-context.service';
+import { toGoalOutput } from '@api/routine/v1/routine-goal-output';
 import { toRoutineOutput, toTaskOutput } from '@api/routine/v1/routine-output';
 import { AddTemplateTasksToRoutineUseCase } from '@routine/application/use-case/AddTemplateTasksToRoutineUseCase';
 import { CreateRoutineWithTasksUseCase } from '@routine/application/use-case/CreateRoutineWithTasksUseCase';
@@ -59,11 +60,20 @@ function toTemplateItem(
 function toTemplateTask(
   task: Pick<
     RoutineTemplateTaskEntity,
-    'frequency' | 'maintenance' | 'name' | 'notes' | 'room' | 'scheduleMode' | 'time' | 'weight'
+    | 'frequency'
+    | 'goal'
+    | 'maintenance'
+    | 'name'
+    | 'notes'
+    | 'room'
+    | 'scheduleMode'
+    | 'time'
+    | 'weight'
   >,
 ): TemplateTaskApiType {
   return {
     frequency: task.frequency,
+    ...(task.goal ? { goal: toGoalOutput(task.goal) } : {}),
     maintenance: task.maintenance,
     name: task.name,
     notes: task.notes,

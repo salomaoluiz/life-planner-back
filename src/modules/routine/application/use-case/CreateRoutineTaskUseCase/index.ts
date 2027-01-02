@@ -17,6 +17,7 @@ import {
   RoutineRotationWrite,
 } from '@routine/domain/repository';
 import { attach } from '@routine/domain/service/FloatingSchedule';
+import { GoalRules } from '@routine/domain/service/GoalRules';
 import { anchorFor, assertValid } from '@routine/domain/service/RotationRules';
 import {
   assertAssigneesForOwner,
@@ -90,6 +91,14 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
           : [];
 
       const weight = assertWeight({ ownerType: routine.owner, weight: input.weight });
+      // Spec 191 FR 1-2: a goal needs a personal routine and a repeating task counted by the calendar.
+      const goal = input.goal
+        ? GoalRules.assertGoal(input.goal, {
+            frequencyKind: frequency.kind,
+            ownerType: routine.owner,
+            scheduleMode: mode,
+          })
+        : null;
       // Spec 186: the links are checked before anything is written (limit, duplicates, owner, quantity); the unit is the item's.
       const links = assertLinks(input.stockItems ?? [], input.stockFacts ?? new Map(), {
         id: routine.ownerId,
@@ -110,6 +119,7 @@ export class CreateRoutineTaskUseCase implements UseCaseWithParams<
           assigneeIds,
           endDate,
           frequency,
+          ...(goal === null ? {} : { goal }),
           ...(input.lastDoneBefore === undefined ? {} : { lastDoneBefore: input.lastDoneBefore }),
           ...(input.maintenance === undefined ? {} : { maintenance: input.maintenance }),
           name: input.name,

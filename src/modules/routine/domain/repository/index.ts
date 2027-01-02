@@ -1,4 +1,5 @@
 export * from './IRoutineCommentRepository';
+export * from './IRoutineGoalRepository';
 export * from './IRoutineMarkRepository';
 export * from './IRoutineNoticeRepository';
 export * from './IRoutinePointsRepository';

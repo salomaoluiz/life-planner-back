@@ -1,3 +1,4 @@
+import { goalFixture } from '@routine/domain/entity/mocks/routineGoal.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RecurrenceUnit, RoutineFrequencyKind } from '@routine/domain/enum';
 
@@ -135,6 +136,49 @@ describe('buildDayLines', () => {
   });
 
   it('SHOULD give null for both lines without tasks', () => {
-    expect(buildDayLines({ ...base, tasks: [] })).toEqual({ overdue: null, today: null });
+    expect(buildDayLines({ ...base, tasks: [] })).toEqual({
+      habits: null,
+      overdue: null,
+      today: null,
+    });
+  });
+});
+
+describe('buildDayLines habits (spec 191)', () => {
+  it('SHOULD name up to 3 goal tasks with their goal and count the rest', () => {
+    const tasks = ['a', 'b', 'c', 'd'].map((id) =>
+      personal(dailyTask(id, { goal: goalFixture() })),
+    );
+
+    const { habits, today } = buildDayLines({ ...base, tasks });
+
+    expect(habits).toEqual({
+      count: 4,
+      more: 1,
+      names: [
+        { goal: 8, name: 'a', unit: 'GLASSES' },
+        { goal: 8, name: 'b', unit: 'GLASSES' },
+        { goal: 8, name: 'c', unit: 'GLASSES' },
+      ],
+    });
+    // A goal task counts in the plain line like any task.
+    expect(today?.count).toBe(4);
+  });
+
+  it('SHOULD have no habits line without goal tasks', () => {
+    expect(buildDayLines({ ...base, tasks: [personal(dailyTask('a'))] }).habits).toBeNull();
+  });
+
+  it('SHOULD keep the label of a custom unit', () => {
+    const task = personal(
+      dailyTask('a', {
+        goal: goalFixture({ unit: 'CUSTOM' as never, unitLabel: 'voltas' }),
+      }),
+    );
+
+    expect(buildDayLines({ ...base, tasks: [task] }).habits?.names[0]).toMatchObject({
+      unit: 'CUSTOM',
+      unitLabel: 'voltas',
+    });
   });
 });

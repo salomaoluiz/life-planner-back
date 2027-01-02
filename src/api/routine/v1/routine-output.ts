@@ -8,6 +8,7 @@ import {
   StockRestoredApiType,
   TaskApiType,
 } from '@api/routine/v1/dto/routine.dto';
+import { toGoalOutput } from '@api/routine/v1/routine-goal-output';
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { RoutineSummaryView } from '@routine/domain/entity/RoutineEntity';
 import { RoomRef, RoomView, toRoomRef } from '@routine/domain/entity/RoutineRoomEntity';
@@ -60,6 +61,7 @@ export function toTaskOutput(
     endDate: task.endDate,
     expensePlan,
     frequency: task.frequency,
+    ...(task.goal ? { goal: toGoalOutput(task.goal) } : {}),
     id: task.id,
     lastDoneBefore: task.lastDoneBefore,
     maintenance: toMaintenanceOutput(task),

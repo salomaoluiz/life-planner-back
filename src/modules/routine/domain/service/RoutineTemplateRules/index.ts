@@ -8,12 +8,15 @@ import {
   RoutineScheduleMode,
 } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
+import { GoalInputValue, GoalRules } from '@routine/domain/service/GoalRules';
 import { assertScheduleMode, nameKey } from '@routine/domain/service/RoutineRules';
 import { parseTaskFrequency } from '@routine/domain/value-object/TaskFrequency';
 import { parseTaskTimeOfDay } from '@routine/domain/value-object/TaskTimeOfDay';
 
 export interface TemplateTaskDraft {
   frequency: unknown;
+  // Spec 191: the goal of the task (dropped when its frequency takes none).
+  goal?: GoalInputValue | null;
   // Spec 185: undefined = the automatic choice.
   maintenance?: boolean | null;
   name: string;
@@ -97,6 +100,10 @@ export function assertTemplateTasks(tasks: TemplateTaskDraft[]): RoutineTemplate
 
     return {
       frequency,
+      goal: GoalRules.templateGoal(task.goal, {
+        frequencyKind: frequency.kind,
+        scheduleMode: mode,
+      }),
       maintenance: task.maintenance ?? null,
       name,
       notes: notes === '' ? null : notes,

@@ -215,3 +215,34 @@ describe('RoutineReminderSource', () => {
     expect(members.execute).toHaveBeenCalledWith({ familyIds: ['family-1'] });
   });
 });
+
+describe('RoutineReminderSource goal tasks (spec 191)', () => {
+  it('SHOULD carry the progress of a goal task on the reminder and the late alert', async () => {
+    plan([
+      occurrence('20:00', {
+        goal: { goal: 20, total: 12, unit: 'PAGES' as never, unitLabel: null },
+      }),
+    ]);
+
+    const [reminder] = await build().remind([user('ana')], AT_2000);
+
+    expect(reminder.item.snapshot.goal).toEqual({ goal: 20, total: 12, unit: 'PAGES' });
+    expect(reminder.item.type).toBe('ROUTINE_REMINDER');
+
+    const late = await build().remind([user('ana')], new Date('2026-12-25T00:00:00.000Z'));
+
+    expect(late.find((entry) => entry.item.type === 'ROUTINE_ALERT')?.item.snapshot.goal).toEqual({
+      goal: 20,
+      total: 12,
+      unit: 'PAGES',
+    });
+  });
+
+  it('SHOULD carry no goal on a task without one', async () => {
+    plan([occurrence('20:00')]);
+
+    const [reminder] = await build().remind([user('ana')], AT_2000);
+
+    expect(reminder.item.snapshot).not.toHaveProperty('goal');
+  });
+});

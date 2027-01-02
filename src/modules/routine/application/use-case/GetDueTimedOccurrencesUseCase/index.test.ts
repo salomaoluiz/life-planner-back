@@ -1,10 +1,11 @@
+import { goalDayFixture, goalFixture } from '@routine/domain/entity/mocks/routineGoal.fixture';
 import { overrideFixture } from '@routine/domain/entity/mocks/routineSwap.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
 import { RoutineFrequencyKind, RoutineMarkStatus, RoutineTimeKind } from '@routine/domain/enum';
 import { rotationTask, timedTask } from '@routine/domain/service/RoutineNoticeRecipients/fixtures';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
-import { notices, setup, spies, swaps } from './index.mocks';
+import { goals, notices, setup, spies, swaps } from './index.mocks';
 
 const memberIdsByFamily = new Map([['family-1', ['ana', 'bia', 'caio']]]);
 const range = { from: '2026-12-23', memberIdsByFamily, to: '2026-12-25' };
@@ -164,5 +165,52 @@ describe('GetDueTimedOccurrencesUseCase', () => {
 
     expect(occurrences.every((item) => item.task.id !== 'any-time')).toBe(true);
     expect(occurrences.every((item) => item.recipients.length === 0)).toBe(true);
+  });
+});
+
+describe('GetDueTimedOccurrencesUseCase goal tasks (spec 191)', () => {
+  const pages = goalFixture({ amountCents: 2000, stepCents: 500, unit: 'PAGES' as never });
+
+  it('SHOULD drop the occurrence at 20 of 20 and carry the progress of 12 of 20', async () => {
+    spies.findTimedTasks.mockResolvedValue([timedTask({ goal: pages }, true)]);
+    goals.findDays.mockResolvedValue(
+      new Map([
+        [
+          'task-1|2026-12-23',
+          goalDayFixture({ goalCents: 2000, totalCents: 2000, unit: 'PAGES' as never }),
+        ],
+        [
+          'task-1|2026-12-24',
+          goalDayFixture({
+            dueDate: '2026-12-24',
+            goalCents: 2000,
+            totalCents: 1200,
+            unit: 'PAGES' as never,
+          }),
+        ],
+      ]),
+    );
+
+    const { occurrences } = await setup.execute(range);
+
+    expect(occurrences.map((item) => item.dueDate)).toEqual(['2026-12-24', '2026-12-25']);
+    expect(occurrences[0].goal).toEqual({ goal: 20, total: 12, unit: 'PAGES', unitLabel: null });
+    expect(occurrences[1].goal).toMatchObject({ goal: 20, total: 0 });
+  });
+
+  it('SHOULD read the goal days of every candidate in ONE call and none without goal tasks', async () => {
+    spies.findTimedTasks.mockResolvedValue([timedTask({ goal: pages }, true)]);
+    goals.findDays.mockResolvedValue(new Map());
+
+    await setup.execute(range);
+
+    expect(goals.findDays).toHaveBeenCalledTimes(1);
+    expect(goals.findDays.mock.calls[0][0]).toHaveLength(3);
+
+    goals.findDays.mockClear();
+    spies.findTimedTasks.mockResolvedValue([timedTask({}, true)]);
+    await setup.execute(range);
+
+    expect(goals.findDays).not.toHaveBeenCalled();
   });
 });

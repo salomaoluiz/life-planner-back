@@ -26,6 +26,15 @@
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 190 (reasoned, unmeasured): the comment, the occurrence reads of the thread, one delete (mentions cascade), one read of the pending notices that hold the comment and, per notice, one update or delete, then the history entry.",
     "scenario": ""
   },
+  "DELETE /api/v1/routines/goal-entries/:entryId": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 191 (reasoned, unmeasured): access, preferences, the entry, the task, then inside ONE transaction under the task lock the delete of the entry, the update of the day and the mark of the date; the undo of the mark follows when the total falls below the goal. No history entry (FR 24).",
+    "scenario": ""
+  },
   "DELETE /api/v1/routines/points/goal": {
     "indexes": null,
     "kind": "unmeasured",
@@ -60,6 +69,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 186: the link replace (deleteMany + createMany) and the scheduled demand sync (one upsert + the forecast recompute) join the transaction; unmeasured. Spec 188 (reasoned, unmeasured): the managed series of the task or routine are released or ended first (one read and one update per series); an owner move or archive of the routine ends them the same way.",
+    "scenario": ""
+  },
+  "DELETE /api/v1/routines/tasks/:taskId/goal-days/:dueDate/entries/last": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 191 (reasoned, unmeasured): access, preferences, the task, then inside ONE transaction under the task lock: the newest entry, its delete, the latest entry left and the update of the day, the mark of the date; when the total falls below the goal the undo of the mark follows (stock gesture reverted, expense row removed). No history entry (FR 24).",
     "scenario": ""
   },
   "DELETE /api/v1/routines/tasks/:taskId/marks/:dueDate": {
@@ -136,18 +154,18 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 1024,
-    "maxQueries": 9,
+    "maxQueries": 10,
     "p50Ms": 40,
-    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 6 -> 7 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 6; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 7 -> 8 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items and `summary.pointsRequestsToAnswer`; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 8 -> 9 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count.",
+    "reason": "Spec 177 raise 5 -> 6 (measured 6): the day list reads the per-date overrides of the window and the viewer's swap requests. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 6 -> 7 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 6; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 7 -> 8 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items and `summary.pointsRequestsToAnswer`; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 8 -> 9 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count. Spec 191 raise 9 -> 10 (ESTIMATED, not measured; flagged for owner review, rules 17/18): +1 grouped statement for the goal days of the goal tasks on screen (`GetGoalDaysUseCase`, one statement for every `taskId|dueDate` pair); made only when a task on screen has a goal, so the perf seed (no goal task) keeps its current count.",
     "scenario": ""
   },
   "GET /api/v1/routines/home": {
     "indexes": null,
     "kind": "read",
     "maxBytes": 16384,
-    "maxQueries": 9,
+    "maxQueries": 10,
     "p50Ms": 40,
-    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner). Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 7 -> 8 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 7; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 8 -> 9 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for the goal line, `points` on the rows and `requestsToAnswer`; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured.",
+    "reason": "Spec 181: the Home card in one read, the day read minus the member list: access (families), preferences (time zone), tasks with assignees and rotations (one joined read), marks of the window, overrides (family tasks only) and the requests of the viewer with their dismissals (families only, up to 2 statements). 4 queries for a personal-only user, 6 to 7 with a family; the spec asked <= 7: met. Measured 6 queries with the perf account (one family, no routine in the seed, so the override read of the family tasks is skipped); 7 kept for a family with routine tasks (the scenario was a placeholder returning 400 before the rebase run, now empty = every readable owner). Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 7 -> 8 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 7; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 8 -> 9 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for the goal line, `points` on the rows and `requestsToAnswer`; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 191 raise 9 -> 10 (ESTIMATED, not measured; flagged for owner review, rules 17/18): +1 grouped statement for the goal days of the goal tasks on screen (`GetGoalDaysUseCase`, one statement for every `taskId|dueDate` pair); made only when a task on screen has a goal, so the perf seed (no goal task) keeps its current count.",
     "scenario": ""
   },
   "GET /api/v1/routines/maintenance": {
@@ -172,9 +190,9 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 4096,
-    "maxQueries": 12,
+    "maxQueries": 13,
     "p50Ms": 50,
-    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 9 -> 10 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 9; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 10 -> 11 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 11 -> 12 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count.",
+    "reason": "Spec 179 raise 7 -> 9 (measured 9 with the perf account, one family, post-rebase; the spec asked <= 7, flagged for owner review, rule 18): access, preferences, family and member reads, tasks with assignees and rotations (one joined read), marks of the last 67 days plus every mark of the ONCE tasks, overrides, the viewer's swap requests and user names. Same shape as the week budget (measured 10 against 8 reasoned). The bytes and p50 budgets are unchanged. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 9 -> 10 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 9; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 10 -> 11 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 11 -> 12 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count. Spec 191 raise 12 -> 13 (ESTIMATED, not measured; flagged for owner review, rules 17/18): +1 grouped statement for the goal days of the goal tasks on screen (`GetGoalDaysUseCase`, one statement for every `taskId|dueDate` pair); made only when a task on screen has a goal, so the perf seed (no goal task) keeps its current count.",
     "scenario": "ownerId={familyId}"
   },
   "GET /api/v1/routines/points": {
@@ -243,13 +261,22 @@
     "reason": "The perf seed holds no routine or swap request yet (spec 177 ships the tables only). Reasoned count, not measured: empty list = 3 queries (access, one UPDATE for the lazy expiry, one joined read of the requests with their dismissals); with requests +2 (task refs, user names) = 5, and +1 member list per open-to-family request of the viewer. The spec asks <= 4: flagged for owner review.",
     "scenario": ""
   },
+  "GET /api/v1/routines/tasks/:taskId/goal-days/:dueDate": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Spec 191 (reasoned, unmeasured: the perf seed holds no goal task): access (families), preferences (time zone), the task with its routine, the goal day, its entries and the mark of the date (the last three run together) = 6 queries. The spec asked <= 4 (access + task/routine, goal day, entries, mark): NOT met because the user's clock and the families are read by the API layer first; flagged for owner review (rules 17/18). At most 100 entries per day, so the payload stays small.",
+    "scenario": ""
+  },
   "GET /api/v1/routines/tasks/:taskId/history": {
     "indexes": null,
     "kind": "unmeasured",
     "maxBytes": null,
     "maxQueries": 0,
     "p50Ms": null,
-    "reason": "The perf seed holds no routine yet. Reasoned count, not measured (spec 182): access (families), the viewer's time zone, the task with its routine, assignees and rotation (one joined read), the marks of the task over the 12-month range (one read, every mark for a ONCE task), the overrides of the month (family tasks with an owner only) and the user names = 6 for a family routine, 5 for a personal one; the spec asked <= 6: met. Would register as maxQueries 6, maxBytes 32768, p50Ms 60. Written, not run; owner review. Spec 190 (reasoned, unmeasured): +1 grouped statement for the comment counts of the days of the month (made only when the month has days); flagged for owner review.",
+    "reason": "The perf seed holds no routine yet. Reasoned count, not measured (spec 182): access (families), the viewer's time zone, the task with its routine, assignees and rotation (one joined read), the marks of the task over the 12-month range (one read, every mark for a ONCE task), the overrides of the month (family tasks with an owner only) and the user names = 6 for a family routine, 5 for a personal one; the spec asked <= 6: met. Would register as maxQueries 6, maxBytes 32768, p50Ms 60. Written, not run; owner review. Spec 190 (reasoned, unmeasured): +1 grouped statement for the comment counts of the days of the month (made only when the month has days); flagged for owner review. Spec 191 (reasoned, unmeasured): +1 grouped statement for the goal days of the month shown and the last 30 days (`GetGoalSeriesUseCase`, the series comes from the same rows); made for a personal INTERVAL + CALENDAR task only; flagged for owner review (rules 17/18).",
     "scenario": ""
   },
   "GET /api/v1/routines/tasks/:taskId/occurrences/:dueDate/comments": {
@@ -292,9 +319,9 @@
     "indexes": null,
     "kind": "read",
     "maxBytes": 4096,
-    "maxQueries": 13,
+    "maxQueries": 14,
     "p50Ms": 60,
-    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 10 -> 11 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 10; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 11 -> 12 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 12 -> 13 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count.",
+    "reason": "Spec 178 raise 8 -> 10 (measured 10 with the perf account, one family, post-rebase): access, preferences, family and member reads, tasks (active and archived in one read), marks of the week, overrides, the viewer's swap requests and user names. The spec asked <= 7; the owner may review. The bytes and p50 budgets are unchanged. Spec 179: the turn alerts widen the single marks read and the overrides read to [min(week start, today - 67), max(week end, today)], so the count stays the same. Spec 185: the latest mark of floating tasks rides in the same marks statement. Spec 186: +1 batched GetItemsStockSnapshotUseCase read only when a task of the answer has links; the perf seed has none, so the budget is unchanged. Spec 188 raise 10 -> 11 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 batched read of the managed series of the tasks on screen (`FindManagedRecurrencesByTasksUseCase`, partial index `financial_recurrences_managed_task_idx`); made only when tasks are on screen, so the perf seed (no routine) stays at 10; no denormalized column on `routine_tasks` (the spec forbids it). Spec 189 raise 11 -> 12 (ESTIMATED, not measured; flagged for owner review, rule 18): +1 statement (`GetPointsRequestsToAnswerUseCase`, one read of the points settings of the readable families with their month total and the open requests the viewer can answer) for `points` on the items; made only when the user belongs to a family, so the perf seed keeps its current count only for a personal-only account; the write path of the marks is not measured. Spec 190 raise 12 -> 13 (ESTIMATED, not measured; flagged for owner review, rule 17): +1 grouped statement for the comment counts of the occurrences on screen (`GetOccurrenceCommentCountsUseCase`, the viewer's read row in the same join); made only when occurrences are on screen, so the perf seed (no routine) keeps its current count. Spec 191 raise 13 -> 14 (ESTIMATED, not measured; flagged for owner review, rules 17/18): +1 grouped statement for the goal days of the goal tasks on screen (`GetGoalDaysUseCase`, one statement for every `taskId|dueDate` pair); made only when a task on screen has a goal, so the perf seed (no goal task) keeps its current count.",
     "scenario": "ownerId={familyId}"
   },
   "PATCH /api/v1/routines/:id": {
@@ -493,6 +520,15 @@
     "maxQueries": 0,
     "p50Ms": null,
     "reason": "Writes are not measured: perf tests only read (spec 093). Spec 177 asked <= 4 queries; the write takes the lock of the task(s) in id order and runs about 10 to 20 statements in one transaction (the re-read of the task, marks and overrides, the override write, the notices): flagged for owner review.",
+    "scenario": ""
+  },
+  "POST /api/v1/routines/tasks/:taskId/goal-days/:dueDate/entries": {
+    "indexes": null,
+    "kind": "unmeasured",
+    "maxBytes": null,
+    "maxQueries": 0,
+    "p50Ms": null,
+    "reason": "Writes are not measured: perf tests only read (spec 093). Spec 191 (reasoned, unmeasured): access, preferences, the task, then inside ONE transaction under the task lock: the mark of the date, the replay check by client id (only with a client id), the goal day, one upsert of the day and one insert of the entry; when the entry reaches the goal the mark path of spec 174 follows (stock 186 and expense 188 as for any DONE). No history entry (FR 24).",
     "scenario": ""
   },
   "POST /api/v1/routines/tasks/:taskId/marks/skip-batch": {

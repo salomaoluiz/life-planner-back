@@ -1,6 +1,12 @@
 import { routineFixture, taskFixture } from '@routine/domain/entity/mocks/routine.fixture';
 import { markFixture } from '@routine/domain/entity/mocks/routineTaskMark.fixture';
-import { RecurrenceUnit, RoutineFrequencyKind, RoutineScheduleMode } from '@routine/domain/enum';
+import {
+  RecurrenceUnit,
+  RoutineFrequencyKind,
+  RoutineGoalUnit,
+  RoutineMarkStatus,
+  RoutineScheduleMode,
+} from '@routine/domain/enum';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 import { setup, spies, tx } from './index.mocks';
@@ -18,7 +24,9 @@ describe('DeleteTaskMarkUseCase', () => {
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      deletedStatus: null,
       expenseRowId: null,
+      hadGoal: false,
       nextDueDate: null,
       revertGestureId: null,
     });
@@ -45,7 +53,9 @@ describe('DeleteTaskMarkUseCase', () => {
 
     await expect(setup.execute({ ...input, dueDate: '2020-01-01' })).resolves.toEqual({
       deleted: false,
+      deletedStatus: null,
       expenseRowId: null,
+      hadGoal: false,
       nextDueDate: null,
       revertGestureId: null,
     });
@@ -99,7 +109,9 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      deletedStatus: null,
       expenseRowId: null,
+      hadGoal: false,
       nextDueDate: '2026-11-12',
       revertGestureId: null,
     });
@@ -115,7 +127,9 @@ describe('DeleteTaskMarkUseCase counting from the last time done (spec 185)', ()
 
     await expect(setup.execute(input)).resolves.toEqual({
       deleted: true,
+      deletedStatus: null,
       expenseRowId: null,
+      hadGoal: false,
       nextDueDate: '2027-02-20',
       revertGestureId: null,
     });
@@ -140,5 +154,44 @@ describe('the expense row of the mark (spec 188)', () => {
     tx.delete.mockResolvedValue(true);
 
     await expect(setup.execute(input)).resolves.toMatchObject({ expenseRowId: null });
+  });
+});
+
+describe('DeleteTaskMarkUseCase goal tasks (spec 191)', () => {
+  const goalTask = taskFixture({
+    goal: { amountCents: 800, stepCents: 100, unit: RoutineGoalUnit.GLASSES, unitLabel: null },
+  });
+
+  beforeEach(() => {
+    spies.findTaskForMark.mockResolvedValue({ routine: routineFixture(), task: goalTask });
+    tx.delete.mockResolvedValue(true);
+  });
+
+  it('SHOULD refuse deleting a DONE mark without the goal source', async () => {
+    tx.find.mockResolvedValue(markFixture({ status: RoutineMarkStatus.DONE }));
+
+    await expect(setup.execute(input)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'GOAL_TASK_USE_ENTRIES' }),
+    });
+    expect(tx.delete).not.toHaveBeenCalled();
+  });
+
+  it('SHOULD delete a DONE mark with the goal source', async () => {
+    tx.find.mockResolvedValue(markFixture({ status: RoutineMarkStatus.DONE }));
+
+    await expect(setup.execute({ ...input, source: 'GOAL' })).resolves.toMatchObject({
+      deleted: true,
+      deletedStatus: 'DONE',
+      hadGoal: true,
+    });
+  });
+
+  it('SHOULD delete a SKIPPED mark and report it', async () => {
+    tx.find.mockResolvedValue(markFixture({ status: RoutineMarkStatus.SKIPPED }));
+
+    await expect(setup.execute(input)).resolves.toMatchObject({
+      deletedStatus: 'SKIPPED',
+      hadGoal: true,
+    });
   });
 });

@@ -105,6 +105,18 @@ export class SetTaskMarkUseCase implements UseCaseWithParams<SetMarkInput, Marke
         throw routineRefusal(RoutineErrorCode.TASK_ARCHIVED, 'The task is archived');
       }
 
+      // Spec 191 FR 13: a DONE on a goal task comes only from its entries (the goal use cases pass `source: 'GOAL'`).
+      if (
+        task.goal !== null &&
+        input.status === RoutineMarkStatus.DONE &&
+        input.source !== 'GOAL'
+      ) {
+        throw routineRefusal(
+          RoutineErrorCode.GOAL_TASK_USE_ENTRIES,
+          'Log the quantity to finish a goal task',
+        );
+      }
+
       const floating = task.scheduleMode === RoutineScheduleMode.FROM_LAST_DONE;
 
       assertDate({

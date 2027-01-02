@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 import {
+  GOAL_UNIT_LABEL_MAX,
   ROUTINE_LIMITS,
+  RoutineGoalUnit,
   RoutineRotationUnit,
   RoutineScheduleMode,
   RoutineStockMode,
@@ -11,6 +13,18 @@ import { LinkItemFacts } from '@routine/domain/service/RoutineStockLinkRules';
 import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 
 const ROTATION_INPUT_MAX = 21;
+// Spec 191: the goal as the client sends it; the scale, the range and the label are business rules (422 GOAL_INVALID), so only the
+// types are checked here. `unitLabel` is not capped here either (the rule answers LABEL).
+export const GoalInputSchema = z.strictObject({
+  amount: z.number(),
+  step: z.number().optional(),
+  unit: z.enum(RoutineGoalUnit),
+  unitLabel: z
+    .string()
+    .max(GOAL_UNIT_LABEL_MAX * 4)
+    .nullable()
+    .optional(),
+});
 export const IdSchema = z.string().min(1);
 export const AccessibleOwnersSchema = z.array(
   z.object({
@@ -158,6 +172,8 @@ export const CreateTaskSchema = z
     clock: ClockSchema,
     endDate: DaySchema.nullable().optional(),
     frequency: RawObjectSchema,
+    // Spec 191: absent or null = no goal.
+    goal: GoalInputSchema.nullable().optional(),
     // Spec 185: the day of the last time done (only with FROM_LAST_DONE, checked by the rules: LAST_DONE_INVALID).
     lastDoneBefore: DaySchema.nullable().optional(),
     loadMemberIds: MemberLoaderSchema,
@@ -201,6 +217,8 @@ export const UpdateTaskSchema = z
     endDate: DaySchema.nullable().optional(),
     expectedAssigneeIds: z.array(IdSchema).max(ROUTINE_LIMITS.assignees).optional(),
     frequency: RawObjectSchema.optional(),
+    // Spec 191: undefined = unchanged, null = remove the goal.
+    goal: GoalInputSchema.nullable().optional(),
     lastDoneBefore: DaySchema.nullable().optional(),
     loadMemberIds: MemberLoaderSchema,
     maintenance: z.boolean().nullable().optional(),
@@ -223,6 +241,7 @@ export const UpdateTaskSchema = z
       'assigneeIds',
       'endDate',
       'frequency',
+      'goal',
       'lastDoneBefore',
       'maintenance',
       'name',

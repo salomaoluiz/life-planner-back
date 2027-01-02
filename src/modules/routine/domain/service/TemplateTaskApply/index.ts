@@ -1,6 +1,7 @@
 import { ROUTINE_ROOM_LIMITS, RoutineErrorCode, RoutineScheduleMode } from '@routine/domain/enum';
 import { RoutineError } from '@routine/domain/error/RoutineError';
 import { RoutineTaskWrite } from '@routine/domain/repository';
+import { GoalInputValue, GoalRules } from '@routine/domain/service/GoalRules';
 import {
   DEFAULT_ROOM_COLOR,
   DEFAULT_ROOM_ICON,
@@ -24,6 +25,8 @@ export interface RoomToCreate {
 }
 export interface TemplateTaskInput {
   frequency: Record<string, unknown>;
+  // Spec 191: copied only to a personal target and a frequency that takes a goal.
+  goal?: GoalInputValue | null;
   maintenance?: boolean | null;
   name: string;
   notes?: null | string;
@@ -114,6 +117,10 @@ export function applyTemplateTasks(input: {
     // A personal routine ignores the weight; a family one validates it (1-5).
     const weight =
       ownerType === OwnerType.FAMILY ? assertWeight({ ownerType, weight: task.weight }) : undefined;
+    const goal =
+      ownerType === OwnerType.USER
+        ? GoalRules.templateGoal(task.goal, { frequencyKind: frequency.kind, scheduleMode: mode })
+        : null;
     const key = nameKey(name);
 
     if (taken.has(key)) {
@@ -134,6 +141,7 @@ export function applyTemplateTasks(input: {
       assigneeIds: [],
       endDate: null,
       frequency,
+      ...(goal === null ? {} : { goal }),
       ...(task.maintenance === undefined ? {} : { maintenance: task.maintenance }),
       name,
       notes: notes === '' ? null : notes,

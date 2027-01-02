@@ -1,7 +1,12 @@
 import { DayTask } from '@routine/domain/entity/DayTask';
 import { RoutineTaskMarkEntity } from '@routine/domain/entity/RoutineTaskMarkEntity';
 import { RoutineTurnOverride } from '@routine/domain/entity/RoutineTurnOverride';
-import { OccurrenceStateValue, ROUTINE_NOTICE_NAMES, RoutineTimeKind } from '@routine/domain/enum';
+import {
+  OccurrenceStateValue,
+  ROUTINE_NOTICE_NAMES,
+  RoutineGoalUnit,
+  RoutineTimeKind,
+} from '@routine/domain/enum';
 import {
   build,
   byDueDate,
@@ -9,6 +14,7 @@ import {
   listOpenPast,
   OccurrenceData,
 } from '@routine/domain/service/DayOccurrences';
+import { GoalAmount } from '@routine/domain/service/GoalAmount';
 import { addDays, LocalClock } from '@routine/domain/service/LocalDay';
 import { missedDay } from '@routine/domain/service/MissedRule';
 import { recipientsOf } from '@routine/domain/service/RoutineNoticeRecipients';
@@ -20,8 +26,16 @@ export interface DayLine {
   names: LineName[];
 }
 export interface DayLines {
+  // Spec 191 FR 21: the goal tasks of today that are still open (up to 3 names with their goal).
+  habits: ({ names: HabitName[] } & Omit<DayLine, 'names'>) | null;
   overdue: ({ lastChance: boolean } & DayLine) | null;
   today: ({ timed: number } & DayLine) | null;
+}
+export interface HabitName {
+  goal: number;
+  name: string;
+  unit: RoutineGoalUnit;
+  unitLabel?: string;
 }
 export interface LineName {
   lastChance?: boolean;
@@ -107,7 +121,27 @@ export function buildDayLines(input: {
     }),
   );
 
+  const habitItems = mineToday.filter((item) => item.task.goal !== null);
+  const habitNames = habitItems.slice(0, ROUTINE_NOTICE_NAMES).map((item) => {
+    const goal = item.task.goal as NonNullable<typeof item.task.goal>;
+
+    return {
+      goal: GoalAmount.toNumber(goal.amountCents),
+      name: item.task.name,
+      unit: goal.unit,
+      ...(goal.unitLabel === null ? {} : { unitLabel: goal.unitLabel }),
+    };
+  });
+
   return {
+    habits:
+      habitItems.length === 0
+        ? null
+        : {
+            count: habitItems.length,
+            more: habitItems.length - habitNames.length,
+            names: habitNames,
+          },
     overdue: overdueLine
       ? { ...overdueLine, lastChance: overdue.some((entry) => entry.lastChance) }
       : null,

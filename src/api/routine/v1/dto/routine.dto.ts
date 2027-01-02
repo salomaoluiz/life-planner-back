@@ -6,6 +6,11 @@ import {
   OccurrenceCommentsApiSchema,
 } from '@api/routine/v1/dto/routine-comment.dto';
 import {
+  GoalApiSchema,
+  GoalSeriesApiSchema,
+  OccurrenceGoalApiSchema,
+} from '@api/routine/v1/dto/routine-goal-shared.dto';
+import {
   HistoryAction,
   HistoryDayKind,
   HistoryOffScheduleReason,
@@ -288,6 +293,8 @@ export const TaskApiSchema = z.strictObject({
   // Spec 188: the plan the task drives (null without one).
   expensePlan: ExpensePlanApiSchema.nullable(),
   frequency: FrequencyApiSchema,
+  // Spec 191: the daily quantity goal (absent without one).
+  goal: GoalApiSchema.optional(),
   id: z.uuid(),
   // Spec 185: the "last done before" day of a task counting from the last time done with no mark yet.
   lastDoneBefore: DaySchema.nullable(),
@@ -365,6 +372,8 @@ const OccurrenceApiSchema = z.strictObject({
   dueDate: DaySchema,
   // Spec 188: the planned value chip (null without a plan).
   expensePlan: ExpensePlanSummaryApiSchema.nullable(),
+  // Spec 191: the goal of the day and what was logged (goal tasks only).
+  goal: OccurrenceGoalApiSchema.optional(),
   // Spec 185: the effective maintenance flag of the task (the Today badge).
   maintenance: z.boolean(),
   mark: MarkApiSchema.nullable(),
@@ -453,6 +462,8 @@ const HomeApiSchema = z.strictObject({
       dueDate: DaySchema,
       // Spec 188: the planned value chip (the Home row may hide it).
       expensePlan: ExpensePlanSummaryApiSchema.nullable(),
+      // Spec 191: the goal of the day and what was logged (goal tasks only).
+      goal: OccurrenceGoalApiSchema.optional(),
       name: z.string(),
       ownerUserId: z.string().nullable(),
       // Spec 189: what marking the row earns (a family task with points on).
@@ -702,6 +713,8 @@ const OverdueItemApiSchema = z.strictObject({
   comments: OccurrenceCommentsApiSchema.optional(),
   dueDate: DaySchema,
   expensePlan: ExpensePlanSummaryApiSchema.nullable(),
+  // Spec 191: the goal of the day and what was logged (goal tasks only).
+  goal: OccurrenceGoalApiSchema.optional(),
   missedBy: z.enum(MissedBy).nullable(),
   missedOn: DaySchema.nullable(),
   override: OccurrenceOverrideApiSchema.nullable(),
@@ -818,7 +831,7 @@ const BalanceApiSchema = z.strictObject({
 // Spec 185: `nextDueDate` is the open date after the write, only for a task counting from the last time done.
 // Spec 186: `consumption` is what the write took out of the stock (empty when nothing was linked or the mark did not move to DONE);
 // `restored` is what DONE -> SKIPPED gave back.
-const MarkItemApiSchema = z.strictObject({
+export const MarkItemApiSchema = z.strictObject({
   // Spec 190: the comment written together with the mark.
   comment: CommentApiSchema.optional(),
   consumption: z.array(StockConsumptionApiSchema),
@@ -1002,6 +1015,8 @@ const HistoryDayApiSchema = z.strictObject({
   daysEarly: z.number().int().optional(),
   // Spec 185: only for a task counting from the last time done (null when on time).
   daysLate: z.number().int().nullable().optional(),
+  // Spec 191: the goal stored on the day and what was logged (goal tasks and days with entries only).
+  goal: OccurrenceGoalApiSchema.optional(),
   kind: z.enum(HistoryDayKind),
   mark: HistoryMarkApiSchema.nullable(),
   ownerUserId: z.string().nullable(),
@@ -1048,6 +1063,8 @@ const HistoryStatsApiSchema = z.strictObject({
 const TaskHistoryApiSchema = z.strictObject({
   countFrom: DaySchema,
   days: z.array(HistoryDayApiSchema),
+  // Spec 191: the 30 day chart of a goal task (absent for a task that never had a goal).
+  goalSeries: GoalSeriesApiSchema.optional(),
   month: z.string(),
   people: z.record(
     z.string(),

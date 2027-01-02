@@ -33,6 +33,14 @@ export enum RoutineErrorCode {
   DATE_OUT_OF_RANGE = 'DATE_OUT_OF_RANGE',
   DONE_ON_INVALID = 'DONE_ON_INVALID',
   FREQUENCY_INVALID = 'FREQUENCY_INVALID',
+  GOAL_DATE_NOT_ALLOWED = 'GOAL_DATE_NOT_ALLOWED',
+  GOAL_ENTRY_LIMIT = 'GOAL_ENTRY_LIMIT',
+  GOAL_ENTRY_NOT_FOUND = 'GOAL_ENTRY_NOT_FOUND',
+  GOAL_FREQUENCY_NOT_ALLOWED = 'GOAL_FREQUENCY_NOT_ALLOWED',
+  GOAL_INVALID = 'GOAL_INVALID',
+  GOAL_NOT_SET = 'GOAL_NOT_SET',
+  GOAL_PERSONAL_ONLY = 'GOAL_PERSONAL_ONLY',
+  GOAL_TASK_USE_ENTRIES = 'GOAL_TASK_USE_ENTRIES',
   ICON_NOT_FOUND = 'ICON_NOT_FOUND',
   LAST_DONE_INVALID = 'LAST_DONE_INVALID',
   MARK_DATE_NOT_DUE = 'MARK_DATE_NOT_DUE',
@@ -49,6 +57,7 @@ export enum RoutineErrorCode {
   NOTE_NOT_ALLOWED = 'NOTE_NOT_ALLOWED',
   NOTE_TOO_LONG = 'NOTE_TOO_LONG',
   OCCURRENCE_NOT_FOUND = 'OCCURRENCE_NOT_FOUND',
+  OCCURRENCE_SKIPPED = 'OCCURRENCE_SKIPPED',
   OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
   PERIOD_OUT_OF_RANGE = 'PERIOD_OUT_OF_RANGE',
   PERIOD_START_INVALID = 'PERIOD_START_INVALID',
@@ -107,6 +116,18 @@ export enum RoutineFrequencyKind {
   INTERVAL = 'INTERVAL',
   ONCE = 'ONCE',
   TIMES_PER_WEEK = 'TIMES_PER_WEEK',
+}
+// Spec 191: the unit of a daily quantity goal (integer units: GLASSES, ML, PAGES, STEPS, TIMES; the rest accept 2 decimals).
+export enum RoutineGoalUnit {
+  CUSTOM = 'CUSTOM',
+  GLASSES = 'GLASSES',
+  HOURS = 'HOURS',
+  KM = 'KM',
+  MINUTES = 'MINUTES',
+  ML = 'ML',
+  PAGES = 'PAGES',
+  STEPS = 'STEPS',
+  TIMES = 'TIMES',
 }
 export enum RoutineMarkStatus {
   DONE = 'DONE',
@@ -395,3 +416,12 @@ export const COMMENT_MAX_LINES = 10;
 export const COMMENT_DAYS_AHEAD = 182;
 export const COMMENT_PUSH_GROUP_MINUTES = 5;
 export const COMMENT_EXCERPT_MAX = 80;
+
+// Spec 191: daily quantity goals. Amount and step in (0, 100000], the total of a day up to 1,000,000, 100 entries per day, a 30 day
+// chart, quick chips are step x [1, 2, 3, 5], the custom unit label takes 1-20 characters.
+export const GOAL_MAX_AMOUNT = 100000;
+export const GOAL_MAX_TOTAL = 1000000;
+export const GOAL_ENTRIES_PER_DAY = 100;
+export const GOAL_CHART_DAYS = 30;
+export const GOAL_CHIP_MULTIPLIERS = [1, 2, 3, 5] as const;
+export const GOAL_UNIT_LABEL_MAX = 20;
