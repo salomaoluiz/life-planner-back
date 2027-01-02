@@ -27,10 +27,10 @@
   "GET /api/v1/notifications/preferences": {
     "indexes": null,
     "kind": "read",
-    "maxBytes": 1146,
+    "maxBytes": 1190,
     "maxQueries": 4,
     "p50Ms": 20,
-    "reason": "Spec 177 raise 950 -> 1000 bytes: the preferences payload gained the routine swap/request notice toggle (measured 994 B). Spec 183 raise 1107 -> 1146 bytes: the preferences payload gained the ROUTINE_REPORT toggle (measured 1146 B; flagged for owner review).",
+    "reason": "Spec 177 raise 950 -> 1000 bytes: the preferences payload gained the routine swap/request notice toggle (measured 994 B). Spec 183 raise 1107 -> 1146 bytes: the preferences payload gained the ROUTINE_REPORT toggle (measured 1146 B; flagged for owner review). Spec 189 raise 1146 -> 1190 bytes: the preferences payload gained the routine points toggles (measured 1185 B; flagged for owner review).",
     "scenario": ""
   },
   "GET /api/v1/notifications/summary-preview": {

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { RoutinePointsService } from '@api/routine/v1/routine-points.service';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
 import { RoutineTaskExpenseService } from '@api/routine/v1/routine-task-expense.service';
 import { RoutineTemplateService } from '@api/routine/v1/routine-template.service';
@@ -19,6 +20,7 @@ import { CreateSwapRequestUseCase } from '@routine/application/use-case/CreateSw
 import { DeleteRoutineTaskUseCase } from '@routine/application/use-case/DeleteRoutineTaskUseCase';
 import { DeleteRoutineUseCase } from '@routine/application/use-case/DeleteRoutineUseCase';
 import { DeleteTaskMarkUseCase } from '@routine/application/use-case/DeleteTaskMarkUseCase';
+import { GetPointsRequestsToAnswerUseCase } from '@routine/application/use-case/GetPointsRequestsToAnswerUseCase';
 import { GetRoutineBalanceUseCase } from '@routine/application/use-case/GetRoutineBalanceUseCase';
 import { GetRoutineByIdUseCase } from '@routine/application/use-case/GetRoutineByIdUseCase';
 import { GetRoutineDayUseCase } from '@routine/application/use-case/GetRoutineDayUseCase';
@@ -62,6 +64,7 @@ import {
   RoutineTimeKind,
   RoutineWeekPersonKind,
 } from '@routine/domain/enum';
+import { OwnerType } from '@shared/domain/entity/owner/OwnerEntity';
 import { Database } from '@shared/infra/db/Database';
 import { FindUsersByIdsUseCase } from '@user/application/use-case/FindUsersByIdsUseCase';
 
@@ -109,6 +112,8 @@ const spies = {
   users: jest.fn(),
   week: jest.fn(),
 };
+// Spec 189: what the reads need of the points (no family with points on by default) and the goal notice.
+const pointsSpies = { notifyGoalReached: jest.fn(), toAnswer: jest.fn() };
 const stockSpies = {
   applyMark: jest.fn(),
   facts: jest.fn(),
@@ -150,6 +155,8 @@ async function setup(): Promise<RoutineService> {
   spies.notificationUsers.mockResolvedValue([]);
   spies.mutes.mockResolvedValue(new Set());
   spies.countRows.mockResolvedValue({ byTask: {}, total: 0 });
+  pointsSpies.notifyGoalReached.mockResolvedValue(undefined);
+  pointsSpies.toAnswer.mockResolvedValue({ families: [], requestsToAnswer: 0 });
   stockSpies.applyMark.mockResolvedValue({ restored: null, results: [] });
   stockSpies.facts.mockResolvedValue(undefined);
   stockSpies.relink.mockResolvedValue([]);
@@ -220,6 +227,11 @@ async function setup(): Promise<RoutineService> {
       { provide: RoutineTaskExpenseService, useValue: expenseSpies },
       { provide: RoutineTemplateService, useValue: { createWithTasks: spies.templateCreate } },
       { provide: CountRoutineRowsUseCase, useValue: { execute: spies.countRows } },
+      { provide: GetPointsRequestsToAnswerUseCase, useValue: { execute: pointsSpies.toAnswer } },
+      {
+        provide: RoutinePointsService,
+        useValue: { notifyGoalReached: pointsSpies.notifyGoalReached },
+      },
     ],
   }).compile();
 
@@ -3159,5 +3171,164 @@ describe('RoutineService expense plan (spec 188)', () => {
     expect(expenseSpies.plansForTasks).toHaveBeenCalledWith(['task-1', 'task-2']);
     expect(day.items[0].expensePlan).toEqual({ currency: 'BRL', status: 'ACTIVE', value: 35_000 });
     expect(day.items[1].expensePlan).toBeNull();
+  });
+});
+
+// Spec 189: points on the occurrence reads and the goal-reached notice of a mark; the points read and notices are mocked.
+describe('RoutineService points (spec 189)', () => {
+  const familyRoutine = {
+    archived: false,
+    color: '#4F5BD5',
+    icon: 'clock-outline',
+    id: 'routine-1',
+    name: 'House',
+    ownerId: 'fam-1',
+    ownerType: 'FAMILY' as const,
+  };
+  const enabled = {
+    families: [
+      {
+        familyId: 'fam-1',
+        goal: { earned: 1240, points: 1500, reached: false, reward: 'Dinner out' },
+      },
+    ],
+    requestsToAnswer: 2,
+  };
+  function item(mark: unknown = null, ownerType: 'FAMILY' | 'USER' = 'FAMILY') {
+    return {
+      canRequest: false,
+      dueDate: '2026-12-21',
+      mark,
+      missedOn: null,
+      request: null,
+      state: 'PENDING',
+      task: dayTaskFixture({
+        id: 'task-1',
+        routine: {
+          ...familyRoutine,
+          ownerId: ownerType === 'FAMILY' ? 'fam-1' : 'user-1',
+          ownerType: ownerType as OwnerType,
+        },
+        weight: 3,
+      }),
+    };
+  }
+  function dayData(items: unknown[]) {
+    return {
+      date: '2026-12-21',
+      incomingRequests: 0,
+      items,
+      nobodyLeft: new Set(),
+      previous: [],
+      previousTotal: 0,
+      routines: new Map(),
+      summary: { done: 0, due: 0, maintenanceOverdue: 0, myOverdue: 0, skipped: 0 },
+      upcoming: [],
+      weekGoals: [],
+    };
+  }
+
+  it('SHOULD carry the predicted points of a family task WHEN the family has points on AND the badge count', async () => {
+    const service = await setup();
+
+    pointsSpies.toAnswer.mockResolvedValue(enabled);
+    spies.day.mockResolvedValue(
+      dayData([
+        item(),
+        item(null, 'USER'),
+        item({ markedAt: new Date(), points: 35, status: 'DONE' }),
+        item({ markedAt: new Date(), points: null, status: 'SKIPPED' }),
+      ]),
+    );
+
+    const day = await service.day('user-1', {});
+
+    expect(pointsSpies.toAnswer).toHaveBeenCalledTimes(1);
+    expect(day.items.map((row) => row.points)).toEqual([20, undefined, 35, undefined]);
+    expect(day.summary.pointsRequestsToAnswer).toBe(2);
+  });
+
+  it('SHOULD carry no points AND no badge field WHEN no family has points on', async () => {
+    const service = await setup();
+
+    spies.day.mockResolvedValue(dayData([item()]));
+
+    const day = await service.day('user-1', {});
+
+    expect(day.items[0]).not.toHaveProperty('points');
+    expect(day.summary).not.toHaveProperty('pointsRequestsToAnswer');
+  });
+
+  it('SHOULD answer the goal line AND the requests on the Home card only WHEN a family has points on', async () => {
+    const service = await setup();
+    const base = dayTaskFixture({ id: 'task-1', weight: 4 });
+    const pending = {
+      mark: null,
+      ownerUserId: 'user-1',
+      state: 'PENDING',
+      task: { ...base, routine: { ...familyRoutine } },
+      week: null,
+    };
+    const home = {
+      hasRoutines: true,
+      pending: [pending],
+      pendingTotal: 1,
+      summary: { done: 0, due: 1, incomingRequests: 0, myOverdue: 0, skipped: 0, tomorrowDue: 0 },
+      today: '2026-12-24',
+      weekGoals: [],
+      weekGoalsTotal: 0,
+    };
+
+    spies.home.mockResolvedValue(home);
+
+    expect(await service.home('user-1', {})).not.toHaveProperty('points');
+
+    pointsSpies.toAnswer.mockResolvedValue(enabled);
+
+    const result = await service.home('user-1', {});
+
+    expect(result.points).toEqual(enabled);
+    expect(result.pending[0].points).toBe(35);
+  });
+
+  it('SHOULD tell every member once in the transaction of the mark that crossed the goal', async () => {
+    const service = await setup();
+    const goalReached = {
+      earned: 1500,
+      familyId: 'fam-1',
+      goalPoints: 1500,
+      month: '2026-12',
+      reward: 'Dinner out',
+    };
+
+    spies.setMark.mockResolvedValue({
+      ...item({ doneById: 'user-1', markedAt: new Date(), points: 20, status: 'DONE' }),
+      goalReached,
+      previousMark: null,
+      stock: noStock,
+    });
+
+    const result = await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+
+    expect(pointsSpies.notifyGoalReached).toHaveBeenCalledTimes(1);
+    expect(pointsSpies.notifyGoalReached).toHaveBeenCalledWith(
+      'user-1',
+      goalReached,
+      expect.any(Date),
+    );
+    expect(result.item.points).toBe(20);
+  });
+
+  it('SHOULD NOT send a goal notice WHEN the mark did not cross it', async () => {
+    const service = await setup();
+
+    spies.setMark.mockResolvedValue({
+      ...item({ doneById: 'user-1', markedAt: new Date(), points: 20, status: 'DONE' }),
+      previousMark: null,
+      stock: noStock,
+    });
+    await service.setMark('user-1', 'task-1', '2026-12-21', { status: 'DONE' });
+
+    expect(pointsSpies.notifyGoalReached).not.toHaveBeenCalled();
   });
 });

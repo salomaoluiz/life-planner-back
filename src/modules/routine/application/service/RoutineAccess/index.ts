@@ -1,4 +1,9 @@
-import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 
 import { hasOwnerAccess, OwnerAccess } from '@routine/domain/entity/OwnerAccess';
 import { RoutineEntity } from '@routine/domain/entity/RoutineEntity';
@@ -10,6 +15,8 @@ import { ARCHIVED_FAMILY_MESSAGE } from '@shared/domain/error/FamilyArchived';
 
 // Spec 176-177: a stale write (spec 184: and a template name that exists) (the assignees, a swap request that changed) is a 409, every other rule is a 422.
 const CONFLICT_CODES: RoutineErrorCode[] = [
+  RoutineErrorCode.REDEMPTION_NOT_OPEN,
+  RoutineErrorCode.REWARD_NAME_TAKEN,
   RoutineErrorCode.ROOM_NAME_TAKEN,
   RoutineErrorCode.ROUTINE_TEMPLATE_NAME_TAKEN,
   RoutineErrorCode.SWAP_REQUEST_NOT_OPEN,
@@ -20,7 +27,7 @@ const CONFLICT_CODES: RoutineErrorCode[] = [
 export function routineRefusal(
   code: string,
   message: string,
-  details?: Record<string, string>,
+  details?: Record<string, number | string>,
 ): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code,
@@ -46,6 +53,15 @@ export async function withRoutineErrors<T>(work: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof RoutineError) {
       // Spec 176: a stale write is a 409, every other rule is a 422.
+      // Spec 189: answering your own reward request is a 403.
+      if (error.code === RoutineErrorCode.NOT_ALLOWED_OWN_REQUEST) {
+        throw new ForbiddenException({
+          code: error.code,
+          message: error.message,
+          statusCode: 403,
+        });
+      }
+
       if (CONFLICT_CODES.includes(error.code)) {
         throw new ConflictException({
           code: error.code,

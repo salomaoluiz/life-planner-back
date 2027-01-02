@@ -7,6 +7,8 @@ import { RoutineExpenseController } from '@api/routine/v1/routine-expense.contro
 import { RoutineExpenseService } from '@api/routine/v1/routine-expense.service';
 import { RoutineMarkController } from '@api/routine/v1/routine-mark.controller';
 import { RoutineNoticeController } from '@api/routine/v1/routine-notice.controller';
+import { RoutinePointsController } from '@api/routine/v1/routine-points.controller';
+import { RoutinePointsService } from '@api/routine/v1/routine-points.service';
 import { RoutineRoomController } from '@api/routine/v1/routine-room.controller';
 import { RoutineRoomService } from '@api/routine/v1/routine-room.service';
 import { RoutineStockService } from '@api/routine/v1/routine-stock.service';
@@ -31,6 +33,8 @@ import { UserModule } from '@user/user.module';
   // The notice, swap, balance, mark and task controllers first: `routines/notices/today`, `routines/:id/notices`,
   // `routines/swap-requests`, `routines/swap-options`, `routines/balance`, `routines/day`, `routines/week`,
   // `routines/overdue`, `routines/report`, `routines/report/person/:userKey` and `routines/tasks/:taskId` are never read as `routines/:id`.
+  // Spec 189: the points controller is before `RoutineController` too, so `routines/points[...]`, `routines/rewards[...]` and
+  // `routines/redemptions/:id/...` are never read as `routines/:id`.
   // Spec 187: the expense controller is before `RoutineController`, so `routines/:id/expenses[...]` and `routines/:id/expense-links/:rowId`
   // are never read as `routines/:id`.
   controllers: [
@@ -38,6 +42,7 @@ import { UserModule } from '@user/user.module';
     RoutineTemplateController,
     RoutineNoticeController,
     RoutineSwapController,
+    RoutinePointsController,
     RoutineBalanceController,
     RoutineMarkController,
     RoutineTaskController,
@@ -57,6 +62,7 @@ import { UserModule } from '@user/user.module';
   providers: [
     RoutineContextService,
     RoutineExpenseService,
+    RoutinePointsService,
     RoutineRoomService,
     RoutineService,
     RoutineStockService,

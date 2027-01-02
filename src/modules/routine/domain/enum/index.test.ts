@@ -19,7 +19,9 @@ import {
   ROUTINE_NOTICES_DAYS_AHEAD,
   ROUTINE_NOTICES_UPCOMING_MAX,
   ROUTINE_OVERDUE_PUSH_MINUTES,
+  ROUTINE_POINTS_BY_WEIGHT,
   ROUTINE_REMINDER_WINDOW_MINUTES,
+  ROUTINE_REWARD_LIMITS,
   ROUTINE_ROOM_LIMITS,
   ROUTINE_STOCK_LINK_LIMIT,
   ROUTINE_STOCK_LOW_TIMES,
@@ -32,6 +34,7 @@ import {
   RoutineErrorCode,
   RoutineFrequencyKind,
   RoutineMarkStatus,
+  RoutineRedemptionStatus,
   RoutineRotationUnit,
   RoutineScheduleMode,
   RoutineSkipReasonKey,
@@ -78,11 +81,18 @@ describe('routine enums', () => {
         'MARK_NOT_LATEST',
         'MESSAGE_TOO_LONG',
         'MONTH_OUT_OF_RANGE',
+        'NOT_ALLOWED_OWN_REQUEST',
+        'NOT_ENOUGH_POINTS',
         'NOTE_NOT_ALLOWED',
         'NOTE_TOO_LONG',
         'OWNER_NOT_MEMBER',
         'PERIOD_OUT_OF_RANGE',
         'PERIOD_START_INVALID',
+        'POINTS_DISABLED',
+        'REDEMPTION_NOT_OPEN',
+        'REWARD_ARCHIVED',
+        'REWARD_LIMIT',
+        'REWARD_NAME_TAKEN',
         'ROTATION_MEMBER_DUPLICATED',
         'ROTATION_MEMBER_NOT_MEMBER',
         'ROTATION_MEMBERS_COUNT',
@@ -247,5 +257,16 @@ describe('spec 186 constants', () => {
     ]) {
       expect(RoutineErrorCode[code as keyof typeof RoutineErrorCode]).toBe(code);
     }
+  });
+
+  it('SHOULD keep the points constants AND the redemption statuses of spec 189', () => {
+    expect(ROUTINE_POINTS_BY_WEIGHT).toEqual({ 1: 5, 2: 10, 3: 20, 4: 35, 5: 50 });
+    expect(Object.values(RoutineRedemptionStatus).sort()).toEqual([
+      'CANCELLED',
+      'CONFIRMED',
+      'REFUSED',
+      'REQUESTED',
+    ]);
+    expect(ROUTINE_REWARD_LIMITS).toMatchObject({ active: 50, nameLength: 60, pointsMax: 100_000 });
   });
 });

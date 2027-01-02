@@ -141,6 +141,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
     groups: {
       ROUTINE: [
         'ROUTINE_SWAP',
+        'ROUTINE_POINTS',
         'ROUTINE_REMINDER',
         'ROUTINE_DAY',
         'ROUTINE_ALERT',
@@ -171,6 +172,7 @@ it('SHOULD answer the preferences with times, the type switches AND only ACTIVE 
       MARKET_DATA_SOURCE: true,
       ROUTINE_ALERT: true,
       ROUTINE_DAY: true,
+      ROUTINE_POINTS: true,
       ROUTINE_REMINDER: true,
       ROUTINE_REPORT: true,
       ROUTINE_SWAP: true,

@@ -692,4 +692,144 @@ describe('SetTaskMarkUseCase stock consumption plan (spec 186)', () => {
 
     expect(result.stock).toMatchObject({ consumes: [], gestureId: null, links: [] });
   });
+
+  // Spec 189: points on the mark.
+  describe('points (spec 189)', () => {
+    const familyRoutine = routineFixture({ owner: OwnerType.FAMILY, ownerId: 'fam-1' });
+    const on = { enabled: true, goalPoints: null, goalReachedMonth: null, goalReward: null };
+
+    beforeEach(() => {
+      loadMemberIds.mockResolvedValue(['user-1', 'user-2']);
+    });
+
+    const goal = {
+      enabled: true,
+      goalPoints: 1500,
+      goalReachedMonth: null,
+      goalReward: 'Dinner out',
+    };
+
+    function pointsOf(): unknown {
+      return tx.upsert.mock.calls[tx.upsert.mock.calls.length - 1]?.[0].points;
+    }
+
+    it('SHOULD store no points while the family has points off AND for a personal routine', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(null);
+      tx.findPointsSettings.mockResolvedValue({ ...on, enabled: false });
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(pointsOf()).toBeNull();
+
+      found(taskFixture({ ...daily, weight: 3 }));
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(pointsOf()).toBeNull();
+      expect(tx.findPointsSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('SHOULD store 20 for a Medium family task to the doer AND 5/10/35/50 for the other weights', async () => {
+      tx.find.mockResolvedValue(null);
+      tx.findPointsSettings.mockResolvedValue(on);
+
+      for (const [weight, expected] of [
+        [1, 5],
+        [2, 10],
+        [3, 20],
+        [4, 35],
+        [5, 50],
+      ]) {
+        found(taskFixture({ ...daily, weight }), familyRoutine);
+        await setup.execute({ ...base, status: 'DONE' });
+
+        expect(pointsOf()).toBe(expected);
+      }
+    });
+
+    it('SHOULD give the points to the member the mark is made by', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(null);
+      tx.findPointsSettings.mockResolvedValue(on);
+      await setup.execute({ ...base, doneById: 'user-2', status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ doneById: 'user-2', points: 20 }),
+      );
+    });
+
+    it('SHOULD keep the stored points on a DONE written again AND after the weight changed', async () => {
+      found(taskFixture({ ...daily, weight: 5 }), familyRoutine);
+      tx.find.mockResolvedValue(markFixture({ doneById: 'user-1', points: 20, weight: 3 }));
+      tx.findPointsSettings.mockResolvedValue(on);
+      await setup.execute({ ...base, doneById: 'user-2', status: 'DONE' });
+
+      expect(tx.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ doneById: 'user-2', points: 20 }),
+      );
+    });
+
+    it('SHOULD NOT earn on a DONE written again WHEN the first one was written with points off', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(markFixture({ points: null }));
+      tx.findPointsSettings.mockResolvedValue(on);
+      await setup.execute({ ...base, status: 'DONE' });
+
+      expect(pointsOf()).toBeNull();
+    });
+
+    it('SHOULD remove the points WHEN a DONE becomes SKIPPED', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(markFixture({ points: 20 }));
+      await setup.execute({
+        ...base,
+        skipReasonKey: RoutineSkipReasonKey.NO_TIME,
+        status: 'SKIPPED',
+      });
+
+      expect(pointsOf()).toBeNull();
+      expect(tx.findPointsSettings).not.toHaveBeenCalled();
+    });
+
+    it('SHOULD report the goal WHEN a mark of 20 takes the family from 1,480 to 1,500', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(null);
+      tx.findPointsSettings.mockResolvedValue(goal);
+      tx.sumFamilyPointsInMonth.mockResolvedValue(1480);
+
+      const result = await setup.execute({ ...base, status: 'DONE' });
+
+      expect(result.goalReached).toEqual({
+        earned: 1500,
+        familyId: 'fam-1',
+        goalPoints: 1500,
+        month: '2026-12',
+        reward: 'Dinner out',
+      });
+      expect(tx.sumFamilyPointsInMonth).toHaveBeenCalledWith('fam-1', '2026-12', {
+        dueDate: '2026-12-21',
+        taskId: 'task-1',
+      });
+      expect(tx.markGoalReached).toHaveBeenCalledWith('fam-1', '2026-12');
+    });
+
+    it('SHOULD report nothing WHEN the goal is not reached OR the month was already reached OR the write lost the race', async () => {
+      found(taskFixture({ ...daily, weight: 3 }), familyRoutine);
+      tx.find.mockResolvedValue(null);
+      tx.findPointsSettings.mockResolvedValue(goal);
+      tx.sumFamilyPointsInMonth.mockResolvedValue(1400);
+
+      expect((await setup.execute({ ...base, status: 'DONE' })).goalReached).toBeUndefined();
+
+      tx.sumFamilyPointsInMonth.mockResolvedValue(1480);
+      tx.findPointsSettings.mockResolvedValue({ ...goal, goalReachedMonth: '2026-12' });
+
+      expect((await setup.execute({ ...base, status: 'DONE' })).goalReached).toBeUndefined();
+      expect(tx.markGoalReached).not.toHaveBeenCalled();
+
+      tx.findPointsSettings.mockResolvedValue(goal);
+      tx.markGoalReached.mockResolvedValue(false);
+
+      expect((await setup.execute({ ...base, status: 'DONE' })).goalReached).toBeUndefined();
+    });
+  });
 });

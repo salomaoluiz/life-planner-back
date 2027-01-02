@@ -17,7 +17,7 @@ interface Delegate {
   }): Promise<Record<string, string>[]>;
 }
 interface EntityLookup {
-  idField: 'asset_id' | 'id' | 'trip_id';
+  idField: 'asset_id' | 'family_id' | 'id' | 'trip_id';
   model: string;
 }
 
@@ -56,6 +56,9 @@ export const ENTITY_LOOKUP: Record<ActivityEntry['entity_type'], EntityLookup | 
   OPERATION: tx('investmentOperation'),
   RECURRENCE: tx('financialRecurrence'),
   ROUTINE: tx('routine'),
+  ROUTINE_POINTS_SETTINGS: { idField: 'family_id', model: 'routinePointsSettings' },
+  ROUTINE_REWARD: tx('routineReward'),
+  ROUTINE_REWARD_REDEMPTION: tx('routineRewardRedemption'),
   ROUTINE_ROOM: tx('routineRoom'),
   ROUTINE_SWAP_REQUEST: tx('routineSwapRequest'),
   ROUTINE_TASK: tx('routineTask'),

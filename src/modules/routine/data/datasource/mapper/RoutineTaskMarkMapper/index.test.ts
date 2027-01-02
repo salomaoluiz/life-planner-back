@@ -19,6 +19,7 @@ describe('RoutineTaskMarkMapper', () => {
         marked_at: at,
         marked_by_id: 'u2',
         note: 'Filter was dirty',
+        points: null,
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
@@ -37,6 +38,7 @@ describe('RoutineTaskMarkMapper', () => {
       markedAt: at,
       markedById: 'u2',
       note: 'Filter was dirty',
+      points: null,
       skipReason: null,
       skipReasonKey: null,
       status: 'DONE',
@@ -69,6 +71,7 @@ describe('RoutineTaskMarkMapper', () => {
       marked_at: at,
       marked_by_id: 'u1',
       note: null,
+      points: null,
       skip_reason: 'later',
       skip_reason_key: 'NO_TIME',
       status: 'SKIPPED',
@@ -88,6 +91,7 @@ describe('RoutineTaskMarkMapper', () => {
         marked_at: at,
         marked_by_id: null,
         note: null,
+        points: null,
         skip_reason: null,
         skip_reason_key: null,
         status: 'DONE',
@@ -138,6 +142,22 @@ describe('RoutineTaskMarkMapper', () => {
     expect(toMarkData({ ...write, stockGestureId: null }).stock_gesture_id).toBeNull();
   });
 
+  it('SHOULD always write the points of a replace AND clear them WHEN the write has none (spec 189)', () => {
+    const write = {
+      markedAt: at,
+      markedById: 'u1',
+      skipReason: null,
+      skipReasonKey: null,
+      status: 'DONE',
+      taskId: 't1',
+      turnUserId: null,
+      weight: 3,
+    } as RoutineMarkWrite;
+
+    expect(toMarkData({ ...write, points: 20 }).points).toBe(20);
+    expect(toMarkData(write).points).toBeNull();
+  });
+
   it('SHOULD map the stock gesture of a row', () => {
     const row = {
       created_at: at,
@@ -173,6 +193,7 @@ describe('RoutineTaskMarkMapper', () => {
       marked_at: at,
       marked_by_id: 'u1',
       note: null,
+      points: null,
       skip_reason: null,
       skip_reason_key: null,
       status: RoutineMarkStatus.DONE,
@@ -200,6 +221,7 @@ describe('RoutineTaskMarkMapper expense row (spec 188)', () => {
       marked_at: at,
       marked_by_id: 'u1',
       note: null,
+      points: null,
       skip_reason: null,
       skip_reason_key: null,
       status: 'DONE',

@@ -21,6 +21,7 @@ import { RemoveFamilyAccountFavoritesUseCase } from '@finance/application/use-ca
 import { RemoveFamilyFromCategoryScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromCategoryScopesUseCase';
 import { RemoveFamilyFromTagScopesUseCase } from '@finance/application/use-case/RemoveFamilyFromTagScopesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { DeleteRoutinePointsByFamilyUseCase } from '@routine/application/use-case/DeleteRoutinePointsByFamilyUseCase';
 import { DeleteRoutinesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutinesByOwnerUseCase';
 import { DeleteRoutineTemplatesByOwnerUseCase } from '@routine/application/use-case/DeleteRoutineTemplatesByOwnerUseCase';
 import { DeleteChecklistTemplatesByOwnerUseCase } from '@travel/application/use-case/DeleteChecklistTemplatesByOwnerUseCase';
@@ -58,6 +59,7 @@ const deleteApiTokensMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteFinanceDataMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteTripsMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteRoutinesMock = { execute: jest.fn().mockResolvedValue(0) };
+const deleteRoutinePointsMock = { execute: jest.fn().mockResolvedValue(undefined) };
 const deleteRoutineTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deletePlaceCategoriesMock = { execute: jest.fn().mockResolvedValue(0) };
 const deleteChecklistTemplatesMock = { execute: jest.fn().mockResolvedValue(0) };
@@ -113,6 +115,7 @@ beforeEach(async () => {
       { provide: DeleteFinanceDataByOwnerUseCase, useValue: deleteFinanceDataMock },
       { provide: DeleteTripsByOwnerUseCase, useValue: deleteTripsMock },
       { provide: DeleteRoutinesByOwnerUseCase, useValue: deleteRoutinesMock },
+      { provide: DeleteRoutinePointsByFamilyUseCase, useValue: deleteRoutinePointsMock },
       { provide: DeleteRoutineTemplatesByOwnerUseCase, useValue: deleteRoutineTemplatesMock },
       { provide: TriggerTripAttachmentSweepUseCase, useValue: { execute: jest.fn() } },
       { provide: DeletePlaceCategoriesByOwnerUseCase, useValue: deletePlaceCategoriesMock },
@@ -149,6 +152,7 @@ const mocks = {
   deleteFinanceData: deleteFinanceDataMock,
   deletePackingTemplates: deletePackingTemplatesMock,
   deletePlaceCategories: deletePlaceCategoriesMock,
+  deleteRoutinePoints: deleteRoutinePointsMock,
   deleteRoutines: deleteRoutinesMock,
   deleteRoutineTemplates: deleteRoutineTemplatesMock,
   deleteTrips: deleteTripsMock,

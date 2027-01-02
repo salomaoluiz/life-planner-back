@@ -21,6 +21,7 @@ import { UnlinkUserRowsFromFamilyRoutinesUseCase } from '@finance/application/us
 import { UnlinkUserRowsFromFamilyTripsUseCase } from '@finance/application/use-case/UnlinkUserRowsFromFamilyTripsUseCase';
 import { GetNotificationPreferencesUseCase } from '@notification/application/use-case/GetNotificationPreferencesUseCase';
 import { RemoveFamilyNotificationsUseCase } from '@notification/application/use-case/RemoveFamilyNotificationsUseCase';
+import { CancelMemberRedemptionsUseCase } from '@routine/application/use-case/CancelMemberRedemptionsUseCase';
 import { RemoveRoutineAssigneesByMemberUseCase } from '@routine/application/use-case/RemoveRoutineAssigneesByMemberUseCase';
 import { clockIn, resolveTimeZone } from '@routine/domain/service/LocalDay';
 import { Database } from '@shared/infra/db/Database';
@@ -64,6 +65,7 @@ export class FamilyMemberService {
     private readonly unlinkUserRowsFromFamilyTripsUseCase: UnlinkUserRowsFromFamilyTripsUseCase,
     private readonly unlinkUserRowsFromFamilyRoutinesUseCase: UnlinkUserRowsFromFamilyRoutinesUseCase,
     private readonly removeRoutineAssigneesByMemberUseCase: RemoveRoutineAssigneesByMemberUseCase,
+    private readonly cancelMemberRedemptionsUseCase: CancelMemberRedemptionsUseCase,
     private readonly removeFamilyNotificationsUseCase: RemoveFamilyNotificationsUseCase,
     private readonly findUserByIdUseCase: FindUserByIdUseCase,
     private readonly findUsersByIdsUseCase: FindUsersByIdsUseCase,
@@ -136,13 +138,18 @@ export class FamilyMemberService {
       // Spec 177 FR 18: the swap requests, dismissals and overrides of the leaver go with them, in ONE transaction.
       const leaverId = removed.userId;
 
-      await this.db.runInTransaction(async () =>
-        this.removeRoutineAssigneesByMemberUseCase.execute({
+      // Spec 189 section 4: their open reward requests are cancelled (MEMBER_LEFT) in the same transaction.
+      await this.db.runInTransaction(async () => {
+        await this.removeRoutineAssigneesByMemberUseCase.execute({
           familyId: removed.familyId,
           today: clockIn(resolveTimeZone(preferences.timeZone), new Date()).today,
           userId: leaverId,
-        }),
-      );
+        });
+        await this.cancelMemberRedemptionsUseCase.execute({
+          familyId: removed.familyId,
+          userId: leaverId,
+        });
+      });
     }
   }
 

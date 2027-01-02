@@ -25,13 +25,14 @@ import {
   RoutineTimeKind,
 } from '@routine/domain/enum';
 import { DoneWeightRow, RoutineMarkWrite } from '@routine/domain/repository';
+import { nextMonthStart } from '@routine/domain/service/RoutinePointsGoal';
 import { Database } from '@shared/infra/db/Database';
 
 type Tx = Prisma.TransactionClient;
 
 // Spec 185: the raw statements list the columns of `routine_task_marks` explicitly so the UNION branches line up.
 const MARK_COLUMNS = Prisma.raw(
-  'm."id", m."task_id", m."due_date", m."status", m."done_by_id", m."marked_by_id", m."turn_user_id", m."marked_at", m."done_on", m."skip_reason_key", m."skip_reason", m."weight", m."note", m."stock_gesture_id", m."expense_row_id", m."created_at", m."updated_at"',
+  'm."id", m."task_id", m."due_date", m."status", m."done_by_id", m."marked_by_id", m."turn_user_id", m."marked_at", m."done_on", m."skip_reason_key", m."skip_reason", m."weight", m."note", m."stock_gesture_id", m."expense_row_id", m."points", m."created_at", m."updated_at"',
 );
 // The marks of the task on or after its rotation anchor (0 without a rotation): what `RotationTurn` needs for a floating task.
 function closedSinceRotation(alias: string): Prisma.Sql {
@@ -148,11 +149,39 @@ function unitOf(tx: Tx): IMarkUnitDatasource {
         orderBy: { due_date: 'desc' },
         where: { due_date: { lt: toDay(dueDate) }, task_id: taskId },
       }),
+    // Spec 189: the switch and the goal of the family (ONE read of the settings row; no row = off).
+    findPointsSettings: async (familyId) =>
+      tx.routinePointsSettings.findUnique({
+        select: { enabled: true, goal_points: true, goal_reached_month: true, goal_reward: true },
+        where: { family_id: familyId },
+      }),
+    // Spec 189 FR 19: the push goes once per month, so the row changes only when another month (or none) was stored.
+    markGoalReached: async (familyId, month) => {
+      const changed = await tx.$executeRaw`UPDATE "routine_points_settings"
+        SET "goal_reached_month" = ${month}, "updated_at" = now()
+        WHERE "family_id" = ${familyId} AND "goal_reached_month" IS DISTINCT FROM ${month}`;
+
+      return changed > 0;
+    },
     setExpenseRow: async (taskId, dueDate, expenseRowId) => {
       await tx.routineTaskMark.updateMany({
         data: { expense_row_id: expenseRowId },
         where: { due_date: toDay(dueDate), task_id: taskId },
       });
+    },
+    // Spec 189 FR 18: what everybody in the family earned in the month, the replaced mark not counted.
+    sumFamilyPointsInMonth: async (familyId, month, except) => {
+      const rows = await tx.$queryRaw<{ total: number }[]>(Prisma.sql`
+        SELECT COALESCE(SUM(m."points"), 0)::int AS "total"
+        FROM "routine_task_marks" m
+        JOIN "routine_tasks" t ON t."id" = m."task_id"
+        JOIN "routines" r ON r."id" = t."routine_id"
+        WHERE r."owner" = 'FAMILY'::"OwnerType" AND r."owner_id" = ${familyId}
+          AND m."points" IS NOT NULL
+          AND m."done_on" >= ${`${month}-01`}::date AND m."done_on" < ${nextMonthStart(month)}::date
+          AND NOT (m."task_id" = ${except.taskId} AND m."due_date" = ${except.dueDate}::date)`);
+
+      return rows[0]?.total ?? 0;
     },
     upsert: async (write: RoutineMarkWrite) =>
       tx.routineTaskMark.upsert({

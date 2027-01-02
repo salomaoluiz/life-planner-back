@@ -31,6 +31,7 @@ export function markFixture(overrides: Partial<RoutineTaskMarkEntity> = {}): Rou
     markedAt: new Date('2026-12-21T12:00:00.000Z'),
     markedById: 'user-1',
     note: null,
+    points: null,
     skipReason: null,
     skipReasonKey: null,
     status: RoutineMarkStatus.DONE,

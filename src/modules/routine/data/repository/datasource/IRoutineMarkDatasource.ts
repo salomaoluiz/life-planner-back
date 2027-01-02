@@ -42,8 +42,20 @@ export interface IMarkUnitDatasource {
     taskId: string,
     dueDates: string[],
   ): Promise<Prisma.RoutineTaskTurnOverrideGetPayload<object>[]>;
+  findPointsSettings(
+    familyId: string,
+  ): Promise<null | Pick<
+    Prisma.RoutinePointsSettingsGetPayload<object>,
+    'enabled' | 'goal_points' | 'goal_reached_month' | 'goal_reward'
+  >>;
   latest(taskId: string): Promise<FloatingMarkRow | null>;
+  markGoalReached(familyId: string, month: string): Promise<boolean>;
   previousTo(taskId: string, dueDate: string): Promise<MarkRow | null>;
+  sumFamilyPointsInMonth(
+    familyId: string,
+    month: string,
+    except: { dueDate: string; taskId: string },
+  ): Promise<number>;
   // Spec 188: the row a DONE mark created (null clears it).
   setExpenseRow(taskId: string, dueDate: string, expenseRowId: null | string): Promise<void>;
   upsert(write: RoutineMarkWrite): Promise<MarkRow>;

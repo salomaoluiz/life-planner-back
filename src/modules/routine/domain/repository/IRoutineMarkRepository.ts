@@ -117,6 +117,21 @@ export interface MarkTx {
   findOverride(taskId: string, dueDate: string): Promise<null | RoutineTurnOverride>;
   // Spec 179: the overrides of the task on those dates, ONE read.
   findOverrides(taskId: string, dueDates: string[]): Promise<RoutineTurnOverride[]>;
+  // Spec 189: the points goal of the family and whether points are on (ONE read of the settings row; null without a row).
+  findPointsSettings(familyId: string): Promise<{
+    enabled: boolean;
+    goalPoints: null | number;
+    goalReachedMonth: null | string;
+    goalReward: null | string;
+  } | null>;
+  // Spec 189: conditional UPDATE; true when the family's `goal_reached_month` changed to `month` (the push goes once).
+  markGoalReached(familyId: string, month: string): Promise<boolean>;
+  // Spec 189: the points earned by everyone in the family in `month` (`YYYY-MM`), the mark of `exceptTaskId` on `exceptDueDate` excluded.
+  sumFamilyPointsInMonth(
+    familyId: string,
+    month: string,
+    except: { dueDate: string; taskId: string },
+  ): Promise<number>;
   // Spec 188: stores (or clears) the finance row a DONE mark created.
   setExpenseRow(taskId: string, dueDate: string, expenseRowId: null | string): Promise<void>;
   upsert(write: RoutineMarkWrite): Promise<RoutineTaskMarkEntity>;
@@ -132,6 +147,8 @@ export interface RoutineMarkWrite {
   markedById: string;
   // Spec 185: optional note of a DONE mark; absent or null stores no note.
   note?: null | string;
+  // Spec 189: the points the mark earns its `doneById` (table 5/10/20/35/50); null = none (off, personal, SKIPPED).
+  points?: null | number;
   skipReason: null | string;
   skipReasonKey: null | RoutineSkipReasonKey;
   status: RoutineMarkStatus;

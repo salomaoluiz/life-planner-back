@@ -3,6 +3,16 @@
 All notable changes to this project are documented here, newest first.
 Format: [Keep a Changelog](https://keepachangelog.com).
 
+## [9.52.0] - 2027-01-02
+
+### Added
+
+- A per-family, opt-in "points and rewards" game between adults (spec 189): while it is on, each `DONE` mark of a family task earns points to the person who did it (weight 1 to 5 = 5, 10, 20, 35, 50, stored on the mark so a later weight change never rewrites them); undo or skip takes them back and personal routines never earn.
+- Each member has a balance, a reserved amount and an available amount (the balance may go negative); the family has rewards, a member asks for one and another member confirms or refuses it (`POINTS_DISABLED`, `NOT_ENOUGH_POINTS { available }`, `REWARD_NAME_TAKEN`, `REWARD_LIMIT`, `REDEMPTION_NOT_OPEN`, `NOT_ALLOWED_OWN_REQUEST`); requests run under a lock of the family, so two requests cannot overspend.
+- A monthly family goal that repeats until changed, with one push per month when it is reached; the new `ROUTINE_POINTS` push (on by default) covers requests, answers and the goal.
+- New routes `GET /routines/points`, `GET /routines/points/ledger`, `PUT /routines/points/settings`, `PUT|DELETE /routines/points/goal`, `POST|PATCH|DELETE /routines/rewards`, `POST /routines/rewards/:id/redemptions` and `POST /routines/redemptions/:id/confirm|refuse|cancel`; the mark answer and the day, week, overdue and Home reads carry `points`, the day read `summary.pointsRequestsToAnswer` and Home the goal line.
+- A member who leaves has their open requests cancelled (`MEMBER_LEFT`); deleting a family purges its points data and deleting an account drops the open requests and keeps the closed ones with their name snapshots.
+
 ## [9.51.0] - 2027-01-01
 
 ### Added

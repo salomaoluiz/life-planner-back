@@ -57,6 +57,12 @@ export interface NotificationSnapshot {
   theirsName?: string;
   when?: string;
   yoursName?: string;
+  // Spec 189 FR 25: what a routine points notice shows (the text is composed when it is created, in the recipient's locale).
+  goalMonth?: string;
+  pointsEvent?: 'CONFIRMED' | 'GOAL_REACHED' | 'REFUSED' | 'REQUEST';
+  pointsValue?: number;
+  refuseReason?: string;
+  rewardName?: string;
   // Spec 180: what a routine notice shows without reading the routine again (the push text is composed when it is created,
   // the center renders from these fields in the app language). `labels` and `more` carry the task names (with the time of an
   // exact-time one) of a summary line, `count` the tasks of the line or of a grouped push, `timed` how many have a time.

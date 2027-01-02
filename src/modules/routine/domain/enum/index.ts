@@ -39,11 +39,18 @@ export enum RoutineErrorCode {
   MARK_NOT_LATEST = 'MARK_NOT_LATEST',
   MESSAGE_TOO_LONG = 'MESSAGE_TOO_LONG',
   MONTH_OUT_OF_RANGE = 'MONTH_OUT_OF_RANGE',
+  NOT_ALLOWED_OWN_REQUEST = 'NOT_ALLOWED_OWN_REQUEST',
+  NOT_ENOUGH_POINTS = 'NOT_ENOUGH_POINTS',
   NOTE_NOT_ALLOWED = 'NOTE_NOT_ALLOWED',
   NOTE_TOO_LONG = 'NOTE_TOO_LONG',
   OWNER_NOT_MEMBER = 'OWNER_NOT_MEMBER',
   PERIOD_OUT_OF_RANGE = 'PERIOD_OUT_OF_RANGE',
   PERIOD_START_INVALID = 'PERIOD_START_INVALID',
+  POINTS_DISABLED = 'POINTS_DISABLED',
+  REDEMPTION_NOT_OPEN = 'REDEMPTION_NOT_OPEN',
+  REWARD_ARCHIVED = 'REWARD_ARCHIVED',
+  REWARD_LIMIT = 'REWARD_LIMIT',
+  REWARD_NAME_TAKEN = 'REWARD_NAME_TAKEN',
   ROOM_LIMIT = 'ROOM_LIMIT',
   ROOM_NAME_TAKEN = 'ROOM_NAME_TAKEN',
   ROOM_NOT_IN_OWNER = 'ROOM_NOT_IN_OWNER',
@@ -98,6 +105,16 @@ export enum RoutineFrequencyKind {
 export enum RoutineMarkStatus {
   DONE = 'DONE',
   SKIPPED = 'SKIPPED',
+}
+// Spec 189: the states of a reward request and why a request was closed without an answer.
+export enum RoutineRedemptionResolution {
+  MEMBER_LEFT = 'MEMBER_LEFT',
+}
+export enum RoutineRedemptionStatus {
+  CANCELLED = 'CANCELLED',
+  CONFIRMED = 'CONFIRMED',
+  REFUSED = 'REFUSED',
+  REQUESTED = 'REQUESTED',
 }
 export enum RoutineRotationUnit {
   MONTH = 'MONTH',
@@ -342,3 +359,24 @@ export const ROUTINE_STOCK_MAX_QUANTITY = 1_000_000;
 // Why a linked item was not consumed by a mark: the person turned it off, the link unit differs from the item unit (paused) or the
 // item no longer exists.
 export type ConsumptionSkipReason = 'MISSING' | 'PAUSED' | 'USER';
+
+// Spec 189: points and rewards between adults. The fixed table by task weight, the limits of rewards, the goal, the note and
+// the ledger (pages of 50, up to 24 months back).
+export const ROUTINE_POINTS_BY_WEIGHT = { 1: 5, 2: 10, 3: 20, 4: 35, 5: 50 } as const;
+export const ROUTINE_POINTS_VALUES = [5, 10, 20, 35, 50] as const;
+export const ROUTINE_REWARD_LIMITS = {
+  active: 50,
+  descriptionLength: 200,
+  nameLength: 60,
+  pointsMax: 100_000,
+  pointsMin: 1,
+} as const;
+export const ROUTINE_POINTS_GOAL_LIMITS = {
+  pointsMax: 1_000_000,
+  pointsMin: 1,
+  rewardLength: 80,
+} as const;
+export const ROUTINE_REDEMPTION_TEXT_MAX = 200;
+export const ROUTINE_POINTS_LEDGER = { monthsBack: 24, pageSize: 50 } as const;
+// The closed months the goal modal shows.
+export const ROUTINE_POINTS_GOAL_MONTHS = 3;
